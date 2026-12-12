@@ -1,6 +1,5 @@
 import { LitElement, css, html, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
-import '../editors/m3e-remote-card-editor';
 import { m3eBaseStyles, m3eDialogStyles } from '../styles/m3e-tokens';
 import type {
   HassEntity,
@@ -113,6 +112,7 @@ export class M3ERemoteCard extends LitElement {
   }
 
   public static getConfigElement(): HTMLElement {
+    void import('../editors/m3e-remote-card-editor');
     return document.createElement('m3e-remote-card-editor');
   }
 

@@ -16,7 +16,6 @@ import {
 import { guardDialogTouchMove } from '../utils/scroll-lock';
 import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
 import '../components/m3e-loading-indicator';
-import '../editors/m3e-people-card-editor';
 
 interface ResolvedPersonCoords {
   lat: number;
@@ -81,6 +80,7 @@ export class M3EPeopleCard extends LitElement {
   }
 
   public static getConfigElement(): HTMLElement {
+    void import('../editors/m3e-people-card-editor');
     return document.createElement('m3e-people-card-editor');
   }
 

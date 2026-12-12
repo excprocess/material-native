@@ -13,12 +13,11 @@ import {
 import { guardDialogTouchMove } from '../utils/scroll-lock';
 import { PendingActionController, PENDING_PROP } from '../utils/pending-action';
 import { getLocale } from '../utils/i18n';
-import { triggerM3EPress } from '../utils/m3e-press';
+import { m3ePress, triggerM3EPress } from '../utils/m3e-press';
 import '../components/m3e-loading-indicator';
 import '../components/m3e-clock-picker';
 import '../components/m3e-option-selector';
 import type { ClockDialMode, ClockPickerChangeDetail } from '../components/m3e-clock-picker';
-import '../editors/m3e-alarm-card-editor';
 
 interface ResolvedAlarm {
   id: string;
@@ -246,6 +245,7 @@ export class M3EAlarmCard extends LitElement {
   }
 
   public static getConfigElement(): HTMLElement {
+    void import('../editors/m3e-alarm-card-editor');
     return document.createElement('m3e-alarm-card-editor');
   }
 
@@ -907,7 +907,7 @@ export class M3EAlarmCard extends LitElement {
                   <!-- Connected M3 Segmented Repeat Presets -->
                   <div class="m3-group">
                     <span class="m3-group-label">${it ? 'Ripetizione' : 'Repeat'}</span>
-                    <div class="seg-group">
+                    <div class="seg-group m3e-connected-group">
                       ${(
                         [
                           { id: '', label: it ? 'Una volta' : 'Once' },
@@ -923,12 +923,13 @@ export class M3EAlarmCard extends LitElement {
                         return html`
                           <button
                             type="button"
-                            class="seg-btn ${selected ? 'is-selected' : ''}"
+                            class="seg-btn m3e-connected-btn ${selected ? 'is-selected' : ''}"
+                            @pointerdown=${m3ePress}
                             @click=${() => {
                               this._createDays = preset.id ? [preset.id] : [];
                             }}
                           >
-                            ${preset.label}
+                            <span>${preset.label}</span>
                           </button>
                         `;
                       })}
@@ -950,10 +951,11 @@ export class M3EAlarmCard extends LitElement {
                         return html`
                           <button
                             type="button"
-                            class="day-pill ${active ? 'is-selected' : ''}"
+                            class="day-pill m3e-icon-btn ${active ? 'is-selected' : ''}"
+                            @pointerdown=${m3ePress}
                             @click=${() => this._toggleCreateDay(d.id)}
                           >
-                            ${it ? d.it : d.en}
+                            <span>${it ? d.it : d.en}</span>
                           </button>
                         `;
                       })}
@@ -965,19 +967,20 @@ export class M3EAlarmCard extends LitElement {
                     ? html`
                         <div class="m3-group">
                           <span class="m3-group-label">${it ? 'Dispositivo Echo' : 'Echo device'}</span>
-                          <div class="m3-filter-chip-wrap">
+                          <div class="m3e-chips-row">
                             ${players.map((p) => {
                               const selected = activeTarget === p.entityId;
                               return html`
                                 <button
                                   type="button"
-                                  class="m3-filter-chip ${selected ? 'is-selected' : ''}"
+                                  class="m3e-filter-chip ${selected ? 'selected' : ''}"
                                   aria-pressed=${String(selected)}
+                                  @pointerdown=${m3ePress}
                                   @click=${() => {
                                     this._createTargetPlayer = p.entityId;
                                   }}
                                 >
-                                  <ha-icon icon=${selected ? 'mdi:check' : 'mdi:speaker'}></ha-icon>
+                                  <ha-icon class="m3e-chip-icon" icon=${selected ? 'mdi:check' : 'mdi:speaker'}></ha-icon>
                                   <span>${p.name}</span>
                                 </button>
                               `;
@@ -990,24 +993,26 @@ export class M3EAlarmCard extends LitElement {
                   <!-- Connected 2-Segment Alarm Type -->
                   <div class="m3-group">
                     <span class="m3-group-label">${it ? 'Suoneria' : 'Alarm sound'}</span>
-                    <div class="seg-group">
+                    <div class="seg-group m3e-connected-group">
                       <button
                         type="button"
-                        class="seg-btn ${this._createAlarmType === 'default' ? 'is-selected' : ''}"
+                        class="seg-btn m3e-connected-btn ${this._createAlarmType === 'default' ? 'is-selected' : ''}"
+                        @pointerdown=${m3ePress}
                         @click=${() => {
                           this._createAlarmType = 'default';
                         }}
                       >
-                        ${it ? 'Predefinita' : 'Default'}
+                        <span>${it ? 'Predefinita' : 'Default'}</span>
                       </button>
                       <button
                         type="button"
-                        class="seg-btn ${this._createAlarmType === 'music' ? 'is-selected' : ''}"
+                        class="seg-btn m3e-connected-btn ${this._createAlarmType === 'music' ? 'is-selected' : ''}"
+                        @pointerdown=${m3ePress}
                         @click=${() => {
                           this._createAlarmType = 'music';
                         }}
                       >
-                        ${it ? 'Musica' : 'Music'}
+                        <span>${it ? 'Musica' : 'Music'}</span>
                       </button>
                     </div>
 
@@ -1579,8 +1584,6 @@ export class M3EAlarmCard extends LitElement {
 
       /* Connected M3 Segmented Pill Bar */
       .seg-group {
-        display: flex;
-        gap: 3px;
         width: 100%;
       }
 
@@ -1589,39 +1592,23 @@ export class M3EAlarmCard extends LitElement {
         border: 0;
         flex: 1 1 0;
         height: 38px;
+        --m3e-connected-outer-radius: 19px;
         padding: 0 8px;
-        border-radius: 8px;
         background: var(--md-sys-color-surface-container-high);
         color: var(--md-sys-color-on-surface);
         font-family: inherit;
         font-size: 12.5px;
         font-weight: 500;
+        display: grid;
+        place-items: center;
         cursor: pointer;
         white-space: nowrap;
-        transition:
-          background-color 180ms ease,
-          color 180ms ease,
-          border-radius 200ms cubic-bezier(0.2, 0, 0, 1),
-          transform 180ms cubic-bezier(0.2, 0, 0, 1);
-      }
-
-      .seg-btn:first-child {
-        border-radius: 19px 8px 8px 19px;
-      }
-
-      .seg-btn:last-child {
-        border-radius: 8px 19px 19px 8px;
       }
 
       .seg-btn.is-selected {
         background: var(--md-sys-color-primary-container);
         color: var(--md-sys-color-on-primary-container);
         font-weight: 600;
-        border-radius: 19px;
-      }
-
-      .seg-btn:active {
-        transform: scale(0.95);
       }
 
       /* Borderless Tonal Weekday Pills */
@@ -1637,71 +1624,19 @@ export class M3EAlarmCard extends LitElement {
         background: var(--md-sys-color-surface-container-high);
         color: var(--md-sys-color-on-surface-variant);
         height: 40px;
-        border-radius: 20px;
+        --m3e-icon-btn-pressed-radius: 12px;
         font-family: inherit;
         font-size: 12.5px;
         font-weight: 600;
         display: grid;
         place-items: center;
         cursor: pointer;
-        transition:
-          border-radius 220ms cubic-bezier(0.2, 0, 0, 1),
-          transform 180ms cubic-bezier(0.2, 0, 0, 1),
-          background-color 180ms ease,
-          color 180ms ease;
       }
 
       .day-pill.is-selected {
         background: var(--md-sys-color-primary);
         color: var(--md-sys-color-on-primary);
         border-radius: 12px;
-      }
-
-      .day-pill:active {
-        transform: scale(0.92);
-      }
-
-      /* Native M3 Filter Chips for Echo Device */
-      .m3-filter-chip-wrap {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-      }
-
-      .m3-filter-chip {
-        appearance: none;
-        height: 32px;
-        padding: 0 12px 0 8px;
-        border: 1px solid var(--md-sys-color-outline);
-        border-radius: 8px;
-        background: transparent;
-        color: var(--md-sys-color-on-surface-variant);
-        font-family: inherit;
-        font-size: 13px;
-        font-weight: 500;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        cursor: pointer;
-        transition:
-          background-color 180ms ease,
-          color 180ms ease,
-          border-color 180ms ease,
-          transform 180ms cubic-bezier(0.2, 0, 0, 1);
-      }
-
-      .m3-filter-chip ha-icon {
-        --mdc-icon-size: 16px;
-      }
-
-      .m3-filter-chip.is-selected {
-        border-color: transparent;
-        background: var(--md-sys-color-secondary-container);
-        color: var(--md-sys-color-on-secondary-container);
-      }
-
-      .m3-filter-chip:active {
-        transform: scale(0.95);
       }
 
       .amp-sound-picker {

@@ -1,6 +1,5 @@
 import { LitElement, css, html, svg, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
-import '../editors/m3e-status-card-editor';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
 import type {
   HassEntity,
@@ -321,6 +320,7 @@ export class M3EStatusCard extends LitElement {
   }
 
   public static getConfigElement(): HTMLElement {
+    void import('../editors/m3e-status-card-editor');
     return document.createElement('m3e-status-card-editor');
   }
 

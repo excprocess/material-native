@@ -6,7 +6,6 @@ import { openModalDialog, closeModalDialog, forceCloseDialog } from '../utils/di
 import { guardDialogTouchMove } from '../utils/scroll-lock';
 import { getLocale } from '../utils/i18n';
 import { m3ePress } from '../utils/m3e-press';
-import '../editors/m3e-calendar-card-editor';
 
 // HA CalendarEntityFeature bitmask
 const CAL_FEATURE_CREATE = 1;
@@ -149,6 +148,7 @@ export class M3ECalendarCard extends LitElement {
   } | null = null;
 
   public static getConfigElement(): HTMLElement {
+    void import('../editors/m3e-calendar-card-editor');
     return document.createElement('m3e-calendar-card-editor');
   }
 

@@ -11,7 +11,6 @@ import { renderM3EntityIcon } from '../utils/icons';
 import { executeNavigationTarget } from '../utils/navigation';
 import './m3e-status-card';
 import type { M3EStatusCard } from './m3e-status-card';
-import '../editors/m3e-glance-card-editor';
 
 const ACTIVE_STATES = new Set([
   'on',
@@ -69,6 +68,7 @@ export class M3EGlanceCard extends LitElement {
   }
 
   public static getConfigElement(): HTMLElement {
+    void import('../editors/m3e-glance-card-editor');
     return document.createElement('m3e-glance-card-editor');
   }
 

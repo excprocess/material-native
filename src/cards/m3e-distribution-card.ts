@@ -11,7 +11,6 @@ import {
 } from '../utils/dialog-motion';
 import { guardDialogTouchMove } from '../utils/scroll-lock';
 import { getLocale } from '../utils/i18n';
-import '../editors/m3e-distribution-card-editor';
 
 export type M3EDistributionTone =
   | 'blue'
@@ -135,6 +134,7 @@ export class M3EDistributionCard extends LitElement {
   private _prevStates: Record<string, HassEntity | undefined> = {};
 
   public static getConfigElement(): HTMLElement {
+    void import('../editors/m3e-distribution-card-editor');
     return document.createElement('m3e-distribution-card-editor');
   }
 

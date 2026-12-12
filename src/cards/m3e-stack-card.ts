@@ -9,7 +9,6 @@ import type {
 import { m3eBaseStyles } from '../styles/m3e-tokens';
 import './m3e-status-card';
 import type { M3EStatusCard } from './m3e-status-card';
-import '../editors/m3e-stack-card-editor';
 
 @customElement('m3e-stack-card')
 export class M3EStackCard extends LitElement {
@@ -45,6 +44,7 @@ export class M3EStackCard extends LitElement {
   }
 
   public static getConfigElement(): HTMLElement {
+    void import('../editors/m3e-stack-card-editor');
     return document.createElement('m3e-stack-card-editor');
   }
 

@@ -16,7 +16,6 @@ import {
 } from '../utils/plant-data';
 import type { M3EPlantPopup } from '../components/m3e-plant-popup';
 import '../components/m3e-plant-popup';
-import '../editors/m3e-plant-card-editor';
 
 export interface M3EPlantCardConfig extends LovelaceCardConfig, PlantSensorOverrides {
   name?: EntityNameConfig;
@@ -42,6 +41,7 @@ export class M3EPlantCard extends LitElement {
   private _prevStates: Record<string, HassEntity | undefined> = {};
 
   public static getConfigElement(): HTMLElement {
+    void import('../editors/m3e-plant-card-editor');
     return document.createElement('m3e-plant-card-editor');
   }
 

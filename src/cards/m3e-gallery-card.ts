@@ -21,7 +21,6 @@ import { getLocale } from '../utils/i18n';
 import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
 import '../components/m3e-loading-indicator';
 import '../components/m3e-option-selector';
-import '../editors/m3e-gallery-card-editor';
 
 interface GalleryImage {
   path: string;
@@ -119,6 +118,7 @@ export class M3EGalleryCard extends LitElement {
   private _swipeStartX: number | null = null;
 
   public static getConfigElement(): HTMLElement {
+    void import('../editors/m3e-gallery-card-editor');
     return document.createElement('m3e-gallery-card-editor');
   }
 
