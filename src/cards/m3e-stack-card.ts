@@ -297,9 +297,7 @@ export class M3EStackCard extends LitElement {
         justify-content: space-between;
         gap: 16px;
         -webkit-tap-highlight-color: transparent;
-        transition:
-          background-color var(--m3e-spring-effects-fast),
-          transform var(--m3e-spring-spatial-fast);
+        transition: background-color var(--m3e-spring-effects-fast);
       }
 
       .stack-row.is-clickable {
@@ -315,7 +313,11 @@ export class M3EStackCard extends LitElement {
       }
 
       .stack-row.is-clickable:active {
-        transform: scale(0.985);
+        background: color-mix(
+          in srgb,
+          var(--md-sys-color-on-surface, #e3e2e6) 12%,
+          transparent
+        );
       }
 
       .row-name {

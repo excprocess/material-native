@@ -3,6 +3,15 @@ import { m3ePrimitivesStyles } from './m3e-primitives';
 
 export { m3ePrimitivesStyles };
 
+const GOOGLE_SANS_FLEX_LINK_ID = 'm3e-google-sans-flex';
+if (typeof document !== 'undefined' && !document.getElementById(GOOGLE_SANS_FLEX_LINK_ID)) {
+  const link = document.createElement('link');
+  link.id = GOOGLE_SANS_FLEX_LINK_ID;
+  link.rel = 'stylesheet';
+  link.href = 'https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,1..1000&display=swap';
+  document.head.appendChild(link);
+}
+
 /**
  * Shared Material 3 Expressive design tokens.
  *
@@ -19,10 +28,12 @@ export const m3eBaseStyles = css`
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
-    font-family: var(
-      --font-family,
-      var(--ha-font-family-body, 'Roboto Flex', 'Google Sans', Roboto, system-ui, sans-serif)
-    );
+    font-family:
+      'Google Sans Flex',
+      var(
+        --font-family,
+        var(--ha-font-family-body, 'Google Sans', 'Roboto Flex', Roboto, system-ui, sans-serif)
+      );
 
     /* M3 Expressive Motion Physics (falls back to CSS linear() spring approximations) */
     --m3e-spring-spatial-fast: var(

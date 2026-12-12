@@ -903,7 +903,7 @@ export class M3eTrainCard extends LitElement {
           <div class="sheet-header">
             <button
               type="button"
-              class="m3-icon-btn"
+              class="m3e-close-btn"
               aria-label=${it ? 'Chiudi' : 'Close'}
               @click=${() => this._closeTrainPopup()}
             >

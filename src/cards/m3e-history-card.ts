@@ -730,20 +730,23 @@ export class M3EHistoryCard extends LitElement {
 
     if (typeof this.hass.callWS === 'function') {
       try {
-        const useHourlyForMax = mode === 'max';
+        const useHourly = mode === 'max' || (isDuration && mode === 'sum');
         const res = await this.hass.callWS<Record<string, StatRow[]>>({
           type: 'recorder/statistics_during_period',
           start_time: startIso,
           end_time: endIso,
           statistic_ids: [entityId],
-          period: useHourlyForMax ? 'hour' : 'day',
+          period: useHourly ? 'hour' : 'day',
           types: ['mean', 'max', 'sum', 'state', 'change'],
         });
         const rows = res?.[entityId];
         if (Array.isArray(rows) && rows.length > 0) {
-          values = useHourlyForMax
-            ? this._bucketHourlyMaxRows(rows, spec, isDuration, isAdditive, unit, nowMs, entityId)
-            : this._bucketStatRows(rows, spec, mode, isDuration, isAdditive, unit, nowMs);
+          const hasCumulativeSum =
+            mode === 'sum' && rows.some((r) => r.change != null || r.sum != null);
+          values =
+            useHourly && !hasCumulativeSum
+              ? this._bucketHourlyMaxRows(rows, spec, isDuration, isAdditive, unit, nowMs, entityId)
+              : this._bucketStatRows(rows, spec, mode, isDuration, isAdditive, unit, nowMs);
         }
       } catch {
         // fallback below

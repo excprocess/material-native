@@ -551,19 +551,21 @@ export class M3EBatteryChart extends LitElement {
 
                   ${activeCoord
                     ? svg`
-                        <line
-                          x1=${activeCoord.x.toFixed(1)}
-                          y1=${Y_TOP}
-                          x2=${activeCoord.x.toFixed(1)}
-                          y2=${Y_BOT}
-                          class="scrub-line"
-                        />
-                        <circle
-                          cx=${activeCoord.x.toFixed(1)}
-                          cy=${activeCoord.y.toFixed(1)}
-                          r="4.5"
-                          class="scrub-dot"
-                        />
+                        <g class="scrubber-group" pointer-events="none">
+                          <line
+                            x1=${activeCoord.x.toFixed(1)}
+                            y1=${Y_TOP}
+                            x2=${activeCoord.x.toFixed(1)}
+                            y2=${activeCoord.y.toFixed(1)}
+                            class="scrub-line"
+                          />
+                          <circle
+                            cx=${activeCoord.x.toFixed(1)}
+                            cy=${activeCoord.y.toFixed(1)}
+                            r="4.5"
+                            class="scrub-dot"
+                          />
+                        </g>
                       `
                     : nothing}
 
@@ -775,13 +777,14 @@ export class M3EBatteryChart extends LitElement {
       }
 
       .scrub-line {
-        stroke: var(--md-sys-color-on-primary-container, #ced7ff);
-        stroke-width: 1.5;
+        stroke: var(--md-sys-color-on-surface, #ffffff);
+        stroke-width: 1.75;
+        stroke-linecap: round;
       }
 
       .scrub-dot {
-        fill: var(--md-sys-color-primary, #b5c4ff);
-        stroke: var(--md-sys-color-surface, #131316);
+        fill: var(--scrubber-anchor-fill, var(--md-sys-color-surface-container-low, var(--card-background-color, #111315)));
+        stroke: var(--md-sys-color-on-surface, #ffffff);
         stroke-width: 2;
       }
 

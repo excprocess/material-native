@@ -2058,7 +2058,7 @@ export class M3eTransitCard extends LitElement {
           v.bearing !== undefined
             ? `<polygon points="13,1 9.5,6.5 16.5,6.5" fill="${bg}" stroke="${surfaceHex}" stroke-width="1" transform="rotate(${v.bearing.toFixed(0)} 13 13)"/>`
             : '';
-        wrap.innerHTML = `<svg width="26" height="26" viewBox="0 0 26 26" style="overflow:visible;filter:drop-shadow(0 1px 4px rgba(0,0,0,0.32))">${arrowSvg}<circle cx="13" cy="13" r="9.5" fill="${bg}" stroke="${surfaceHex}" stroke-width="1.8"/><text x="13" y="16" text-anchor="middle" fill="${fg}" font-size="8.5" font-weight="700" font-family="Roboto,sans-serif">${v.line || '•'}</text></svg>`;
+        wrap.innerHTML = `<svg width="26" height="26" viewBox="0 0 26 26" style="overflow:visible;filter:drop-shadow(0 1px 4px rgba(0,0,0,0.32))">${arrowSvg}<circle cx="13" cy="13" r="9.5" fill="${bg}" stroke="${surfaceHex}" stroke-width="1.8"/><text x="13" y="16" text-anchor="middle" fill="${fg}" font-size="8.5" font-weight="700" font-family="'Google Sans Flex',sans-serif">${v.line || '•'}</text></svg>`;
         return wrap;
       });
       editableLocations.push({
@@ -2593,7 +2593,7 @@ export class M3eTransitCard extends LitElement {
           <div class="sheet-header">
             <button
               type="button"
-              class="m3-icon-btn"
+              class="m3e-close-btn"
               aria-label=${it ? 'Chiudi' : 'Close'}
               @click=${() => this._closeSheet()}
             >
@@ -2710,7 +2710,7 @@ export class M3eTransitCard extends LitElement {
                         </div>
                         <button
                           type="button"
-                          class="m3-icon-btn small"
+                          class="m3e-close-btn map-close-small"
                           aria-label=${it ? 'Chiudi dettaglio' : 'Dismiss'}
                           @click=${() => {
                             this._mapSelection = null;
@@ -3936,14 +3936,14 @@ export class M3eTransitCard extends LitElement {
         border-radius: 14px;
       }
 
-      .m3-icon-btn.small {
+      .m3e-close-btn.map-close-small {
+        flex: 0 0 32px;
         width: 32px;
         height: 32px;
-        border-radius: 16px;
         margin-left: auto;
       }
 
-      .m3-icon-btn.small ha-icon {
+      .m3e-close-btn.map-close-small ha-icon {
         --mdc-icon-size: 18px;
       }
 
