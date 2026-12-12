@@ -873,7 +873,7 @@ export class M3EAlarmCard extends LitElement {
           <header class="sheet-header">
             <button
               type="button"
-              class="icon-circle-btn"
+              class="m3e-close-btn"
               aria-label=${it ? 'Chiudi' : 'Close'}
               @click=${() => this._closePopup()}
             >
@@ -1540,25 +1540,6 @@ export class M3EAlarmCard extends LitElement {
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
-      }
-
-      .icon-circle-btn {
-        appearance: none;
-        border: none;
-        cursor: pointer;
-        width: 44px;
-        height: 44px;
-        border-radius: 9999px;
-        display: grid;
-        place-items: center;
-        background-color: transparent;
-        color: var(--md-sys-color-on-surface);
-        flex-shrink: 0;
-        transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1);
-      }
-
-      .icon-circle-btn:hover {
-        background-color: color-mix(in srgb, currentColor 8%, transparent);
       }
 
       /* Native M3E Tonal Settings Stack (zero harsh borders) */

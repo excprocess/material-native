@@ -7,7 +7,6 @@ import type {
 } from '../types/home-assistant';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
 import { resolveEntityName } from '../utils/entity-display';
-import '../editors/m3e-timeline-card-editor';
 
 interface TimelineSegment {
   id: number;
@@ -112,6 +111,7 @@ export class M3ETimelineCard extends LitElement {
   }
 
   public static getConfigElement(): HTMLElement {
+    void import('../editors/m3e-timeline-card-editor');
     return document.createElement('m3e-timeline-card-editor');
   }
 

@@ -17,6 +17,7 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - Refactor: Refactor button styles across multiple components to improve responsiveness and visual feedback [dist/m3e-cards.js]
 - Refactor: Refactor M3E cards and components for improved functionality and styling [dist/m3e-cards.js]
 - Refactor: refactor: update card imports and enhance CSS minification [dist/m3e-cards.js]
+- Refactor: refactor: update card imports and enhance CSS minification [src/cards/m3e-tabs-card.ts]
 
 ## Notes
 - Refactor color selector and remote card editor components
@@ -41,12 +42,12 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - `src/cards/m3e-light-card.ts`
 - `src/cards/m3e-history-card.ts`
 - `src/cards/m3e-todo-card.ts`
-- `src/cards/m3e-distribution-card.ts`
 - `src/cards/m3e-alarm-card.ts`
+- `src/cards/m3e-distribution-card.ts`
 - `src/index.ts`
 - `src/cards/m3e-timer-card.ts`
-- `src/cards/m3e-train-card.ts`
 - `.agents/skills/material-3-expressive/SKILL.md`
+- `src/cards/m3e-train-card.ts`
 - `src/cards/m3e-gallery-card.ts`
 - `src/components/m3e-battery-chart.ts`
 - `src/cards/m3e-plant-card.ts`

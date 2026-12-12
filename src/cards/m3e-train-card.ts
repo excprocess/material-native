@@ -13,7 +13,6 @@ import { guardDialogTouchMove } from '../utils/scroll-lock';
 import { getLocale } from '../utils/i18n';
 import { m3ePress } from '../utils/m3e-press';
 import '../components/m3e-loading-indicator';
-import '../editors/m3e-train-card-editor';
 
 interface RawTrainStop {
   name?: string;
@@ -302,6 +301,7 @@ export class M3eTrainCard extends LitElement {
   }
 
   public static getConfigElement(): HTMLElement {
+    void import('../editors/m3e-train-card-editor');
     return document.createElement('m3e-train-card-editor');
   }
 

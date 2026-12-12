@@ -6,7 +6,6 @@ import { openModalDialog, closeModalDialog, forceCloseDialog } from '../utils/di
 import { guardDialogTouchMove } from '../utils/scroll-lock';
 import { getLocale } from '../utils/i18n';
 import { m3ePress } from '../utils/m3e-press';
-import '../editors/m3e-todo-card-editor';
 
 // HA TodoEntityFeature bitmask
 const TODO_FEATURE_CREATE = 1;
@@ -100,6 +99,7 @@ export class M3ETodoCard extends LitElement {
   } | null = null;
 
   public static getConfigElement(): HTMLElement {
+    void import('../editors/m3e-todo-card-editor');
     return document.createElement('m3e-todo-card-editor');
   }
 
@@ -791,7 +791,7 @@ export class M3ETodoCard extends LitElement {
             <div class="popup-header-left">
               <button
                 type="button"
-                class="popup-close-btn"
+                class="m3e-close-btn popup-close-btn"
                 aria-label=${it ? 'Chiudi' : 'Close'}
                 @click=${() => this._closePopup()}
               >
@@ -1272,24 +1272,8 @@ export class M3ETodoCard extends LitElement {
         min-width: 0;
       }
 
-      /* Close X button: strictly NO animation */
       .popup-close-btn {
-        appearance: none;
-        border: none;
-        width: 44px;
-        height: 44px;
         margin-left: -8px;
-        border-radius: 9999px;
-        background: transparent;
-        color: var(--md-sys-color-on-surface, #e4e2e7);
-        display: grid;
-        place-items: center;
-        cursor: pointer;
-        flex-shrink: 0;
-      }
-
-      .popup-close-btn:hover {
-        background: color-mix(in srgb, currentColor 8%, transparent);
       }
 
       .popup-title {

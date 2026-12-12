@@ -660,10 +660,10 @@ export class M3EPlantPopup extends LitElement {
                             type="button"
                             role="switch"
                             aria-checked=${String(subMetric.triggerEntity.state === 'on')}
-                            class="m3-switch ${subMetric.triggerEntity.state === 'on' ? 'is-on' : ''}"
+                            class="m3e-switch ${subMetric.triggerEntity.state === 'on' ? 'is-on' : ''}"
                             @click=${() => this._toggleTrigger(subMetric.triggerEntity!)}
                           >
-                            <span class="m3-switch-thumb"></span>
+                            <span class="m3e-switch-thumb"></span>
                           </button>
                         </div>
                       `
@@ -714,7 +714,7 @@ export class M3EPlantPopup extends LitElement {
       .range-row:focus-visible,
       .tune-mini-btn:focus-visible,
       .extra-pill:focus-visible,
-      .m3-switch:focus-visible,
+      .m3e-switch:focus-visible,
       .sheet-handle-zone:focus-visible {
         outline: 2px solid var(--md-sys-color-primary);
         outline-offset: 2px;
@@ -1224,47 +1224,6 @@ export class M3EPlantPopup extends LitElement {
         color: var(--md-sys-color-on-surface-variant);
       }
 
-      .m3-switch {
-        position: relative;
-        width: 52px;
-        height: 32px;
-        border-radius: 9999px;
-        padding: 0;
-        border: 2px solid var(--md-sys-color-outline);
-        background: var(--md-sys-color-surface-container-highest);
-        cursor: pointer;
-        flex-shrink: 0;
-        transition:
-          background-color var(--m3e-spring-effects-fast),
-          border-color var(--m3e-spring-effects-fast);
-      }
-
-      .m3-switch.is-on {
-        border-color: var(--md-sys-color-primary);
-        background: var(--md-sys-color-primary);
-      }
-
-      .m3-switch-thumb {
-        position: absolute;
-        top: 50%;
-        left: 6px;
-        width: 16px;
-        height: 16px;
-        border-radius: 50%;
-        background: var(--md-sys-color-outline);
-        transform: translateY(-50%);
-        transition:
-          transform var(--m3e-spring-spatial-fast),
-          width var(--m3e-spring-effects-fast),
-          height var(--m3e-spring-effects-fast);
-      }
-
-      .m3-switch.is-on .m3-switch-thumb {
-        width: 24px;
-        height: 24px;
-        background: var(--md-sys-color-on-primary);
-        transform: translate(18px, -50%);
-      }
     `,
   ];
 }

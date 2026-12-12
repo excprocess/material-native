@@ -20,7 +20,6 @@ import { resolveEntityName, resolveStateContent } from '../utils/entity-display'
 import { t } from '../utils/i18n';
 import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
 import '../components/m3e-loading-indicator';
-import '../editors/m3e-toggle-card-editor';
 
 const LONG_PRESS_MS = 420;
 
@@ -55,6 +54,7 @@ export class M3EToggleCard extends LitElement {
   }
 
   public static getConfigElement(): HTMLElement {
+    void import('../editors/m3e-toggle-card-editor');
     return document.createElement('m3e-toggle-card-editor');
   }
 

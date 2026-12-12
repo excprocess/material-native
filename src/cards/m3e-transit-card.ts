@@ -39,7 +39,6 @@ import {
   type TripRide,
 } from '../utils/gtfs-transit';
 import { buildM3BadgeTonalPalette } from '../utils/m3-color-harmony';
-import '../editors/m3e-transit-card-editor';
 
 interface GtfsStopPoint {
   name: string;
@@ -439,6 +438,7 @@ export class M3eTransitCard extends LitElement {
   }
 
   public static getConfigElement(): HTMLElement {
+    void import('../editors/m3e-transit-card-editor');
     return document.createElement('m3e-transit-card-editor');
   }
 

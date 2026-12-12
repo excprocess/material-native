@@ -9,7 +9,6 @@ import { PendingActionController, PENDING_PROP } from '../utils/pending-action';
 import { getLocale } from '../utils/i18n';
 import { triggerM3EPress } from '../utils/m3e-press';
 import '../components/m3e-loading-indicator';
-import '../editors/m3e-timer-card-editor';
 
 export type TimerSourceKind = 'ha_timer' | 'voice_assist' | 'alexa' | 'google_home';
 
@@ -308,6 +307,7 @@ export class M3eTimerCard extends LitElement {
   }
 
   public static getConfigElement(): HTMLElement {
+    void import('../editors/m3e-timer-card-editor');
     return document.createElement('m3e-timer-card-editor');
   }
 
@@ -1668,7 +1668,7 @@ export class M3eTimerCard extends LitElement {
           <header class="sheet-header">
             <button
               type="button"
-              class="icon-circle-btn"
+              class="m3e-close-btn"
               aria-label=${it ? 'Chiudi' : 'Close'}
               @click=${() => this._closePopup()}
             >
@@ -1842,9 +1842,9 @@ export class M3eTimerCard extends LitElement {
                 type="button"
                 role="switch"
                 aria-checked=${String(this._editRestore)}
-                class=${classMap({ 'm3-switch': true, checked: this._editRestore })}
+                class=${classMap({ 'm3e-switch': true, 'is-on': this._editRestore })}
               >
-                <span class="m3-switch-thumb"></span>
+                <span class="m3e-switch-thumb"></span>
               </button>
             </div>
           </div>
@@ -2795,45 +2795,6 @@ export class M3eTimerCard extends LitElement {
         display: flex;
         flex-direction: column;
         gap: 2px;
-      }
-
-      .m3-switch {
-        appearance: none;
-        border: 2px solid var(--md-sys-color-outline);
-        background-color: var(--md-sys-color-surface-container-highest);
-        width: 52px;
-        height: 32px;
-        border-radius: 16px;
-        padding: 2px;
-        cursor: pointer;
-        flex-shrink: 0;
-        display: flex;
-        align-items: center;
-        transition: background-color 200ms ease, border-color 200ms ease;
-      }
-
-      .m3-switch.checked {
-        background-color: var(--md-sys-color-primary);
-        border-color: var(--md-sys-color-primary);
-      }
-
-      .m3-switch-thumb {
-        width: 16px;
-        height: 16px;
-        border-radius: 12px;
-        background-color: var(--md-sys-color-outline);
-        transform: translateX(2px);
-        transition:
-          transform 220ms cubic-bezier(0.2, 0, 0, 1),
-          width 150ms ease,
-          height 150ms ease;
-      }
-
-      .m3-switch.checked .m3-switch-thumb {
-        width: 24px;
-        height: 24px;
-        background-color: var(--md-sys-color-on-primary);
-        transform: translateX(20px);
       }
 
       .sheet-footer {
