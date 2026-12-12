@@ -1,6 +1,5 @@
 import { LitElement, css, html, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
-import '../editors/m3e-tabs-card-editor';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
 import type {
   HomeAssistant,
@@ -146,6 +145,7 @@ export class M3ETabsCard extends LitElement {
   }
 
   public static getConfigElement(): HTMLElement {
+    void import('../editors/m3e-tabs-card-editor');
     return document.createElement('m3e-tabs-card-editor');
   }
 
