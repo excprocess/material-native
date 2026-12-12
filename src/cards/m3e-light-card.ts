@@ -2054,6 +2054,11 @@ export class M3ELightCard extends LitElement {
         background: transparent;
         color: var(--md-sys-color-on-surface, #e3e2e6);
         font-size: 20px;
+        transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1);
+      }
+
+      .scene-btn,
+      .power-btn {
         transition:
           transform var(--m3e-spring-spatial-fast),
           background-color var(--m3e-spring-effects-default),
@@ -2076,7 +2081,6 @@ export class M3ELightCard extends LitElement {
         color: var(--md-sys-color-on-primary-container, #dbe1ff);
       }
 
-      .icon-btn:active,
       .scene-btn:active,
       .power-btn:active {
         transform: scale(0.92);

@@ -945,6 +945,56 @@ export class M3EMediaPopup extends LitElement {
                                 activeSrc.toLowerCase().includes('tv') ||
                                 activeSrc.toLowerCase().includes('chromecast');
 
+                              const displayVol =
+                                selected && this._volPct !== null ? this._volPct : pVol;
+
+                              if (selected && displayVol !== null) {
+                                return html`
+                                  <div
+                                    class="cast-row is-selected is-vol-slider ${this._volDragging ? 'is-dragging' : ''}"
+                                    role="slider"
+                                    tabindex="0"
+                                    aria-label="${name} volume"
+                                    aria-valuemin="0"
+                                    aria-valuemax="100"
+                                    aria-valuenow=${String(displayVol)}
+                                    @pointerdown=${this._onVolDown}
+                                    @pointermove=${this._onVolMove}
+                                    @pointerup=${this._onVolUp}
+                                    @pointercancel=${this._onVolUp}
+                                  >
+                                    <span
+                                      class="cast-row-fill"
+                                      style="transform: scaleX(${(displayVol / 100).toFixed(4)});"
+                                    ></span>
+                                    <span class="cast-row-inner">
+                                      <span class="cast-row-left">
+                                        <svg viewBox="0 0 24 24" class="cast-dev-icon" aria-hidden="true">
+                                          <path
+                                            fill="currentColor"
+                                            d=${isTv
+                                              ? 'M21 3H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5v2h8v-2h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Zm0 14H3V5h18v12Z'
+                                              : 'M3 9v6h4l5 5V4L7 9H3Zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02Z'}
+                                          />
+                                        </svg>
+                                        <span class="cast-row-text">
+                                          <span class="cast-row-name">${name}</span>
+                                          <span class="cast-row-sub">${displayVol}%</span>
+                                        </span>
+                                      </span>
+                                      <span class="cast-check checked" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24">
+                                          <path
+                                            fill="currentColor"
+                                            d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2Z"
+                                          />
+                                        </svg>
+                                      </span>
+                                    </span>
+                                  </div>
+                                `;
+                              }
+
                               return html`
                                 <button
                                   type="button"
@@ -953,9 +1003,6 @@ export class M3EMediaPopup extends LitElement {
                                   aria-checked=${String(selected)}
                                   @click=${() => this._selectPlayer(pid)}
                                 >
-                                  ${selected && pVol !== null
-                                    ? html`<span class="cast-row-fill" style="width: ${pVol}%;"></span>`
-                                    : nothing}
                                   <span class="cast-row-inner">
                                     <span class="cast-row-left">
                                       <svg viewBox="0 0 24 24" class="cast-dev-icon" aria-hidden="true">
@@ -968,9 +1015,6 @@ export class M3EMediaPopup extends LitElement {
                                       </svg>
                                       <span class="cast-row-text">
                                         <span class="cast-row-name">${name}</span>
-                                        ${selected && pVol !== null
-                                          ? html`<span class="cast-row-sub">${pVol}%</span>`
-                                          : nothing}
                                       </span>
                                     </span>
                                     <span class="cast-check ${selected ? 'checked' : ''}" aria-hidden="true">
@@ -1852,21 +1896,38 @@ export class M3EMediaPopup extends LitElement {
       }
 
       .cast-row.is-selected {
-        border-radius: 33px;
-        background: var(--md-sys-color-primary-container, #364067);
+        border-radius: 9999px;
+        background: color-mix(
+          in srgb,
+          var(--md-sys-color-primary-container, #364067) 42%,
+          var(--md-sys-color-surface-container-high, #25262e)
+        );
         color: var(--md-sys-color-on-primary-container, #dce2ff);
       }
 
-      .cast-row:active {
+      .cast-row.is-vol-slider {
+        cursor: ew-resize;
+        touch-action: pan-y;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      .cast-row:not(.is-vol-slider):active {
         transform: scale(0.98);
       }
 
       .cast-row-fill {
         position: absolute;
-        inset-block: 0;
-        left: 0;
-        background: color-mix(in srgb, currentColor 12%, transparent);
+        inset: 0;
+        background: var(--md-sys-color-primary-container, #364067);
+        transform-origin: left center;
+        will-change: transform;
         pointer-events: none;
+        transition: transform var(--m3e-spring-effects-fast);
+      }
+
+      .cast-row.is-dragging .cast-row-fill {
+        transition: none;
       }
 
       .cast-row-inner {

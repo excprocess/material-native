@@ -24,16 +24,37 @@ export class M3ECustomPopup extends LitElement {
   @state() private _optimisticRunning = false;
   @state() private _optimisticPowerOn = false;
   @state() private _optimisticMuteActive = false;
+  @state() private _pendingRunning: boolean | null = null;
+  @state() private _pendingPowerOn: boolean | null = null;
+  @state() private _pendingMuteActive: boolean | null = null;
   @state() private _lastSingleLabel = '';
 
   private _pendingVolumeTimer: number | null = null;
   private _pendingVolumeBaseline = '';
+  private _pendingRunningTimer: number | null = null;
+  private _pendingRunningBaseline = '';
+  private _pendingPowerTimer: number | null = null;
+  private _pendingPowerBaseline = '';
+  private _pendingMuteTimer: number | null = null;
+  private _pendingMuteBaseline = '';
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
     if (this._pendingVolumeTimer !== null) {
       window.clearTimeout(this._pendingVolumeTimer);
       this._pendingVolumeTimer = null;
+    }
+    if (this._pendingRunningTimer !== null) {
+      window.clearTimeout(this._pendingRunningTimer);
+      this._pendingRunningTimer = null;
+    }
+    if (this._pendingPowerTimer !== null) {
+      window.clearTimeout(this._pendingPowerTimer);
+      this._pendingPowerTimer = null;
+    }
+    if (this._pendingMuteTimer !== null) {
+      window.clearTimeout(this._pendingMuteTimer);
+      this._pendingMuteTimer = null;
     }
   }
 
@@ -47,6 +68,40 @@ export class M3ECustomPopup extends LitElement {
           this._pendingVolumeTimer = null;
         }
         this._pendingVolumePct = null;
+      }
+    }
+    if (this._pendingRunning !== null) {
+      const ent = this._getStateObj(this.config?.start_stop_entity);
+      const sig = `${ent?.state ?? ''}`;
+      if (sig !== this._pendingRunningBaseline) {
+        if (this._pendingRunningTimer !== null) {
+          window.clearTimeout(this._pendingRunningTimer);
+          this._pendingRunningTimer = null;
+        }
+        this._pendingRunning = null;
+      }
+    }
+    if (this._pendingPowerOn !== null) {
+      const ent = this._getStateObj(this.config?.power_entity);
+      const sig = `${ent?.state ?? ''}`;
+      if (sig !== this._pendingPowerBaseline) {
+        if (this._pendingPowerTimer !== null) {
+          window.clearTimeout(this._pendingPowerTimer);
+          this._pendingPowerTimer = null;
+        }
+        this._pendingPowerOn = null;
+      }
+    }
+    if (this._pendingMuteActive !== null) {
+      const cfg = this.config;
+      const ent = this._getStateObj(cfg?.mute_entity || cfg?.volume_entity || cfg?.media_player_entity);
+      const sig = `${ent?.state ?? ''}|${String(ent?.attributes?.is_volume_muted ?? '')}`;
+      if (sig !== this._pendingMuteBaseline) {
+        if (this._pendingMuteTimer !== null) {
+          window.clearTimeout(this._pendingMuteTimer);
+          this._pendingMuteTimer = null;
+        }
+        this._pendingMuteActive = null;
       }
     }
   }
@@ -118,6 +173,7 @@ export class M3ECustomPopup extends LitElement {
      1. START / STOP
      ========================================================================= */
   private _isStartStopRunning(): boolean {
+    if (this._pendingRunning !== null) return this._pendingRunning;
     const cfg = this.config;
     const ent = this._getStateObj(cfg?.start_stop_entity);
     if (ent) return this._isEntityActive(ent);
@@ -128,9 +184,19 @@ export class M3ECustomPopup extends LitElement {
     if (!this.hass) return;
     const cfg = this.config;
     const running = this._isStartStopRunning();
+    const nextRunning = !running;
     const ent = this._getStateObj(cfg?.start_stop_entity);
-    if (!ent) {
-      this._optimisticRunning = !running;
+    this._optimisticRunning = nextRunning;
+    if (ent) {
+      this._pendingRunningBaseline = `${ent.state ?? ''}`;
+      this._pendingRunning = nextRunning;
+      if (this._pendingRunningTimer !== null) {
+        window.clearTimeout(this._pendingRunningTimer);
+      }
+      this._pendingRunningTimer = window.setTimeout(() => {
+        this._pendingRunning = null;
+        this._pendingRunningTimer = null;
+      }, 10000);
     }
 
     if (running) {
@@ -315,6 +381,7 @@ export class M3ECustomPopup extends LitElement {
      3. MUTE / CUSTOM ACTION PILL
      ========================================================================= */
   private _isMutePressed(): boolean {
+    if (this._pendingMuteActive !== null) return this._pendingMuteActive;
     const cfg = this.config;
     const ent = this._getStateObj(cfg?.mute_entity || cfg?.volume_entity);
     if (cfg?.mute_mode === 'action') return this._optimisticMuteActive;
@@ -333,9 +400,23 @@ export class M3ECustomPopup extends LitElement {
     if (!this.hass) return;
     const cfg = this.config;
     const mode = cfg?.mute_mode ?? 'toggle';
+    const nextMute =
+      mode === 'on' ? true : mode === 'off' ? false : !this._isMutePressed();
+    const targetEnt = this._getStateObj(cfg?.mute_entity || cfg?.volume_entity || cfg?.media_player_entity);
+    this._optimisticMuteActive = nextMute;
+    if (targetEnt && mode !== 'action') {
+      this._pendingMuteBaseline = `${targetEnt.state ?? ''}|${String(targetEnt.attributes?.is_volume_muted ?? '')}`;
+      this._pendingMuteActive = nextMute;
+      if (this._pendingMuteTimer !== null) {
+        window.clearTimeout(this._pendingMuteTimer);
+      }
+      this._pendingMuteTimer = window.setTimeout(() => {
+        this._pendingMuteActive = null;
+        this._pendingMuteTimer = null;
+      }, 10000);
+    }
 
     if (cfg?.mute_ir || cfg?.mute_service) {
-      this._optimisticMuteActive = !this._optimisticMuteActive;
       await this._runAction({
         ir: cfg.mute_ir,
         service: cfg.mute_service,
@@ -361,8 +442,6 @@ export class M3ECustomPopup extends LitElement {
         entity_id: mediaEnt.entity_id,
         is_volume_muted: !muted,
       });
-    } else {
-      this._optimisticMuteActive = !this._optimisticMuteActive;
     }
   }
 
@@ -370,6 +449,7 @@ export class M3ECustomPopup extends LitElement {
      5. ON / OFF SEGMENTED CONTROL
      ========================================================================= */
   private _isPowerOn(): boolean {
+    if (this._pendingPowerOn !== null) return this._pendingPowerOn;
     const ent = this._getStateObj(this.config?.power_entity);
     if (ent) return this._isEntityActive(ent);
     return this._optimisticPowerOn;
@@ -379,7 +459,18 @@ export class M3ECustomPopup extends LitElement {
     if (!this.hass) return;
     const cfg = this.config;
     const ent = this._getStateObj(cfg?.power_entity);
-    if (!ent) this._optimisticPowerOn = on;
+    this._optimisticPowerOn = on;
+    if (ent) {
+      this._pendingPowerBaseline = `${ent.state ?? ''}`;
+      this._pendingPowerOn = on;
+      if (this._pendingPowerTimer !== null) {
+        window.clearTimeout(this._pendingPowerTimer);
+      }
+      this._pendingPowerTimer = window.setTimeout(() => {
+        this._pendingPowerOn = null;
+        this._pendingPowerTimer = null;
+      }, 10000);
+    }
 
     if (on && (cfg?.on_ir || cfg?.on_service || cfg?.on_entity)) {
       await this._runAction({

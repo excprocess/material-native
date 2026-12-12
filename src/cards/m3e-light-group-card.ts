@@ -1107,17 +1107,12 @@ export class M3ELightGroupCard extends LitElement {
         place-items: center;
         cursor: pointer;
         padding: 0;
-        transition:
-          background-color var(--m3e-spring-effects-fast),
-          transform var(--m3e-spring-spatial-fast);
+        -webkit-tap-highlight-color: transparent;
+        transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1);
       }
 
       .icon-btn:hover {
         background: color-mix(in srgb, currentColor 10%, transparent);
-      }
-
-      .icon-btn:active {
-        transform: scale(0.92);
       }
 
       .icon-btn svg {

@@ -569,7 +569,7 @@ export class M3EBatteryChart extends LitElement {
 
                   ${axisTicks.map(
                     (tick) => svg`
-                      <text x=${tick.x.toFixed(1)} y="160" text-anchor=${tick.anchor} class="axis-label">
+                      <text x=${tick.x.toFixed(1)} y="160" text-anchor=${tick.anchor} class="axis-label is-x">
                         ${tick.label}
                       </text>
                     `,
@@ -755,9 +755,15 @@ export class M3EBatteryChart extends LitElement {
       }
 
       .axis-label {
-        fill: var(--md-sys-color-on-surface-variant, #c5c6d1);
-        font-size: 11px;
-        font-family: 'Roboto Mono', monospace;
+        fill: var(--md-sys-color-outline, #8e918f);
+        font-family: inherit;
+        font-size: 0.75rem;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .axis-label.is-x {
+        font-size: 0.72rem;
       }
 
       .chart-line {

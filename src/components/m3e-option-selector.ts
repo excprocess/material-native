@@ -319,17 +319,11 @@ export class M3EOptionSelector extends LitElement {
       place-items: center;
       cursor: pointer;
       -webkit-tap-highlight-color: transparent;
-      transition:
-        background-color 150ms cubic-bezier(0.2, 0, 0, 1),
-        transform 180ms cubic-bezier(0.2, 0, 0, 1);
+      transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1);
     }
 
     .sheet-close-btn:hover {
       background: color-mix(in srgb, currentColor 8%, transparent);
-    }
-
-    .sheet-close-btn:active {
-      transform: scale(0.92);
     }
 
     .sheet-close-btn svg {

@@ -1102,17 +1102,12 @@ export class M3EPopupCard extends LitElement {
         display: grid;
         place-items: center;
         cursor: pointer;
-        transition:
-          background-color var(--m3e-spring-effects-fast),
-          transform var(--m3e-spring-spatial-fast);
+        -webkit-tap-highlight-color: transparent;
+        transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1);
       }
 
       .close-btn:hover {
         background: color-mix(in srgb, currentColor 8%, transparent);
-      }
-
-      .close-btn:active {
-        transform: scale(0.92);
       }
 
       .close-btn svg {

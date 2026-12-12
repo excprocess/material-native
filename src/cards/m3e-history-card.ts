@@ -1799,17 +1799,11 @@ export class M3EHistoryCard extends LitElement {
         cursor: pointer;
         flex-shrink: 0;
         -webkit-tap-highlight-color: transparent;
-        transition:
-          background-color 160ms ease,
-          transform var(--m3e-spring-spatial-fast, 200ms ease);
+        transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1);
       }
 
       .scrub-close-btn:hover {
         filter: brightness(1.1);
-      }
-
-      .scrub-close-btn:active {
-        transform: scale(0.9);
       }
 
       .scrub-close-btn svg {

@@ -538,23 +538,18 @@ export class M3EColorSelector extends LitElement {
         width: 44px;
         height: 44px;
         border: 0;
-        border-radius: 9999px;
+        border-radius: 50%;
         background: transparent;
         color: var(--md-sys-color-on-surface, #e3e2e6);
         display: grid;
         place-items: center;
         cursor: pointer;
-        transition:
-          transform var(--m3e-spring-spatial-fast),
-          background-color var(--m3e-spring-effects-fast);
+        -webkit-tap-highlight-color: transparent;
+        transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1);
       }
 
       .close-btn:hover {
         background: color-mix(in srgb, currentColor 8%, transparent);
-      }
-
-      .close-btn:active {
-        transform: scale(0.9);
       }
 
       .close-btn svg {

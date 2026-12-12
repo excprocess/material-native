@@ -1099,13 +1099,8 @@ export class M3EPeopleCard extends LitElement {
         place-items: center;
         cursor: pointer;
         flex-shrink: 0;
-        transition:
-          transform var(--m3e-spring-spatial-fast),
-          background-color var(--m3e-spring-effects-fast);
-      }
-
-      .icon-btn:active {
-        transform: scale(0.92);
+        -webkit-tap-highlight-color: transparent;
+        transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1);
       }
 
       .icon-btn svg {

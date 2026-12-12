@@ -477,6 +477,19 @@ export class M3EStatusCard extends LitElement {
       if ((this._config.features?.length ?? 0) > 0) {
         return true;
       }
+      const customPopup = this._config.custom_popup;
+      const customWatched = customPopup
+        ? [
+            customPopup.start_stop_entity,
+            customPopup.volume_entity,
+            customPopup.mute_entity,
+            customPopup.state_entity,
+            customPopup.power_entity,
+            customPopup.media_player_entity,
+            customPopup.single_selector_entity,
+            ...(customPopup.selectors ?? []).map((s) => s.entity),
+          ]
+        : [];
       const watched = [
         this._config.entity,
         this._config.status_entity,
@@ -485,6 +498,7 @@ export class M3EStatusCard extends LitElement {
         this._config.outdoor_entity,
         ...(this._config.extra_entities ?? []).slice(0, 10),
         ...this._getSiblingEntityIds(),
+        ...customWatched,
         ...(this._resolvedPopupType === 'power_strip'
           ? this._getPowerStripEntities().map((e) => e.entity_id)
           : []),

@@ -70,10 +70,69 @@ export function startSheetDrag(
     if (shouldDismiss) {
       navigator.vibrate?.(6);
       if (sheetEl && lastDy > 8) {
-        sheetEl.style.transition = 'transform 180ms cubic-bezier(0.3, 0, 0.8, 1)';
-        sheetEl.style.transform = 'translateY(100%)';
-        onDismiss();
-        window.setTimeout(clearInlineStyles, 320);
+        const remaining = Math.max(0, sheetH - lastDy);
+        const speed = Math.max(1.0, velocity);
+        const duration = Math.max(120, Math.min(220, Math.round(remaining / speed)));
+        const backdropEl =
+          sheetEl.parentElement &&
+          sheetEl.parentElement.className.toString().includes('backdrop')
+            ? sheetEl.parentElement
+            : null;
+
+        // Lock off CSS close keyframes so the sheet continues smoothly from lastDy
+        sheetEl.style.animation = 'none';
+        sheetEl.style.transition = 'none';
+        sheetEl.style.transform = `translateY(${lastDy}px)`;
+
+        let finished = false;
+        const finishDismiss = () => {
+          if (finished) return;
+          finished = true;
+          sheetEl.style.transform = `translateY(${sheetH}px)`;
+          if (backdropEl) {
+            backdropEl.style.animation = 'none';
+            backdropEl.style.opacity = '0';
+          }
+          onDismiss();
+          window.setTimeout(() => {
+            clearInlineStyles();
+            sheetEl.style.animation = '';
+            if (backdropEl) {
+              backdropEl.style.animation = '';
+              backdropEl.style.opacity = '';
+            }
+          }, 360);
+        };
+
+        if (typeof sheetEl.animate === 'function') {
+          const anim = sheetEl.animate(
+            [
+              { transform: `translateY(${lastDy}px)` },
+              { transform: `translateY(${sheetH}px)` },
+            ],
+            {
+              duration,
+              easing: 'cubic-bezier(0.3, 0, 0.8, 1)',
+              fill: 'forwards',
+            },
+          );
+          if (backdropEl && typeof backdropEl.animate === 'function') {
+            backdropEl.animate([{ opacity: 1 }, { opacity: 0 }], {
+              duration,
+              easing: 'cubic-bezier(0.3, 0, 0.8, 1)',
+              fill: 'forwards',
+            });
+          }
+          anim.onfinish = () => {
+            finishDismiss();
+            anim.cancel();
+          };
+          window.setTimeout(finishDismiss, duration + 60);
+        } else {
+          sheetEl.style.transition = `transform ${duration}ms cubic-bezier(0.3, 0, 0.8, 1)`;
+          sheetEl.style.transform = `translateY(${sheetH}px)`;
+          window.setTimeout(finishDismiss, duration);
+        }
       } else {
         clearInlineStyles();
         onDismiss();
