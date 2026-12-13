@@ -1081,3 +1081,15 @@ export interface M3ETodoCardConfig extends LovelaceCardConfig {
   popup_fullscreen?: boolean;
   header?: M3EPopupHeaderConfig;
 }
+
+export interface M3EMultistateTimelineCardConfig extends LovelaceCardConfig {
+  type: 'custom:m3e-multistate-timeline-card';
+  entity: string;
+  name?: string;
+  icon?: string;
+  hours_to_show?: number;
+  max_items?: number;
+  hide_unavailable?: boolean;
+  tap_action?: 'popup' | 'more-info' | 'none';
+  transparent?: boolean;
+}

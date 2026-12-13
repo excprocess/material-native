@@ -55,6 +55,8 @@ import type { HistoryMetricKind } from '../components/m3e-history-chart';
 import '../components/m3e-history-chart';
 import '../components/m3e-battery-chart';
 import '../components/m3e-timeline-track';
+import '../components/m3e-multistate-popup';
+import { isMultiStateEntity } from '../utils/multistate-history';
 import '../components/m3e-clock-picker';
 import type { ClockDialMode, ClockPickerChangeDetail } from '../components/m3e-clock-picker';
 import '../components/m3e-option-selector';
@@ -1986,6 +1988,16 @@ export class M3EStatusCard extends LitElement {
 
     if (!entity) return nothing;
 
+    if (isMultiStateEntity(entity)) {
+      return html`
+        <m3e-multistate-popup
+          .hass=${this.hass}
+          .entityId=${entity.entity_id}
+          .inline=${true}
+        ></m3e-multistate-popup>
+      `;
+    }
+
     const parsedActiveStates = this._config?.active_state
       ? this._config.active_state
           .split(',')
@@ -2541,7 +2553,8 @@ export class M3EStatusCard extends LitElement {
     if (isBinaryLike) return false;
     return (
       String(entity.attributes.device_class ?? '').toLowerCase() === 'battery' ||
-      Boolean(this._resolveHistoryTarget())
+      Boolean(this._resolveHistoryTarget()) ||
+      isMultiStateEntity(entity)
     );
   }
 

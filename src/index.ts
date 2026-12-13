@@ -22,6 +22,7 @@ import './cards/m3e-status-card';
 import './cards/m3e-tabs-card';
 import './cards/m3e-thermostat-card';
 import './cards/m3e-timeline-card';
+import './cards/m3e-multistate-timeline-card';
 import './cards/m3e-timer-card';
 import './cards/m3e-todo-card';
 import './cards/m3e-toggle-card';
@@ -30,6 +31,7 @@ import './cards/m3e-transit-card';
 import './features/m3e-timeline-feature';
 import './features/m3e-selector-feature';
 import { initM3ENavigationPickerBridge } from './utils/navigation-picker-bridge';
+import { isMultiStateEntity } from './utils/multistate-history';
 
 initM3ENavigationPickerBridge();
 
@@ -61,6 +63,7 @@ export { M3EStatusCard } from './cards/m3e-status-card';
 export { M3ETabsCard } from './cards/m3e-tabs-card';
 export { M3EThermostatCard } from './cards/m3e-thermostat-card';
 export { M3ETimelineCard } from './cards/m3e-timeline-card';
+export { M3EMultistateTimelineCard } from './cards/m3e-multistate-timeline-card';
 export { M3eTimerCard } from './cards/m3e-timer-card';
 export { M3ETodoCard } from './cards/m3e-todo-card';
 export { M3EToggleCard } from './cards/m3e-toggle-card';
@@ -98,6 +101,7 @@ export type {
   M3ETabsCardConfig,
   M3EThermostatCardConfig,
   M3ETimelineCardConfig,
+  M3EMultistateTimelineCardConfig,
   M3ETimelineFeatureConfig,
   M3ETimerCardConfig,
   M3ETodoCardConfig,
@@ -709,6 +713,26 @@ registerCard({
         type: 'custom:m3e-timeline-card',
         entity: entityId,
         hours_to_show: 24,
+      },
+    };
+  },
+});
+
+registerCard({
+  type: 'm3e-multistate-timeline-card',
+  name: 'Multi-State Timeline',
+  description:
+    'Material 3 Expressive vertical timeline card for multi-state discrete entities (weather, person, select, enum sensors) with proportional duration bars and side-sheet history popup.',
+  preview: true,
+  getEntitySuggestion: (hass, entityId) => {
+    const stateObj = hass?.states?.[entityId];
+    if (!isMultiStateEntity(stateObj)) return null;
+    return {
+      config: {
+        type: 'custom:m3e-multistate-timeline-card',
+        entity: entityId,
+        hours_to_show: 24,
+        max_items: 5,
       },
     };
   },
