@@ -1,4 +1,4 @@
-import { i as x, n as h, r as A, a as I, A as b, b as p, t as E } from "./index-BIj1UXlw.js";
+import { i as x, n as h, r as A, a as I, A as b, b as p, t as E } from "./index-BK57BSah.js";
 const S = /* @__PURE__ */ new Set([
   "switch",
   "pill_text",
@@ -8,7 +8,7 @@ const S = /* @__PURE__ */ new Set([
   "morph_toggle",
   "switch"
 ]);
-var T = Object.defineProperty, O = Object.getOwnPropertyDescriptor, _ = (e, t, a, l) => {
+var T = Object.defineProperty, O = Object.getOwnPropertyDescriptor, d = (e, t, a, l) => {
   for (var n = l > 1 ? void 0 : l ? O(t, a) : t, o = e.length - 1, i; o >= 0; o--)
     (i = e[o]) && (n = (l ? i(t, a, n) : i(n)) || n);
   return l && n && T(t, a, n), n;
@@ -35,6 +35,7 @@ const v = [
 let c = class extends I {
   constructor() {
     super(...arguments), this.fullscreen = !1, this.defaultActions = [], this.cardActionOptions = [], this._expandedIdx = null, this._onHeaderFormChanged = (e) => {
+      e.stopPropagation();
       const t = this.value ?? {}, a = e.detail.value ?? {}, l = this.entityId || "", n = typeof a.title_entity == "string" ? a.title_entity.trim() : "", o = typeof a.subtitle_entity == "string" ? a.subtitle_entity.trim() : "", i = {
         ...t,
         format: a.format ?? t.format,
@@ -109,7 +110,7 @@ let c = class extends I {
   _emit(e) {
     const t = { ...e };
     t.title === "" && delete t.title, t.subtitle === "" && delete t.subtitle, t.title_attribute === "" && delete t.title_attribute, t.subtitle_attribute === "" && delete t.subtitle_attribute, t.title_template === "" && delete t.title_template, t.subtitle_template === "" && delete t.subtitle_template, t.title_entity || delete t.title_entity, t.subtitle_entity || delete t.subtitle_entity, t.hide_subtitle || delete t.hide_subtitle, this.dispatchEvent(
-      new CustomEvent("value-changed", {
+      new CustomEvent("m3e-header-changed", {
         detail: { value: t },
         bubbles: !0,
         composed: !0
@@ -193,9 +194,9 @@ let c = class extends I {
     return t ? { action: e, entity: t } : { action: e };
   }
   _onActionFormChanged(e, t) {
-    const a = this._cloneActions(), l = a[e];
-    if (!l) return;
-    const n = t.hold_action_type && t.hold_action_type !== "none" ? this._buildActionObject(
+    const a = this._actions[e];
+    if (!a) return;
+    const l = t.hold_action_type && t.hold_action_type !== "none" ? this._buildActionObject(
       t.hold_action_type,
       t.hold_entity,
       t.hold_navigation_path,
@@ -203,10 +204,9 @@ let c = class extends I {
       t.hold_service,
       t.hold_service_entity,
       t.hold_card_action,
-      l.hold_action
-    ) : void 0;
-    a[e] = {
-      ...l,
+      a.hold_action
+    ) : void 0, n = {
+      ...a,
       shape: t.shape,
       icon: t.icon || void 0,
       label: t.label || void 0,
@@ -220,10 +220,17 @@ let c = class extends I {
         t.tap_service,
         t.tap_service_entity,
         t.tap_card_action,
-        l.tap_action
+        a.tap_action
       ),
-      hold_action: n
-    }, this._updateActions(a);
+      hold_action: l
+    }, o = this._actions.map(
+      (i, s) => s === e ? n : {
+        ...i,
+        tap_action: i.tap_action ? { ...i.tap_action } : { action: "none" },
+        hold_action: i.hold_action ? { ...i.hold_action } : void 0
+      }
+    );
+    this._updateActions(o);
   }
   _buildActionSchema(e) {
     const t = this._isIt, a = e.shape === "pill_text" || e.shape === "extended_pill", l = $.has(e.shape), n = [
@@ -383,7 +390,11 @@ let c = class extends I {
   render() {
     const e = this._isIt, t = this.value ?? {}, a = t.format ?? "small", l = this._actions, n = l.filter((r) => S.has(r.shape)).length, o = (!this.fullscreen || a === "small") && (l.length > 3 || n > 0 && l.length > 2), { schema: i, data: s } = this._buildHeaderSchema(t);
     return p`
-      <ha-expansion-panel outlined .header=${e ? "Header Pop-up" : "Popup Header"}>
+      <ha-expansion-panel
+        outlined
+        .header=${e ? "Header Pop-up" : "Popup Header"}
+        @value-changed=${(r) => r.stopPropagation()}
+      >
         <ha-icon slot="leading-icon" icon="mdi:page-layout-header"></ha-icon>
         <div class="panel-body">
           <ha-form
@@ -424,21 +435,21 @@ let c = class extends I {
               </p>` : p`
                 <div class="actions-list">
                   ${l.map((r, u) => {
-      const m = this._actionToFormRow(r), y = v.find((d) => d.value === r.shape)?.[e ? "labelIt" : "labelEn"] ?? r.shape, g = r.label || y;
+      const m = this._actionToFormRow(r), y = v.find((_) => _.value === r.shape)?.[e ? "labelIt" : "labelEn"] ?? r.shape, g = r.label || y;
       return p`
                       <ha-expansion-panel
                         outlined
                         .expanded=${this._expandedIdx === u}
                         .header=${g}
-                        @expanded-changed=${(d) => {
-        this._expandedIdx = d.detail.value ? u : this._expandedIdx === u ? null : this._expandedIdx;
+                        @expanded-changed=${(_) => {
+        _.stopPropagation(), this._expandedIdx = _.detail.value ? u : this._expandedIdx === u ? null : this._expandedIdx;
       }}
                       >
                         <ha-icon
                           slot="leading-icon"
                           icon=${r.icon || "mdi:gesture-tap-button"}
                         ></ha-icon>
-                        <div slot="icons" class="row-controls" @click=${(d) => d.stopPropagation()}>
+                        <div slot="icons" class="row-controls" @click=${(_) => _.stopPropagation()}>
                           <ha-icon-button
                             .disabled=${u === 0}
                             .label=${e ? "Sposta su" : "Move up"}
@@ -466,7 +477,9 @@ let c = class extends I {
                             .data=${m}
                             .schema=${this._buildActionSchema(m)}
                             .computeLabel=${this._computeActionLabel}
-                            @value-changed=${(d) => this._onActionFormChanged(u, d.detail.value)}
+                            @value-changed=${(_) => {
+        _.stopPropagation(), this._onActionFormChanged(u, _.detail.value);
+      }}
                           ></ha-form>
                         </div>
                       </ha-expansion-panel>
@@ -480,27 +493,27 @@ let c = class extends I {
   }
 };
 c.styles = x`:host{display:block}.panel-body{padding:12px 16px 16px;display:flex;flex-direction:column;gap:14px}.actions-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding-top:4px;border-top:1px solid var(--divider-color,rgba(255,255,255,0.12))}.section-label{font-size:13px;font-weight:500;color:var(--secondary-text-color)}.actions-toolbar{display:flex;align-items:center;gap:4px}.actions-list{display:flex;flex-direction:column;gap:8px}.action-body{padding:8px 16px 16px}.row-controls{display:flex;align-items:center}.hint{margin:0;font-size:12px;line-height:16px;color:var(--secondary-text-color)}`;
-_([
+d([
   h({ attribute: !1 })
 ], c.prototype, "hass", 2);
-_([
+d([
   h({ attribute: !1 })
 ], c.prototype, "value", 2);
-_([
+d([
   h({ type: Boolean })
 ], c.prototype, "fullscreen", 2);
-_([
+d([
   h({ type: String })
 ], c.prototype, "entityId", 2);
-_([
+d([
   h({ attribute: !1 })
 ], c.prototype, "defaultActions", 2);
-_([
+d([
   h({ attribute: !1 })
 ], c.prototype, "cardActionOptions", 2);
-_([
+d([
   A()
 ], c.prototype, "_expandedIdx", 2);
-c = _([
+c = d([
   E("m3e-popup-header-editor")
 ], c);

@@ -1006,7 +1006,8 @@ export class M3EStatusCardEditor extends LitElement {
             { value: 'toggle_power', label: 'Accendi / Spegni entità', icon: 'mdi:power' },
             { value: 'history', label: 'Cronologia', icon: 'mdi:history' },
           ]}
-          @value-changed=${(e: CustomEvent<{ value: M3EStatusCardConfig['header'] }>) => {
+          @m3e-header-changed=${(e: CustomEvent<{ value: M3EStatusCardConfig['header'] }>) => {
+            e.stopPropagation();
             if (!this._config) return;
             this._emitConfig({ ...this._config, header: e.detail.value });
           }}

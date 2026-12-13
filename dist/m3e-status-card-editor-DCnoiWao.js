@@ -1,7 +1,7 @@
-import { i as x, n as v, a as $, A as d, b as m, t as S, r as b, e as C, f as E } from "./index-BIj1UXlw.js";
-import "./m3e-feature-sub-editor-CjA0D0zM.js";
-import "./m3e-remote-card-editor-OI46dWpu.js";
-import "./m3e-popup-header-editor-BT-22SAO.js";
+import { i as x, n as v, a as $, A as d, b as m, t as S, r as b, e as C, f as E } from "./index-BK57BSah.js";
+import "./m3e-feature-sub-editor-DITTbqXy.js";
+import "./m3e-remote-card-editor-BTe8ESl1.js";
+import "./m3e-popup-header-editor-BoK2hkF7.js";
 var I = Object.defineProperty, P = Object.getOwnPropertyDescriptor, y = (e, t, o, i) => {
   for (var a = i > 1 ? void 0 : i ? P(t, o) : t, r = e.length - 1, s; r >= 0; r--)
     (s = e[r]) && (a = (i ? s(t, o, a) : s(a)) || a);
@@ -1349,8 +1349,8 @@ let u = class extends $ {
       { value: "toggle_power", label: "Accendi / Spegni entità", icon: "mdi:power" },
       { value: "history", label: "Cronologia", icon: "mdi:history" }
     ]}
-          @value-changed=${(n) => {
-      this._config && this._emitConfig({ ...this._config, header: n.detail.value });
+          @m3e-header-changed=${(n) => {
+      n.stopPropagation(), this._config && this._emitConfig({ ...this._config, header: n.detail.value });
     }}
         ></m3e-popup-header-editor>
       </div>

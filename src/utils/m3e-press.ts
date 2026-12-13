@@ -147,3 +147,46 @@ export function bindM3EPress(el: HTMLElement): () => void {
     el.classList.remove('is-pressed');
   };
 }
+
+const ghPulseTimers = new WeakMap<HTMLElement, number>();
+
+/**
+ * Pointerdown handler for `.m3e-gh-seg-btn`: anchors the radial tonal fill at
+ * the exact tap coordinates (`--_gh-x`, `--_gh-y`) and triggers M3E press/ripple.
+ */
+export function onM3EGhSegPointerDown(e: PointerEvent): void {
+  const btn = e.currentTarget as HTMLElement | null;
+  if (!btn || e.button !== 0) return;
+  const rect = btn.getBoundingClientRect();
+  btn.style.setProperty('--_gh-x', `${Math.round(e.clientX - rect.left)}px`);
+  btn.style.setProperty('--_gh-y', `${Math.round(e.clientY - rect.top)}px`);
+  triggerM3EPress(btn, e);
+}
+
+/**
+ * Brief visual confirmation pulse for stateless `.m3e-gh-seg-btn` actions
+ * (e.g. IR commands without state feedback). Fades cleanly after `durationMs`.
+ */
+export function pulseM3EGhSeg(btn: HTMLElement | null, durationMs = 650): void {
+  if (!btn) return;
+  const group = btn.closest('.m3e-gh-segmented');
+  if (group) {
+    group.querySelectorAll('.m3e-gh-seg-btn.is-pulsing').forEach((node) => {
+      const el = node as HTMLElement;
+      const t = ghPulseTimers.get(el);
+      if (t !== undefined) {
+        window.clearTimeout(t);
+        ghPulseTimers.delete(el);
+      }
+      el.classList.remove('is-pulsing');
+    });
+  }
+  btn.classList.add('is-pulsing');
+  const prev = ghPulseTimers.get(btn);
+  if (prev !== undefined) window.clearTimeout(prev);
+  const timer = window.setTimeout(() => {
+    btn.classList.remove('is-pulsing');
+    ghPulseTimers.delete(btn);
+  }, durationMs);
+  ghPulseTimers.set(btn, timer);
+}

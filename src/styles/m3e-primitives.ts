@@ -315,6 +315,127 @@ export const m3ePrimitivesStyles = css`
     font-weight: 600;
   }
 
+  /* =========================================================================
+     5b. GOOGLE HOME SPLIT / SEGMENTED CONTROL (.m3e-gh-segmented)
+     Locked "D" ends, sharp 0px center cut, zero divider, radial tonal fill
+     + 1.5px inset perimeter border on active/pulsing segment.
+     ========================================================================= */
+  .m3e-gh-segmented {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 0 !important;
+    width: 100%;
+    min-height: var(--m3e-gh-seg-height, 56px);
+    border-radius: 9999px;
+    background: var(--m3e-gh-seg-bg, var(--md-sys-color-surface-container-high, #282930));
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  .m3e-gh-seg-btn {
+    position: relative;
+    overflow: hidden;
+    appearance: none;
+    border: 0;
+    margin: 0;
+    min-height: var(--m3e-gh-seg-height, 56px);
+    padding: 0 16px;
+    background: transparent;
+    color: var(--md-sys-color-on-surface, #e3e2e6);
+    font: inherit;
+    font-size: 14.5px;
+    font-weight: 500;
+    letter-spacing: 0.1px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transform: none !important;
+    box-sizing: border-box;
+    transition:
+      color 180ms cubic-bezier(0.2, 0, 0, 1),
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      box-shadow 220ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  /* Locked "D" geometry: never morph corners on hover, press, or selection */
+  .m3e-gh-segmented > .m3e-gh-seg-btn:first-child {
+    border-radius: 9999px 0 0 9999px !important;
+  }
+
+  .m3e-gh-segmented > .m3e-gh-seg-btn:last-child {
+    border-radius: 0 9999px 9999px 0 !important;
+  }
+
+  .m3e-gh-segmented > .m3e-gh-seg-btn:not(:first-child):not(:last-child) {
+    border-radius: 0 !important;
+  }
+
+  /* Radial tonal fill anchored at tap point (--_gh-x / --_gh-y) */
+  .m3e-gh-seg-btn::before {
+    content: '';
+    position: absolute;
+    left: var(--_gh-x, 50%);
+    top: var(--_gh-y, 50%);
+    width: 260%;
+    aspect-ratio: 1 / 1;
+    border-radius: 50%;
+    background: var(--m3e-gh-seg-active-bg, var(--md-sys-color-secondary-container, #40465c));
+    transform: translate(-50%, -50%) scale(0);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 0;
+    transition:
+      transform 340ms cubic-bezier(0.2, 0, 0, 1),
+      opacity 220ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .m3e-gh-seg-btn.is-selected::before,
+  .m3e-gh-seg-btn.is-pulsing::before {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+
+  .m3e-gh-seg-btn > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  .m3e-gh-seg-btn > .m3e-ripple {
+    position: absolute;
+    z-index: 0;
+  }
+
+  .m3e-gh-seg-btn ha-icon {
+    --mdc-icon-size: 18px;
+    flex: 0 0 auto;
+    display: inline-flex;
+  }
+
+  .m3e-gh-seg-btn:hover:not(.is-selected):not(.is-pulsing) {
+    background: color-mix(in srgb, currentColor 8%, transparent);
+  }
+
+  .m3e-gh-seg-btn.is-selected,
+  .m3e-gh-seg-btn.is-pulsing {
+    color: var(--m3e-gh-seg-active-fg, var(--md-sys-color-on-secondary-container, #dbe1ff));
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1.5px
+      var(
+        --m3e-gh-seg-active-border,
+        color-mix(in srgb, var(--md-sys-color-on-secondary-container, #dbe1ff) 42%, transparent)
+      );
+  }
+
+  .m3e-gh-seg-btn:focus-visible {
+    outline: 2px solid var(--md-sys-color-primary, #4c5c92);
+    outline-offset: -3px;
+  }
+
   .m3e-seg-check-wrap {
     display: inline-flex;
     align-items: center;

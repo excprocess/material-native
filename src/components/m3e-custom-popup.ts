@@ -8,7 +8,7 @@ import type {
   M3ECustomPopupSelectorItem,
 } from '../types/home-assistant';
 import type { RemoteSelectorRequest } from '../utils/remote-custom-controls';
-import { m3ePress } from '../utils/m3e-press';
+import { m3ePress, onM3EGhSegPointerDown } from '../utils/m3e-press';
 
 const RUNNING_STATES = new Set(['on', 'playing', 'cleaning', 'active', 'open', 'heating', 'cooling']);
 
@@ -840,21 +840,21 @@ export class M3ECustomPopup extends LitElement {
 
         ${cfg.show_on_off
           ? html`
-              <div class="segmented-power m3e-connected-group" role="group" aria-label="On Off">
+              <div class="segmented-power m3e-gh-segmented" role="group" aria-label="On Off">
                 <button
                   type="button"
-                  class="seg-btn m3e-connected-btn ${powerOn ? 'is-selected' : ''}"
+                  class="m3e-gh-seg-btn ${powerOn ? 'is-selected' : ''}"
                   aria-pressed=${String(powerOn)}
-                  @pointerdown=${m3ePress}
+                  @pointerdown=${onM3EGhSegPointerDown}
                   @click=${() => void this._setPower(true)}
                 >
                   <span>${onLabel}</span>
                 </button>
                 <button
                   type="button"
-                  class="seg-btn m3e-connected-btn ${!powerOn ? 'is-selected' : ''}"
+                  class="m3e-gh-seg-btn ${!powerOn ? 'is-selected' : ''}"
                   aria-pressed=${String(!powerOn)}
-                  @pointerdown=${m3ePress}
+                  @pointerdown=${onM3EGhSegPointerDown}
                   @click=${() => void this._setPower(false)}
                 >
                   <span>${offLabel}</span>
@@ -1156,30 +1156,10 @@ export class M3ECustomPopup extends LitElement {
         color: var(--md-sys-color-on-surface, #e4e2e7);
       }
 
-      /* 5. On / Off Segmented Control */
+      /* 5. On / Off Segmented Control (Google Home split pill primitive) */
       .segmented-power {
         width: 100%;
-      }
-
-      .seg-btn {
-        flex: 1 1 0;
-        min-height: 52px;
-        --m3e-connected-outer-radius: 26px;
-        border: 0;
-        background: var(--md-sys-color-surface-container-high, #292a2e);
-        color: var(--md-sys-color-on-surface-variant, #c5c6d1);
-        font-family: inherit;
-        font-size: 14px;
-        font-weight: 500;
-        cursor: pointer;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-      }
-
-      .seg-btn[aria-pressed='true'] {
-        background: var(--md-sys-color-secondary-container, #40465c);
-        color: var(--md-sys-color-on-secondary-container, #dbe1ff);
+        --m3e-gh-seg-height: 54px;
       }
 
       /* 6 & 7. Media Player + Single Selector */

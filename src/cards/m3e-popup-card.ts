@@ -548,9 +548,9 @@ export class M3EPopupCard extends LitElement {
 
     if (partition.isTwoPane) {
       const panes = document.createElement('div');
-      panes.className = 'm3e-adaptive-panes popup-panes';
+      panes.className = 'popup-panes';
       const paneClass =
-        enc.kind === 'section' ? 'm3e-pane popup-pane is-section-grid' : 'm3e-pane popup-pane';
+        enc.kind === 'section' ? 'popup-pane is-section-grid' : 'popup-pane is-stack-pane';
       const leftPane = document.createElement('div');
       leftPane.className = paneClass;
       const rightPane = document.createElement('div');
@@ -967,7 +967,7 @@ export class M3EPopupCard extends LitElement {
     const { cols, rows } = resolveCardGridSpan(cfg, el);
     const cell = document.createElement('div');
     cell.className = isMediaCappedCardConfig(cfg) ? 'card is-media-capped' : 'card';
-    cell.style.gridColumn = `span ${cols}`;
+    cell.style.gridColumn = cols >= 12 ? '1 / -1' : `span ${cols}`;
     if (rows) cell.style.gridRow = `span ${rows}`;
     cell.appendChild(el);
     return cell;
@@ -1006,11 +1006,11 @@ export class M3EPopupCard extends LitElement {
 
         if (partition.isTwoPane) {
           const panes = document.createElement('div');
-          panes.className = 'm3e-adaptive-panes popup-panes';
+          panes.className = 'popup-panes';
           const leftPane = document.createElement('div');
-          leftPane.className = 'm3e-pane popup-pane popup-cards-grid';
+          leftPane.className = 'popup-pane popup-cards-grid';
           const rightPane = document.createElement('div');
-          rightPane.className = 'm3e-pane popup-pane popup-cards-grid';
+          rightPane.className = 'popup-pane popup-cards-grid';
           for (const pair of partition.left) {
             leftPane.appendChild(this._buildCardCell(pair.cfg, pair.el));
           }
@@ -1187,7 +1187,7 @@ export class M3EPopupCard extends LitElement {
 
           <div class="popup-body">
             <div class="cards-host"></div>
-            <div class="stack-portal ${this._isSectionGrid ? 'is-section-grid' : ''}"></div>
+            <div class="stack-portal ${this._isSectionGrid && !this._portalIsTwoPane ? 'is-section-grid' : ''}"></div>
           </div>
         </div>
       </dialog>
@@ -1230,33 +1230,41 @@ export class M3EPopupCard extends LitElement {
         --m3e-dialog-mobile-max-height: 100dvh;
       }
 
-      /* Base (< 900px): single-column flow without DOM re-parenting */
-      .popup-panes {
-        display: grid;
-        grid-template-columns: repeat(12, minmax(0, 1fr));
-        grid-auto-rows: minmax(56px, auto);
-        gap: 10px;
-        align-items: stretch;
+      .cards-host {
+        width: 100%;
         min-width: 0;
-        max-width: 100%;
+      }
+
+      /* Base (< 900px): vertical stack at 100% width; each pane keeps its own 12-col grid */
+      .popup-panes {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        width: 100%;
+        min-width: 0;
         box-sizing: border-box;
       }
 
       .popup-pane {
-        display: contents;
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        grid-auto-rows: minmax(56px, auto);
+        gap: 10px;
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        align-items: start;
+        box-sizing: border-box;
       }
 
-      .stack-portal > .popup-panes {
+      .popup-pane.is-stack-pane {
         display: flex;
         flex-direction: column;
         gap: 12px;
       }
 
-      .stack-portal.is-section-grid > .popup-panes {
-        display: grid;
-        grid-template-columns: repeat(12, minmax(0, 1fr));
-        gap: 10px;
-        align-items: stretch;
+      .popup-pane.is-section-grid > * {
+        grid-column: span var(--column-size, 12);
       }
 
       @media (min-width: 768px) {
@@ -1287,16 +1295,6 @@ export class M3EPopupCard extends LitElement {
           width: min(680px, calc(100vw - 32px));
           max-width: min(680px, calc(100vw - 32px));
         }
-
-        dialog.m3e-popup-dialog.is-wide-2pane .popup-panes {
-          display: grid;
-          grid-template-columns: repeat(12, minmax(0, 1fr));
-          gap: 10px;
-        }
-
-        dialog.m3e-popup-dialog.is-wide-2pane .popup-pane {
-          display: contents;
-        }
       }
 
       @media (min-width: 900px) {
@@ -1316,29 +1314,9 @@ export class M3EPopupCard extends LitElement {
           grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
           gap: 28px;
           align-items: start;
+          width: 100%;
           min-width: 0;
           max-width: 100%;
-        }
-
-        dialog.m3e-popup-dialog.is-wide-2pane .popup-pane.popup-cards-grid,
-        dialog.m3e-popup-dialog.is-wide-2pane .popup-pane.is-section-grid {
-          display: grid;
-          grid-template-columns: repeat(12, minmax(0, 1fr));
-          grid-auto-rows: minmax(56px, auto);
-          gap: 10px;
-          align-items: stretch;
-          min-width: 0;
-          max-width: 100%;
-          box-sizing: border-box;
-        }
-
-        dialog.m3e-popup-dialog.is-wide-2pane .stack-portal:not(.is-section-grid) .popup-pane {
-          display: flex;
-          flex-direction: column;
-          gap: 12px;
-          min-width: 0;
-          max-width: 100%;
-          box-sizing: border-box;
         }
       }
 

@@ -9,6 +9,7 @@ import {
   findSiblingEntityId,
   isCustomRemoteItemActive,
 } from './remote-commands';
+import { onM3EGhSegPointerDown, pulseM3EGhSeg } from './m3e-press';
 
 export interface RemoteSelectorRequest {
   title: string;
@@ -305,87 +306,9 @@ export const remoteCustomControlStyles = css`
     height: 20px;
   }
 
-  /* Custom Segmented M3 Pill (2 to 4 segments with sliding tonal indicator) */
-  .custom-seg-pill {
-    position: relative;
-    height: 52px;
-    border-radius: var(--m3e-corner-full, 9999px);
-    background: var(--md-sys-color-surface-container-high, #282930);
-    display: grid;
-    grid-template-columns: repeat(var(--seg-count, 2), minmax(0, 1fr));
-    overflow: hidden;
-  }
-
-  .custom-seg-pill.has-active {
-    padding: 4px;
-  }
-
-  .custom-seg-indicator {
-    position: absolute;
-    top: 4px;
-    bottom: 4px;
-    left: 4px;
-    width: calc((100% - 8px) / var(--seg-count, 2));
-    border-radius: var(--m3e-corner-full, 9999px);
-    background: var(--md-sys-color-primary-container, #364067);
-    transform: translateX(calc(var(--seg-idx, 0) * 100%));
-    transition: transform var(--m3e-spring-spatial-fast, 240ms cubic-bezier(0.2, 0, 0, 1));
-    pointer-events: none;
-    z-index: 0;
-  }
-
-  .custom-seg-btn {
-    position: relative;
-    z-index: 1;
-    border: 0;
-    padding: 0 10px;
-    border-radius: var(--m3e-corner-full, 9999px);
-    background: transparent;
-    color: var(--md-sys-color-on-surface, #e3e2e6);
-    font: inherit;
-    font-size: 13.5px;
-    font-weight: 500;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    cursor: pointer;
-    overflow: hidden;
-    transition:
-      color var(--m3e-spring-effects-fast, 160ms ease),
-      background-color var(--m3e-spring-effects-fast, 160ms ease),
-      transform var(--m3e-spring-spatial-fast, 180ms ease);
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .custom-seg-pill:not(.has-active) .custom-seg-btn + .custom-seg-btn::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 12px;
-    bottom: 12px;
-    width: 1px;
-    background: var(--md-sys-color-outline-variant, #44464f);
-    pointer-events: none;
-  }
-
-  .custom-seg-btn.is-selected {
-    color: var(--md-sys-color-on-primary-container, #dce2ff);
-    font-weight: 600;
-  }
-
-  .custom-seg-btn:hover:not(.is-selected) {
-    background: color-mix(in srgb, currentColor 7%, transparent);
-  }
-
-  .custom-seg-btn:active {
-    transform: scale(0.96);
-  }
-
-  .custom-seg-btn ha-icon {
-    --mdc-icon-size: 18px;
-    flex: 0 0 auto;
-    display: inline-flex;
+  /* Custom Segmented Google Home Split Pill (uses .m3e-gh-segmented primitive) */
+  .custom-seg-gh {
+    --m3e-gh-seg-height: 52px;
   }
 
   .custom-seg-label {
@@ -500,22 +423,21 @@ export function renderRemoteCustomControls(
         const hasActive = activeIdx >= 0;
 
         return html`
-          <div
-            class="custom-seg-pill ${hasActive ? 'has-active' : ''}"
-            role="group"
-            style="--seg-count: ${segs.length}; --seg-idx: ${Math.max(0, activeIdx)};"
-          >
-            ${hasActive ? html`<span class="custom-seg-indicator" aria-hidden="true"></span>` : nothing}
+          <div class="m3e-gh-segmented custom-seg-gh" role="group">
             ${segs.map((seg, idx) => {
               const selected = idx === activeIdx;
               const label = seg.label?.trim() || seg.value || seg.command || seg.player_action || `Option ${idx + 1}`;
               return html`
                 <button
                   type="button"
-                  class="custom-seg-btn ${selected ? 'is-selected' : ''}"
+                  class="m3e-gh-seg-btn ${selected ? 'is-selected' : ''}"
                   aria-pressed=${String(selected)}
-                  @click=${() => {
+                  @pointerdown=${onM3EGhSegPointerDown}
+                  @click=${(e: MouseEvent) => {
                     navigator.vibrate?.(10);
+                    if (!hasActive) {
+                      pulseM3EGhSeg(e.currentTarget as HTMLElement, 650);
+                    }
                     executeCustomRemoteAction(
                       hass,
                       primaryEntityId,

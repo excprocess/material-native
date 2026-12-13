@@ -107,7 +107,7 @@ export class M3EPopupHeaderEditor extends LitElement {
     if (!clean.subtitle_entity) delete clean.subtitle_entity;
     if (!clean.hide_subtitle) delete clean.hide_subtitle;
     this.dispatchEvent(
-      new CustomEvent<{ value: M3EPopupHeaderConfig }>('value-changed', {
+      new CustomEvent<{ value: M3EPopupHeaderConfig }>('m3e-header-changed', {
         detail: { value: clean },
         bubbles: true,
         composed: true,
@@ -163,6 +163,7 @@ export class M3EPopupHeaderEditor extends LitElement {
   }
 
   private _onHeaderFormChanged = (e: CustomEvent<{ value: Record<string, unknown> }>): void => {
+    e.stopPropagation();
     const cur = this.value ?? {};
     const v = e.detail.value ?? {};
     const fallbackId = this.entityId || '';
@@ -339,8 +340,7 @@ export class M3EPopupHeaderEditor extends LitElement {
   }
 
   private _onActionFormChanged(idx: number, row: ActionFormRow): void {
-    const list = this._cloneActions();
-    const prev = list[idx];
+    const prev = this._actions[idx];
     if (!prev) return;
     const holdObj =
       row.hold_action_type && row.hold_action_type !== 'none'
@@ -356,7 +356,7 @@ export class M3EPopupHeaderEditor extends LitElement {
           )
         : undefined;
 
-    list[idx] = {
+    const updated: M3EHeaderActionConfig = {
       ...prev,
       shape: row.shape,
       icon: row.icon || undefined,
@@ -375,7 +375,17 @@ export class M3EPopupHeaderEditor extends LitElement {
       ),
       hold_action: holdObj,
     };
-    this._updateActions(list);
+
+    const nextActions = this._actions.map((item, i) =>
+      i === idx
+        ? updated
+        : {
+            ...item,
+            tap_action: item.tap_action ? { ...item.tap_action } : { action: 'none' },
+            hold_action: item.hold_action ? { ...item.hold_action } : undefined,
+          },
+    );
+    this._updateActions(nextActions);
   }
 
   private _buildActionSchema(row: ActionFormRow): unknown[] {
@@ -617,7 +627,11 @@ export class M3EPopupHeaderEditor extends LitElement {
     const { schema, data } = this._buildHeaderSchema(cfg);
 
     return html`
-      <ha-expansion-panel outlined .header=${it ? 'Header Pop-up' : 'Popup Header'}>
+      <ha-expansion-panel
+        outlined
+        .header=${it ? 'Header Pop-up' : 'Popup Header'}
+        @value-changed=${(e: Event) => e.stopPropagation()}
+      >
         <ha-icon slot="leading-icon" icon="mdi:page-layout-header"></ha-icon>
         <div class="panel-body">
           <ha-form
@@ -682,6 +696,7 @@ export class M3EPopupHeaderEditor extends LitElement {
                         .expanded=${this._expandedIdx === idx}
                         .header=${summary}
                         @expanded-changed=${(e: CustomEvent<{ value: boolean }>) => {
+                          e.stopPropagation();
                           this._expandedIdx = e.detail.value ? idx : this._expandedIdx === idx ? null : this._expandedIdx;
                         }}
                       >
@@ -717,8 +732,10 @@ export class M3EPopupHeaderEditor extends LitElement {
                             .data=${row}
                             .schema=${this._buildActionSchema(row)}
                             .computeLabel=${this._computeActionLabel}
-                            @value-changed=${(e: CustomEvent<{ value: ActionFormRow }>) =>
-                              this._onActionFormChanged(idx, e.detail.value)}
+                            @value-changed=${(e: CustomEvent<{ value: ActionFormRow }>) => {
+                              e.stopPropagation();
+                              this._onActionFormChanged(idx, e.detail.value);
+                            }}
                           ></ha-form>
                         </div>
                       </ha-expansion-panel>

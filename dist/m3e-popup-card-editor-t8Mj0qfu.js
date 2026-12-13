@@ -1,12 +1,12 @@
-import { i as p, n as d, r as l, a as f, c as u, u as _, A as g, b as m, t as C } from "./index-BIj1UXlw.js";
-import "./m3e-popup-header-editor-BT-22SAO.js";
+import { i as p, n as d, r as l, a as f, c as u, u as _, A as g, b as m, t as C } from "./index-BK57BSah.js";
+import "./m3e-popup-header-editor-BoK2hkF7.js";
 import { o as c, e as b } from "./ha-native-card-dialog-CiXa1yNT.js";
-var v = Object.defineProperty, y = Object.getOwnPropertyDescriptor, n = (e, t, s, a) => {
-  for (var i = a > 1 ? void 0 : a ? y(t, s) : t, r = e.length - 1, h; r >= 0; r--)
-    (h = e[r]) && (i = (a ? h(t, s, i) : h(i)) || i);
-  return a && i && v(t, s, i), i;
+var v = Object.defineProperty, y = Object.getOwnPropertyDescriptor, n = (e, t, o, a) => {
+  for (var i = a > 1 ? void 0 : a ? y(t, o) : t, r = e.length - 1, h; r >= 0; r--)
+    (h = e[r]) && (i = (a ? h(t, o, i) : h(i)) || i);
+  return a && i && v(t, o, i), i;
 };
-let o = class extends f {
+let s = class extends f {
   constructor() {
     super(...arguments), this._bridgeHandle = {
       getConfig: () => this._config,
@@ -108,27 +108,27 @@ let o = class extends f {
           .cardActionOptions=${[
       { value: "header_action", label: "Azione entità header", icon: "mdi:power" }
     ]}
-          @value-changed=${(s) => {
-      this._config && this._emitConfig({ ...this._config, header: s.detail.value });
+          @m3e-header-changed=${(o) => {
+      o.stopPropagation(), this._config && this._emitConfig({ ...this._config, header: o.detail.value });
     }}
         ></m3e-popup-header-editor>
       </div>
     `;
   }
 };
-o.styles = p`.editor-stack{display:flex;flex-direction:column;gap:14px;min-height:min(480px,58dvh)}`;
+s.styles = p`.editor-stack{display:flex;flex-direction:column;gap:14px;min-height:min(480px,58dvh)}`;
 n([
   d({ attribute: !1 })
-], o.prototype, "hass", 2);
+], s.prototype, "hass", 2);
 n([
   d({ attribute: !1 })
-], o.prototype, "lovelace", 2);
+], s.prototype, "lovelace", 2);
 n([
   l()
-], o.prototype, "_config", 2);
-o = n([
+], s.prototype, "_config", 2);
+s = n([
   C("m3e-popup-card-editor")
-], o);
+], s);
 export {
-  o as M3EPopupCardEditor
+  s as M3EPopupCardEditor
 };

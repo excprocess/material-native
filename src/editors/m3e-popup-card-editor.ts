@@ -144,7 +144,8 @@ export class M3EPopupCardEditor extends LitElement {
           .cardActionOptions=${[
             { value: 'header_action', label: 'Azione entità header', icon: 'mdi:power' },
           ]}
-          @value-changed=${(e: CustomEvent<{ value: M3EPopupCardConfig['header'] }>) => {
+          @m3e-header-changed=${(e: CustomEvent<{ value: M3EPopupCardConfig['header'] }>) => {
+            e.stopPropagation();
             if (!this._config) return;
             this._emitConfig({ ...this._config, header: e.detail.value });
           }}
