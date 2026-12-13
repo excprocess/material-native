@@ -89,11 +89,6 @@ export class M3EPopupCardEditor extends LitElement {
     const labels: Record<string, string> = {
       hash: 'Percorso / #hash del Pop-up',
       entity: 'Entità header (pulsante a destra e titolo automatico)',
-      name: 'Titolo personalizzato (vuoto = nome entità)',
-      icon: 'Icona personalizzata pulsante header',
-      use_entity_icon: 'Usa icona nativa entità',
-      show_header_button: 'Mostra pulsante azione a destra',
-      show_state: 'Mostra stato sotto il titolo',
       fullscreen: 'Apri popup a schermo intero',
     };
     return labels[schema.name] ?? schema.name;
@@ -113,37 +108,8 @@ export class M3EPopupCardEditor extends LitElement {
         selector: { entity: {} },
       },
       {
-        type: 'expandable',
-        name: '',
-        flatten: true,
-        title: 'Header (Titolo e Pulsante)',
-        schema: [
-          {
-            name: 'name',
-            selector: { entity_name: {} },
-            context: { entity: 'entity' },
-          },
-          {
-            type: 'grid',
-            name: '',
-            schema: [
-              { name: 'icon', selector: { icon: {} } },
-              { name: 'use_entity_icon', selector: { boolean: {} } },
-            ],
-          },
-          {
-            type: 'grid',
-            name: '',
-            schema: [
-              { name: 'show_header_button', selector: { boolean: {} } },
-              { name: 'show_state', selector: { boolean: {} } },
-            ],
-          },
-          {
-            name: 'fullscreen',
-            selector: { boolean: {} },
-          },
-        ],
+        name: 'fullscreen',
+        selector: { boolean: {} },
       },
     ];
 
