@@ -911,6 +911,13 @@ export class M3ELightCard extends LitElement {
      ========================================================================= */
   public async openPopup(): Promise<void> {
     if (this._isUnavailable) return;
+    const inspectEv = new CustomEvent('m3e-light-inspect', {
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+      detail: { entityId: this._config?.entity },
+    });
+    if (!this.dispatchEvent(inspectEv)) return;
     if (this._popupOpen && this._dialogEl?.open) {
       let isModal = true;
       try {

@@ -1654,7 +1654,7 @@ export class M3eTimerCard extends LitElement {
 
     return html`
       <dialog
-        class="m3e-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''}"
+        class="m3e-dialog is-wide-2pane timer-wide-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''}"
         @cancel=${(e: Event) => {
           e.preventDefault();
           this._closePopup();
@@ -1677,8 +1677,10 @@ export class M3eTimerCard extends LitElement {
             @m3e-close=${() => this._closePopup()}
           ></m3e-popup-header>
 
-          <!-- Live Ring + M3E Shape-Coded Transport (Edit Mode) -->
-          ${!isCreate
+          <div class="m3e-adaptive-panes">
+            <div class="m3e-pane">
+              <!-- Live Ring + M3E Shape-Coded Transport (Edit Mode) -->
+              ${!isCreate
             ? html`
                 <div class="popup-hero">
                   <div class="popup-ring">
@@ -1751,36 +1753,6 @@ export class M3eTimerCard extends LitElement {
             </button>
           </div>
 
-          <!-- Native Google Clock Circular Keypad -->
-          <div class="keypad-wrap">
-            <div class="keypad-display">
-              <span class="kp-group ${Number(kpH) > 0 ? 'has-val' : ''}">
-                <span class="kp-num">${kpH}</span><span class="kp-unit">h</span>
-              </span>
-              <span class="kp-group ${Number(kpH) > 0 || Number(kpM) > 0 ? 'has-val' : ''}">
-                <span class="kp-num">${kpM}</span><span class="kp-unit">m</span>
-              </span>
-              <span class="kp-group ${Number(padded) > 0 ? 'has-val' : ''}">
-                <span class="kp-num">${kpS}</span><span class="kp-unit">s</span>
-              </span>
-            </div>
-
-            <div class="keypad-grid">
-              ${kpKeys.map(
-                (k) => html`
-                  <button
-                    type="button"
-                    class="kp-key ${k === '⌫' ? 'is-action' : ''}"
-                    aria-label=${k === '⌫' ? (it ? 'Cancella' : 'Backspace') : k}
-                    @click=${() => this._onKpKey(k)}
-                  >
-                    ${k === '⌫' ? html`<ha-icon icon="mdi:backspace-outline"></ha-icon>` : k}
-                  </button>
-                `,
-              )}
-            </div>
-          </div>
-
           <!-- Redesigned Borderless M3E Settings Stack -->
           <div class="m3-settings-stack">
             <div class="m3-group">
@@ -1848,6 +1820,40 @@ export class M3eTimerCard extends LitElement {
               >
                 <span class="m3e-switch-thumb"></span>
               </button>
+            </div>
+          </div>
+            </div>
+
+            <div class="m3e-pane timer-keypad-pane">
+              <!-- Native Google Clock Circular Keypad -->
+              <div class="keypad-wrap">
+                <div class="keypad-display">
+                  <span class="kp-group ${Number(kpH) > 0 ? 'has-val' : ''}">
+                    <span class="kp-num">${kpH}</span><span class="kp-unit">h</span>
+                  </span>
+                  <span class="kp-group ${Number(kpH) > 0 || Number(kpM) > 0 ? 'has-val' : ''}">
+                    <span class="kp-num">${kpM}</span><span class="kp-unit">m</span>
+                  </span>
+                  <span class="kp-group ${Number(padded) > 0 ? 'has-val' : ''}">
+                    <span class="kp-num">${kpS}</span><span class="kp-unit">s</span>
+                  </span>
+                </div>
+
+                <div class="keypad-grid">
+                  ${kpKeys.map(
+                    (k) => html`
+                      <button
+                        type="button"
+                        class="kp-key ${k === '⌫' ? 'is-action' : ''}"
+                        aria-label=${k === '⌫' ? (it ? 'Cancella' : 'Backspace') : k}
+                        @click=${() => this._onKpKey(k)}
+                      >
+                        ${k === '⌫' ? html`<ha-icon icon="mdi:backspace-outline"></ha-icon>` : k}
+                      </button>
+                    `,
+                  )}
+                </div>
+              </div>
             </div>
           </div>
 
@@ -2450,6 +2456,22 @@ export class M3eTimerCard extends LitElement {
         gap: 16px;
         max-width: 440px;
         width: 100%;
+      }
+
+      @media (min-width: 768px) {
+        dialog.timer-wide-dialog.is-wide-2pane {
+          --m3e-dialog-wide-width: 820px;
+          --m3e-pane-cols: minmax(280px, 0.95fr) minmax(300px, 1.05fr);
+          --m3e-pane-gap: 32px;
+        }
+
+        dialog.timer-wide-dialog.is-wide-2pane .timer-sheet {
+          max-width: none;
+        }
+
+        dialog.timer-wide-dialog.is-wide-2pane .timer-keypad-pane {
+          align-self: center;
+        }
       }
 
       .sheet-header {

@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { ref } from 'lit/directives/ref.js';
-import { m3eBaseStyles } from '../styles/m3e-tokens';
+import { m3eBaseStyles, m3eDialogStyles } from '../styles/m3e-tokens';
 import type {
   HassEntity,
   HomeAssistant,
@@ -9,7 +9,16 @@ import type {
   M3ELightGroupCardConfig,
 } from '../types/home-assistant';
 import { guardDialogTouchMove } from '../utils/scroll-lock';
-import { closeModalDialog, forceCloseDialog, openModalDialog } from '../utils/dialog-motion';
+import {
+  clearSubSheet,
+  closeModalDialog,
+  forceCloseDialog,
+  handoffToNativeDialog,
+  openModalDialog,
+  popSubSheet,
+  pushSubSheet,
+} from '../utils/dialog-motion';
+import { startSheetDrag } from '../utils/sheet-drag';
 import { resolveEntityName, resolveStateContent } from '../utils/entity-display';
 import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
 import '../components/m3e-loading-indicator';
@@ -30,6 +39,9 @@ export class M3ELightGroupCard extends LitElement {
   @state() private _popupDragging = false;
   @state() private _popupDragPct: number | null = null;
   @state() private _optimisticPct: number | null = null;
+  @state() private _inspectedChildId: string | null = null;
+  @state() private _childPaneClosing = false;
+  @state() private _childDragPct: number | null = null;
 
   @query('dialog.group-dialog') private _dialogEl?: HTMLDialogElement;
   @query('.dialog-surface') private _dialogSurfaceEl?: HTMLElement;
@@ -41,6 +53,9 @@ export class M3ELightGroupCard extends LitElement {
   private _hasMoved = false;
   private _prevStates: Record<string, HassEntity | undefined> = {};
   private _optimisticTimer: number | null = null;
+  private _childPaneToken: number | null = null;
+  private _childCloseTimer: number | null = null;
+  private _childDragging = false;
   private readonly _pending = new PendingActionController(this);
 
   public static getStubConfig(hass?: HomeAssistant): M3ELightGroupCardConfig {
@@ -374,6 +389,7 @@ export class M3ELightGroupCard extends LitElement {
   public disconnectedCallback(): void {
     super.disconnectedCallback();
     this._clearOptimisticHold();
+    this._resetChildPane();
     const surface =
       this._dialogSurfaceEl ??
       (this.shadowRoot?.querySelector('.dialog-surface') as HTMLElement | null);
@@ -414,12 +430,259 @@ export class M3ELightGroupCard extends LitElement {
   }
 
   private _closePopup(): void {
+    this._resetChildPane();
     const surface =
       this._dialogSurfaceEl ??
       (this.shadowRoot?.querySelector('.dialog-surface') as HTMLElement | null);
     closeModalDialog(this._dialogEl, surface, () => {
       this._popupOpen = false;
     });
+  }
+
+  private _openChildPane(entityId: string): void {
+    if (this._childCloseTimer !== null) {
+      window.clearTimeout(this._childCloseTimer);
+      this._childCloseTimer = null;
+    }
+    this._childPaneClosing = false;
+    this._childDragPct = null;
+    this._inspectedChildId = entityId;
+    if (this._childPaneToken === null) {
+      this._childPaneToken = pushSubSheet(() => this._closeChildPane(true));
+    }
+  }
+
+  private _closeChildPane(fromBack = false): void {
+    if (!this._inspectedChildId || this._childPaneClosing) return;
+    this._childPaneClosing = true;
+    const tok = this._childPaneToken;
+    this._childPaneToken = null;
+    if (!fromBack) popSubSheet(tok);
+    else clearSubSheet(tok);
+    this._childCloseTimer = window.setTimeout(() => {
+      this._childCloseTimer = null;
+      this._childPaneClosing = false;
+      this._inspectedChildId = null;
+      this._childDragPct = null;
+    }, 180);
+  }
+
+  private _resetChildPane(): void {
+    if (this._childCloseTimer !== null) {
+      window.clearTimeout(this._childCloseTimer);
+      this._childCloseTimer = null;
+    }
+    if (this._childPaneToken !== null) {
+      clearSubSheet(this._childPaneToken);
+      this._childPaneToken = null;
+    }
+    this._childPaneClosing = false;
+    this._inspectedChildId = null;
+    this._childDragPct = null;
+  }
+
+  private _renderChildLightPane(): unknown {
+    if (!this._inspectedChildId || !this.hass) return nothing;
+    const child = this.hass.states[this._inspectedChildId];
+    if (!child) return nothing;
+    const isOn = child.state === 'on';
+    const name = resolveEntityName(this.hass, child, undefined, child.entity_id);
+    const rawBr = Number(child.attributes.brightness ?? 0);
+    const curPct = isOn ? (rawBr > 0 ? Math.max(1, Math.round((rawBr / 255) * 100)) : 100) : 0;
+    const displayPct = this._childDragPct !== null ? this._childDragPct : curPct;
+    const sub = isOn ? `${displayPct}%` : 'Off';
+    const rgb = child.attributes.rgb_color;
+    const childAccent =
+      Array.isArray(rgb) && rgb.length === 3
+        ? `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`
+        : 'var(--m3e-group-accent, #ffe066)';
+    const colorModes = Array.isArray(child.attributes.supported_color_modes)
+      ? (child.attributes.supported_color_modes as string[])
+      : [];
+    const supportsColor = colorModes.some((m) => ['hs', 'rgb', 'rgbw', 'rgbww', 'xy'].includes(m));
+    const supportsTemp = colorModes.includes('color_temp');
+    const swatches = supportsColor
+      ? [
+          { label: 'Warm', rgb: [255, 198, 130] as [number, number, number], hex: '#ffc682' },
+          { label: 'Neutral', rgb: [255, 244, 224] as [number, number, number], hex: '#fff4e0' },
+          { label: 'Cool', rgb: [204, 226, 255] as [number, number, number], hex: '#cce2ff' },
+          { label: 'Amber', rgb: [255, 179, 71] as [number, number, number], hex: '#ffb347' },
+          { label: 'Pink', rgb: [244, 91, 158] as [number, number, number], hex: '#f45b9e' },
+          { label: 'Mint', rgb: [102, 224, 163] as [number, number, number], hex: '#66e0a3' },
+        ]
+      : supportsTemp
+        ? [
+            { label: '2200K', k: 2200, hex: '#ffad5c' },
+            { label: '2700K', k: 2700, hex: '#ffd59e' },
+            { label: '4000K', k: 4000, hex: '#f4f6ff' },
+            { label: '6500K', k: 6500, hex: '#b8d4ff' },
+          ]
+        : [];
+
+    return html`
+      <div
+        class="child-sheet-backdrop m3e-side-pane-backdrop ${this._childPaneClosing ? 'is-closing' : ''}"
+        @click=${() => this._closeChildPane()}
+      >
+        <div
+          class="child-sheet m3e-side-pane ${this._childPaneClosing ? 'is-closing' : ''}"
+          style="--m3e-child-accent: ${childAccent};"
+          @click=${(e: Event) => e.stopPropagation()}
+        >
+          <div
+            class="sheet-handle-zone"
+            role="button"
+            tabindex="0"
+            aria-label="Chiudi"
+            @pointerdown=${(e: PointerEvent) => {
+              const sheet = (e.currentTarget as HTMLElement).closest('.child-sheet') as HTMLElement | null;
+              startSheetDrag(e, sheet, () => this._closeChildPane());
+            }}
+          >
+            <div class="sheet-handle" aria-hidden="true"></div>
+          </div>
+
+          <header class="child-pane-header">
+            <button
+              type="button"
+              class="child-icon-btn"
+              aria-label="Chiudi"
+              @click=${() => this._closeChildPane()}
+            >
+              <ha-icon class="icon-mobile" icon="mdi:chevron-down"></ha-icon>
+              <ha-icon class="icon-desktop" icon="mdi:close"></ha-icon>
+            </button>
+            <div class="child-pane-titles">
+              <span class="child-pane-title">${name}</span>
+              <span class="child-pane-sub">${sub}</span>
+            </div>
+            <button
+              type="button"
+              class="child-icon-btn"
+              aria-label="History"
+              @click=${() => {
+                const eid = child.entity_id;
+                handoffToNativeDialog(
+                  this._dialogEl,
+                  this._dialogSurfaceEl,
+                  () => {
+                    this._resetChildPane();
+                    this._popupOpen = false;
+                  },
+                  () => {
+                    this.dispatchEvent(
+                      new CustomEvent('hass-more-info', {
+                        bubbles: true,
+                        composed: true,
+                        detail: { entityId: eid, view: 'history' },
+                      }),
+                    );
+                  },
+                );
+              }}
+            >
+              <ha-icon icon="mdi:history"></ha-icon>
+            </button>
+            <button
+              type="button"
+              class="child-power-btn ${isOn ? 'is-on' : ''}"
+              aria-label=${isOn ? 'Turn off' : 'Turn on'}
+              @click=${() => {
+                this.hass?.callService('light', isOn ? 'turn_off' : 'turn_on', {
+                  entity_id: child.entity_id,
+                });
+              }}
+            >
+              <ha-icon icon="mdi:power"></ha-icon>
+            </button>
+          </header>
+
+          <div class="child-capsule-stage">
+            <div
+              class="capsule-wrapper ${isOn ? 'is-on' : 'is-off'} ${this._childDragging ? 'is-dragging' : ''}"
+              style="--fill-pct: ${isOn || this._childDragging ? displayPct : 0}%; --m3e-group-accent: ${childAccent};"
+            >
+              <div
+                class="capsule-slider"
+                role="slider"
+                tabindex="0"
+                aria-label="${name} brightness"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow=${displayPct}
+                @pointerdown=${(e: PointerEvent) => {
+                  e.preventDefault();
+                  const el = e.currentTarget as HTMLElement;
+                  el.setPointerCapture(e.pointerId);
+                  this._childDragging = true;
+                  this._childDragPct = this._computeVerticalPct(e.clientY, el);
+                }}
+                @pointermove=${(e: PointerEvent) => {
+                  if (!this._childDragging) return;
+                  e.preventDefault();
+                  this._childDragPct = this._computeVerticalPct(e.clientY, e.currentTarget as HTMLElement);
+                }}
+                @pointerup=${(e: PointerEvent) => {
+                  if (!this._childDragging) return;
+                  const el = e.currentTarget as HTMLElement;
+                  if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+                  const finalPct = this._childDragPct ?? curPct;
+                  this._childDragging = false;
+                  this._childDragPct = null;
+                  this.hass?.callService('light', 'turn_on', {
+                    entity_id: child.entity_id,
+                    brightness_pct: Math.max(1, finalPct),
+                  });
+                }}
+                @pointercancel=${() => {
+                  this._childDragging = false;
+                  this._childDragPct = null;
+                }}
+              >
+                <div class="capsule-fill"></div>
+                <div class="sun-layer sun-base" aria-hidden="true">${this._renderSunIcon()}</div>
+                ${isOn || this._childDragging
+                  ? html`<div class="sun-layer sun-filled" aria-hidden="true">${this._renderSunIcon()}</div>`
+                  : nothing}
+              </div>
+            </div>
+            <div class="readout">
+              <span class="readout-value">${isOn || this._childDragging ? `${displayPct}%` : 'Off'}</span>
+            </div>
+          </div>
+
+          ${swatches.length > 0
+            ? html`
+                <div class="child-swatch-row">
+                  ${swatches.map(
+                    (sw) => html`
+                      <button
+                        type="button"
+                        class="child-swatch-btn"
+                        style="background: ${sw.hex};"
+                        aria-label=${sw.label}
+                        @click=${() => {
+                          if ('rgb' in sw && sw.rgb) {
+                            this.hass?.callService('light', 'turn_on', {
+                              entity_id: child.entity_id,
+                              rgb_color: sw.rgb,
+                            });
+                          } else if ('k' in sw && sw.k) {
+                            this.hass?.callService('light', 'turn_on', {
+                              entity_id: child.entity_id,
+                              color_temp_kelvin: sw.k,
+                            });
+                          }
+                        }}
+                      ></button>
+                    `,
+                  )}
+                </div>
+              `
+            : nothing}
+        </div>
+      </div>
+    `;
   }
 
   private _toggleGroupMaster(turnOn: boolean): void {
@@ -658,14 +921,15 @@ export class M3ELightGroupCard extends LitElement {
       ${isCompact
         ? html`
             <dialog
-              class="m3e-dialog group-dialog is-wide-2pane ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''}"
+              class="m3e-dialog group-dialog is-wide-2pane ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''} ${this._inspectedChildId ? 'has-side-pane' : ''}"
               style=${accentCss}
               @click=${(e: MouseEvent) => {
                 if (e.target === this._dialogEl) this._closePopup();
               }}
               @cancel=${(e: Event) => {
                 e.preventDefault();
-                this._closePopup();
+                if (this._inspectedChildId) this._closeChildPane();
+                else this._closePopup();
               }}
               @touchmove=${(e: TouchEvent) => guardDialogTouchMove(e, this._dialogEl)}
             >
@@ -747,7 +1011,14 @@ export class M3ELightGroupCard extends LitElement {
                         </div>
 
                         <div class="m3e-pane">
-                          <div class="popup-child-grid">
+                          <div
+                            class="popup-child-grid"
+                            @m3e-light-inspect=${(e: CustomEvent<{ entityId?: string }>) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              if (e.detail?.entityId) this._openChildPane(e.detail.entityId);
+                            }}
+                          >
                             ${childIds.map(
                               (childId) => html`
                                 <m3e-light-card
@@ -760,6 +1031,7 @@ export class M3ELightGroupCard extends LitElement {
                         </div>
                       </div>
                     </div>
+                    ${this._renderChildLightPane()}
                   `
                 : nothing}
             </dialog>
@@ -799,6 +1071,7 @@ export class M3ELightGroupCard extends LitElement {
 
   static styles = [
     m3eBaseStyles,
+    m3eDialogStyles,
     css`
       .group-wrapper {
         display: flex;
@@ -1409,6 +1682,132 @@ export class M3ELightGroupCard extends LitElement {
           --m3e-pane-cols: 280px 1fr;
           --m3e-pane-gap: 28px;
         }
+
+        dialog.group-dialog[open].has-side-pane .child-sheet.m3e-side-pane {
+          width: 380px;
+          flex: 0 0 380px;
+          max-width: 380px;
+        }
+
+        .child-icon-btn .icon-mobile {
+          display: none;
+        }
+
+        .child-icon-btn .icon-desktop {
+          display: block;
+        }
+      }
+
+      .child-sheet-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 40;
+        background: rgba(0, 0, 0, 0.48);
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+      }
+
+      .child-sheet {
+        width: 100%;
+        max-width: 440px;
+        max-height: 88dvh;
+        background: var(--md-sys-color-surface, #131316);
+        color: var(--md-sys-color-on-surface, #e3e2e6);
+        border-radius: 28px 28px 0 0;
+        padding: 12px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        overflow-y: auto;
+      }
+
+      .child-pane-header {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .child-icon-btn {
+        width: 40px;
+        height: 40px;
+        border: 0;
+        border-radius: 50%;
+        background: transparent;
+        color: var(--md-sys-color-on-surface, #e3e2e6);
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+
+      .child-icon-btn .icon-desktop {
+        display: none;
+      }
+
+      .child-pane-titles {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .child-pane-title {
+        font-size: 18px;
+        font-weight: 500;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .child-pane-sub {
+        font-size: 12px;
+        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
+      }
+
+      .child-power-btn {
+        width: 40px;
+        height: 40px;
+        border: 0;
+        border-radius: 50%;
+        background: var(--md-sys-color-surface-container-highest, #343438);
+        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+
+      .child-power-btn.is-on {
+        background: var(--md-sys-color-primary-container, #3f4f85);
+        color: var(--md-sys-color-on-primary-container, #dce1ff);
+      }
+
+      .child-capsule-stage {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .child-capsule-stage .capsule-wrapper {
+        width: 144px;
+        height: 240px;
+      }
+
+      .child-swatch-row {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 10px;
+      }
+
+      .child-swatch-btn {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        border: 2px solid color-mix(in srgb, var(--md-sys-color-outline, #8f909a) 30%, transparent);
+        cursor: pointer;
       }
     `,
   ];

@@ -97,6 +97,7 @@ export class M3EPopupCard extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
   @state() private _config?: M3EPopupCardConfig;
   @state() private _isOpen = false;
+  @state() private _isDenseTwoPane = false;
   @state() private _isEditMode = false;
   @state() private _isDialogPreview = false;
   @state() private _isSectionGrid = false;
@@ -514,6 +515,21 @@ export class M3EPopupCard extends LitElement {
 
     this._adoptContainerSiblings();
     void this._syncEmbeddedCards();
+    this._evaluateDenseTwoPane();
+  }
+
+  private _evaluateDenseTwoPane(): void {
+    window.requestAnimationFrame(() => {
+      const cfgCards = this._config?.cards ?? [];
+      const portalChildren = this._stackPortalEl ? this._stackPortalEl.children.length : 0;
+      const totalCards = cfgCards.length + portalChildren;
+      let sectionCount = cfgCards.filter((c) => String(c?.type ?? '').includes('heading')).length;
+      if (this._stackPortalEl) {
+        sectionCount += this._stackPortalEl.querySelectorAll('hui-heading-card, .heading').length;
+      }
+      const tall = this._surfaceEl ? this._surfaceEl.scrollHeight > 680 && totalCards >= 3 : false;
+      this._isDenseTwoPane = sectionCount >= 2 || totalCards >= 5 || tall;
+    });
   }
 
   private _isClosing = false;
@@ -973,7 +989,7 @@ export class M3EPopupCard extends LitElement {
         : nothing}
 
       <dialog
-        class="m3e-dialog m3e-popup-dialog ${this._config?.fullscreen ? 'is-fullscreen' : ''} ${(this._config?.cards?.length ?? 0) > 1 || this._isSectionGrid ? 'is-multi-card' : ''}"
+        class="m3e-dialog m3e-popup-dialog ${this._config?.fullscreen ? 'is-fullscreen' : ''} ${(this._config?.cards?.length ?? 0) > 1 || this._isSectionGrid ? 'is-multi-card' : ''} ${this._isDenseTwoPane ? 'is-auto-2pane' : ''}"
         @click=${(e: MouseEvent) => {
           if (e.target === this._dialogEl) this.closePopup(true);
         }}
@@ -1048,6 +1064,30 @@ export class M3EPopupCard extends LitElement {
         .popup-body canvas {
           max-height: min(420px, 55dvh);
           object-fit: contain;
+        }
+      }
+
+      @media (min-width: 900px) {
+        dialog.m3e-popup-dialog.is-auto-2pane:not(.is-fullscreen) {
+          --m3e-dialog-max-width: min(1040px, 94vw);
+        }
+
+        dialog.m3e-popup-dialog.is-auto-2pane.is-fullscreen {
+          --m3e-fullscreen-content-max-width: 1120px;
+        }
+
+        dialog.m3e-popup-dialog.is-auto-2pane .stack-portal:not(.is-section-grid),
+        dialog.m3e-popup-dialog.is-auto-2pane .popup-cards-grid {
+          display: block;
+          column-count: 2;
+          column-gap: 28px;
+        }
+
+        dialog.m3e-popup-dialog.is-auto-2pane .stack-portal:not(.is-section-grid) > *,
+        dialog.m3e-popup-dialog.is-auto-2pane .popup-cards-grid > * {
+          break-inside: avoid;
+          margin-bottom: 12px;
+          width: 100%;
         }
       }
 

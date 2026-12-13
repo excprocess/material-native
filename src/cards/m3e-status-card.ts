@@ -303,6 +303,14 @@ export class M3EStatusCard extends LitElement {
   private _longPressTriggered = false;
   private _relativeTimer: number | null = null;
   @state() private _relativeTick = 0;
+  @state() private _inspectedSocketId: string | null = null;
+  @state() private _socketPaneClosing = false;
+  private _socketPaneToken: number | null = null;
+  private _socketCloseTimer: number | null = null;
+  private _socketHoldTimer: number | null = null;
+  private _socketHoldStartX = 0;
+  private _socketHoldStartY = 0;
+  private _suppressNextSocketClick = false;
 
   public static getStubConfig(hass?: HomeAssistant): M3EStatusCardConfig {
     const entity = hass
@@ -358,6 +366,7 @@ export class M3EStatusCard extends LitElement {
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
+    this._resetSocketPane();
     this._clearSheetCloseTimers();
     this._clearPendingOptionTimers();
     this._activeSheetClosing = false;
@@ -1302,6 +1311,7 @@ export class M3EStatusCard extends LitElement {
   }
 
   public closePopup(): void {
+    this._resetSocketPane();
     this._clearSheetCloseTimers();
     this._clearPendingOptionTimers();
     this._activeSheetClosing = false;
@@ -3420,6 +3430,178 @@ export class M3EStatusCard extends LitElement {
     }
   }
 
+  private _openSocketPane(entityId: string): void {
+    if (this._socketCloseTimer !== null) {
+      window.clearTimeout(this._socketCloseTimer);
+      this._socketCloseTimer = null;
+    }
+    this._socketPaneClosing = false;
+    this._inspectedSocketId = entityId;
+    if (this._socketPaneToken === null) {
+      this._socketPaneToken = pushSubSheet(() => this._closeSocketPane(true));
+    }
+  }
+
+  private _closeSocketPane(fromBack = false): void {
+    if (!this._inspectedSocketId || this._socketPaneClosing) return;
+    this._socketPaneClosing = true;
+    const tok = this._socketPaneToken;
+    this._socketPaneToken = null;
+    if (!fromBack) popSubSheet(tok);
+    else clearSubSheet(tok);
+    this._socketCloseTimer = window.setTimeout(() => {
+      this._socketCloseTimer = null;
+      this._socketPaneClosing = false;
+      this._inspectedSocketId = null;
+    }, 180);
+  }
+
+  private _resetSocketPane(): void {
+    if (this._socketHoldTimer !== null) {
+      window.clearTimeout(this._socketHoldTimer);
+      this._socketHoldTimer = null;
+    }
+    if (this._socketCloseTimer !== null) {
+      window.clearTimeout(this._socketCloseTimer);
+      this._socketCloseTimer = null;
+    }
+    if (this._socketPaneToken !== null) {
+      clearSubSheet(this._socketPaneToken);
+      this._socketPaneToken = null;
+    }
+    this._socketPaneClosing = false;
+    this._inspectedSocketId = null;
+    this._suppressNextSocketClick = false;
+  }
+
+  private _clearSocketHold(): void {
+    if (this._socketHoldTimer !== null) {
+      window.clearTimeout(this._socketHoldTimer);
+      this._socketHoldTimer = null;
+    }
+  }
+
+  private _renderSocketPaneOverlay() {
+    if (!this._inspectedSocketId || !this.hass) return nothing;
+    const ent = this.hass.states[this._inspectedSocketId];
+    if (!ent) return nothing;
+    const isOn = ent.state === 'on';
+    const isUnavailable = ent.state === 'unavailable' || ent.state === 'unknown';
+    const label = this._cleanSiblingLabel(ent);
+    const sub = isUnavailable ? 'Offline' : isOn ? 'On' : 'Off';
+    const baseObj = ent.entity_id.split('.')[1] ?? '';
+    const relatedSensors = Object.values(this.hass.states).filter((s) => {
+      if (!s.entity_id.startsWith('sensor.')) return false;
+      const dc = String(s.attributes.device_class ?? '').toLowerCase();
+      if (!['power', 'energy', 'current', 'voltage'].includes(dc)) return false;
+      const obj = s.entity_id.split('.')[1] ?? '';
+      return baseObj.length >= 4 && obj.startsWith(baseObj);
+    });
+
+    return html`
+      <div
+        class="mode-sheet-backdrop m3e-side-pane-backdrop ${this._socketPaneClosing ? 'is-closing' : ''}"
+        @click=${() => this._closeSocketPane()}
+      >
+        <div
+          class="mode-sheet m3e-side-pane ${this._socketPaneClosing ? 'is-closing' : ''}"
+          @click=${(e: Event) => e.stopPropagation()}
+        >
+          <div
+            class="sheet-handle-zone"
+            role="button"
+            tabindex="0"
+            aria-label="Close"
+            @pointerdown=${(e: PointerEvent) => {
+              const sheet = (e.currentTarget as HTMLElement).closest('.mode-sheet') as HTMLElement | null;
+              startSheetDrag(e, sheet, () => this._closeSocketPane());
+            }}
+          >
+            <div class="sheet-handle" aria-hidden="true"></div>
+          </div>
+
+          <header class="socket-pane-header">
+            <button
+              type="button"
+              class="socket-pane-icon-btn"
+              aria-label="Close"
+              @click=${() => this._closeSocketPane()}
+            >
+              <ha-icon class="icon-mobile" icon="mdi:chevron-down"></ha-icon>
+              <ha-icon class="icon-desktop" icon="mdi:close"></ha-icon>
+            </button>
+            <div class="socket-pane-titles">
+              <span class="socket-pane-title">${label}</span>
+              <span class="socket-pane-sub">${sub}</span>
+            </div>
+            <button
+              type="button"
+              class="socket-pane-icon-btn"
+              aria-label="More info"
+              @click=${() => this._openEntityMoreInfo(ent.entity_id)}
+            >
+              <ha-icon icon="mdi:information-outline"></ha-icon>
+            </button>
+          </header>
+
+          <div class="socket-switch-row">
+            <span class="socket-switch-label">${sub}</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked=${String(isOn)}
+              class="m3e-switch ${isOn ? 'is-on' : ''}"
+              ?disabled=${isUnavailable}
+              @pointerdown=${(e: PointerEvent) => {
+                onM3ESwitchPointerDown(e, isOn, () => this._togglePowerEntity(ent));
+              }}
+              @click=${() => this._togglePowerEntity(ent)}
+            >
+              <span class="m3e-switch-thumb" aria-hidden="true"></span>
+            </button>
+          </div>
+
+          ${relatedSensors.length > 0
+            ? html`
+                <div class="modular-stack">
+                  ${relatedSensors.map((sec) => {
+                    const sLabel = this._cleanSiblingLabel(sec);
+                    const val = `${sec.state}${sec.attributes.unit_of_measurement ?? ''}`;
+                    return html`
+                      <button
+                        type="button"
+                        class="info-pill is-clickable"
+                        @click=${() => this._openEntityMoreInfo(sec.entity_id)}
+                      >
+                        <span class="info-pill-left">
+                          ${this._renderSiblingIcon(sec)}
+                          <span class="info-pill-label">${sLabel}</span>
+                        </span>
+                        <span class="info-pill-right">
+                          <span class="info-pill-val">${val}</span>
+                        </span>
+                      </button>
+                    `;
+                  })}
+                </div>
+              `
+            : nothing}
+
+          <button
+            type="button"
+            class="info-pill is-clickable"
+            @click=${() => this._openMoreInfo(ent.entity_id, 'history')}
+          >
+            <span class="info-pill-left">
+              <ha-icon icon="mdi:history"></ha-icon>
+              <span class="info-pill-label">${t(this.hass, 'history')}</span>
+            </span>
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
   private _renderPowerStripPopup() {
     const outlets = this._getPowerStripEntities();
     const outletIds = new Set(outlets.map((o) => o.entity_id));
@@ -3448,10 +3630,41 @@ export class M3EStatusCard extends LitElement {
                     role="switch"
                     aria-checked=${String(isOn)}
                     ?disabled=${isUnavailable}
-                    @click=${() => this._togglePowerEntity(ent)}
+                    @pointerdown=${(e: PointerEvent) => {
+                      this._clearSocketHold();
+                      this._suppressNextSocketClick = false;
+                      this._socketHoldStartX = e.clientX;
+                      this._socketHoldStartY = e.clientY;
+                      this._socketHoldTimer = window.setTimeout(() => {
+                        this._socketHoldTimer = null;
+                        this._suppressNextSocketClick = true;
+                        navigator.vibrate?.(12);
+                        this._openSocketPane(ent.entity_id);
+                      }, 450);
+                    }}
+                    @pointermove=${(e: PointerEvent) => {
+                      if (
+                        this._socketHoldTimer !== null &&
+                        Math.hypot(
+                          e.clientX - this._socketHoldStartX,
+                          e.clientY - this._socketHoldStartY,
+                        ) > 8
+                      ) {
+                        this._clearSocketHold();
+                      }
+                    }}
+                    @pointerup=${() => this._clearSocketHold()}
+                    @pointercancel=${() => this._clearSocketHold()}
+                    @click=${() => {
+                      if (this._suppressNextSocketClick) {
+                        this._suppressNextSocketClick = false;
+                        return;
+                      }
+                      this._togglePowerEntity(ent);
+                    }}
                     @contextmenu=${(e: MouseEvent) => {
                       e.preventDefault();
-                      this._openEntityMoreInfo(ent.entity_id);
+                      this._openSocketPane(ent.entity_id);
                     }}
                   >
                     <span class="ps-tile-icon" aria-hidden="true">
@@ -4595,13 +4808,15 @@ export class M3EStatusCard extends LitElement {
           `}
 
       <dialog
-        class="status-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''} ${popupType === 'remote' ? 'is-side-sheet' : ''} ${this._hasSensorHistoryPane() ? 'is-wide-2pane' : ''} ${this._activeSheet || this._remoteSelectorSheet ? 'has-side-pane' : ''}"
+        class="status-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''} ${popupType === 'remote' ? 'is-side-sheet' : ''} ${this._hasSensorHistoryPane() ? 'is-wide-2pane' : ''} ${this._activeSheet || this._remoteSelectorSheet || this._inspectedSocketId ? 'has-side-pane' : ''}"
         @click=${(e: MouseEvent) => {
           if (e.target === this._dialogEl) this.closePopup();
         }}
         @cancel=${(e: Event) => {
           e.preventDefault();
-          if (this._activeSheet) {
+          if (this._inspectedSocketId) {
+            this._closeSocketPane();
+          } else if (this._activeSheet) {
             this._closeActiveSheet();
           } else if (this._remoteSelectorSheet) {
             this._closeRemoteSelectorSheet();
@@ -4763,6 +4978,7 @@ export class M3EStatusCard extends LitElement {
                 <!-- Sub-popup overlays as direct siblings of .dialog-surface (independent viewport height) -->
                 ${this._renderClimateSheetOverlay()}
                 ${this._renderRemoteSheetOverlay()}
+                ${this._renderSocketPaneOverlay()}
               `;
             })()
           : nothing}
@@ -5354,6 +5570,71 @@ export class M3EStatusCard extends LitElement {
           display: flex;
           flex-direction: column;
         }
+
+        .socket-pane-icon-btn .icon-mobile {
+          display: none;
+        }
+
+        .socket-pane-icon-btn .icon-desktop {
+          display: block;
+        }
+      }
+
+      .socket-pane-header {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .socket-pane-icon-btn {
+        width: 40px;
+        height: 40px;
+        border: 0;
+        border-radius: 50%;
+        background: transparent;
+        color: var(--md-sys-color-on-surface, #e3e2e6);
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+
+      .socket-pane-icon-btn .icon-desktop {
+        display: none;
+      }
+
+      .socket-pane-titles {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .socket-pane-title {
+        font-size: 18px;
+        font-weight: 500;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .socket-pane-sub {
+        font-size: 12px;
+        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
+      }
+
+      .socket-switch-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 16px;
+        border-radius: 20px;
+        background: var(--md-sys-color-surface-container-high, #24252d);
+      }
+
+      .socket-switch-label {
+        font-size: 15px;
+        font-weight: 500;
       }
 
       .sheet-handle-zone {

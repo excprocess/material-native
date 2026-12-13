@@ -314,8 +314,8 @@ export const m3eDialogStyles = css`
     border-radius: 32px;
     clip-path: inset(0 round 32px);
     --m3e-header-bleed-x: 20px;
-    --m3e-header-bleed-top: 20px;
-    padding: 20px 20px 24px;
+    --m3e-header-bleed-top: 12px;
+    padding: 12px 20px 24px;
     display: flex;
     flex-direction: column;
     gap: 16px;
@@ -346,7 +346,7 @@ export const m3eDialogStyles = css`
     border-radius: 0;
     clip-path: none;
     box-shadow: none;
-    --m3e-header-bleed-top: calc(18px + env(safe-area-inset-top, 0px));
+    --m3e-header-bleed-top: calc(12px + env(safe-area-inset-top, 0px));
     padding-top: var(--m3e-header-bleed-top);
     padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
   }
@@ -369,14 +369,14 @@ export const m3eDialogStyles = css`
       max-height: var(--m3e-dialog-mobile-max-height, 100dvh);
       box-shadow: none;
       --m3e-header-bleed-x: 16px;
-      --m3e-header-bleed-top: 18px;
-      padding: 18px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+      --m3e-header-bleed-top: 12px;
+      padding: 12px 16px calc(24px + env(safe-area-inset-bottom, 0px));
     }
 
     dialog.m3e-dialog.is-fullscreen-sheet .m3e-dialog-surface {
       border-radius: 0;
       clip-path: none;
-      --m3e-header-bleed-top: calc(18px + env(safe-area-inset-top, 0px));
+      --m3e-header-bleed-top: calc(12px + env(safe-area-inset-top, 0px));
       padding-top: var(--m3e-header-bleed-top);
     }
   }

@@ -379,7 +379,7 @@ export class M3EPopupHeader extends LitElement {
       return html`
         <button
           type="button"
-          class="m3e-switch has-icon ${active ? 'is-on' : ''}"
+          class="m3e-switch ${icon ? 'has-icon' : ''} ${active ? 'is-on' : ''}"
           role="switch"
           aria-checked=${String(active)}
           aria-label=${ariaLabel}
@@ -389,7 +389,7 @@ export class M3EPopupHeader extends LitElement {
           @click=${commonClick}
         >
           <span class="m3e-switch-thumb" aria-hidden="true">
-            <ha-icon .icon=${active ? 'mdi:check' : 'mdi:close'}></ha-icon>
+            ${icon ? html`<ha-icon .icon=${icon}></ha-icon>` : nothing}
           </span>
         </button>
       `;
@@ -519,6 +519,11 @@ export class M3EPopupHeader extends LitElement {
         min-height: 64px;
         flex: 0 0 auto;
         box-sizing: border-box;
+      }
+
+      .m3e-ph-sticky-bar.fmt-small {
+        min-height: 44px;
+        margin-inline-start: calc(12px - var(--m3e-header-bleed-x, 20px));
       }
 
       .m3e-ph-sticky-bar.fmt-large,

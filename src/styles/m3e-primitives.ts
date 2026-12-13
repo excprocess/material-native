@@ -440,7 +440,8 @@ export const m3ePrimitivesStyles = css`
     width: 52px;
     height: 32px;
     border-radius: 9999px;
-    border: 2px solid var(--md-sys-color-outline, #8f909a);
+    border: none;
+    box-shadow: inset 0 0 0 2px var(--md-sys-color-outline, #8f909a);
     background: var(--md-sys-color-surface-container-highest, #343438);
     padding: 0;
     cursor: pointer;
@@ -450,8 +451,8 @@ export const m3ePrimitivesStyles = css`
     user-select: none;
     -webkit-tap-highlight-color: transparent;
     transition:
-      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
-      border-color 180ms cubic-bezier(0.2, 0, 0, 1);
+      background-color var(--m3e-spring-effects-fast, 150ms cubic-bezier(0.2, 0, 0, 1)),
+      box-shadow var(--m3e-spring-effects-fast, 150ms cubic-bezier(0.2, 0, 0, 1));
   }
 
   /* Invisible hit-area expansion to guarantee >= 48x48px touch target */
@@ -464,7 +465,7 @@ export const m3ePrimitivesStyles = css`
   .m3e-switch.is-on:not(.is-drag-off),
   .m3e-switch[aria-checked='true']:not(.is-drag-off),
   .m3e-switch.is-drag-on {
-    border-color: transparent;
+    box-shadow: none;
     background: var(--md-sys-color-primary, #b5c4ff);
   }
 
@@ -476,8 +477,8 @@ export const m3ePrimitivesStyles = css`
 
   .m3e-switch-thumb {
     position: absolute;
-    left: 14px;
-    top: 14px;
+    left: 16px;
+    top: 16px;
     width: 16px;
     height: 16px;
     border-radius: 50%;
@@ -486,13 +487,13 @@ export const m3ePrimitivesStyles = css`
     display: grid;
     place-items: center;
     pointer-events: none;
-    transform: translate(calc(-50% + var(--_switch-x, 0px)), -50%);
+    transform: translate(-50%, -50%) translateX(var(--_switch-x, 0px));
     transition:
       transform var(--m3e-spring-spatial-fast, 350ms cubic-bezier(0.2, 0, 0, 1)),
-      width 180ms cubic-bezier(0.2, 0, 0, 1),
-      height 180ms cubic-bezier(0.2, 0, 0, 1),
-      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
-      color 180ms cubic-bezier(0.2, 0, 0, 1);
+      width var(--m3e-spring-spatial-fast, 350ms cubic-bezier(0.2, 0, 0, 1)),
+      height var(--m3e-spring-spatial-fast, 350ms cubic-bezier(0.2, 0, 0, 1)),
+      background-color var(--m3e-spring-effects-fast, 150ms cubic-bezier(0.2, 0, 0, 1)),
+      color var(--m3e-spring-effects-fast, 150ms cubic-bezier(0.2, 0, 0, 1));
   }
 
   /* Circular 40x40px state layer centered on thumb (follows drag, never clipped by track) */
@@ -554,10 +555,10 @@ export const m3ePrimitivesStyles = css`
 
   .m3e-switch.is-dragging .m3e-switch-thumb {
     transition:
-      width 180ms cubic-bezier(0.2, 0, 0, 1),
-      height 180ms cubic-bezier(0.2, 0, 0, 1),
-      background-color 150ms cubic-bezier(0.2, 0, 0, 1),
-      color 150ms cubic-bezier(0.2, 0, 0, 1);
+      width var(--m3e-spring-spatial-fast, 350ms cubic-bezier(0.2, 0, 0, 1)),
+      height var(--m3e-spring-spatial-fast, 350ms cubic-bezier(0.2, 0, 0, 1)),
+      background-color var(--m3e-spring-effects-fast, 150ms cubic-bezier(0.2, 0, 0, 1)),
+      color var(--m3e-spring-effects-fast, 150ms cubic-bezier(0.2, 0, 0, 1));
   }
 
   .m3e-switch-thumb ha-icon {
@@ -646,6 +647,11 @@ export const m3ePrimitivesStyles = css`
     display: flex;
     align-items: center;
     gap: 12px;
+  }
+
+  /* Symmetric 12px top/left optical inset on first-level popups without drag handle */
+  .m3e-dialog-header:first-child {
+    margin-inline-start: calc(12px - var(--m3e-header-bleed-x, 20px));
   }
 
   /* Close X is intentionally static (zero transform/border-radius animation) */
