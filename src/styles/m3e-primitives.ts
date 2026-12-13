@@ -930,4 +930,115 @@ export const m3ePrimitivesStyles = css`
   .m3e-check-btn.is-checked .m3e-check-path {
     stroke-dashoffset: 0;
   }
+
+  /* =========================================================================
+     12. GOOGLE HOME TILE ANATOMY (.m3e-tile / .is-compact / .is-pill)
+     ========================================================================= */
+  .m3e-tile {
+    display: flex;
+    align-items: center;
+    min-height: 84px;
+    padding: 12px 12px 12px 14px;
+    gap: 10px;
+    border-radius: var(--ha-card-border-radius, 28px);
+    box-sizing: border-box;
+    transition: border-radius var(--m3e-spring-spatial-default, 500ms cubic-bezier(0.2, 0, 0, 1));
+  }
+
+  .m3e-tile.is-compact {
+    min-height: 56px;
+    padding: 8px 10px 8px 12px;
+    gap: 8px;
+  }
+
+  .m3e-tile.is-active,
+  .m3e-tile.is-pill {
+    border-radius: 9999px;
+  }
+
+  .m3e-tile-icon {
+    width: 24px;
+    height: 24px;
+    flex: 0 0 24px;
+    display: grid;
+    place-items: center;
+  }
+
+  .m3e-tile-info {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .m3e-tile-title {
+    font-size: 14.5px;
+    line-height: 18px;
+    font-weight: 600;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    word-break: break-word;
+  }
+
+  .m3e-tile-subtitle {
+    font-size: 13px;
+    line-height: 17px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .m3e-tile-chevron {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
+    margin-inline-start: -8px;
+    opacity: 0.7;
+  }
+
+  /* =========================================================================
+     13. PASSIVE STATUS RING (.m3e-status-ring)
+     ========================================================================= */
+  .m3e-status-ring {
+    width: var(--m3e-ring-size, 180px);
+    height: var(--m3e-ring-size, 180px);
+    border-radius: 50%;
+    border: 14px solid var(--md-sys-color-surface-container-highest, #323236);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    box-sizing: border-box;
+    transition: border-color var(--m3e-spring-effects-default, 250ms cubic-bezier(0.2, 0, 0, 1));
+  }
+
+  .m3e-status-ring.is-active {
+    border-color: var(--m3e-ring-accent, var(--md-sys-color-primary-container, #364067));
+  }
+
+  .m3e-status-ring-icon {
+    width: 28px;
+    height: 28px;
+    color: var(--md-sys-color-on-surface, #e3e2e6);
+    display: grid;
+    place-items: center;
+  }
+
+  .m3e-status-ring-value {
+    font-size: 22px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--md-sys-color-on-surface, #e3e2e6);
+  }
+
+  .m3e-status-ring-label {
+    font-size: 13px;
+    color: var(--md-sys-color-on-surface-variant, #c4c6d0);
+  }
 `;

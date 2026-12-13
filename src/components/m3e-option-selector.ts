@@ -14,6 +14,12 @@ export interface M3EOptionItem {
   hvacMode?: string;
 }
 
+const ARROW_LEFT_SVG = html`
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path fill="currentColor" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2Z" />
+  </svg>
+`;
+
 const CHEVRON_DOWN_SVG = html`
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <path
@@ -127,6 +133,7 @@ export class M3EOptionSelector extends LitElement {
   @property({ type: String }) public variant: M3EOptionSelectorVariant = 'standard';
   @property({ type: String }) public sheetTitle = '';
   @property({ type: Boolean }) public showHandle = true;
+  @property({ type: Boolean }) public backMode = false;
   @property({ type: Boolean }) public caseInsensitive = true;
   @property({ type: String }) public ariaLabel = 'Select option';
 
@@ -193,7 +200,7 @@ export class M3EOptionSelector extends LitElement {
     return html`
       ${this.sheetTitle
         ? html`
-            ${this.showHandle
+            ${this.showHandle && !this.backMode
               ? html`
                   <div
                     class="sheet-handle-zone"
@@ -216,16 +223,20 @@ export class M3EOptionSelector extends LitElement {
               <button
                 type="button"
                 class="sheet-close-btn"
-                aria-label="Close"
+                aria-label=${this.backMode ? 'Back' : 'Close'}
                 @click=${() => this._onClose()}
               >
-                <span class="icon-mobile">${CHEVRON_DOWN_SVG}</span>
-                <svg class="icon-desktop" viewBox="0 0 24 24" aria-hidden="true">
-                  <path
-                    fill="currentColor"
-                    d="M18.3 5.71a1 1 0 0 0-1.41 0L12 10.59 7.11 5.7A1 1 0 0 0 5.7 7.11L10.59 12 5.7 16.89a1 1 0 1 0 1.41 1.41L12 13.41l4.89 4.89a1 1 0 0 0 1.41-1.41L13.41 12l4.89-4.89a1 1 0 0 0 0-1.4Z"
-                  />
-                </svg>
+                ${this.backMode
+                  ? ARROW_LEFT_SVG
+                  : html`
+                      <span class="icon-mobile">${CHEVRON_DOWN_SVG}</span>
+                      <svg class="icon-desktop" viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                          fill="currentColor"
+                          d="M18.3 5.71a1 1 0 0 0-1.41 0L12 10.59 7.11 5.7A1 1 0 0 0 5.7 7.11L10.59 12 5.7 16.89a1 1 0 1 0 1.41 1.41L12 13.41l4.89 4.89a1 1 0 0 0 1.41-1.41L13.41 12l4.89-4.89a1 1 0 0 0 0-1.4Z"
+                        />
+                      </svg>
+                    `}
               </button>
               <span class="sheet-title">${this.sheetTitle}</span>
             </div>

@@ -26,6 +26,7 @@ import { m3ePress } from '../utils/m3e-press';
 import './m3e-loading-indicator';
 import './m3e-option-selector';
 import './m3e-popup-header';
+import './m3e-slider';
 
 const SUPPORT_VOLUME_SET = 4;
 
@@ -776,51 +777,47 @@ export class M3EMediaPopup extends LitElement {
                 <div class="vol-cast-row">
                   ${supportsVolume
                   ? html`
-                      <div
-                        class="gh-vol-pill ${this._volDragging ? 'is-dragging' : ''} ${isMuted ? 'is-muted' : ''}"
-                        role="slider"
-                        aria-label="Volume"
-                        aria-valuemin="0"
-                        aria-valuemax="100"
-                        aria-valuenow=${displayVol}
-                        @pointerdown=${this._onVolDown}
-                        @pointermove=${this._onVolMove}
-                        @pointerup=${this._onVolUp}
-                        @pointercancel=${this._onVolUp}
+                      <m3e-slider
+                        class="gh-vol-pill ${isMuted ? 'is-muted' : ''}"
+                        variant="pill"
+                        label="Volume"
+                        .min=${0}
+                        .max=${100}
+                        .step=${1}
+                        .value=${displayVol}
+                        .valueLabel=${isMuted ? t(this.hass, 'muted') : `${displayVol}%`}
+                        @m3e-slider-commit=${(e: CustomEvent<{ value: number }>) => {
+                          this._call('volume_set', { volume_level: e.detail.value / 100 });
+                        }}
                       >
-                        <div class="gh-vol-fill" style="width: ${displayVol}%;"></div>
-                        <div class="gh-vol-content">
-                          <button
-                            type="button"
-                            class="gh-vol-mute-btn ${isMuted ? 'is-muted' : ''}"
-                            aria-label=${isMuted ? t(this.hass, 'unmute') : t(this.hass, 'mute')}
-                            @pointerdown=${(e: Event) => e.stopPropagation()}
-                            @click=${(e: Event) => {
-                              e.stopPropagation();
-                              this._pending.start('mute', String(isMuted));
-                              this._call('volume_mute', { is_volume_muted: !isMuted });
-                            }}
-                          >
-                            ${this._pending.isPending('mute')
-                              ? html`<m3e-loading-indicator size="20"></m3e-loading-indicator>`
-                              : html`
-                                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                                    <path
-                                      fill="currentColor"
-                                      d=${isMuted || vol === 0
-                                        ? 'M16.5 12A4.5 4.5 0 0 0 14 7.97v2.21l2.45 2.45c.03-.2.05-.41.05-.63Zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.8 8.8 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71ZM4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a8.99 8.99 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3ZM12 4 9.91 6.09 12 8.18V4Z'
-                                        : vol < 50
-                                          ? 'M5 9v6h4l5 5V4L9 9H5Zm11.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02Z'
-                                          : 'M3 9v6h4l5 5V4L7 9H3Zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02ZM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77Z'}
-                                    />
-                                  </svg>
-                                `}
-                          </button>
-                          <span class="gh-vol-readout">
-                            ${isMuted ? t(this.hass, 'muted') : `${displayVol}%`}
-                          </span>
-                        </div>
-                      </div>
+                        <button
+                          slot="leading"
+                          type="button"
+                          class="gh-vol-mute-btn ${isMuted ? 'is-muted' : ''}"
+                          aria-label=${isMuted ? t(this.hass, 'unmute') : t(this.hass, 'mute')}
+                          @pointerdown=${(e: Event) => e.stopPropagation()}
+                          @click=${(e: Event) => {
+                            e.stopPropagation();
+                            this._pending.start('mute', String(isMuted));
+                            this._call('volume_mute', { is_volume_muted: !isMuted });
+                          }}
+                        >
+                          ${this._pending.isPending('mute')
+                            ? html`<m3e-loading-indicator size="20"></m3e-loading-indicator>`
+                            : html`
+                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                  <path
+                                    fill="currentColor"
+                                    d=${isMuted || vol === 0
+                                      ? 'M16.5 12A4.5 4.5 0 0 0 14 7.97v2.21l2.45 2.45c.03-.2.05-.41.05-.63Zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.8 8.8 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71ZM4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a8.99 8.99 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3ZM12 4 9.91 6.09 12 8.18V4Z'
+                                      : vol < 50
+                                        ? 'M5 9v6h4l5 5V4L9 9H5Zm11.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02Z'
+                                        : 'M3 9v6h4l5 5V4L7 9H3Zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02ZM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77Z'}
+                                  />
+                                </svg>
+                              `}
+                        </button>
+                      </m3e-slider>
                     `
                   : nothing}
 
@@ -1553,54 +1550,21 @@ export class M3EMediaPopup extends LitElement {
       }
 
       /* =====================================================================
-         GOOGLE HOME NATIVE FULL-PILL VOLUME SLIDER (Mute preserved on left)
+         GOOGLE HOME NATIVE FULL-PILL VOLUME SLIDER (uses <m3e-slider>)
          ===================================================================== */
       .gh-vol-pill {
-        position: relative;
         width: 100%;
-        height: 60px;
-        border-radius: 9999px;
-        overflow: hidden;
-        background: color-mix(
+        --m3e-slider-height: 60px;
+        --m3e-slider-track-color: color-mix(
           in srgb,
           var(--md-sys-color-primary-container, #284777) 42%,
           var(--md-sys-color-surface-container-high, #24252d)
         );
-        color: var(--md-sys-color-on-primary-container, #d6e3ff);
-        cursor: ew-resize;
-        touch-action: pan-y;
-        user-select: none;
-        -webkit-tap-highlight-color: transparent;
+        --m3e-slider-active-color: var(--md-sys-color-primary-container, #284777);
       }
 
       .gh-vol-pill.is-muted {
-        background: var(--md-sys-color-surface-container-high, #24252d);
-        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
-      }
-
-      .gh-vol-fill {
-        position: absolute;
-        inset-block: 0;
-        left: 0;
-        border-radius: 0;
-        background: var(--md-sys-color-primary-container, #284777);
-        pointer-events: none;
-        transition: width 140ms cubic-bezier(0.2, 0, 0, 1);
-      }
-
-      .gh-vol-pill.is-dragging .gh-vol-fill {
-        transition: none;
-      }
-
-      .gh-vol-content {
-        position: relative;
-        z-index: 1;
-        height: 100%;
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        padding: 0 18px 0 8px;
-        pointer-events: none;
+        --m3e-slider-track-color: var(--md-sys-color-surface-container-high, #24252d);
       }
 
       .gh-vol-mute-btn {

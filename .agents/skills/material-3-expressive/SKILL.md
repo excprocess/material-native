@@ -91,7 +91,14 @@ Always reuse **`src/styles/m3e-primitives.ts`** (composed into `m3eBaseStyles`),
 10. **Expressive Segmented List (`.m3e-segmented-list`, `.m3e-seg-item`):** `gap: 2px`, `16px–20px` outer corners (`:first-child`/`:last-child`), `4px` inner corners, zero horizontal dividers.
 11. **Checkbox (`.m3e-check-btn`, `.m3e-check-box`, `.m3e-check-path`):** `44px` target, `40px` state layer, `18×18px` box (`2px` radius), SVG tick draw + spring bounce.
 
-### 3.2 Unified Option Selector (`<m3e-option-selector>`)
+### 3.2 Shared Composite Controls (Do NOT duplicate locally)
+
+- **`.m3e-tile` / `.m3e-tile-icon` / `.m3e-tile-info` / `.m3e-tile-title` / `.m3e-tile-subtitle` / `.m3e-tile-chevron` (`src/styles/m3e-primitives.ts`):** Standard 6-col Google Home tile anatomy (default `84px`, `.is-compact` `56px`, `.is-pill`/`.is-active` `9999px`).
+- **`.m3e-status-ring` (`src/styles/m3e-primitives.ts`):** Passive circular status ring (`--m3e-ring-size`, default `180px`, `tabular-nums`).
+- **`<m3e-slider>` (`src/components/m3e-slider.ts`):** Universal horizontal slider (`variant: 'segmented' | 'pill'`, `touch-action: pan-y`, commit-on-release + `10s` optimistic hold, `m3e-slider-input` / `m3e-slider-commit`).
+- **`<m3e-light-control>` (`src/components/m3e-light-control.ts`):** Single source of truth for all light popups and Right Supporting Panes — vertical capsule (`9999px` ON ↔ `28px` OFF), dual-contrast sun, drag tooltip, `10s` hold, localized `Brightness` / `Luminosità` readout (always shown when ON), and uniform `48×48px` horizontal scrollable bar (`mdi:palette` button first, optional scenes/effects trigger, borderless `50% ↔ 16px` swatches). Supports `inlineSubView` mode inside Right Supporting Panes to swap inline to `<m3e-color-selector .backMode>` / `<m3e-option-selector .backMode>` with a `←` back button and LIFO `pushSubSheet`/`popSubSheet` (zero stacked modals).
+- **`<m3e-climate-dial>` (`src/components/m3e-climate-dial.ts`):** Shared 270° climate dial (ambient marker, morphing target pill thumb, `<sup>5</sup>` readout, inline `−`/`+`, `10s` hold, `m3e-temp-commit`).
+- **`<m3e-toggle-control>` (`src/components/m3e-toggle-control.ts`):** Mandatory shared hero vertical switch for all binary/switch/outlet popups and side panes (`m3e-toggle-card`, `power_strip` socket panes, etc.). Supports tap + 1:1 vertical drag, `PendingActionController`, keyboard toggle, and emits cancelable `m3e-toggle-change`. Zero wrapper backgrounds/borders.
 
 **NEVER** hand-roll custom option rows/chips for Fan, Preset, Swing, Scenes, Sources, Assist, or `select`/`input_select`. Always use `<m3e-option-selector>` (`src/components/m3e-option-selector.ts`):
 

@@ -26,6 +26,7 @@ import { t } from '../utils/i18n';
 import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
 import '../components/m3e-loading-indicator';
 import '../components/m3e-popup-header';
+import '../components/m3e-toggle-control';
 
 const LONG_PRESS_MS = 420;
 
@@ -44,7 +45,6 @@ export class M3EToggleCard extends LitElement {
   private _longPressTimer: number | null = null;
   private _longPressTriggered = false;
   private _prevEntityState?: HassEntity;
-  private _dragStartY: number | null = null;
   private readonly _pending = new PendingActionController(this);
 
   public static getStubConfig(hass?: HomeAssistant): M3EToggleCardConfig {
@@ -316,27 +316,6 @@ export class M3EToggleCard extends LitElement {
     this._toggle();
   };
 
-  private _onSwitchPointerDown = (e: PointerEvent): void => {
-    if (e.button !== 0) return;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    this._dragStartY = e.clientY;
-  };
-
-  private _onSwitchPointerUp = (e: PointerEvent): void => {
-    const el = e.currentTarget as HTMLElement;
-    if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
-    if (this._dragStartY === null) return;
-    const dy = e.clientY - this._dragStartY;
-    this._dragStartY = null;
-
-    if (Math.abs(dy) >= 24) {
-      // Flick up -> On, flick down -> Off
-      this._setState(dy < 0);
-    } else {
-      this._toggle();
-    }
-  };
-
   private _renderIcon(iconName?: string) {
     if (iconName && typeof customElements !== 'undefined' && customElements.get('ha-icon')) {
       return html`<ha-icon .icon=${iconName}></ha-icon>`;
@@ -552,39 +531,16 @@ export class M3EToggleCard extends LitElement {
                   }}
                 ></m3e-popup-header>
 
-                <div class="switch-stage">
-                  <div
-                    class="vertical-switch ${isOn ? 'is-on' : 'is-off'}"
-                    role="switch"
-                    tabindex="0"
-                    aria-checked=${String(isOn)}
-                    aria-label="${name} switch"
-                    @pointerdown=${this._onSwitchPointerDown}
-                    @pointerup=${this._onSwitchPointerUp}
-                    @pointercancel=${() => (this._dragStartY = null)}
-                    @keydown=${(e: KeyboardEvent) => {
-                      if (e.key === ' ' || e.key === 'Enter') {
-                        e.preventDefault();
-                        this._toggle();
-                      }
-                    }}
-                  >
-                    <div class="switch-thumb">
-                      ${this._pending.isPending('toggle')
-                        ? html`<m3e-loading-indicator size="28"></m3e-loading-indicator>`
-                        : html`
-                            <svg viewBox="0 0 24 24" aria-hidden="true">
-                              <path
-                                fill="currentColor"
-                                d="M13 3h-2v10h2V3Zm4.83 2.17-1.42 1.42A6.92 6.92 0 0 1 19 12a7 7 0 1 1-11.41-5.41L6.17 5.17A8.93 8.93 0 0 0 3 12a9 9 0 0 0 18 0c0-2.74-1.23-5.18-3.17-6.83Z"
-                              />
-                            </svg>
-                          `}
-                    </div>
-                  </div>
-
-                  <span class="switch-readout">${label}</span>
-                </div>
+                <m3e-toggle-control
+                  .hass=${this.hass}
+                  .entityId=${this._config.entity}
+                  .stateLabel=${label}
+                  .pending=${this._pending.isPending('toggle')}
+                  @m3e-toggle-change=${(e: CustomEvent<{ turnOn: boolean }>) => {
+                    e.preventDefault();
+                    this._setState(e.detail.turnOn);
+                  }}
+                ></m3e-toggle-control>
 
                 ${powerSiblings.length > 0
                   ? html`
@@ -937,80 +893,6 @@ export class M3EToggleCard extends LitElement {
       .icon-btn svg {
         width: 22px;
         height: 22px;
-      }
-
-      .switch-stage {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 24px;
-        padding: 8px 0;
-      }
-
-      /* Vertical Morphing Track: 28px rounded rect (Off) <-> 88px full pill (On) */
-      .vertical-switch {
-        position: relative;
-        width: 176px;
-        height: 316px;
-        padding: 12px;
-        cursor: pointer;
-        user-select: none;
-        touch-action: none;
-        outline: none;
-        border-radius: 28px;
-        background: var(--md-sys-color-surface-container-highest, #323236);
-        transition:
-          border-radius var(--m3e-spring-bouncy),
-          background-color var(--m3e-spring-effects-default);
-      }
-
-      .vertical-switch.is-on {
-        border-radius: 88px;
-        background: var(--md-sys-color-primary-container, #2c3554);
-      }
-
-      .vertical-switch:focus-visible {
-        outline: 2px solid var(--md-sys-color-primary, #4c5c92);
-        outline-offset: 4px;
-      }
-
-      /* Sliding Morphing Thumb: 22px squircle at bottom (Off) <-> 50% circle at top (On) */
-      .switch-thumb {
-        width: 152px;
-        height: 152px;
-        display: grid;
-        place-items: center;
-        border-radius: 22px;
-        background: var(--md-sys-color-surface-container, #1d1d20);
-        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
-        transform: translateY(140px);
-        transition:
-          transform var(--m3e-spring-bouncy),
-          border-radius var(--m3e-spring-bouncy),
-          background-color var(--m3e-spring-effects-default),
-          color var(--m3e-spring-effects-default);
-      }
-
-      .vertical-switch.is-on .switch-thumb {
-        border-radius: 50%;
-        transform: translateY(0px);
-        background: color-mix(
-          in srgb,
-          var(--md-sys-color-on-primary-container, #dce2ff) 14%,
-          var(--md-sys-color-primary-container, #2c3554)
-        );
-        color: var(--md-sys-color-on-primary-container, #dce2ff);
-      }
-
-      .switch-thumb svg {
-        width: 34px;
-        height: 34px;
-      }
-
-      .switch-readout {
-        font-size: 24px;
-        font-weight: 500;
-        color: var(--md-sys-color-on-surface, #e3e2e6);
       }
 
       .telemetry-stack {

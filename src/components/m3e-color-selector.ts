@@ -112,6 +112,12 @@ function rgbToHex([r, g, b]: [number, number, number]): string {
   );
 }
 
+const ARROW_LEFT_SVG = html`
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path fill="currentColor" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2Z" />
+  </svg>
+`;
+
 const CHEVRON_DOWN_SVG = html`
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <path
@@ -148,6 +154,7 @@ export class M3EColorSelector extends LitElement {
   @property({ attribute: false }) public rgbColor: [number, number, number] = [244, 91, 158];
   @property({ type: Number }) public colorTempKelvin = 2700;
   @property({ type: String }) public language = 'it';
+  @property({ type: Boolean }) public backMode = false;
 
   @state() private _tab: ColorSelectorTab = 'color';
   @state() private _draftRgb: [number, number, number] = [244, 91, 158];
@@ -349,30 +356,38 @@ export class M3EColorSelector extends LitElement {
 
     return html`
       <div class="sheet-root">
-        <div
-          class="sheet-handle-zone"
-          role="button"
-          tabindex="0"
-          aria-label=${it ? 'Chiudi' : 'Close'}
-          @pointerdown=${(e: PointerEvent) => this._onHandlePointerDown(e)}
-        >
-          <div class="sheet-handle" aria-hidden="true"></div>
-        </div>
+        ${this.backMode
+          ? nothing
+          : html`
+              <div
+                class="sheet-handle-zone"
+                role="button"
+                tabindex="0"
+                aria-label=${it ? 'Chiudi' : 'Close'}
+                @pointerdown=${(e: PointerEvent) => this._onHandlePointerDown(e)}
+              >
+                <div class="sheet-handle" aria-hidden="true"></div>
+              </div>
+            `}
 
         <header class="sheet-header">
           <button
             type="button"
             class="close-btn"
-            aria-label=${it ? 'Chiudi selettore' : 'Close selector'}
+            aria-label=${this.backMode ? (it ? 'Indietro' : 'Back') : it ? 'Chiudi selettore' : 'Close selector'}
             @click=${() => this._emitClose()}
           >
-            <span class="icon-mobile">${CHEVRON_DOWN_SVG}</span>
-            <svg class="icon-desktop" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                fill="currentColor"
-                d="M18.3 5.71a1 1 0 0 0-1.41 0L12 10.59 7.11 5.7A1 1 0 0 0 5.7 7.11L10.59 12 5.7 16.89a1 1 0 1 0 1.41 1.41L12 13.41l4.89 4.89a1 1 0 0 0 1.41-1.41L13.41 12l4.89-4.89a1 1 0 0 0 0-1.4Z"
-              />
-            </svg>
+            ${this.backMode
+              ? ARROW_LEFT_SVG
+              : html`
+                  <span class="icon-mobile">${CHEVRON_DOWN_SVG}</span>
+                  <svg class="icon-desktop" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      fill="currentColor"
+                      d="M18.3 5.71a1 1 0 0 0-1.41 0L12 10.59 7.11 5.7A1 1 0 0 0 5.7 7.11L10.59 12 5.7 16.89a1 1 0 1 0 1.41 1.41L12 13.41l4.89 4.89a1 1 0 0 0 1.41-1.41L13.41 12l4.89-4.89a1 1 0 0 0 0-1.4Z"
+                    />
+                  </svg>
+                `}
           </button>
 
           <div class="header-text">

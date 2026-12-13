@@ -1,4 +1,4 @@
-import { LitElement, css, html, svg, nothing, PropertyValues } from 'lit';
+import { LitElement, css, html, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
 import type {
@@ -56,6 +56,9 @@ import '../components/m3e-history-chart';
 import '../components/m3e-battery-chart';
 import '../components/m3e-timeline-track';
 import '../components/m3e-multistate-popup';
+import '../components/m3e-toggle-control';
+import '../components/m3e-slider';
+import '../components/m3e-climate-dial';
 import { isMultiStateEntity } from '../utils/multistate-history';
 import '../components/m3e-clock-picker';
 import type { ClockDialMode, ClockPickerChangeDetail } from '../components/m3e-clock-picker';
@@ -193,25 +196,6 @@ interface ContainerDeviceEntities {
 
 const CHEVRON_DOWN_SVG = html`<svg viewBox="0 0 24 24" class="m3-chevron" aria-hidden="true"><path fill="currentColor" d="M7.41 8.59a1 1 0 0 1 1.41 0L12 11.77l3.18-3.18a1 1 0 1 1 1.41 1.41l-3.88 3.88a1 1 0 0 1-1.42 0L7.41 10a1 1 0 0 1 0-1.41Z"/></svg>`;
 
-const DIAL_START_DEG = 135; // bottom-left
-const DIAL_SWEEP_DEG = 270; // 270 deg clockwise to bottom-right
-
-function degToRad(deg: number): number {
-  return (deg * Math.PI) / 180;
-}
-
-function polarToCartesian(cx: number, cy: number, r: number, deg: number) {
-  const rad = degToRad(deg);
-  return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
-}
-
-function describeArc(cx: number, cy: number, r: number, startDeg: number, endDeg: number): string {
-  const start = polarToCartesian(cx, cy, r, startDeg);
-  const end = polarToCartesian(cx, cy, r, endDeg);
-  const largeArc = endDeg - startDeg > 180 ? 1 : 0;
-  return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
-}
-
 function buildScallopedCookiePath(
   cx: number,
   cy: number,
@@ -250,10 +234,6 @@ export class M3EStatusCard extends LitElement {
   @state() private _updateNotesLoading = false;
   @state() private _tsCalWeekOffset = 0;
   @state() private _popupOpen = false;
-
-  // Climate dial interaction state
-  @state() private _dialDragging = false;
-  @state() private _dialTemp: number | null = null;
   @state() private _activeSheet: ClimateSheetKind = null;
   @state() private _activeSheetClosing = false;
   @state() private _pendingClimateOpt: string | null = null;
@@ -1398,61 +1378,12 @@ export class M3EStatusCard extends LitElement {
   /* =========================================================================
      CLIMATE DIAL INTERACTION (Arc Drag with Morphing Radial Thumb)
      ========================================================================= */
-  private get _climateMin(): number {
-    return Number(this._entity?.attributes.min_temp ?? 7);
-  }
-
-  private get _climateMax(): number {
-    return Number(this._entity?.attributes.max_temp ?? 30);
-  }
-
-  private get _climateTarget(): number {
-    if (this._dialDragging && this._dialTemp !== null) return this._dialTemp;
-    return Number(this._entity?.attributes.temperature ?? 20);
-  }
-
   private get _climateCurrent(): number | null {
     const cur = this._entity?.attributes.current_temperature;
     if (typeof cur === 'number') return cur;
     const sec = this._secondaryEntity?.state;
     if (sec && !Number.isNaN(Number(sec))) return Number(sec);
     return null;
-  }
-
-  private _tempToDeg(temp: number): number {
-    const ratio = Math.max(
-      0,
-      Math.min(1, (temp - this._climateMin) / (this._climateMax - this._climateMin)),
-    );
-    return DIAL_START_DEG + ratio * DIAL_SWEEP_DEG;
-  }
-
-  private _pointerToTemp(e: PointerEvent, svg: Element): number {
-    const rect = svg.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    let angle = (Math.atan2(e.clientY - cy, e.clientX - cx) * 180) / Math.PI;
-    if (angle < 0) angle += 360;
-
-    // Normalize relative to DIAL_START_DEG (135 deg)
-    let rel = (angle - DIAL_START_DEG + 360) % 360;
-    if (rel > DIAL_SWEEP_DEG) {
-      // Snap to nearest end in the dead bottom zone
-      rel = rel > DIAL_SWEEP_DEG + (360 - DIAL_SWEEP_DEG) / 2 ? 0 : DIAL_SWEEP_DEG;
-    }
-
-    const ratio = rel / DIAL_SWEEP_DEG;
-    const rawTemp = this._climateMin + ratio * (this._climateMax - this._climateMin);
-    return Math.round(rawTemp * 2) / 2; // 0.5° steps
-  }
-
-  private _setClimateTemp(temp: number): void {
-    if (!this.hass || !this._config) return;
-    const clamped = Math.max(this._climateMin, Math.min(this._climateMax, Math.round(temp * 2) / 2));
-    this.hass.callService('climate', 'set_temperature', {
-      entity_id: this._config.entity,
-      temperature: clamped,
-    });
   }
 
   private _clearSheetCloseTimers(): void {
@@ -1613,34 +1544,6 @@ export class M3EStatusCard extends LitElement {
       swing_mode: swing,
     });
   }
-
-  private _onDialPointerDown = (e: PointerEvent): void => {
-    if (e.button !== 0) return;
-    const el = e.currentTarget as HTMLElement;
-    el.setPointerCapture(e.pointerId);
-    this._dialDragging = true;
-    const next = this._pointerToTemp(e, el);
-    this._dialTemp = next;
-  };
-
-  private _onDialPointerMove = (e: PointerEvent): void => {
-    if (!this._dialDragging) return;
-    const next = this._pointerToTemp(e, e.currentTarget as HTMLElement);
-    if (next !== this._dialTemp) {
-      this._dialTemp = next;
-    }
-  };
-
-  private _onDialPointerUp = (e: PointerEvent): void => {
-    if (!this._dialDragging) return;
-    const el = e.currentTarget as HTMLElement;
-    if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
-    if (this._dialTemp !== null) {
-      this._setClimateTemp(this._dialTemp);
-    }
-    this._dialDragging = false;
-    this._dialTemp = null;
-  };
 
   /* =========================================================================
      MEDIA VOLUME PILL INTERACTION
@@ -2212,15 +2115,6 @@ export class M3EStatusCard extends LitElement {
     `;
   }
 
-  private _snapInputNumber(raw: number, min: number, max: number, step: number): number {
-    const clamped = Math.max(min, Math.min(max, raw));
-    if (!Number.isFinite(step) || step <= 0) return clamped;
-    const steps = Math.round((clamped - min) / step);
-    const snapped = min + steps * step;
-    const decimals = (String(step).split('.')[1] ?? '').length;
-    return Number(Math.max(min, Math.min(max, snapped)).toFixed(decimals));
-  }
-
   private _commitInputNumber(val: number): void {
     if (!this.hass || !this._config) return;
     const domain = this._config.entity.startsWith('number.') ? 'number' : 'input_number';
@@ -2228,20 +2122,6 @@ export class M3EStatusCard extends LitElement {
       entity_id: this._config.entity,
       value: val,
     });
-  }
-
-  private _updateInputNumberFromPointer(
-    ev: PointerEvent,
-    track: HTMLElement,
-    min: number,
-    max: number,
-    step: number,
-  ): number {
-    const rect = track.getBoundingClientRect();
-    const ratio = rect.width > 0 ? Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width)) : 0;
-    const next = this._snapInputNumber(min + ratio * (max - min), min, max, step);
-    this._numVal = next;
-    return next;
   }
 
   private _renderInputNumberPopup() {
@@ -2259,8 +2139,6 @@ export class M3EStatusCard extends LitElement {
         : Number.isFinite(entityVal)
           ? entityVal
           : min;
-    const span = max > min ? max - min : 1;
-    const pct = Math.max(0, Math.min(100, ((currentVal - min) / span) * 100));
 
     return html`
       <div class="num-popup-body">
@@ -2275,81 +2153,28 @@ export class M3EStatusCard extends LitElement {
             : nothing}
         </div>
 
-        <div
-          class="m3e-num-slider ${this._numDragging ? 'is-dragging' : ''} ${isUnavailable ? 'is-disabled' : ''}"
-          role="slider"
-          tabindex=${isUnavailable ? -1 : 0}
-          aria-valuemin=${min}
-          aria-valuemax=${max}
-          aria-valuenow=${currentVal}
-          @pointerdown=${(e: PointerEvent) => {
-            if (isUnavailable || e.button !== 0) return;
-            const target = e.currentTarget as HTMLElement;
-            target.setPointerCapture(e.pointerId);
-            if (this._numPendingTimer !== null) {
-              window.clearTimeout(this._numPendingTimer);
-              this._numPendingTimer = null;
-            }
-            this._numDragging = true;
-            this._updateInputNumberFromPointer(e, target, min, max, step);
+        <m3e-slider
+          variant="segmented"
+          .min=${min}
+          .max=${max}
+          .step=${step}
+          .value=${currentVal}
+          .disabled=${isUnavailable}
+          @m3e-slider-input=${(e: CustomEvent<{ value: number }>) => {
+            this._numVal = e.detail.value;
           }}
-          @pointermove=${(e: PointerEvent) => {
-            if (!this._numDragging) return;
-            const target = e.currentTarget as HTMLElement;
-            this._updateInputNumberFromPointer(e, target, min, max, step);
-          }}
-          @pointerup=${(e: PointerEvent) => {
-            if (!this._numDragging) return;
-            const target = e.currentTarget as HTMLElement;
-            try {
-              target.releasePointerCapture(e.pointerId);
-            } catch {
-              // ignore
-            }
-            const next = this._updateInputNumberFromPointer(e, target, min, max, step);
-            this._numDragging = false;
+          @m3e-slider-commit=${(e: CustomEvent<{ value: number }>) => {
+            const next = e.detail.value;
             this._numVal = next;
             this._numBaseline = this._entity?.state;
             this._commitInputNumber(next);
-            if (this._numPendingTimer !== null) {
-              window.clearTimeout(this._numPendingTimer);
-            }
+            if (this._numPendingTimer !== null) window.clearTimeout(this._numPendingTimer);
             this._numPendingTimer = window.setTimeout(() => {
               this._numVal = null;
               this._numPendingTimer = null;
             }, 10000);
           }}
-          @pointercancel=${() => {
-            this._numDragging = false;
-            this._numVal = null;
-          }}
-          @keydown=${(e: KeyboardEvent) => {
-            if (isUnavailable) return;
-            let next: number | null = null;
-            if (e.key === 'ArrowRight' || e.key === 'ArrowUp') next = currentVal + step;
-            else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') next = currentVal - step;
-            else if (e.key === 'Home') next = min;
-            else if (e.key === 'End') next = max;
-            if (next !== null) {
-              e.preventDefault();
-              const snapped = this._snapInputNumber(next, min, max, step);
-              this._numVal = snapped;
-              this._numBaseline = this._entity?.state;
-              this._commitInputNumber(snapped);
-              if (this._numPendingTimer !== null) window.clearTimeout(this._numPendingTimer);
-              this._numPendingTimer = window.setTimeout(() => {
-                this._numVal = null;
-                this._numPendingTimer = null;
-              }, 10000);
-            }
-          }}
-        >
-          <div class="m3e-num-track-active" style="width: ${pct.toFixed(2)}%;"></div>
-          <div class="m3e-num-handle" aria-hidden="true"></div>
-          <div class="m3e-num-track-inactive">
-            <span class="m3e-num-stop" aria-hidden="true"></span>
-          </div>
-        </div>
+        ></m3e-slider>
 
         <div class="num-bounds">
           <span>${min}${unit}</span>
@@ -2589,10 +2414,10 @@ export class M3EStatusCard extends LitElement {
               `
             : html`
               <div class="sensor-hero">
-                <div class="sensor-ring ${this._isActive ? 'is-active' : ''}">
-                  <span class="sensor-ring-icon">${this._renderEntityIcon(icon)}</span>
-                  <span class="sensor-ring-state">${this._defaultRingStateLabel}</span>
-                  <span class="sensor-ring-sub">
+                <div class="m3e-status-ring sensor-ring ${this._isActive ? 'is-active' : ''}">
+                  <span class="m3e-status-ring-icon sensor-ring-icon">${this._renderEntityIcon(icon)}</span>
+                  <span class="m3e-status-ring-value">${this._defaultRingStateLabel}</span>
+                  <span class="m3e-status-ring-label">
                     ${this._entity?.attributes.device_class
                       ? String(this._entity.attributes.device_class).replace(/^./, (c) =>
                           c.toUpperCase(),
@@ -2951,24 +2776,8 @@ export class M3EStatusCard extends LitElement {
   private _renderClimatePopup() {
     const entity = this._entity;
     const mode = String(entity?.state ?? 'off').toLowerCase();
-    const isOff = mode === 'off';
-    const target = this._climateTarget;
     const current = this._climateCurrent;
     const outdoor = this._outdoorEntity;
-
-    const whole = Math.floor(target);
-    const hasHalf = Math.abs(target - whole - 0.5) < 0.05;
-
-    const targetDeg = this._tempToDeg(target);
-    const currentDeg = current !== null ? this._tempToDeg(current) : null;
-    const cx = 140;
-    const cy = 140;
-    const r = 114;
-
-    const trackPath = describeArc(cx, cy, r, DIAL_START_DEG, DIAL_START_DEG + DIAL_SWEEP_DEG);
-    const thumbPt = polarToCartesian(cx, cy, r, targetDeg);
-    const currentPt = currentDeg !== null ? polarToCartesian(cx, cy, r, currentDeg) : null;
-    const currentLabelPt = currentDeg !== null ? polarToCartesian(cx, cy, r - 22, currentDeg) : null;
 
     const presetModes = Array.isArray(entity?.attributes.preset_modes)
       ? (entity.attributes.preset_modes as string[])
@@ -3005,75 +2814,10 @@ export class M3EStatusCard extends LitElement {
       s.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
     return html`
-      <div class="climate-hero ${modeTone} ${this._dialDragging ? 'is-dragging' : ''}">
-        <div
-          class="dial-container"
-          @pointerdown=${this._onDialPointerDown}
-          @pointermove=${this._onDialPointerMove}
-          @pointerup=${this._onDialPointerUp}
-          @pointercancel=${this._onDialPointerUp}
-        >
-          <svg class="dial-svg" viewBox="0 0 280 280" aria-hidden="true">
-            <circle cx=${cx} cy=${cy} r="132" class="dial-bg-circle" />
-            <path d=${trackPath} class="dial-arc-track" />
-
-            ${currentPt && currentLabelPt
-              ? svg`
-                  <circle cx=${currentPt.x} cy=${currentPt.y} r="3.5" class="dial-ambient-dot" />
-                  <text
-                    x=${currentLabelPt.x}
-                    y=${currentLabelPt.y + 4}
-                    text-anchor="middle"
-                    class="dial-ambient-label"
-                  >
-                    ${Math.round(current!)}
-                  </text>
-                `
-              : nothing}
-
-            <!-- Interactive Target Thumb: morphs from dot -> elongated radial pill on drag -->
-            <g transform="translate(${thumbPt.x.toFixed(2)}, ${thumbPt.y.toFixed(2)}) rotate(${targetDeg.toFixed(1)})">
-              <rect
-                class="dial-thumb-pill"
-                x=${this._dialDragging ? -14 : -5}
-                y=${this._dialDragging ? -3.5 : -5}
-                width=${this._dialDragging ? 28 : 10}
-                height=${this._dialDragging ? 7 : 10}
-                rx="5"
-              />
-            </g>
-          </svg>
-
-          <div class="dial-center">
-            ${isOff && !this._dialDragging
-              ? html`<span class="dial-readout-off">Off</span>`
-              : html`
-                  <span class="dial-readout-num">
-                    ${whole}${hasHalf ? html`<sup>5</sup>` : nothing}
-                  </span>
-                `}
-
-            <div class="dial-steppers" @pointerdown=${(e: Event) => e.stopPropagation()}>
-              <button
-                type="button"
-                class="dial-step-btn"
-                aria-label="Decrease temperature"
-                @click=${() => this._setClimateTemp(target - 0.5)}
-              >
-                −
-              </button>
-              <button
-                type="button"
-                class="dial-step-btn"
-                aria-label="Increase temperature"
-                @click=${() => this._setClimateTemp(target + 0.5)}
-              >
-                +
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
+      <m3e-climate-dial
+        .hass=${this.hass}
+        .entityId=${this._config!.entity}
+      ></m3e-climate-dial>
 
       <div class="modular-stack">
         <!-- Adaptive Row 1: Mode (full pill if alone, or 2-col with Preset like Daikin) -->
@@ -3510,10 +3254,9 @@ export class M3EStatusCard extends LitElement {
     if (!this._inspectedSocketId || !this.hass) return nothing;
     const ent = this.hass.states[this._inspectedSocketId];
     if (!ent) return nothing;
-    const isOn = ent.state === 'on';
     const isUnavailable = ent.state === 'unavailable' || ent.state === 'unknown';
     const label = this._cleanSiblingLabel(ent);
-    const sub = isUnavailable ? 'Offline' : isOn ? 'On' : 'Off';
+    const sub = isUnavailable ? 'Offline' : formatLastChanged(ent.last_changed) || '';
     const baseObj = ent.entity_id.split('.')[1] ?? '';
     const relatedSensors = Object.values(this.hass.states).filter((s) => {
       if (!s.entity_id.startsWith('sensor.')) return false;
@@ -3557,71 +3300,50 @@ export class M3EStatusCard extends LitElement {
             </button>
             <div class="socket-pane-titles">
               <span class="socket-pane-title">${label}</span>
-              <span class="socket-pane-sub">${sub}</span>
+              ${sub ? html`<span class="socket-pane-sub">${sub}</span>` : nothing}
             </div>
             <button
               type="button"
               class="socket-pane-icon-btn"
-              aria-label="More info"
-              @click=${() => this._openEntityMoreInfo(ent.entity_id)}
+              aria-label=${t(this.hass, 'history')}
+              @click=${() => this._openMoreInfo(ent.entity_id, 'history')}
             >
-              <ha-icon icon="mdi:information-outline"></ha-icon>
+              <ha-icon icon="mdi:history"></ha-icon>
             </button>
           </header>
 
-          <div class="socket-switch-row">
-            <span class="socket-switch-label">${sub}</span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked=${String(isOn)}
-              class="m3e-switch ${isOn ? 'is-on' : ''}"
-              ?disabled=${isUnavailable}
-              @pointerdown=${(e: PointerEvent) => {
-                onM3ESwitchPointerDown(e, isOn, () => this._togglePowerEntity(ent));
-              }}
-              @click=${() => this._togglePowerEntity(ent)}
-            >
-              <span class="m3e-switch-thumb" aria-hidden="true"></span>
-            </button>
+          <div class="socket-pane-body">
+            <m3e-toggle-control
+              .hass=${this.hass}
+              .entityId=${ent.entity_id}
+            ></m3e-toggle-control>
+
+            ${relatedSensors.length > 0
+              ? html`
+                  <div class="m3e-segmented-list socket-sensors-list">
+                    ${relatedSensors.map((sec) => {
+                      const sLabel = this._cleanSiblingLabel(sec);
+                      const val = `${sec.state}${sec.attributes.unit_of_measurement ?? ''}`;
+                      return html`
+                        <button
+                          type="button"
+                          class="m3e-seg-item socket-sensor-item"
+                          @click=${() => this._openEntityMoreInfo(sec.entity_id)}
+                        >
+                          <span class="info-pill-left">
+                            ${this._renderSiblingIcon(sec)}
+                            <span class="info-pill-label">${sLabel}</span>
+                          </span>
+                          <span class="info-pill-right">
+                            <span class="info-pill-val">${val}</span>
+                          </span>
+                        </button>
+                      `;
+                    })}
+                  </div>
+                `
+              : nothing}
           </div>
-
-          ${relatedSensors.length > 0
-            ? html`
-                <div class="modular-stack">
-                  ${relatedSensors.map((sec) => {
-                    const sLabel = this._cleanSiblingLabel(sec);
-                    const val = `${sec.state}${sec.attributes.unit_of_measurement ?? ''}`;
-                    return html`
-                      <button
-                        type="button"
-                        class="info-pill is-clickable"
-                        @click=${() => this._openEntityMoreInfo(sec.entity_id)}
-                      >
-                        <span class="info-pill-left">
-                          ${this._renderSiblingIcon(sec)}
-                          <span class="info-pill-label">${sLabel}</span>
-                        </span>
-                        <span class="info-pill-right">
-                          <span class="info-pill-val">${val}</span>
-                        </span>
-                      </button>
-                    `;
-                  })}
-                </div>
-              `
-            : nothing}
-
-          <button
-            type="button"
-            class="info-pill is-clickable"
-            @click=${() => this._openMoreInfo(ent.entity_id, 'history')}
-          >
-            <span class="info-pill-left">
-              <ha-icon icon="mdi:history"></ha-icon>
-              <span class="info-pill-label">${t(this.hass, 'history')}</span>
-            </span>
-          </button>
         </div>
       </div>
     `;
@@ -5743,18 +5465,27 @@ export class M3EStatusCard extends LitElement {
         color: var(--md-sys-color-on-surface-variant, #c4c6d0);
       }
 
-      .socket-switch-row {
+      .socket-pane-body {
+        flex: 1 1 auto;
         display: flex;
+        flex-direction: column;
         align-items: center;
-        justify-content: space-between;
-        padding: 12px 16px;
-        border-radius: 20px;
-        background: var(--md-sys-color-surface-container-high, #24252d);
+        justify-content: center;
+        gap: 20px;
+        padding-top: 12px;
       }
 
-      .socket-switch-label {
-        font-size: 15px;
-        font-weight: 500;
+      .socket-sensors-list {
+        width: 100%;
+      }
+
+      .socket-sensor-item {
+        width: 100%;
+        border: 0;
+        font: inherit;
+        color: var(--md-sys-color-on-surface, #e3e2e6);
+        cursor: pointer;
+        text-align: left;
       }
 
       .sheet-handle-zone {
@@ -5916,42 +5647,14 @@ export class M3EStatusCard extends LitElement {
       }
 
       .sensor-ring {
-        width: clamp(190px, 52vw, 236px);
-        height: clamp(190px, 52vw, 236px);
-        border-radius: 50%;
-        border: 22px solid var(--md-sys-color-surface-container-high, #24252d);
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 6px;
-        transition: border-color var(--m3e-spring-effects-default);
-      }
-
-      .sensor-ring.is-active {
-        border-color: var(--md-sys-color-primary-container, #364067);
-      }
-
-      .sensor-ring-icon {
-        width: 28px;
-        height: 28px;
-        color: var(--md-sys-color-on-surface, #e3e2e6);
+        --m3e-ring-size: clamp(190px, 52vw, 236px);
+        border-width: 22px;
       }
 
       .sensor-ring-icon svg,
       .sensor-ring-icon ha-icon {
         width: 28px;
         height: 28px;
-      }
-
-      .sensor-ring-state {
-        font-size: 22px;
-        font-weight: 500;
-      }
-
-      .sensor-ring-sub {
-        font-size: 13px;
-        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
       }
 
       .sensor-stat-card {
@@ -6445,132 +6148,8 @@ export class M3EStatusCard extends LitElement {
       }
 
       /* =====================================================================
-         VARIANT 2: CLIMATE DIAL + RADIAL THUMB MORPH + MODE SHEET
+         VARIANT 2: CLIMATE MODE SHEET (dial moved to <m3e-climate-dial>)
          ===================================================================== */
-      .climate-hero {
-        display: flex;
-        justify-content: center;
-        --climate-accent: var(--md-sys-color-primary, #bac3ff);
-      }
-
-      .climate-hero.mode-heat {
-        --climate-accent: #f3b59b;
-      }
-
-      .climate-hero.mode-cool {
-        --climate-accent: #9ecaff;
-      }
-
-      .dial-container {
-        position: relative;
-        width: clamp(216px, 60vw, 264px);
-        height: clamp(216px, 60vw, 264px);
-        touch-action: none;
-        user-select: none;
-        cursor: grab;
-      }
-
-      .dial-container:active {
-        cursor: grabbing;
-      }
-
-      .dial-svg {
-        width: 100%;
-        height: 100%;
-      }
-
-      .dial-bg-circle {
-        fill: var(--md-sys-color-surface-container-high, #2b2b30);
-      }
-
-      .dial-arc-track {
-        fill: none;
-        stroke: var(--md-sys-color-outline-variant, #4a4a52);
-        stroke-width: 8;
-        stroke-linecap: round;
-        transition: stroke-width var(--m3e-spring-spatial-fast);
-      }
-
-      .climate-hero.is-dragging .dial-arc-track {
-        stroke-width: 18;
-      }
-
-      .dial-ambient-dot {
-        fill: var(--md-sys-color-on-surface, #e3e2e6);
-        opacity: 0.75;
-      }
-
-      .dial-ambient-label {
-        fill: var(--md-sys-color-on-surface, #e3e2e6);
-        font-size: 13px;
-        font-weight: 500;
-        font-variant-numeric: tabular-nums;
-      }
-
-      .dial-thumb-pill {
-        fill: var(--climate-accent);
-        transition:
-          x var(--m3e-spring-spatial-fast),
-          y var(--m3e-spring-spatial-fast),
-          width var(--m3e-spring-spatial-fast),
-          height var(--m3e-spring-spatial-fast);
-      }
-
-      .dial-center {
-        position: absolute;
-        inset: 0;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        pointer-events: none;
-      }
-
-      .dial-readout-off {
-        font-size: 46px;
-        font-weight: 500;
-        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
-      }
-
-      .dial-readout-num {
-        font-size: 58px;
-        font-weight: 500;
-        line-height: 1;
-        font-variant-numeric: tabular-nums;
-      }
-
-      .dial-readout-num sup {
-        font-size: 28px;
-        vertical-align: super;
-        margin-left: 2px;
-      }
-
-      .dial-steppers {
-        position: absolute;
-        bottom: 24px;
-        display: flex;
-        gap: 36px;
-        pointer-events: auto;
-      }
-
-      .dial-step-btn {
-        width: 36px;
-        height: 36px;
-        border: 0;
-        border-radius: 50%;
-        background: transparent;
-        color: var(--md-sys-color-on-surface, #e3e2e6);
-        font-size: 24px;
-        line-height: 1;
-        cursor: pointer;
-        display: grid;
-        place-items: center;
-      }
-
-      .dial-step-btn:hover {
-        background: color-mix(in srgb, currentColor 10%, transparent);
-      }
-
       .mode-pill {
         width: 100%;
         border: 0;
@@ -8156,68 +7735,6 @@ export class M3EStatusCard extends LitElement {
         font-size: 13px;
         color: var(--md-sys-color-on-surface-variant, #c4c6d0);
         font-variant-numeric: tabular-nums;
-      }
-
-      .m3e-num-slider {
-        position: relative;
-        height: 48px;
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        cursor: pointer;
-        touch-action: pan-y;
-        user-select: none;
-        outline: none;
-      }
-
-      .m3e-num-slider.is-disabled {
-        opacity: 0.45;
-        pointer-events: none;
-      }
-
-      .m3e-num-track-active {
-        height: 16px;
-        min-width: 6px;
-        border-radius: 12px 2px 2px 12px;
-        background: var(--md-sys-color-primary, #a8c7fa);
-        transition: width 160ms cubic-bezier(0.2, 0, 0, 1);
-      }
-
-      .m3e-num-slider.is-dragging .m3e-num-track-active {
-        transition: none;
-      }
-
-      .m3e-num-handle {
-        width: 4px;
-        height: 44px;
-        border-radius: 9999px;
-        background: var(--md-sys-color-primary, #a8c7fa);
-        flex-shrink: 0;
-        transition: width var(--m3e-spring-spatial-fast, 200ms ease);
-      }
-
-      .m3e-num-slider.is-dragging .m3e-num-handle {
-        width: 2px;
-      }
-
-      .m3e-num-track-inactive {
-        position: relative;
-        flex: 1 1 auto;
-        height: 16px;
-        min-width: 6px;
-        border-radius: 2px 12px 12px 2px;
-        background: var(--md-sys-color-secondary-container, #334a6b);
-      }
-
-      .m3e-num-stop {
-        position: absolute;
-        right: 6px;
-        top: 50%;
-        width: 4px;
-        height: 4px;
-        border-radius: 50%;
-        transform: translateY(-50%);
-        background: var(--md-sys-color-on-secondary-container, #d3e3fd);
       }
 
       .num-bounds {

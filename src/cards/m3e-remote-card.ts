@@ -19,7 +19,7 @@ import { resolveEntityName } from '../utils/entity-display';
 import { t } from '../utils/i18n';
 import { closeModalDialog, forceCloseDialog, openModalDialog } from '../utils/dialog-motion';
 import { guardDialogTouchMove } from '../utils/scroll-lock';
-import { m3ePress } from '../utils/m3e-press';
+import { m3ePress, onM3EGhSegPointerDown, pulseM3EGhSeg } from '../utils/m3e-press';
 import {
   executeRemoteCommand,
   findSiblingEntityId,
@@ -972,24 +972,30 @@ export class M3ERemoteCard extends LitElement {
                   );
                   const isOn = hasState && tEnt!.state === 'on';
                   return html`
-                    <div class="toggle-split-pill ${hasState ? 'has-state' : ''}" role="group">
-                      ${hasState
-                        ? html`<span class="toggle-split-ind ${isOn ? 'is-left' : 'is-right'}" aria-hidden="true"></span>`
-                        : nothing}
+                    <div class="m3e-gh-segmented toggle-split-gh" role="group">
                       <button
                         type="button"
-                        class="toggle-split-half ${hasState && isOn ? 'is-selected' : ''}"
-                        @click=${() => this._runToggleAction(tog, true)}
+                        class="m3e-gh-seg-btn ${hasState && isOn ? 'is-selected' : ''}"
+                        aria-pressed=${String(hasState && isOn)}
+                        @pointerdown=${onM3EGhSegPointerDown}
+                        @click=${(e: MouseEvent) => {
+                          if (!hasState) pulseM3EGhSeg(e.currentTarget as HTMLElement, 650);
+                          this._runToggleAction(tog, true);
+                        }}
                       >
-                        ${tog.on_label || t(this.hass, 'on')}
+                        <span>${tog.on_label || t(this.hass, 'on')}</span>
                       </button>
-                      ${!hasState ? html`<span class="toggle-split-div"></span>` : nothing}
                       <button
                         type="button"
-                        class="toggle-split-half ${hasState && !isOn ? 'is-selected' : ''}"
-                        @click=${() => this._runToggleAction(tog, false)}
+                        class="m3e-gh-seg-btn ${hasState && !isOn ? 'is-selected' : ''}"
+                        aria-pressed=${String(hasState && !isOn)}
+                        @pointerdown=${onM3EGhSegPointerDown}
+                        @click=${(e: MouseEvent) => {
+                          if (!hasState) pulseM3EGhSeg(e.currentTarget as HTMLElement, 650);
+                          this._runToggleAction(tog, false);
+                        }}
                       >
-                        ${tog.off_label || t(this.hass, 'off')}
+                        <span>${tog.off_label || t(this.hass, 'off')}</span>
                       </button>
                     </div>
                   `;
@@ -1475,55 +1481,8 @@ export class M3ERemoteCard extends LitElement {
         width: 100%;
       }
 
-      .toggle-split-pill {
-        position: relative;
-        height: 46px;
-        border-radius: 23px;
-        background: var(--md-sys-color-surface-container-high, #282930);
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        overflow: hidden;
-      }
-
-      .toggle-split-ind {
-        position: absolute;
-        top: 3px;
-        bottom: 3px;
-        left: 3px;
-        width: calc(50% - 3px);
-        border-radius: 20px;
-        background: var(--md-sys-color-primary-container, #364067);
-        transition: transform 240ms cubic-bezier(0.2, 0, 0, 1);
-      }
-
-      .toggle-split-ind.is-right {
-        transform: translateX(100%);
-      }
-
-      .toggle-split-div {
-        position: absolute;
-        top: 10px;
-        bottom: 10px;
-        left: 50%;
-        width: 1px;
-        background: var(--md-sys-color-outline-variant, #44474e);
-      }
-
-      .toggle-split-half {
-        position: relative;
-        z-index: 1;
-        border: 0;
-        background: transparent;
-        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
-        font: inherit;
-        font-size: 13.5px;
-        font-weight: 500;
-        cursor: pointer;
-      }
-
-      .toggle-split-half.is-selected {
-        color: var(--md-sys-color-on-primary-container, #dce2ff);
-        font-weight: 600;
+      .toggle-split-gh {
+        --m3e-gh-seg-height: 48px;
       }
 
       /* Hero 2-Column Zone */

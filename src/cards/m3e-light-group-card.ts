@@ -20,9 +20,11 @@ import {
 } from '../utils/dialog-motion';
 import { startSheetDrag } from '../utils/sheet-drag';
 import { resolveEntityName, resolveStateContent } from '../utils/entity-display';
+import { formatLastChanged } from '../utils/time';
 import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
 import '../components/m3e-loading-indicator';
 import '../components/m3e-popup-header';
+import '../components/m3e-light-control';
 import './m3e-light-card';
 
 const DRAG_THRESHOLD_PX = 8;
@@ -41,7 +43,6 @@ export class M3ELightGroupCard extends LitElement {
   @state() private _optimisticPct: number | null = null;
   @state() private _inspectedChildId: string | null = null;
   @state() private _childPaneClosing = false;
-  @state() private _childDragPct: number | null = null;
 
   @query('dialog.group-dialog') private _dialogEl?: HTMLDialogElement;
   @query('.dialog-surface') private _dialogSurfaceEl?: HTMLElement;
@@ -55,7 +56,6 @@ export class M3ELightGroupCard extends LitElement {
   private _optimisticTimer: number | null = null;
   private _childPaneToken: number | null = null;
   private _childCloseTimer: number | null = null;
-  private _childDragging = false;
   private readonly _pending = new PendingActionController(this);
 
   public static getStubConfig(hass?: HomeAssistant): M3ELightGroupCardConfig {
@@ -205,7 +205,6 @@ export class M3ELightGroupCard extends LitElement {
       changedProps.has('_optimisticPct') ||
       changedProps.has('_inspectedChildId') ||
       changedProps.has('_childPaneClosing') ||
-      changedProps.has('_childDragPct') ||
       changedProps.has(PENDING_PROP)
     ) {
       return true;
@@ -453,7 +452,6 @@ export class M3ELightGroupCard extends LitElement {
       this._childCloseTimer = null;
     }
     this._childPaneClosing = false;
-    this._childDragPct = null;
     this._inspectedChildId = entityId;
     if (this._childPaneToken === null) {
       this._childPaneToken = pushSubSheet(() => this._closeChildPane(true));
@@ -471,7 +469,6 @@ export class M3ELightGroupCard extends LitElement {
       this._childCloseTimer = null;
       this._childPaneClosing = false;
       this._inspectedChildId = null;
-      this._childDragPct = null;
     }, 180);
   }
 
@@ -486,7 +483,6 @@ export class M3ELightGroupCard extends LitElement {
     }
     this._childPaneClosing = false;
     this._inspectedChildId = null;
-    this._childDragPct = null;
   }
 
   private _renderChildLightPane(): unknown {
@@ -495,37 +491,12 @@ export class M3ELightGroupCard extends LitElement {
     if (!child) return nothing;
     const isOn = child.state === 'on';
     const name = resolveEntityName(this.hass, child, undefined, child.entity_id);
-    const rawBr = Number(child.attributes.brightness ?? 0);
-    const curPct = isOn ? (rawBr > 0 ? Math.max(1, Math.round((rawBr / 255) * 100)) : 100) : 0;
-    const displayPct = this._childDragPct !== null ? this._childDragPct : curPct;
-    const sub = isOn ? `${displayPct}%` : 'Off';
+    const sub = formatLastChanged(child.last_changed) || (isOn ? 'On' : 'Off');
     const rgb = child.attributes.rgb_color;
     const childAccent =
       Array.isArray(rgb) && rgb.length === 3
         ? `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`
         : 'var(--m3e-group-accent, #ffe066)';
-    const colorModes = Array.isArray(child.attributes.supported_color_modes)
-      ? (child.attributes.supported_color_modes as string[])
-      : [];
-    const supportsColor = colorModes.some((m) => ['hs', 'rgb', 'rgbw', 'rgbww', 'xy'].includes(m));
-    const supportsTemp = colorModes.includes('color_temp');
-    const swatches = supportsColor
-      ? [
-          { label: 'Warm', rgb: [255, 198, 130] as [number, number, number], hex: '#ffc682' },
-          { label: 'Neutral', rgb: [255, 244, 224] as [number, number, number], hex: '#fff4e0' },
-          { label: 'Cool', rgb: [204, 226, 255] as [number, number, number], hex: '#cce2ff' },
-          { label: 'Amber', rgb: [255, 179, 71] as [number, number, number], hex: '#ffb347' },
-          { label: 'Pink', rgb: [244, 91, 158] as [number, number, number], hex: '#f45b9e' },
-          { label: 'Mint', rgb: [102, 224, 163] as [number, number, number], hex: '#66e0a3' },
-        ]
-      : supportsTemp
-        ? [
-            { label: '2200K', k: 2200, hex: '#ffad5c' },
-            { label: '2700K', k: 2700, hex: '#ffd59e' },
-            { label: '4000K', k: 4000, hex: '#f4f6ff' },
-            { label: '6500K', k: 6500, hex: '#b8d4ff' },
-          ]
-        : [];
 
     return html`
       <div
@@ -605,89 +576,15 @@ export class M3ELightGroupCard extends LitElement {
             </button>
           </header>
 
-          <div class="child-capsule-stage">
-            <div
-              class="capsule-wrapper ${isOn ? 'is-on' : 'is-off'} ${this._childDragging ? 'is-dragging' : ''}"
-              style="--fill-pct: ${isOn || this._childDragging ? displayPct : 0}%; --m3e-group-accent: ${childAccent};"
-            >
-              <div
-                class="capsule-slider"
-                role="slider"
-                tabindex="0"
-                aria-label="${name} brightness"
-                aria-valuemin="0"
-                aria-valuemax="100"
-                aria-valuenow=${displayPct}
-                @pointerdown=${(e: PointerEvent) => {
-                  e.preventDefault();
-                  const el = e.currentTarget as HTMLElement;
-                  el.setPointerCapture(e.pointerId);
-                  this._childDragging = true;
-                  this._childDragPct = this._computeVerticalPct(e.clientY, el);
-                }}
-                @pointermove=${(e: PointerEvent) => {
-                  if (!this._childDragging) return;
-                  e.preventDefault();
-                  this._childDragPct = this._computeVerticalPct(e.clientY, e.currentTarget as HTMLElement);
-                }}
-                @pointerup=${(e: PointerEvent) => {
-                  if (!this._childDragging) return;
-                  const el = e.currentTarget as HTMLElement;
-                  if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
-                  const finalPct = this._childDragPct ?? curPct;
-                  this._childDragging = false;
-                  this._childDragPct = null;
-                  this.hass?.callService('light', 'turn_on', {
-                    entity_id: child.entity_id,
-                    brightness_pct: Math.max(1, finalPct),
-                  });
-                }}
-                @pointercancel=${() => {
-                  this._childDragging = false;
-                  this._childDragPct = null;
-                }}
-              >
-                <div class="capsule-fill"></div>
-                <div class="sun-layer sun-base" aria-hidden="true">${this._renderSunIcon()}</div>
-                ${isOn || this._childDragging
-                  ? html`<div class="sun-layer sun-filled" aria-hidden="true">${this._renderSunIcon()}</div>`
-                  : nothing}
-              </div>
-            </div>
-            <div class="readout">
-              <span class="readout-value">${isOn || this._childDragging ? `${displayPct}%` : 'Off'}</span>
-            </div>
-          </div>
-
-          ${swatches.length > 0
-            ? html`
-                <div class="child-swatch-row">
-                  ${swatches.map(
-                    (sw) => html`
-                      <button
-                        type="button"
-                        class="child-swatch-btn"
-                        style="background: ${sw.hex};"
-                        aria-label=${sw.label}
-                        @click=${() => {
-                          if ('rgb' in sw && sw.rgb) {
-                            this.hass?.callService('light', 'turn_on', {
-                              entity_id: child.entity_id,
-                              rgb_color: sw.rgb,
-                            });
-                          } else if ('k' in sw && sw.k) {
-                            this.hass?.callService('light', 'turn_on', {
-                              entity_id: child.entity_id,
-                              color_temp_kelvin: sw.k,
-                            });
-                          }
-                        }}
-                      ></button>
-                    `,
-                  )}
-                </div>
-              `
-            : nothing}
+          <m3e-light-control
+            .hass=${this.hass}
+            .entityId=${child.entity_id}
+            .compact=${true}
+            .inlineSubView=${true}
+            .showSwatches=${true}
+            .showColorPicker=${true}
+            .accentColor=${childAccent}
+          ></m3e-light-control>
         </div>
       </div>
     `;
@@ -699,76 +596,6 @@ export class M3ELightGroupCard extends LitElement {
     this.hass.callService('light', turnOn ? 'turn_on' : 'turn_off', {
       entity_id: this._config.entity,
     });
-  }
-
-  private _computeVerticalPct(clientY: number, el: HTMLElement): number {
-    const rect = el.getBoundingClientRect();
-    if (rect.height <= 0) return 0;
-    const raw = (rect.bottom - clientY) / rect.height;
-    const pct = Math.round(Math.max(0, Math.min(1, raw)) * 100);
-    return Math.max(1, pct);
-  }
-
-  private _onCapsulePointerDown = (e: PointerEvent): void => {
-    if (this._aggregateStats.isUnavailable || (e.pointerType === 'mouse' && e.button !== 0)) {
-      return;
-    }
-    e.preventDefault();
-    const el = e.currentTarget as HTMLElement;
-    el.setPointerCapture(e.pointerId);
-    this._popupDragging = true;
-    this._popupDragPct = this._computeVerticalPct(e.clientY, el);
-  };
-
-  private _onCapsulePointerMove = (e: PointerEvent): void => {
-    if (!this._popupDragging) return;
-    e.preventDefault();
-    const pct = this._computeVerticalPct(e.clientY, e.currentTarget as HTMLElement);
-    if (pct !== this._popupDragPct) {
-      this._popupDragPct = pct;
-    }
-  };
-
-  private _onCapsulePointerUp = (e: PointerEvent): void => {
-    if (!this._popupDragging) return;
-    const el = e.currentTarget as HTMLElement;
-    if (el.hasPointerCapture(e.pointerId)) {
-      el.releasePointerCapture(e.pointerId);
-    }
-    if (this._popupDragPct !== null) {
-      this._emitGroupBrightness(this._popupDragPct);
-    }
-    this._popupDragging = false;
-    this._popupDragPct = null;
-  };
-
-  private _onCapsuleKeyDown = (e: KeyboardEvent): void => {
-    const { isUnavailable, isOn, avgPct } = this._aggregateStats;
-    if (isUnavailable) return;
-    if (e.key === ' ' || e.key === 'Enter') {
-      e.preventDefault();
-      this._toggleGroupMaster(!isOn);
-    } else {
-      const step = e.shiftKey ? 10 : 5;
-      if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
-        e.preventDefault();
-        this._emitGroupBrightness(Math.min(100, avgPct + step));
-      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
-        e.preventDefault();
-        this._emitGroupBrightness(Math.max(0, avgPct - step));
-      }
-    }
-  };
-
-  private _renderSunIcon() {
-    return html`
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path
-          fill="currentColor"
-          d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm-1-5h2v3h-2V2Zm0 17h2v3h-2v-3ZM2 11h3v2H2v-2Zm17 0h3v2h-3v-2ZM4.93 6.34l1.41-1.41 2.12 2.12-1.41 1.41-2.12-2.12Zm10.61 10.61 1.41-1.41 2.12 2.12-1.41 1.41-2.12-2.12ZM17.66 4.93l1.41 1.41-2.12 2.12-1.41-1.41 2.12-2.12ZM6.34 19.07l-1.41-1.41 2.12-2.12 1.41 1.41-2.12 2.12Z"
-        />
-      </svg>
-    `;
   }
 
   private _renderGroupIcon(customIcon?: string) {
@@ -968,54 +795,19 @@ export class M3ELightGroupCard extends LitElement {
 
                       <div class="m3e-adaptive-panes">
                         <div class="m3e-pane">
-                          <div class="capsule-stage">
-                        <div
-                          class="capsule-wrapper ${isOn ? 'is-on' : 'is-off'} ${this._popupDragging ? 'is-dragging' : ''}"
-                          style="--fill-pct: ${isOn ? avgPct : 0}%;"
-                        >
-                          <div
-                            class="drag-tooltip ${this._popupDragging ? 'visible' : ''}"
-                            aria-hidden="true"
-                          >
-                            ${avgPct}%
-                          </div>
-
-                          <div
-                            class="capsule-slider"
-                            role="slider"
-                            tabindex="0"
-                            aria-label="${name} brightness"
-                            aria-valuemin="0"
-                            aria-valuemax="100"
-                            aria-valuenow=${avgPct}
-                            aria-valuetext=${isOn ? `${avgPct}%` : 'Off'}
-                            @pointerdown=${this._onCapsulePointerDown}
-                            @pointermove=${this._onCapsulePointerMove}
-                            @pointerup=${this._onCapsulePointerUp}
-                            @pointercancel=${this._onCapsulePointerUp}
-                            @keydown=${this._onCapsuleKeyDown}
-                          >
-                            <div class="capsule-fill"></div>
-
-                            <div class="sun-layer sun-base" aria-hidden="true">
-                              ${this._renderSunIcon()}
-                            </div>
-
-                            ${isOn
-                              ? html`
-                                  <div class="sun-layer sun-filled" aria-hidden="true">
-                                    ${this._renderSunIcon()}
-                                  </div>
-                                `
-                              : nothing}
-                          </div>
-                        </div>
-
-                        <div class="readout">
-                          <span class="readout-value">${isOn ? `${avgPct}%` : 'Off'}</span>
-                          <span class="readout-label ${isOn ? '' : 'hidden'}">Brightness</span>
-                        </div>
-                      </div>
+                          <m3e-light-control
+                            .hass=${this.hass}
+                            .entityId=${this._config.entity}
+                            .overridePct=${avgPct}
+                            .useLightColor=${this._config?.use_light_color !== false}
+                            .showSwatches=${true}
+                            .showColorPicker=${true}
+                            .inlineSubView=${true}
+                            @m3e-brightness-commit=${(e: CustomEvent<{ pct: number }>) => {
+                              e.preventDefault();
+                              this._emitGroupBrightness(e.detail.pct);
+                            }}
+                          ></m3e-light-control>
                         </div>
 
                         <div class="m3e-pane">
@@ -1441,157 +1233,6 @@ export class M3ELightGroupCard extends LitElement {
         background: var(--md-sys-color-on-primary, #1f2b5a);
       }
 
-      /* Vertical Capsule Brightness Slider (identical to m3e-light-card) */
-      .capsule-stage {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 16px;
-        padding-block: 4px;
-      }
-
-      .capsule-wrapper {
-        position: relative;
-        width: clamp(148px, 42vw, 176px);
-        height: clamp(230px, 38dvh, 320px);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-      }
-
-      .drag-tooltip {
-        position: absolute;
-        right: calc(100% + 14px);
-        bottom: clamp(8px, calc(var(--fill-pct, 0%) - 19px), calc(100% - 44px));
-        padding: 9px 16px;
-        border-radius: var(--m3e-corner-full);
-        background: var(--md-sys-color-inverse-surface, #f2f0f4);
-        color: var(--md-sys-color-inverse-on-surface, #1b1b1f);
-        font-size: 14px;
-        font-weight: 600;
-        font-variant-numeric: tabular-nums;
-        line-height: 1;
-        pointer-events: none;
-        opacity: 0;
-        transform: scale(0.75) translateX(6px);
-        transition:
-          opacity var(--m3e-spring-effects-fast),
-          transform var(--m3e-spring-spatial-fast);
-      }
-
-      .drag-tooltip.visible {
-        opacity: 1;
-        transform: scale(1) translateX(0);
-      }
-
-      .capsule-slider {
-        position: relative;
-        width: 100%;
-        height: 100%;
-        overflow: hidden;
-        cursor: ns-resize;
-        user-select: none;
-        touch-action: none;
-        outline: none;
-        border-radius: 88px;
-        transform: scale(1);
-        background: color-mix(
-          in srgb,
-          var(--m3e-group-accent, #ffe066) 22%,
-          var(--md-sys-color-surface-container-highest, #303036)
-        );
-        transition:
-          border-radius var(--m3e-spring-bouncy),
-          transform var(--m3e-spring-bouncy),
-          background-color var(--m3e-spring-effects-default);
-      }
-
-      .capsule-wrapper.is-off .capsule-slider {
-        border-radius: 28px;
-        transform: scale(0.94, 0.96);
-        background: var(--md-sys-color-surface-container-highest, #303036);
-        cursor: pointer;
-      }
-
-      .capsule-slider:focus-visible {
-        outline: 2px solid var(--md-sys-color-primary, #4c5c92);
-        outline-offset: 4px;
-      }
-
-      .capsule-fill {
-        position: absolute;
-        inset-inline: 0;
-        bottom: 0;
-        height: var(--fill-pct, 0%);
-        background: var(--m3e-group-accent, #ffe066);
-        opacity: 1;
-        transition:
-          height var(--m3e-spring-spatial-default),
-          opacity var(--m3e-spring-effects-fast),
-          background-color var(--m3e-spring-effects-default);
-      }
-
-      .capsule-wrapper.is-off .capsule-fill {
-        opacity: 0;
-      }
-
-      .capsule-wrapper.is-dragging .capsule-fill,
-      .capsule-wrapper.is-dragging .sun-filled {
-        transition: background-color var(--m3e-spring-effects-default);
-      }
-
-      .sun-layer {
-        position: absolute;
-        inset: 0;
-        display: flex;
-        align-items: flex-end;
-        justify-content: center;
-        padding-bottom: 24px;
-        pointer-events: none;
-      }
-
-      .sun-layer svg {
-        width: 28px;
-        height: 28px;
-      }
-
-      .sun-base {
-        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
-        opacity: 0.85;
-      }
-
-      .sun-filled {
-        color: #3d2f00;
-        clip-path: inset(calc(100% - var(--fill-pct, 0%)) 0 0 0);
-        transition: clip-path var(--m3e-spring-spatial-default);
-      }
-
-      .readout {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 2px;
-        min-height: 48px;
-      }
-
-      .readout-value {
-        font-size: 24px;
-        font-weight: 500;
-        line-height: 30px;
-        font-variant-numeric: tabular-nums;
-      }
-
-      .readout-label {
-        font-size: 13px;
-        font-weight: 500;
-        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
-        transition: opacity var(--m3e-spring-effects-fast);
-      }
-
-      .readout-label.hidden {
-        opacity: 0;
-      }
-
       .popup-child-grid {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1616,6 +1257,7 @@ export class M3ELightGroupCard extends LitElement {
         width: 100%;
         max-width: 440px;
         max-height: 88dvh;
+        box-sizing: border-box;
         background: var(--md-sys-color-surface, #131316);
         color: var(--md-sys-color-on-surface, #e3e2e6);
         border-radius: 28px 28px 0 0;
@@ -1629,7 +1271,9 @@ export class M3ELightGroupCard extends LitElement {
       .child-pane-header {
         display: flex;
         align-items: center;
-        gap: 10px;
+        gap: 8px;
+        width: 100%;
+        box-sizing: border-box;
       }
 
       .child-icon-btn {
@@ -1696,42 +1340,10 @@ export class M3ELightGroupCard extends LitElement {
         color: var(--md-sys-color-on-primary-container, #dce1ff);
       }
 
-      .child-capsule-stage {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 12px;
-      }
-
-      .child-capsule-stage .capsule-wrapper {
-        width: 144px;
-        height: 240px;
-      }
-
-      .child-swatch-row {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 10px;
-      }
-
-      .child-swatch-btn {
-        width: 40px;
-        height: 40px;
-        border-radius: 50%;
-        border: 2px solid color-mix(in srgb, var(--md-sys-color-outline, #8f909a) 30%, transparent);
-        cursor: pointer;
-      }
-
       @media (min-width: 768px) {
         dialog.group-dialog.is-wide-2pane {
           --m3e-pane-cols: 280px 1fr;
           --m3e-pane-gap: 28px;
-        }
-
-        dialog.group-dialog[open].has-side-pane .m3e-dialog-surface .capsule-wrapper {
-          width: 140px;
-          height: 210px;
         }
 
         dialog.group-dialog[open].has-side-pane .child-sheet.m3e-side-pane {

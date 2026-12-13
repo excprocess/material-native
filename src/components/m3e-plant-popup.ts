@@ -32,6 +32,7 @@ import {
 } from '../utils/plant-data';
 import './m3e-history-chart';
 import './m3e-popup-header';
+import './m3e-slider';
 
 /**
  * Reusable Material 3 Expressive Plant Popup (`<m3e-plant-popup>`).
@@ -53,7 +54,6 @@ export class M3EPlantPopup extends LitElement {
   @state() private _selectedMetricKey: PlantMetricKey = 'moisture';
   @state() private _subSheetKey: PlantMetricKey | null = null;
   @state() private _subSheetClosing = false;
-  @state() private _activeDrag: 'min' | 'max' | null = null;
   @state() private _dragMinVal: number | null = null;
   @state() private _dragMaxVal: number | null = null;
   @state() private _pendingMin: { entityId: string; value: number; expiresAt: number } | null = null;
@@ -64,7 +64,6 @@ export class M3EPlantPopup extends LitElement {
 
   private _subSheetTimer: number | null = null;
   private _subSheetToken: number | null = null;
-  private _activePointerId: number | null = null;
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
@@ -132,8 +131,6 @@ export class M3EPlantPopup extends LitElement {
     this._isClosing = false;
     this._subSheetKey = null;
     this._subSheetClosing = false;
-    this._activeDrag = null;
-    this._activePointerId = null;
     this._dragMinVal = null;
     this._dragMaxVal = null;
     this._pendingMin = null;
@@ -146,8 +143,6 @@ export class M3EPlantPopup extends LitElement {
       this._subSheetTimer = null;
     }
     this._subSheetClosing = false;
-    this._activeDrag = null;
-    this._activePointerId = null;
     this._dragMinVal = null;
     this._dragMaxVal = null;
     this._pendingMin = null;
@@ -238,58 +233,9 @@ export class M3EPlantPopup extends LitElement {
   ) {
     const entMin = parsePlantNumber(ent.attributes.min) ?? absMin;
     const entMax = parsePlantNumber(ent.attributes.max) ?? absMax;
-    const scaleMin = Math.min(absMin, entMin);
     const scaleMax = Math.max(absMax, entMax);
     const step = parsePlantNumber(ent.attributes.step) ?? (scaleMax > 500 ? 50 : 1);
-    const span = Math.max(1, scaleMax - scaleMin);
     const liveVal = this._resolveThresholdDisplay(ent, currentVal, isMin);
-    const pct = Math.max(0, Math.min(100, ((liveVal - scaleMin) / span) * 100));
-    const roleKey: 'min' | 'max' = isMin ? 'min' : 'max';
-    const isDraggingThis = this._activeDrag === roleKey;
-
-    const computeVal = (clientX: number, el: HTMLElement): number => {
-      const rect = el.getBoundingClientRect();
-      const ratio = rect.width > 0 ? Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)) : 0;
-      const raw = scaleMin + ratio * span;
-      let val = Math.round(raw / step) * step;
-      let minAllowed = entMin;
-      let maxAllowed = entMax;
-      if (peerVal !== null) {
-        if (isMin) {
-          maxAllowed = Math.min(maxAllowed, peerVal - step);
-        } else {
-          minAllowed = Math.max(minAllowed, peerVal + step);
-        }
-      }
-      if (minAllowed > maxAllowed) {
-        minAllowed = entMin;
-        maxAllowed = entMax;
-      }
-      val = Math.max(minAllowed, Math.min(maxAllowed, val));
-      return Number(val.toFixed(4));
-    };
-
-    const finishDrag = (e: PointerEvent, commit: boolean) => {
-      if (this._activeDrag !== roleKey || e.pointerId !== this._activePointerId) return;
-      e.stopPropagation();
-      const el = e.currentTarget as HTMLElement;
-      try {
-        if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
-      } catch {
-        // ignore
-      }
-      const val = isMin ? this._dragMinVal : this._dragMaxVal;
-      this._activeDrag = null;
-      this._activePointerId = null;
-      if (isMin) this._dragMinVal = null;
-      else this._dragMaxVal = null;
-      if (commit && val !== null) {
-        const pending = { entityId: ent.entity_id, value: val, expiresAt: Date.now() + 10000 };
-        if (isMin) this._pendingMin = pending;
-        else this._pendingMax = pending;
-        this._commitNumber(ent.entity_id, val);
-      }
-    };
 
     return html`
       <div class="slider-block">
@@ -297,46 +243,36 @@ export class M3EPlantPopup extends LitElement {
           <span>${label}</span>
           <strong>${formatPlantValue(liveVal, unit)}</strong>
         </div>
-        <div
-          class="m3e-num-slider ${isDraggingThis ? 'is-dragging' : ''}"
-          role="slider"
-          tabindex="0"
-          aria-label=${label}
-          aria-valuemin=${entMin}
-          aria-valuemax=${entMax}
-          aria-valuenow=${liveVal}
-          @touchmove=${(e: TouchEvent) => e.stopPropagation()}
-          @pointerdown=${(e: PointerEvent) => {
-            if (e.button !== 0) return;
-            e.stopPropagation();
-            const el = e.currentTarget as HTMLElement;
-            try {
-              el.setPointerCapture(e.pointerId);
-            } catch {
-              // ignore
+        <m3e-slider
+          variant="segmented"
+          .label=${label}
+          .min=${entMin}
+          .max=${entMax}
+          .step=${step}
+          .value=${liveVal}
+          @m3e-slider-input=${(e: CustomEvent<{ value: number }>) => {
+            let next = e.detail.value;
+            if (peerVal !== null) {
+              next = isMin ? Math.min(next, peerVal - step) : Math.max(next, peerVal + step);
             }
-            this._activeDrag = roleKey;
-            this._activePointerId = e.pointerId;
-            const next = computeVal(e.clientX, el);
+            next = Number(Math.max(entMin, Math.min(entMax, next)).toFixed(4));
             if (isMin) this._dragMinVal = next;
             else this._dragMaxVal = next;
           }}
-          @pointermove=${(e: PointerEvent) => {
-            if (this._activeDrag !== roleKey || e.pointerId !== this._activePointerId) return;
-            e.stopPropagation();
-            const next = computeVal(e.clientX, e.currentTarget as HTMLElement);
-            if (isMin) this._dragMinVal = next;
-            else this._dragMaxVal = next;
+          @m3e-slider-commit=${(e: CustomEvent<{ value: number }>) => {
+            let val = e.detail.value;
+            if (peerVal !== null) {
+              val = isMin ? Math.min(val, peerVal - step) : Math.max(val, peerVal + step);
+            }
+            val = Number(Math.max(entMin, Math.min(entMax, val)).toFixed(4));
+            if (isMin) this._dragMinVal = null;
+            else this._dragMaxVal = null;
+            const pending = { entityId: ent.entity_id, value: val, expiresAt: Date.now() + 10000 };
+            if (isMin) this._pendingMin = pending;
+            else this._pendingMax = pending;
+            this._commitNumber(ent.entity_id, val);
           }}
-          @pointerup=${(e: PointerEvent) => finishDrag(e, true)}
-          @pointercancel=${(e: PointerEvent) => finishDrag(e, false)}
-        >
-          <div class="m3e-num-track-active" style="width: clamp(0px, calc(${pct.toFixed(2)}% - 8px), calc(100% - 16px));"></div>
-          <div class="m3e-num-handle" aria-hidden="true"></div>
-          <div class="m3e-num-track-inactive">
-            <span class="m3e-num-stop" aria-hidden="true"></span>
-          </div>
-        </div>
+        ></m3e-slider>
       </div>
     `;
   }
@@ -1172,63 +1108,6 @@ export class M3EPlantPopup extends LitElement {
         font-size: 16px;
         color: var(--md-sys-color-on-surface);
         font-variant-numeric: tabular-nums;
-      }
-
-      .m3e-num-slider {
-        position: relative;
-        height: 48px;
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        cursor: pointer;
-        touch-action: none;
-        user-select: none;
-      }
-
-      .m3e-num-track-active {
-        flex: 0 0 auto;
-        height: 16px;
-        min-width: 0;
-        border-radius: 12px 2px 2px 12px;
-        background: var(--md-sys-color-primary);
-        transition: width var(--m3e-spring-effects-fast);
-      }
-
-      .m3e-num-slider.is-dragging .m3e-num-track-active {
-        transition: none;
-      }
-
-      .m3e-num-handle {
-        width: 4px;
-        height: 44px;
-        border-radius: 9999px;
-        background: var(--md-sys-color-primary);
-        flex-shrink: 0;
-        transition: width var(--m3e-spring-spatial-fast);
-      }
-
-      .m3e-num-slider.is-dragging .m3e-num-handle {
-        width: 2px;
-      }
-
-      .m3e-num-track-inactive {
-        position: relative;
-        flex: 1 1 auto;
-        height: 16px;
-        min-width: 6px;
-        border-radius: 2px 12px 12px 2px;
-        background: var(--md-sys-color-secondary-container);
-      }
-
-      .m3e-num-stop {
-        position: absolute;
-        right: 6px;
-        top: 50%;
-        width: 4px;
-        height: 4px;
-        border-radius: 50%;
-        transform: translateY(-50%);
-        background: var(--md-sys-color-on-secondary-container);
       }
 
       .switch-row {

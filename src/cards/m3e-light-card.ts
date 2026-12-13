@@ -25,6 +25,8 @@ import '../components/m3e-loading-indicator';
 import '../components/m3e-option-selector';
 import '../components/m3e-color-selector';
 import '../components/m3e-popup-header';
+import '../components/m3e-light-control';
+import type { M3ELightSwatch } from '../components/m3e-light-control';
 
 const DRAG_THRESHOLD_PX = 8;
 const HOLD_MOVE_TOLERANCE_PX = 10;
@@ -221,7 +223,6 @@ export class M3ELightCard extends LitElement {
   @state() private _popupOpen = false;
   @state() private _popupDragging = false;
   @state() private _popupDragPct: number | null = null;
-  @state() private _selectedPresetId: string | null = null;
   @state() private _scenesSheetOpen = false;
   @state() private _scenesSheetClosing = false;
   @state() private _activeSceneId: string | null = null;
@@ -332,7 +333,6 @@ export class M3ELightCard extends LitElement {
       changedProps.has('_popupOpen') ||
       changedProps.has('_popupDragging') ||
       changedProps.has('_popupDragPct') ||
-      changedProps.has('_selectedPresetId') ||
       changedProps.has('_scenesSheetOpen') ||
       changedProps.has('_scenesSheetClosing') ||
       changedProps.has('_activeSceneId') ||
@@ -625,25 +625,6 @@ export class M3ELightCard extends LitElement {
     return collected;
   }
 
-  private get _matchedPresetId(): string | null {
-    if (this._selectedPresetId) return this._selectedPresetId;
-    const rgb = this._activeRgb;
-    if (!rgb) return null;
-    let bestId: string | null = null;
-    let bestDist = Infinity;
-    for (const p of this._presets) {
-      const dist =
-        Math.abs(p.rgb[0] - rgb[0]) +
-        Math.abs(p.rgb[1] - rgb[1]) +
-        Math.abs(p.rgb[2] - rgb[2]);
-      if (dist < bestDist) {
-        bestDist = dist;
-        bestId = p.id;
-      }
-    }
-    return bestDist <= 45 ? bestId : null;
-  }
-
   private _computeColorVars(): string {
     const rgb = this._activeRgb;
     if (!rgb) {
@@ -893,7 +874,6 @@ export class M3ELightCard extends LitElement {
 
   private _selectPreset(preset: LightPreset): void {
     if (!this.hass || !this._config || this._isUnavailable) return;
-    this._selectedPresetId = preset.id;
     saveRecentPreset(this._config.entity, preset);
     const data: Record<string, unknown> = {
       entity_id: this._config.entity,
@@ -1200,17 +1180,6 @@ export class M3ELightCard extends LitElement {
         `;
   }
 
-  private _renderSunIcon() {
-    return html`
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path
-          fill="currentColor"
-          d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm-1-5h2v3h-2V2Zm0 17h2v3h-2v-3ZM2 11h3v2H2v-2Zm17 0h3v2h-3v-2ZM4.93 6.34l1.41-1.41 2.12 2.12-1.41 1.41-2.12-2.12Zm10.61 10.61 1.41-1.41 2.12 2.12-1.41 1.41-2.12-2.12ZM17.66 4.93l1.41 1.41-2.12 2.12-1.41-1.41 2.12-2.12ZM6.34 19.07l-1.41-1.41 2.12-2.12 1.41 1.41-2.12 2.12Z"
-        />
-      </svg>
-    `;
-  }
-
   /* =========================================================================
      RENDER
      ========================================================================= */
@@ -1258,7 +1227,6 @@ export class M3ELightCard extends LitElement {
     const subtitle = hideState && !this._dragging ? '' : (stateContentVal ?? baseSubtitle);
 
     const colorVars = this._computeColorVars();
-    const matchedPreset = this._matchedPresetId;
     const scenes = this._popupOpen ? this._getAvailableScenes() : [];
     const lastChanged = this._popupOpen ? formatLastChanged(entity?.last_changed) : null;
 
@@ -1403,58 +1371,48 @@ export class M3ELightCard extends LitElement {
 
                 ${isLight
                   ? html`
-                      <div class="capsule-stage">
-                        <div
-                          class="capsule-wrapper ${isOn ? 'is-on' : 'is-off'} ${this._popupDragging ? 'is-dragging' : ''}"
-                          style="--fill-pct: ${isOn ? pct : 0}%; --fill-scale: ${fillScale};"
-                        >
-                          <!-- Floating percentage tooltip on the left during drag -->
-                          <div
-                            class="drag-tooltip ${this._popupDragging ? 'visible' : ''}"
-                            aria-hidden="true"
-                          >
-                            ${pct}%
-                          </div>
-
-                          <!-- Vertical clipped-fill capsule slider -->
-                          <div
-                            class="capsule-slider"
-                            role="slider"
-                            tabindex="0"
-                            aria-label="${name} brightness"
-                            aria-valuemin="0"
-                            aria-valuemax="100"
-                            aria-valuenow=${pct}
-                            aria-valuetext=${isOn ? `${pct}%` : 'Off'}
-                            @pointerdown=${this._onCapsulePointerDown}
-                            @pointermove=${this._onCapsulePointerMove}
-                            @pointerup=${this._onCapsulePointerUp}
-                            @pointercancel=${this._onCapsulePointerUp}
-                            @keydown=${this._onKeyDown}
-                          >
-                            <div class="capsule-fill"></div>
-
-                            <!-- Base sun icon (light/muted on empty track) -->
-                            <div class="sun-layer sun-base" aria-hidden="true">
-                              ${this._renderSunIcon()}
-                            </div>
-
-                            <!-- Clipped sun icon (dark contrast on active fill, exact horizontal split) -->
-                            ${isOn
-                              ? html`
-                                  <div class="sun-layer sun-filled" aria-hidden="true">
-                                    ${this._renderSunIcon()}
-                                  </div>
-                                `
-                              : nothing}
-                          </div>
-                        </div>
-
-                        <div class="readout">
-                          <span class="readout-value">${isOn ? `${pct}%` : 'Off'}</span>
-                          <span class="readout-label ${isOn ? '' : 'hidden'}">Brightness</span>
-                        </div>
-                      </div>
+                      <m3e-light-control
+                        .hass=${this.hass}
+                        .entityId=${this._config!.entity}
+                        .overridePct=${pct}
+                        .useLightColor=${this._config?.use_light_color !== false}
+                        .showSwatches=${this._presets.length > 0}
+                        .showColorPicker=${this._supportsRgb || this._supportsColorTemp}
+                        .hasScenes=${scenes.length > 0}
+                        .customSwatches=${this._presets.map(
+                          (p): M3ELightSwatch => ({
+                            label: p.label,
+                            hex: p.hex,
+                            rgb: p.rgb,
+                            kelvin: p.kelvin,
+                          }),
+                        )}
+                        @m3e-brightness-commit=${(e: CustomEvent<{ pct: number }>) => {
+                          e.preventDefault();
+                          this._emitLevel(e.detail.pct, true);
+                        }}
+                        @m3e-open-color-picker=${() => {
+                          if (this._scenesSheetOpen && !this._scenesSheetClosing) {
+                            this._closeScenesSheet();
+                          } else {
+                            this._openScenesSheet();
+                          }
+                        }}
+                        @m3e-open-scenes=${() => {
+                          if (this._scenesSheetOpen && !this._scenesSheetClosing) {
+                            this._closeScenesSheet();
+                          } else {
+                            this._openScenesSheet();
+                          }
+                        }}
+                        @m3e-swatch-select=${(e: CustomEvent<{ swatch: M3ELightSwatch }>) => {
+                          const hit = this._presets.find((p) => p.label === e.detail.swatch.label);
+                          if (hit) {
+                            e.preventDefault();
+                            this._selectPreset(hit);
+                          }
+                        }}
+                      ></m3e-light-control>
                     `
                   : html`
                       <div class="cover-stage">
@@ -1538,77 +1496,6 @@ export class M3ELightCard extends LitElement {
                           : nothing}
                       </div>
                     `}
-
-                ${this._presets.length > 0 || scenes.length > 0
-                  ? html`
-                      <div class="swatch-bar" role="radiogroup" aria-label="Light color presets">
-                        <button
-                          type="button"
-                          class="palette-btn ${this._scenesSheetOpen ? 'is-open' : ''}"
-                          title=${scenes.length > 0
-                            ? 'Scene'
-                            : isIt
-                              ? 'Colore luce'
-                              : 'Light color'}
-                          @click=${() => {
-                            if (scenes.length > 0 || this._supportsRgb || this._supportsColorTemp) {
-                              if (this._scenesSheetOpen && !this._scenesSheetClosing) {
-                                this._closeScenesSheet();
-                              } else {
-                                this._openScenesSheet();
-                              }
-                            } else if (this._config) {
-                              const eid = this._config.entity;
-                              handoffToNativeDialog(
-                                this._dialogEl,
-                                this._dialogSurfaceEl,
-                                () => {
-                                  this._popupOpen = false;
-                                  this._scenesSheetOpen = false;
-                                },
-                                () => {
-                                  this.dispatchEvent(
-                                    new CustomEvent('hass-more-info', {
-                                      bubbles: true,
-                                      composed: true,
-                                      detail: { entityId: eid },
-                                    }),
-                                  );
-                                },
-                              );
-                            }
-                          }}
-                          aria-label=${scenes.length > 0
-                            ? 'Scenes'
-                            : isIt
-                              ? 'Selettore colore'
-                              : 'Color picker'}
-                        >
-                          <svg viewBox="0 0 24 24" aria-hidden="true">
-                            <path
-                              fill="currentColor"
-                              d="M12 3a9 9 0 0 0 0 18c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.42-4.03-8-9-8Zm-5.5 9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Z"
-                            />
-                          </svg>
-                        </button>
-
-                        ${this._presets.map(
-                          (preset) => html`
-                            <button
-                              type="button"
-                              class="color-swatch ${isOn && matchedPreset === preset.id ? 'selected' : ''}"
-                              style="background: ${preset.hex};"
-                              role="radio"
-                              aria-checked=${String(isOn && matchedPreset === preset.id)}
-                              aria-label=${preset.label}
-                              title=${preset.label}
-                              @click=${() => this._selectPreset(preset)}
-                            ></button>
-                          `,
-                        )}
-                      </div>
-                    `
-                  : nothing}
               </div>
 
               ${this._scenesSheetOpen &&
@@ -1671,7 +1558,6 @@ export class M3ELightCard extends LitElement {
                                   ) => {
                                     if (!this.hass || !this._config) return;
                                     const rgb = e.detail.rgb_color;
-                                    this._selectedPresetId = null;
                                     const hex = rgbToHex(rgb);
                                     saveRecentPreset(this._config.entity, {
                                       id: `custom-${hex}`,
@@ -1688,7 +1574,6 @@ export class M3ELightCard extends LitElement {
                                     e: CustomEvent<{ color_temp_kelvin: number }>,
                                   ) => {
                                     if (!this.hass || !this._config) return;
-                                    this._selectedPresetId = null;
                                     this.hass.callService('light', 'turn_on', {
                                       entity_id: this._config.entity,
                                       color_temp_kelvin: e.detail.color_temp_kelvin,
@@ -2164,113 +2049,6 @@ export class M3ELightCard extends LitElement {
         flex: 0 0 auto;
       }
 
-      /* Vertical Capsule Stage */
-      .capsule-stage {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 20px;
-        padding-block: 4px;
-      }
-
-      .capsule-wrapper {
-        position: relative;
-        width: clamp(148px, 42vw, 176px);
-        height: clamp(250px, 42dvh, 348px);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-      }
-
-      /* Floating white/inverse pill tooltip tracking the fill edge on the left */
-      .drag-tooltip {
-        position: absolute;
-        right: calc(100% + 14px);
-        bottom: clamp(8px, calc(var(--fill-pct, 0%) - 19px), calc(100% - 44px));
-        padding: 9px 16px;
-        border-radius: var(--m3e-corner-full);
-        background: var(--md-sys-color-inverse-surface, #f2f0f4);
-        color: var(--md-sys-color-inverse-on-surface, #1b1b1f);
-        font-size: 14px;
-        font-weight: 600;
-        font-variant-numeric: tabular-nums;
-        line-height: 1;
-        pointer-events: none;
-        opacity: 0;
-        transform: scale(0.75) translateX(6px);
-        transition:
-          opacity var(--m3e-spring-effects-fast),
-          transform var(--m3e-spring-spatial-fast);
-      }
-
-      .drag-tooltip.visible {
-        opacity: 1;
-        transform: scale(1) translateX(0);
-      }
-
-      /* Vertical Clipped-Fill Capsule with M3 Expressive On <-> Off Shape Morph */
-      .capsule-slider {
-        position: relative;
-        width: 100%;
-        height: 100%;
-        overflow: hidden;
-        cursor: ns-resize;
-        user-select: none;
-        touch-action: none;
-        outline: none;
-
-        /* ON state: full capsule pill (raggio = 50% della larghezza) */
-        border-radius: 88px;
-        transform: scale(1);
-        background: color-mix(
-          in srgb,
-          var(--m3e-light-accent) 22%,
-          var(--md-sys-color-surface-container-highest, #303036)
-        );
-
-        transition:
-          border-radius var(--m3e-spring-bouncy),
-          transform var(--m3e-spring-bouncy),
-          background-color var(--m3e-spring-effects-default);
-      }
-
-      /* OFF state: morphs to RoundedCornerShape(28dp) + slight scale reduction + neutral gray */
-      .capsule-wrapper.is-off .capsule-slider {
-        border-radius: 28px;
-        transform: scale(0.94, 0.96);
-        background: var(--md-sys-color-surface-container-highest, #303036);
-        cursor: pointer;
-      }
-
-      .capsule-slider:focus-visible {
-        outline: 2px solid var(--md-sys-color-primary, #4c5c92);
-        outline-offset: 4px;
-      }
-
-      .capsule-fill {
-        position: absolute;
-        inset: 0;
-        height: 100%;
-        transform-origin: bottom center;
-        transform: scaleY(var(--fill-scale, 0));
-        will-change: transform;
-        background: var(--m3e-light-accent);
-        opacity: 1;
-        transition:
-          transform 420ms cubic-bezier(0.05, 0.7, 0.1, 1.0),
-          opacity var(--m3e-spring-effects-fast),
-          background-color var(--m3e-spring-effects-default);
-      }
-
-      .capsule-wrapper.is-off .capsule-fill {
-        opacity: 0;
-      }
-
-      .capsule-wrapper.is-dragging .capsule-fill,
-      .capsule-wrapper.is-dragging .sun-filled {
-        transition: background-color var(--m3e-spring-effects-default);
-      }
-
       /* =====================================================================
          2b. NON-LIGHT VERTICAL PILL SLIDER (Cover / Blind / Garage / Fan / Number)
          ===================================================================== */
@@ -2394,122 +2172,6 @@ export class M3ELightCard extends LitElement {
 
       .cover-action-btn:active {
         transform: scale(0.95);
-      }
-
-      /* Anchored sun icon at bottom center with pixel-accurate dual contrast clipping */
-      .sun-layer {
-        position: absolute;
-        inset: 0;
-        display: flex;
-        align-items: flex-end;
-        justify-content: center;
-        padding-bottom: 24px;
-        pointer-events: none;
-      }
-
-      .sun-layer svg {
-        width: 28px;
-        height: 28px;
-      }
-
-      .sun-base {
-        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
-        opacity: 0.85;
-      }
-
-      .sun-filled {
-        color: var(--m3e-light-on-accent, #3d2f00);
-        clip-path: inset(calc(100% - var(--fill-pct, 0%)) 0 0 0);
-        transition: clip-path var(--m3e-spring-spatial-default);
-      }
-
-      /* Readout below capsule */
-      .readout {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 2px;
-        min-height: 48px;
-      }
-
-      .readout-value {
-        font-size: 24px;
-        font-weight: 500;
-        line-height: 30px;
-        font-variant-numeric: tabular-nums;
-      }
-
-      .readout-label {
-        font-size: 13px;
-        font-weight: 500;
-        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
-        transition: opacity var(--m3e-spring-effects-fast);
-      }
-
-      .readout-label.hidden {
-        opacity: 0;
-      }
-
-      /* =====================================================================
-         3. MORPHING COLOR SWATCH STRIP (Circle -> Squircle on Selection)
-         ===================================================================== */
-      .swatch-bar {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        overflow-x: auto;
-        overscroll-behavior-x: contain;
-        touch-action: pan-x;
-        -webkit-overflow-scrolling: touch;
-        padding: 4px 2px;
-        scrollbar-width: none;
-      }
-
-      .swatch-bar::-webkit-scrollbar {
-        display: none;
-      }
-
-      .palette-btn,
-      .color-swatch {
-        flex: 0 0 52px;
-        width: 52px;
-        height: 52px;
-        border: 0;
-        padding: 0;
-        cursor: pointer;
-        border-radius: 50%;
-        transition:
-          border-radius var(--m3e-spring-bouncy),
-          transform var(--m3e-spring-spatial-fast);
-      }
-
-      .palette-btn {
-        display: grid;
-        place-items: center;
-        background: var(--md-sys-color-surface-container-highest, #303036);
-        color: var(--md-sys-color-on-surface, #e3e2e6);
-      }
-
-      .palette-btn.is-open {
-        border-radius: 16px;
-        background: var(--md-sys-color-primary-container, #344479);
-        color: var(--md-sys-color-on-primary-container, #dbe1ff);
-      }
-
-      .palette-btn svg {
-        width: 24px;
-        height: 24px;
-      }
-
-      /* Selected swatch morphs from CircleShape -> RoundedCornerShape(16dp) squircle, no border */
-      .color-swatch.selected {
-        border-radius: 16px;
-        transform: scale(1.04);
-      }
-
-      .color-swatch:active,
-      .palette-btn:active {
-        transform: scale(0.92);
       }
     `,
   ];
