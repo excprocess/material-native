@@ -27,7 +27,8 @@ import '../components/m3e-color-selector';
 import '../components/m3e-popup-header';
 
 const DRAG_THRESHOLD_PX = 8;
-const LONG_PRESS_MS = 420;
+const HOLD_MOVE_TOLERANCE_PX = 10;
+const LONG_PRESS_MS = 450;
 
 interface LightPreset {
   id: string;
@@ -237,6 +238,8 @@ export class M3ELightCard extends LitElement {
   private _hasMoved = false;
   private _longPressTriggered = false;
   private _longPressTimer: number | null = null;
+  private _suppressNextClick = false;
+  private _suppressClickTimer: number | null = null;
   private _prevEntityState?: HassEntity;
 
   public setConfig(config: M3ELightCardConfig): void {
@@ -260,6 +263,10 @@ export class M3ELightCard extends LitElement {
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
+    if (this._suppressClickTimer !== null) {
+      window.clearTimeout(this._suppressClickTimer);
+      this._suppressClickTimer = null;
+    }
     if (this._scenesSheetCloseTimer !== null) {
       window.clearTimeout(this._scenesSheetCloseTimer);
       this._scenesSheetCloseTimer = null;
@@ -911,13 +918,14 @@ export class M3ELightCard extends LitElement {
      ========================================================================= */
   public async openPopup(): Promise<void> {
     if (this._isUnavailable) return;
-    const inspectEv = new CustomEvent('m3e-light-inspect', {
+    const inspectEventInit = {
       bubbles: true,
       composed: true,
       cancelable: true,
       detail: { entityId: this._config?.entity },
-    });
-    if (!this.dispatchEvent(inspectEv)) return;
+    };
+    if (!this.dispatchEvent(new CustomEvent('m3e-inspect-entity', inspectEventInit))) return;
+    if (!this.dispatchEvent(new CustomEvent('m3e-light-inspect', inspectEventInit))) return;
     if (this._popupOpen && this._dialogEl?.open) {
       let isModal = true;
       try {
@@ -1004,6 +1012,13 @@ export class M3ELightCard extends LitElement {
     this._longPressTimer = window.setTimeout(() => {
       if (!this._hasMoved && this._pointerId !== null) {
         this._longPressTriggered = true;
+        this._suppressNextClick = true;
+        if (this._suppressClickTimer !== null) window.clearTimeout(this._suppressClickTimer);
+        this._suppressClickTimer = window.setTimeout(() => {
+          this._suppressClickTimer = null;
+          this._suppressNextClick = false;
+        }, 400);
+        navigator.vibrate?.(12);
         this._resetTilePointer(el);
         this.openPopup();
       }
@@ -1011,9 +1026,15 @@ export class M3ELightCard extends LitElement {
   };
 
   private _onTilePointerMove = (e: PointerEvent): void => {
-    if (this._pointerId !== e.pointerId || !this._supportsLevel) return;
-    const dx = Math.abs(e.clientX - this._pointerStartX);
-    const dy = Math.abs(e.clientY - this._pointerStartY);
+    if (this._pointerId !== e.pointerId) return;
+    const rawDx = e.clientX - this._pointerStartX;
+    const rawDy = e.clientY - this._pointerStartY;
+    if (this._longPressTimer !== null && Math.hypot(rawDx, rawDy) > HOLD_MOVE_TOLERANCE_PX) {
+      this._clearLongPress();
+    }
+    if (!this._supportsLevel) return;
+    const dx = Math.abs(rawDx);
+    const dy = Math.abs(rawDy);
 
     if (!this._hasMoved) {
       if (dx < DRAG_THRESHOLD_PX && dy < DRAG_THRESHOLD_PX) return;
@@ -1258,6 +1279,18 @@ export class M3ELightCard extends LitElement {
         @pointermove=${this._onTilePointerMove}
         @pointerup=${this._onTilePointerUp}
         @pointercancel=${this._onTilePointerCancel}
+        @pointerleave=${this._onTilePointerCancel}
+        @click=${(e: Event) => {
+          if (this._suppressNextClick) {
+            e.preventDefault();
+            e.stopPropagation();
+            this._suppressNextClick = false;
+            if (this._suppressClickTimer !== null) {
+              window.clearTimeout(this._suppressClickTimer);
+              this._suppressClickTimer = null;
+            }
+          }
+        }}
         @contextmenu=${this._onTileContextMenu}
         @keydown=${this._onKeyDown}
       >
@@ -1695,6 +1728,8 @@ export class M3ELightCard extends LitElement {
         min-height: 84px;
         cursor: pointer;
         user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
         touch-action: pan-y;
         outline: none;
         --ha-card-border-radius: var(--m3e-card-border-radius, 28px);

@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing, TemplateResult } from 'lit';
+import { LitElement, css, html, nothing, PropertyValues, TemplateResult } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { startSheetDrag } from '../utils/sheet-drag';
 import './m3e-loading-indicator';
@@ -129,6 +129,27 @@ export class M3EOptionSelector extends LitElement {
   @property({ type: Boolean }) public showHandle = true;
   @property({ type: Boolean }) public caseInsensitive = true;
   @property({ type: String }) public ariaLabel = 'Select option';
+
+  protected updated(changedProps: PropertyValues): void {
+    if (
+      changedProps.has('sheetTitle') &&
+      changedProps.get('sheetTitle') !== undefined &&
+      changedProps.get('sheetTitle') !== this.sheetTitle
+    ) {
+      const targets = this.shadowRoot?.querySelectorAll('.sheet-title, .opt-list');
+      targets?.forEach((node) => {
+        const el = node as HTMLElement;
+        for (const a of el.getAnimations()) a.cancel();
+        el.animate(
+          [
+            { opacity: 0, transform: 'translateX(10px)' },
+            { opacity: 1, transform: 'translateX(0)' },
+          ],
+          { duration: 200, easing: 'cubic-bezier(0.2, 0, 0, 1)' },
+        );
+      });
+    }
+  }
 
   private _isSelected(val: string): boolean {
     if (this.caseInsensitive) {

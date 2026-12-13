@@ -1740,6 +1740,12 @@ export class M3EMediaPopup extends LitElement {
           height: 56px;
         }
 
+        dialog.media-dialog:not(.is-fullscreen) {
+          transition:
+            width 360ms cubic-bezier(0.2, 0, 0, 1),
+            max-width 360ms cubic-bezier(0.2, 0, 0, 1);
+        }
+
         dialog.media-dialog[open].has-side-pane {
           display: flex;
           flex-direction: row;
@@ -1803,25 +1809,53 @@ export class M3EMediaPopup extends LitElement {
           height: auto;
           margin: 0;
           border-radius: 0;
+          clip-path: none;
           box-shadow: none;
           background: var(--md-sys-color-surface, #131316);
-          border-left: 1px solid var(--md-sys-color-outline-variant, #44464f);
-          padding: 20px 20px 24px;
+          padding: 20px 24px 24px 20px;
           box-sizing: border-box;
+          overflow-x: hidden;
           overflow-y: auto;
           display: flex;
           flex-direction: column;
-          animation: m3eMediaSidePaneIn var(--m3e-spring-spatial-fast, 350ms cubic-bezier(0.2, 0, 0, 1)) both;
+          animation: m3eMediaSidePaneIn 360ms cubic-bezier(0.05, 0.7, 0.1, 1) both;
+        }
+
+        dialog.media-dialog[open].has-side-pane .cast-sheet.m3e-side-pane > * {
+          min-width: 316px;
+          animation: m3eMediaSidePaneContentIn 280ms cubic-bezier(0.2, 0, 0, 1) both;
         }
 
         dialog.media-dialog[open].has-side-pane .cast-sheet.m3e-side-pane.is-closing {
-          animation: m3eMediaSidePaneOut 180ms cubic-bezier(0.3, 0, 0.8, 0.15) forwards;
+          animation: m3eMediaSidePaneOut 240ms cubic-bezier(0.3, 0, 0.8, 0.15) forwards;
+        }
+
+        dialog.media-dialog[open].has-side-pane .cast-sheet.m3e-side-pane.is-closing > * {
+          animation: m3eMediaSidePaneContentOut 180ms cubic-bezier(0.3, 0, 0.8, 0.15) forwards;
+        }
+
+        dialog.media-dialog[open].is-wide-2pane.has-side-pane:has(.m3e-side-pane.is-closing):not(.is-fullscreen) {
+          width: min(820px, calc(100vw - 32px));
+          max-width: min(820px, calc(100vw - 32px));
+          transition-duration: 240ms;
+          transition-timing-function: cubic-bezier(0.3, 0, 0.8, 0.15);
+        }
+
+        dialog.media-dialog.is-closing .cast-sheet.m3e-side-pane,
+        dialog.media-dialog.is-closing .cast-sheet.m3e-side-pane > * {
+          animation: none;
         }
 
         dialog.media-dialog[open].has-side-pane .cast-sheet.m3e-side-pane .sheet-handle-zone {
           display: none;
         }
+      }
 
+      .cast-sheet-header .icon-btn .icon-desktop {
+        display: none;
+      }
+
+      @media (min-width: 768px) {
         .cast-sheet-header .icon-btn .icon-mobile {
           display: none;
         }
@@ -1831,30 +1865,24 @@ export class M3EMediaPopup extends LitElement {
         }
       }
 
-      .cast-sheet-header .icon-btn .icon-desktop {
-        display: none;
-      }
-
       @keyframes m3eMediaSidePaneIn {
-        from {
-          opacity: 0;
-          transform: translateX(20px);
-        }
-        to {
-          opacity: 1;
-          transform: translateX(0);
-        }
+        from { width: 0; flex-basis: 0; max-width: 0; padding-left: 0; padding-right: 0; opacity: 0; }
+        to { width: 360px; flex-basis: 360px; max-width: 360px; padding-left: 20px; padding-right: 24px; opacity: 1; }
       }
 
       @keyframes m3eMediaSidePaneOut {
-        from {
-          opacity: 1;
-          transform: translateX(0);
-        }
-        to {
-          opacity: 0;
-          transform: translateX(20px);
-        }
+        from { width: 360px; flex-basis: 360px; max-width: 360px; padding-left: 20px; padding-right: 24px; opacity: 1; }
+        to { width: 0; flex-basis: 0; max-width: 0; padding-left: 0; padding-right: 0; opacity: 0; }
+      }
+
+      @keyframes m3eMediaSidePaneContentIn {
+        from { opacity: 0; transform: translateX(16px); }
+        to { opacity: 1; transform: translateX(0); }
+      }
+
+      @keyframes m3eMediaSidePaneContentOut {
+        from { opacity: 1; transform: translateX(0); }
+        to { opacity: 0; transform: translateX(12px); }
       }
 
       .cast-pill-btn {

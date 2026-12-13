@@ -311,6 +311,7 @@ export class M3EStatusCard extends LitElement {
   private _socketHoldStartX = 0;
   private _socketHoldStartY = 0;
   private _suppressNextSocketClick = false;
+  private _suppressSocketClickTimer: number | null = null;
 
   public static getStubConfig(hass?: HomeAssistant): M3EStatusCardConfig {
     const entity = hass
@@ -480,6 +481,8 @@ export class M3EStatusCard extends LitElement {
       changedProps.has('_padOffsetY') ||
       changedProps.has('_padActive') ||
       changedProps.has('_padTapPulse') ||
+      changedProps.has('_inspectedSocketId') ||
+      changedProps.has('_socketPaneClosing') ||
       changedProps.has(PENDING_PROP)
     ) {
       return true;
@@ -1298,6 +1301,7 @@ export class M3EStatusCard extends LitElement {
       originRect: tileRect,
       onRequestClose: () => this.closePopup(),
       onForceReset: () => {
+        this._resetSocketPane();
         this._clearSheetCloseTimers();
         this._clearPendingOptionTimers();
         this._activeSheetClosing = false;
@@ -1311,12 +1315,16 @@ export class M3EStatusCard extends LitElement {
   }
 
   public closePopup(): void {
-    this._resetSocketPane();
+    if (this._socketPaneToken !== null) {
+      clearSubSheet(this._socketPaneToken);
+      this._socketPaneToken = null;
+    }
     this._clearSheetCloseTimers();
     this._clearPendingOptionTimers();
     this._activeSheetClosing = false;
     this._remoteSheetClosing = false;
     closeModalDialog(this._dialogEl, this._dialogSurfaceEl, () => {
+      this._resetSocketPane();
       this._popupOpen = false;
       this._activeSheet = null;
       this._remoteSelectorSheet = null;
@@ -3469,6 +3477,10 @@ export class M3EStatusCard extends LitElement {
       clearSubSheet(this._socketPaneToken);
       this._socketPaneToken = null;
     }
+    if (this._suppressSocketClickTimer !== null) {
+      window.clearTimeout(this._suppressSocketClickTimer);
+      this._suppressSocketClickTimer = null;
+    }
     this._socketPaneClosing = false;
     this._inspectedSocketId = null;
     this._suppressNextSocketClick = false;
@@ -3631,6 +3643,7 @@ export class M3EStatusCard extends LitElement {
                     aria-checked=${String(isOn)}
                     ?disabled=${isUnavailable}
                     @pointerdown=${(e: PointerEvent) => {
+                      if (e.button !== 0) return;
                       this._clearSocketHold();
                       this._suppressNextSocketClick = false;
                       this._socketHoldStartX = e.clientX;
@@ -3638,6 +3651,13 @@ export class M3EStatusCard extends LitElement {
                       this._socketHoldTimer = window.setTimeout(() => {
                         this._socketHoldTimer = null;
                         this._suppressNextSocketClick = true;
+                        if (this._suppressSocketClickTimer !== null) {
+                          window.clearTimeout(this._suppressSocketClickTimer);
+                        }
+                        this._suppressSocketClickTimer = window.setTimeout(() => {
+                          this._suppressSocketClickTimer = null;
+                          this._suppressNextSocketClick = false;
+                        }, 400);
                         navigator.vibrate?.(12);
                         this._openSocketPane(ent.entity_id);
                       }, 450);
@@ -3648,16 +3668,21 @@ export class M3EStatusCard extends LitElement {
                         Math.hypot(
                           e.clientX - this._socketHoldStartX,
                           e.clientY - this._socketHoldStartY,
-                        ) > 8
+                        ) > 10
                       ) {
                         this._clearSocketHold();
                       }
                     }}
                     @pointerup=${() => this._clearSocketHold()}
                     @pointercancel=${() => this._clearSocketHold()}
+                    @pointerleave=${() => this._clearSocketHold()}
                     @click=${() => {
                       if (this._suppressNextSocketClick) {
                         this._suppressNextSocketClick = false;
+                        if (this._suppressSocketClickTimer !== null) {
+                          window.clearTimeout(this._suppressSocketClickTimer);
+                          this._suppressSocketClickTimer = null;
+                        }
                         return;
                       }
                       this._togglePowerEntity(ent);
@@ -5503,6 +5528,12 @@ export class M3EStatusCard extends LitElement {
           box-sizing: border-box;
         }
 
+        dialog.status-dialog:not(.is-fullscreen) {
+          transition:
+            width 360ms cubic-bezier(0.2, 0, 0, 1),
+            max-width 360ms cubic-bezier(0.2, 0, 0, 1);
+        }
+
         dialog.status-dialog[open].has-side-pane {
           display: flex;
           flex-direction: row;
@@ -5561,23 +5592,80 @@ export class M3EStatusCard extends LitElement {
           height: auto;
           margin: 0;
           border-radius: 0;
+          clip-path: none;
           box-shadow: none;
           background: var(--md-sys-color-surface, #131316);
-          border-left: 1px solid var(--md-sys-color-outline-variant, #44464f);
-          padding: 20px 20px 24px;
+          padding: 20px 24px 24px 20px;
           box-sizing: border-box;
+          overflow-x: hidden;
           overflow-y: auto;
           display: flex;
           flex-direction: column;
+          animation: m3eStatusSidePaneOpen 360ms cubic-bezier(0.05, 0.7, 0.1, 1) both;
         }
 
-        .socket-pane-icon-btn .icon-mobile {
+        dialog.status-dialog[open].has-side-pane .m3e-side-pane > * {
+          min-width: 316px;
+          animation: m3eStatusSidePaneContentIn 280ms cubic-bezier(0.2, 0, 0, 1) both;
+        }
+
+        dialog.status-dialog[open].has-side-pane .m3e-side-pane.is-closing {
+          animation: m3eStatusSidePaneClose 240ms cubic-bezier(0.3, 0, 0.8, 0.15) forwards;
+        }
+
+        dialog.status-dialog[open].has-side-pane .m3e-side-pane.is-closing > * {
+          animation: m3eStatusSidePaneContentOut 180ms cubic-bezier(0.3, 0, 0.8, 0.15) forwards;
+        }
+
+        dialog.status-dialog[open].has-side-pane:has(.m3e-side-pane.is-closing):not(.is-fullscreen):not(.is-side-sheet):not(.is-wide-2pane) {
+          width: min(440px, calc(100vw - 32px));
+          max-width: min(440px, calc(100vw - 32px));
+          transition-duration: 240ms;
+          transition-timing-function: cubic-bezier(0.3, 0, 0.8, 0.15);
+        }
+
+        dialog.status-dialog[open].is-wide-2pane.has-side-pane:has(.m3e-side-pane.is-closing):not(.is-fullscreen) {
+          width: min(840px, calc(100vw - 32px));
+          max-width: min(840px, calc(100vw - 32px));
+          transition-duration: 240ms;
+          transition-timing-function: cubic-bezier(0.3, 0, 0.8, 0.15);
+        }
+
+        dialog.status-dialog[open].is-side-sheet.has-side-pane:has(.m3e-side-pane.is-closing):not(.is-fullscreen) {
+          width: min(420px, 100vw);
+          max-width: min(420px, 100vw);
+          transition-duration: 240ms;
+          transition-timing-function: cubic-bezier(0.3, 0, 0.8, 0.15);
+        }
+
+        dialog.status-dialog.is-closing .m3e-side-pane,
+        dialog.status-dialog.is-closing .m3e-side-pane > * {
+          animation: none;
+        }
+
+        dialog.status-dialog[open].has-side-pane .m3e-side-pane .sheet-handle-zone {
           display: none;
         }
+      }
 
-        .socket-pane-icon-btn .icon-desktop {
-          display: block;
-        }
+      @keyframes m3eStatusSidePaneOpen {
+        from { width: 0; flex-basis: 0; max-width: 0; padding-left: 0; padding-right: 0; opacity: 0; }
+        to { width: 360px; flex-basis: 360px; max-width: 360px; padding-left: 20px; padding-right: 24px; opacity: 1; }
+      }
+
+      @keyframes m3eStatusSidePaneClose {
+        from { width: 360px; flex-basis: 360px; max-width: 360px; padding-left: 20px; padding-right: 24px; opacity: 1; }
+        to { width: 0; flex-basis: 0; max-width: 0; padding-left: 0; padding-right: 0; opacity: 0; }
+      }
+
+      @keyframes m3eStatusSidePaneContentIn {
+        from { opacity: 0; transform: translateX(16px); }
+        to { opacity: 1; transform: translateX(0); }
+      }
+
+      @keyframes m3eStatusSidePaneContentOut {
+        from { opacity: 1; transform: translateX(0); }
+        to { opacity: 0; transform: translateX(12px); }
       }
 
       .socket-pane-header {
@@ -5597,10 +5685,29 @@ export class M3EStatusCard extends LitElement {
         place-items: center;
         cursor: pointer;
         flex-shrink: 0;
+        transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1);
+      }
+
+      .socket-pane-icon-btn:hover {
+        background: color-mix(in srgb, currentColor 10%, transparent);
+      }
+
+      .socket-pane-icon-btn ha-icon {
+        --mdc-icon-size: 22px;
       }
 
       .socket-pane-icon-btn .icon-desktop {
         display: none;
+      }
+
+      @media (min-width: 768px) {
+        .socket-pane-icon-btn .icon-mobile {
+          display: none;
+        }
+
+        .socket-pane-icon-btn .icon-desktop {
+          display: block;
+        }
       }
 
       .socket-pane-titles {
@@ -7239,6 +7346,9 @@ export class M3EStatusCard extends LitElement {
         align-items: center;
         gap: 12px;
         min-width: 0;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
         -webkit-tap-highlight-color: transparent;
         transition:
           border-radius var(--m3e-spring-bouncy),

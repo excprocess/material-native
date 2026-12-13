@@ -203,6 +203,9 @@ export class M3ELightGroupCard extends LitElement {
       changedProps.has('_popupDragging') ||
       changedProps.has('_popupDragPct') ||
       changedProps.has('_optimisticPct') ||
+      changedProps.has('_inspectedChildId') ||
+      changedProps.has('_childPaneClosing') ||
+      changedProps.has('_childDragPct') ||
       changedProps.has(PENDING_PROP)
     ) {
       return true;
@@ -424,17 +427,22 @@ export class M3ELightGroupCard extends LitElement {
       originRect: tileRect,
       onRequestClose: () => this._closePopup(),
       onForceReset: () => {
+        this._resetChildPane();
         this._popupOpen = false;
       },
     });
   }
 
   private _closePopup(): void {
-    this._resetChildPane();
+    if (this._childPaneToken !== null) {
+      clearSubSheet(this._childPaneToken);
+      this._childPaneToken = null;
+    }
     const surface =
       this._dialogSurfaceEl ??
       (this.shadowRoot?.querySelector('.dialog-surface') as HTMLElement | null);
     closeModalDialog(this._dialogEl, surface, () => {
+      this._resetChildPane();
       this._popupOpen = false;
     });
   }
@@ -1013,6 +1021,11 @@ export class M3ELightGroupCard extends LitElement {
                         <div class="m3e-pane">
                           <div
                             class="popup-child-grid"
+                            @m3e-inspect-entity=${(e: CustomEvent<{ entityId?: string }>) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              if (e.detail?.entityId) this._openChildPane(e.detail.entityId);
+                            }}
                             @m3e-light-inspect=${(e: CustomEvent<{ entityId?: string }>) => {
                               e.preventDefault();
                               e.stopPropagation();
@@ -1722,9 +1735,7 @@ export class M3ELightGroupCard extends LitElement {
         }
 
         dialog.group-dialog[open].has-side-pane .child-sheet.m3e-side-pane {
-          width: 380px;
-          flex: 0 0 380px;
-          max-width: 380px;
+          --m3e-side-pane-width: 380px;
         }
 
         .child-icon-btn .icon-mobile {

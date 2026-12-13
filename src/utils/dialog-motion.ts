@@ -386,31 +386,52 @@ export function animateDialogClose(
   }
 
   const isMobile = window.matchMedia('(max-width: 600px)').matches;
+  const hasDesktopSidePane = !isMobile && dialog.classList.contains('has-side-pane');
   const isSideSheet =
     !isMobile &&
     dialog.classList.contains('is-side-sheet') &&
     !dialog.classList.contains('is-fullscreen');
-  const anim = surface.animate(
-    isSideSheet
-      ? [
-          { transform: 'translate3d(0, 0, 0)' },
-          { transform: 'translate3d(100%, 0, 0)' },
-        ]
-      : isMobile
-        ? [
-            { transform: 'translate3d(0, 0, 0)', opacity: 1 },
-            { transform: 'translate3d(0, 100%, 0)', opacity: 0.92 },
-          ]
-        : [
-            { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
-            { transform: 'translate3d(0, 10px, 0) scale(0.94)', opacity: 0 },
-          ],
-    {
-      duration: isSideSheet || isMobile ? 220 : 190,
-      easing: M3_EMPHASIZED_ACCEL,
-      fill: 'forwards',
-    },
-  );
+
+  if (hasDesktopSidePane) {
+    dialog.style.pointerEvents = 'none';
+    for (const a of dialog.getAnimations()) {
+      a.cancel();
+    }
+  }
+
+  const anim = hasDesktopSidePane
+    ? dialog.animate(
+        [
+          { transform: 'scale(1)', opacity: 1 },
+          { transform: 'scale(0.95)', opacity: 0 },
+        ],
+        {
+          duration: 180,
+          easing: M3_EMPHASIZED_ACCEL,
+          fill: 'forwards',
+        },
+      )
+    : surface.animate(
+        isSideSheet
+          ? [
+              { transform: 'translate3d(0, 0, 0)' },
+              { transform: 'translate3d(100%, 0, 0)' },
+            ]
+          : isMobile
+            ? [
+                { transform: 'translate3d(0, 0, 0)', opacity: 1 },
+                { transform: 'translate3d(0, 100%, 0)', opacity: 0.92 },
+              ]
+            : [
+                { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
+                { transform: 'translate3d(0, 10px, 0) scale(0.94)', opacity: 0 },
+              ],
+        {
+          duration: isSideSheet || isMobile ? 220 : 190,
+          easing: M3_EMPHASIZED_ACCEL,
+          fill: 'forwards',
+        },
+      );
 
   let finished = false;
   const finish = () => {
@@ -425,6 +446,7 @@ export function animateDialogClose(
     }
     dialog.removeAttribute('open');
     dialog.classList.remove('is-closing');
+    dialog.style.pointerEvents = '';
     surface.style.pointerEvents = '';
     anim.cancel();
     onDone();
