@@ -26,7 +26,11 @@ import '../components/m3e-option-selector';
 import '../components/m3e-color-selector';
 import '../components/m3e-popup-header';
 import '../components/m3e-light-control';
-import type { M3ELightSwatch } from '../components/m3e-light-control';
+import {
+  activateLightPickerOption,
+  resolveLightPickerTarget,
+  type M3ELightSwatch,
+} from '../components/m3e-light-control';
 
 const DRAG_THRESHOLD_PX = 8;
 const HOLD_MOVE_TOLERANCE_PX = 10;
@@ -39,10 +43,6 @@ interface LightPreset {
   rgb: [number, number, number];
   kelvin?: number;
 }
-
-type LightSceneItem =
-  | { kind: 'scene'; id: string; label: string; entity: HassEntity }
-  | { kind: 'effect'; id: string; label: string; effect: string };
 
 const DEFAULT_PRESETS: LightPreset[] = [
   { id: 'warm-gold', label: 'Candle', hex: '#FFE066', rgb: [255, 224, 102], kelvin: 2200 },
@@ -728,107 +728,6 @@ export class M3ELightCard extends LitElement {
     }
   }
 
-  /**
-   * Collects scenes/effects strictly belonging to this light device:
-   * 1. Manually configured scenes in card settings
-   * 2. scene.* entities sharing the exact same device_id (e.g. Philips Hue Room/Zone Controls)
-   * 3. Built-in light effects from entity.attributes.effect_list (e.g. Scene, Music, Off)
-   */
-  private _getAvailableScenes(): LightSceneItem[] {
-    if (!this.hass || !this._config || !this._isLight) return [];
-    const results: LightSceneItem[] = [];
-    const seen = new Set<string>();
-
-    const addScene = (id: string) => {
-      if (seen.has(id)) return;
-      const st = this.hass?.states[id];
-      if (!st || !id.startsWith('scene.')) return;
-      seen.add(id);
-      results.push({
-        kind: 'scene',
-        id,
-        label: this._cleanSceneName(st),
-        entity: st,
-      });
-    };
-
-    // 1. Manually configured scenes from GUI/YAML
-    if (Array.isArray(this._config.scenes)) {
-      for (const id of this._config.scenes) {
-        addScene(id);
-      }
-    }
-
-    // 2. Strictly same device_id scenes (e.g. Philips Hue Room/Zone Controls)
-    const primaryId = this._config.entity;
-    const deviceId = this.hass.entities?.[primaryId]?.device_id ?? null;
-    if (deviceId && this.hass.entities) {
-      for (const [id, entry] of Object.entries(this.hass.entities)) {
-        if (id.startsWith('scene.') && entry.device_id === deviceId) {
-          addScene(id);
-        }
-      }
-    }
-
-    // 3. Built-in light effect_list (e.g. Scene, Music, Off, etc.)
-    const effectList = this._entity?.attributes.effect_list;
-    if (Array.isArray(effectList)) {
-      for (const rawEff of effectList) {
-        const eff = String(rawEff ?? '').trim();
-        if (!eff) continue;
-        const key = `effect:${eff}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        results.push({
-          kind: 'effect',
-          id: key,
-          label: eff.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()),
-          effect: eff,
-        });
-      }
-    }
-
-    return results;
-  }
-
-  private _cleanSceneName(scene: HassEntity): string {
-    const raw = (scene.attributes.friendly_name || scene.entity_id.replace('scene.', '')).trim();
-    const deviceId = this.hass?.entities?.[this._config?.entity ?? '']?.device_id;
-    const dev = deviceId ? this.hass?.devices?.[deviceId] : undefined;
-    const candidates = [
-      String(scene.attributes.group_name ?? ''),
-      dev?.name_by_user ?? '',
-      dev?.name ?? '',
-      typeof this._config?.name === 'string' ? this._config.name : '',
-      this._entity?.attributes.friendly_name ?? '',
-    ];
-
-    for (const prefix of candidates) {
-      const p = prefix.trim();
-      if (p && raw.length > p.length && raw.toLowerCase().startsWith(p.toLowerCase())) {
-        const rest = raw.slice(p.length).replace(/^[\s\-–—:]+/, '').trim();
-        if (rest) return rest.charAt(0).toUpperCase() + rest.slice(1);
-      }
-    }
-    return raw;
-  }
-
-  private _activateSceneItem(item: LightSceneItem): void {
-    if (!this.hass || !this._config) return;
-    this._activeSceneId = item.id;
-    if (item.kind === 'scene') {
-      this.hass.callService('scene', 'turn_on', {
-        entity_id: item.entity.entity_id,
-      });
-    } else {
-      this.hass.callService('light', 'turn_on', {
-        entity_id: this._config.entity,
-        effect: item.effect,
-      });
-    }
-    this._closeScenesSheet();
-  }
-
   private _toggleEntity(): void {
     if (!this.hass || !this._config || this._isUnavailable) return;
     const entityId = this._config.entity;
@@ -1227,7 +1126,10 @@ export class M3ELightCard extends LitElement {
     const subtitle = hideState && !this._dragging ? '' : (stateContentVal ?? baseSubtitle);
 
     const colorVars = this._computeColorVars();
-    const scenes = this._popupOpen ? this._getAvailableScenes() : [];
+    const pickerTarget =
+      this._popupOpen && this._isLight
+        ? resolveLightPickerTarget(this.hass, this._config?.entity, this._config?.scenes)
+        : null;
     const lastChanged = this._popupOpen ? formatLastChanged(entity?.last_changed) : null;
 
     const styleClass = `style-${this._config.card_style ?? 'default'}`;
@@ -1293,7 +1195,7 @@ export class M3ELightCard extends LitElement {
       </ha-card>
 
       <dialog
-        class="m3e-dialog light-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''} ${this._scenesSheetOpen && (scenes.length > 0 || this._supportsRgb || this._supportsColorTemp) ? 'has-side-pane' : ''}"
+        class="m3e-dialog light-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''} ${this._scenesSheetOpen && pickerTarget ? 'has-side-pane' : ''}"
         style="${colorVars}"
         @click=${this._onDialogBackdropClick}
         @cancel=${this._onDialogCancel}
@@ -1377,8 +1279,8 @@ export class M3ELightCard extends LitElement {
                         .overridePct=${pct}
                         .useLightColor=${this._config?.use_light_color !== false}
                         .showSwatches=${this._presets.length > 0}
-                        .showColorPicker=${this._supportsRgb || this._supportsColorTemp}
-                        .hasScenes=${scenes.length > 0}
+                        .showColorPicker=${true}
+                        .extraScenes=${this._config?.scenes}
                         .customSwatches=${this._presets.map(
                           (p): M3ELightSwatch => ({
                             label: p.label,
@@ -1391,14 +1293,7 @@ export class M3ELightCard extends LitElement {
                           e.preventDefault();
                           this._emitLevel(e.detail.pct, true);
                         }}
-                        @m3e-open-color-picker=${() => {
-                          if (this._scenesSheetOpen && !this._scenesSheetClosing) {
-                            this._closeScenesSheet();
-                          } else {
-                            this._openScenesSheet();
-                          }
-                        }}
-                        @m3e-open-scenes=${() => {
+                        @m3e-open-light-picker=${() => {
                           if (this._scenesSheetOpen && !this._scenesSheetClosing) {
                             this._closeScenesSheet();
                           } else {
@@ -1498,15 +1393,17 @@ export class M3ELightCard extends LitElement {
                     `}
               </div>
 
-              ${this._scenesSheetOpen &&
-              (scenes.length > 0 || this._supportsRgb || this._supportsColorTemp)
+              ${this._scenesSheetOpen && pickerTarget
                 ? (() => {
                     const currentEffect = String(this._entity?.attributes.effect ?? '').toLowerCase();
                     const selectedKey =
-                      scenes.find((item) =>
+                      pickerTarget.options.find((item) =>
                         item.kind === 'effect'
-                          ? currentEffect === item.effect.toLowerCase()
-                          : this._activeSceneId === item.id,
+                          ? currentEffect === String(item.value ?? '').toLowerCase()
+                          : item.kind === 'select'
+                            ? String(this.hass?.states[item.entityId ?? '']?.state ?? '').toLowerCase() ===
+                              String(item.value ?? '').toLowerCase()
+                            : this._activeSceneId === item.id,
                       )?.id ?? '';
                     const minK = Number(this._entity?.attributes.min_color_temp_kelvin ?? 2000);
                     const maxK = Number(this._entity?.attributes.max_color_temp_kelvin ?? 6500);
@@ -1526,20 +1423,24 @@ export class M3ELightCard extends LitElement {
                           class="scenes-sheet m3e-side-pane ${this._scenesSheetClosing ? 'is-closing' : ''}"
                           @click=${(e: Event) => e.stopPropagation()}
                         >
-                          ${scenes.length > 0
+                          ${pickerTarget.mode !== 'color'
                             ? html`
                                 <m3e-option-selector
                                   variant="standard"
-                                  sheetTitle="Scene"
+                                  sheetTitle=${isIt ? 'Scene' : 'Scenes'}
                                   .caseInsensitive=${false}
-                                  .options=${scenes.map((item) => ({
+                                  .options=${pickerTarget.options.map((item) => ({
                                     value: item.id,
                                     label: item.label,
                                   }))}
                                   .selectedValue=${selectedKey}
                                   @m3e-select=${(e: CustomEvent<{ value: string }>) => {
-                                    const hit = scenes.find((s) => s.id === e.detail.value);
-                                    if (hit) this._activateSceneItem(hit);
+                                    const hit = pickerTarget.options.find((s) => s.id === e.detail.value);
+                                    if (hit && this.hass && this._config) {
+                                      this._activeSceneId = hit.id;
+                                      activateLightPickerOption(this.hass, this._config.entity, hit);
+                                      this._closeScenesSheet();
+                                    }
                                   }}
                                   @m3e-close=${() => this._closeScenesSheet()}
                                 ></m3e-option-selector>

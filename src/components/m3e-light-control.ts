@@ -3,12 +3,165 @@ import { customElement, property, state } from 'lit/decorators.js';
 import type { HassEntity, HomeAssistant } from '../types/home-assistant';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
 import { m3ePress } from '../utils/m3e-press';
-import { popSubSheet, pushSubSheet } from '../utils/dialog-motion';
 import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
-import type { M3EOptionItem } from './m3e-option-selector';
-import './m3e-color-selector';
-import './m3e-option-selector';
 import './m3e-loading-indicator';
+
+export type M3ELightPickerMode = 'device_scenes' | 'entity_effects' | 'color';
+
+export interface M3ELightPickerOption {
+  kind: 'scene' | 'select' | 'effect';
+  id: string;
+  label: string;
+  entityId?: string;
+  value?: string;
+}
+
+export interface M3ELightPickerTarget {
+  mode: M3ELightPickerMode;
+  options: M3ELightPickerOption[];
+  supportsColor: boolean;
+  supportsTemp: boolean;
+}
+
+const SCENE_SELECT_RE = /scene|effect|scena|effetto/i;
+
+function cleanDeviceSceneName(
+  hass: HomeAssistant,
+  lightEntityId: string,
+  scene: HassEntity,
+): string {
+  const raw = (scene.attributes.friendly_name || scene.entity_id.replace(/^scene\./, '')).trim();
+  const lightEnt = hass.states[lightEntityId];
+  const deviceId = hass.entities?.[lightEntityId]?.device_id;
+  const dev = deviceId ? hass.devices?.[deviceId] : undefined;
+  const candidates = [
+    String(scene.attributes.group_name ?? ''),
+    dev?.name_by_user ?? '',
+    dev?.name ?? '',
+    lightEnt?.attributes.friendly_name ?? '',
+  ];
+
+  for (const prefix of candidates) {
+    const p = prefix.trim();
+    if (p && raw.length > p.length && raw.toLowerCase().startsWith(p.toLowerCase())) {
+      const rest = raw.slice(p.length).replace(/^[\s\-–—:]+/, '').trim();
+      if (rest) return rest.charAt(0).toUpperCase() + rest.slice(1);
+    }
+  }
+  return raw;
+}
+
+export function resolveLightPickerTarget(
+  hass?: HomeAssistant,
+  entityId?: string,
+  extraScenes?: string[],
+): M3ELightPickerTarget | null {
+  if (!hass || !entityId) return null;
+  const ent = hass.states[entityId];
+  const modes = Array.isArray(ent?.attributes.supported_color_modes)
+    ? (ent!.attributes.supported_color_modes as string[])
+    : [];
+  const supportsColor = modes.some((m) => ['hs', 'rgb', 'rgbw', 'rgbww', 'xy'].includes(m));
+  const supportsTemp = modes.includes('color_temp');
+
+  // 1. Priority: scene.* (and scene/effect select.*) associated with same device_id
+  const deviceOptions: M3ELightPickerOption[] = [];
+  const seen = new Set<string>();
+
+  const addScene = (id: string) => {
+    if (seen.has(id) || !id.startsWith('scene.')) return;
+    const st = hass.states[id];
+    if (!st) return;
+    seen.add(id);
+    deviceOptions.push({
+      kind: 'scene',
+      id,
+      entityId: id,
+      label: cleanDeviceSceneName(hass, entityId, st),
+    });
+  };
+
+  if (Array.isArray(extraScenes)) {
+    for (const id of extraScenes) addScene(id);
+  }
+
+  const deviceId = hass.entities?.[entityId]?.device_id ?? null;
+  if (deviceId && hass.entities) {
+    for (const [id, entry] of Object.entries(hass.entities)) {
+      if (entry.device_id !== deviceId) continue;
+      if (id.startsWith('scene.')) {
+        addScene(id);
+      } else if (id.startsWith('select.')) {
+        const sel = hass.states[id];
+        if (!sel) continue;
+        const name = String(sel.attributes.friendly_name ?? '');
+        if (!SCENE_SELECT_RE.test(id) && !SCENE_SELECT_RE.test(name)) continue;
+        const opts = Array.isArray(sel.attributes.options) ? (sel.attributes.options as string[]) : [];
+        for (const rawOpt of opts) {
+          const val = String(rawOpt ?? '').trim();
+          if (!val) continue;
+          const key = `select:${id}:${val}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          deviceOptions.push({
+            kind: 'select',
+            id: key,
+            entityId: id,
+            value: val,
+            label: val.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()),
+          });
+        }
+      }
+    }
+  }
+
+  if (deviceOptions.length > 0) {
+    return { mode: 'device_scenes', options: deviceOptions, supportsColor, supportsTemp };
+  }
+
+  // 2. Priority: light entity attributes.effect_list
+  const effectList = ent?.attributes.effect_list;
+  if (Array.isArray(effectList) && effectList.length > 0) {
+    const effectOptions: M3ELightPickerOption[] = [];
+    for (const rawEff of effectList) {
+      const eff = String(rawEff ?? '').trim();
+      if (!eff) continue;
+      const key = `effect:${eff}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      effectOptions.push({
+        kind: 'effect',
+        id: key,
+        value: eff,
+        label: eff.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()),
+      });
+    }
+    if (effectOptions.length > 0) {
+      return { mode: 'entity_effects', options: effectOptions, supportsColor, supportsTemp };
+    }
+  }
+
+  // 3. Priority: color / color_temp picker
+  if (supportsColor || supportsTemp) {
+    return { mode: 'color', options: [], supportsColor, supportsTemp };
+  }
+
+  return null;
+}
+
+export function activateLightPickerOption(
+  hass: HomeAssistant,
+  lightEntityId: string,
+  opt: M3ELightPickerOption,
+): void {
+  if (opt.kind === 'scene') {
+    hass.callService('scene', 'turn_on', { entity_id: opt.entityId ?? opt.id });
+  } else if (opt.kind === 'select' && opt.entityId && opt.value !== undefined) {
+    hass.callService('select', 'select_option', { entity_id: opt.entityId, option: opt.value });
+  } else if (opt.kind === 'effect' && opt.value !== undefined) {
+    hass.callService('light', 'turn_on', { entity_id: lightEntityId, effect: opt.value });
+  }
+}
 
 export interface M3ELightSwatch {
   label: string;
@@ -44,50 +197,21 @@ export class M3ELightControl extends LitElement {
   @property({ attribute: false }) public customSwatches?: M3ELightSwatch[];
   @property({ type: Number }) public overridePct?: number | null;
   @property({ type: String }) public accentColor?: string;
-  @property({ type: Boolean }) public inlineSubView = false;
-  @property({ type: Boolean }) public hasScenes = false;
-  @property({ attribute: false }) public sceneOptions?: M3EOptionItem[];
-  @property({ type: String }) public activeScene = '';
+  @property({ attribute: false }) public extraScenes?: string[];
 
   @state() private _dragging = false;
   @state() private _dragPct = 0;
   @state() private _holdPct: number | null = null;
   @state() private _selectedSwatch = '';
-  @state() private _inlineView: 'main' | 'color' | 'scenes' = 'main';
 
   private _pointerId: number | null = null;
   private _holdTimer: number | null = null;
   private _holdBaselineBr: number | undefined;
-  private _inlineSubSheetToken: number | null = null;
   private readonly _pending = new PendingActionController(this);
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
     this._clearHold();
-    this._popInlineSubSheet();
-  }
-
-  private _popInlineSubSheet(): void {
-    if (this._inlineSubSheetToken !== null) {
-      popSubSheet(this._inlineSubSheetToken);
-      this._inlineSubSheetToken = null;
-    }
-  }
-
-  private _openInlineView(view: 'color' | 'scenes'): void {
-    if (this._inlineView === view) return;
-    if (this._inlineSubSheetToken === null) {
-      this._inlineSubSheetToken = pushSubSheet(() => {
-        this._inlineSubSheetToken = null;
-        this._inlineView = 'main';
-      });
-    }
-    this._inlineView = view;
-  }
-
-  private _closeInlineView(): void {
-    this._popInlineSubSheet();
-    this._inlineView = 'main';
   }
 
   private get _entity(): HassEntity | undefined {
@@ -119,7 +243,6 @@ export class M3ELightControl extends LitElement {
 
   protected willUpdate(changedProps: PropertyValues): void {
     if (changedProps.has('entityId') && changedProps.get('entityId') !== undefined) {
-      this._closeInlineView();
       this._selectedSwatch = '';
     }
   }
@@ -145,15 +268,11 @@ export class M3ELightControl extends LitElement {
       changedProps.has('customSwatches') ||
       changedProps.has('overridePct') ||
       changedProps.has('accentColor') ||
-      changedProps.has('inlineSubView') ||
-      changedProps.has('hasScenes') ||
-      changedProps.has('sceneOptions') ||
-      changedProps.has('activeScene') ||
+      changedProps.has('extraScenes') ||
       changedProps.has('_dragging') ||
       changedProps.has('_dragPct') ||
       changedProps.has('_holdPct') ||
       changedProps.has('_selectedSwatch') ||
-      changedProps.has('_inlineView') ||
       changedProps.has(PENDING_PROP)
     ) {
       return true;
@@ -293,116 +412,15 @@ export class M3ELightControl extends LitElement {
     const ent = this._entity;
     const lang = String(this.hass?.language ?? 'it');
     const isIt = lang.toLowerCase().startsWith('it');
-    const modes = Array.isArray(ent?.attributes.supported_color_modes)
-      ? (ent!.attributes.supported_color_modes as string[])
-      : [];
-    const supportsColor = modes.some((m) => ['hs', 'rgb', 'rgbw', 'rgbww', 'xy'].includes(m));
-    const supportsTemp = modes.includes('color_temp');
-    const canPickColor = this.showColorPicker && (supportsColor || supportsTemp);
-    const effects = Array.isArray(ent?.attributes.effect_list)
-      ? (ent!.attributes.effect_list as string[])
-      : [];
-    const canOpenScenes =
-      this.hasScenes || (this.sceneOptions?.length ?? 0) > 0 || effects.length > 0;
-
-    if (this.inlineSubView && this._inlineView === 'color') {
-      const minKelvin =
-        typeof ent?.attributes.min_color_temp_kelvin === 'number'
-          ? ent.attributes.min_color_temp_kelvin
-          : 2000;
-      const maxKelvin =
-        typeof ent?.attributes.max_color_temp_kelvin === 'number'
-          ? ent.attributes.max_color_temp_kelvin
-          : 6500;
-      const rgbColor =
-        Array.isArray(ent?.attributes.rgb_color) && ent!.attributes.rgb_color.length === 3
-          ? (ent!.attributes.rgb_color as [number, number, number])
-          : ([244, 91, 158] as [number, number, number]);
-      const kelvin =
-        typeof ent?.attributes.color_temp_kelvin === 'number'
-          ? ent.attributes.color_temp_kelvin
-          : 2700;
-      return html`
-        <div class="inline-subview">
-          <m3e-color-selector
-            .backMode=${true}
-            .supportsColor=${supportsColor}
-            .supportsTemp=${supportsTemp}
-            .minKelvin=${minKelvin}
-            .maxKelvin=${maxKelvin}
-            .rgbColor=${rgbColor}
-            .colorTempKelvin=${kelvin}
-            .language=${lang}
-            @m3e-close=${() => this._closeInlineView()}
-            @m3e-color-change=${(e: CustomEvent<{ rgb_color: [number, number, number] }>) => {
-              this._selectedSwatch = '';
-              if (this.hass && this.entityId) {
-                this._pending.start('light', `${ent?.state ?? ''}|${ent?.attributes.brightness ?? ''}`);
-                this.hass.callService('light', 'turn_on', {
-                  entity_id: this.entityId,
-                  rgb_color: e.detail.rgb_color,
-                });
-              }
-              this._closeInlineView();
-            }}
-            @m3e-temp-change=${(e: CustomEvent<{ color_temp_kelvin: number }>) => {
-              this._selectedSwatch = '';
-              if (this.hass && this.entityId) {
-                this._pending.start('light', `${ent?.state ?? ''}|${ent?.attributes.brightness ?? ''}`);
-                this.hass.callService('light', 'turn_on', {
-                  entity_id: this.entityId,
-                  color_temp_kelvin: e.detail.color_temp_kelvin,
-                });
-              }
-              this._closeInlineView();
-            }}
-          ></m3e-color-selector>
-        </div>
-      `;
-    }
-
-    if (this.inlineSubView && this._inlineView === 'scenes') {
-      const options: M3EOptionItem[] =
-        this.sceneOptions && this.sceneOptions.length > 0
-          ? this.sceneOptions
-          : effects.map((eff) => ({ value: eff, label: eff }));
-      const selected =
-        this.activeScene || (typeof ent?.attributes.effect === 'string' ? ent.attributes.effect : '');
-      return html`
-        <div class="inline-subview">
-          <m3e-option-selector
-            .backMode=${true}
-            .showHandle=${false}
-            .sheetTitle=${isIt ? 'Effetti e scene' : 'Scenes & effects'}
-            .options=${options}
-            .selectedValue=${selected}
-            @m3e-close=${() => this._closeInlineView()}
-            @m3e-select=${(e: CustomEvent<{ value: string }>) => {
-              const ev = new CustomEvent<{ value: string }>('m3e-scene-select', {
-                bubbles: true,
-                composed: true,
-                cancelable: true,
-                detail: { value: e.detail.value },
-              });
-              if (this.dispatchEvent(ev) && this.hass && this.entityId) {
-                this._pending.start('light', `${ent?.state ?? ''}|${ent?.attributes.brightness ?? ''}`);
-                this.hass.callService('light', 'turn_on', {
-                  entity_id: this.entityId,
-                  effect: e.detail.value,
-                });
-              }
-              this._closeInlineView();
-            }}
-          ></m3e-option-selector>
-        </div>
-      `;
-    }
+    const pickerTarget = this.showColorPicker
+      ? resolveLightPickerTarget(this.hass, this.entityId, this.extraScenes)
+      : null;
 
     const pct = this._computePct();
     const isOn = this._dragging ? pct > 0 : this._holdPct !== null ? pct > 0 : pct > 0 || ent?.state === 'on';
     const accent = this._computeAccent();
     const swatches = this._resolveSwatches();
-    const hasBar = canPickColor || canOpenScenes || swatches.length > 0;
+    const hasBar = pickerTarget !== null || swatches.length > 0;
     const brightnessLabel = isIt ? 'Luminosità' : 'Brightness';
 
     return html`
@@ -458,51 +476,40 @@ export class M3ELightControl extends LitElement {
         ${hasBar
           ? html`
               <div class="swatch-bar">
-                ${canPickColor
+                ${pickerTarget
                   ? html`
                       <button
                         type="button"
                         class="swatch-item swatch-action-btn"
-                        aria-label=${isIt ? 'Selettore colore' : 'Color picker'}
+                        aria-label=${pickerTarget.mode === 'color'
+                          ? isIt
+                            ? 'Selettore colore'
+                            : 'Color picker'
+                          : isIt
+                            ? 'Scene ed effetti'
+                            : 'Scenes & effects'}
                         @pointerdown=${m3ePress}
                         @click=${() => {
-                          if (this.inlineSubView) {
-                            this._openInlineView('color');
-                          } else {
-                            this.dispatchEvent(
-                              new CustomEvent('m3e-open-color-picker', {
-                                bubbles: true,
-                                composed: true,
-                              }),
-                            );
-                          }
+                          this.dispatchEvent(
+                            new CustomEvent<{
+                              entityId: string;
+                              mode: M3ELightPickerMode;
+                              target: M3ELightPickerTarget;
+                            }>('m3e-open-light-picker', {
+                              bubbles: true,
+                              composed: true,
+                              detail: {
+                                entityId: this.entityId,
+                                mode: pickerTarget.mode,
+                                target: pickerTarget,
+                              },
+                            }),
+                          );
                         }}
                       >
-                        <ha-icon icon="mdi:palette"></ha-icon>
-                      </button>
-                    `
-                  : nothing}
-                ${canOpenScenes
-                  ? html`
-                      <button
-                        type="button"
-                        class="swatch-item swatch-action-btn"
-                        aria-label=${isIt ? 'Effetti e scene' : 'Scenes & effects'}
-                        @pointerdown=${m3ePress}
-                        @click=${() => {
-                          if (this.inlineSubView) {
-                            this._openInlineView('scenes');
-                          } else {
-                            this.dispatchEvent(
-                              new CustomEvent('m3e-open-scenes', {
-                                bubbles: true,
-                                composed: true,
-                              }),
-                            );
-                          }
-                        }}
-                      >
-                        <ha-icon icon="mdi:auto-fix"></ha-icon>
+                        <ha-icon
+                          icon=${pickerTarget.mode === 'color' ? 'mdi:palette' : 'mdi:auto-fix'}
+                        ></ha-icon>
                       </button>
                     `
                   : nothing}
@@ -701,22 +708,6 @@ export class M3ELightControl extends LitElement {
 
       .readout-label.hidden {
         opacity: 0;
-      }
-
-      .inline-subview {
-        width: 100%;
-        animation: m3e-lc-subview-in 200ms cubic-bezier(0.2, 0, 0, 1);
-      }
-
-      @keyframes m3e-lc-subview-in {
-        from {
-          opacity: 0;
-          transform: translateX(12px);
-        }
-        to {
-          opacity: 1;
-          transform: translateX(0);
-        }
       }
 
       .swatch-bar {
