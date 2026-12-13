@@ -8,6 +8,7 @@ import { guardDialogTouchMove } from '../utils/scroll-lock';
 import { PendingActionController, PENDING_PROP } from '../utils/pending-action';
 import { getLocale } from '../utils/i18n';
 import { triggerM3EPress } from '../utils/m3e-press';
+import { onM3ESwitchPointerDown } from '../utils/m3e-switch-drag';
 import '../components/m3e-loading-indicator';
 import '../components/m3e-popup-header';
 
@@ -1838,6 +1839,12 @@ export class M3eTimerCard extends LitElement {
                 role="switch"
                 aria-checked=${String(this._editRestore)}
                 class=${classMap({ 'm3e-switch': true, 'is-on': this._editRestore })}
+                @pointerdown=${(e: PointerEvent) => {
+                  e.stopPropagation();
+                  onM3ESwitchPointerDown(e, this._editRestore, (next) => {
+                    this._editRestore = next;
+                  });
+                }}
               >
                 <span class="m3e-switch-thumb"></span>
               </button>

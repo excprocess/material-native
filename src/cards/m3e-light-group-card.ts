@@ -658,7 +658,7 @@ export class M3ELightGroupCard extends LitElement {
       ${isCompact
         ? html`
             <dialog
-              class="m3e-dialog group-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''}"
+              class="m3e-dialog group-dialog is-wide-2pane ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''}"
               style=${accentCss}
               @click=${(e: MouseEvent) => {
                 if (e.target === this._dialogEl) this._closePopup();
@@ -694,7 +694,9 @@ export class M3ELightGroupCard extends LitElement {
                         }}
                       ></m3e-popup-header>
 
-                      <div class="capsule-stage">
+                      <div class="m3e-adaptive-panes">
+                        <div class="m3e-pane">
+                          <div class="capsule-stage">
                         <div
                           class="capsule-wrapper ${isOn ? 'is-on' : 'is-off'} ${this._popupDragging ? 'is-dragging' : ''}"
                           style="--fill-pct: ${isOn ? avgPct : 0}%;"
@@ -742,16 +744,20 @@ export class M3ELightGroupCard extends LitElement {
                           <span class="readout-label ${isOn ? '' : 'hidden'}">Brightness</span>
                         </div>
                       </div>
+                        </div>
 
-                      <div class="popup-child-grid">
-                        ${childIds.map(
-                          (childId) => html`
-                            <m3e-light-card
-                              .hass=${this.hass}
-                              ${ref(this._attachChildConfig(childId))}
-                            ></m3e-light-card>
-                          `,
-                        )}
+                        <div class="m3e-pane">
+                          <div class="popup-child-grid">
+                            ${childIds.map(
+                              (childId) => html`
+                                <m3e-light-card
+                                  .hass=${this.hass}
+                                  ${ref(this._attachChildConfig(childId))}
+                                ></m3e-light-card>
+                              `,
+                            )}
+                          </div>
+                        </div>
                       </div>
                     </div>
                   `
@@ -1396,6 +1402,13 @@ export class M3ELightGroupCard extends LitElement {
         box-shadow: none;
         --m3e-header-bleed-top: calc(18px + env(safe-area-inset-top, 0px));
         padding-top: var(--m3e-header-bleed-top);
+      }
+
+      @media (min-width: 768px) {
+        dialog.group-dialog.is-wide-2pane {
+          --m3e-pane-cols: 280px 1fr;
+          --m3e-pane-gap: 28px;
+        }
       }
     `,
   ];

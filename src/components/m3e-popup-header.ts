@@ -9,6 +9,7 @@ import type {
   M3EPopupHeaderConfig,
 } from '../types/popup-header';
 import { m3ePress } from '../utils/m3e-press';
+import { onM3ESwitchPointerDown } from '../utils/m3e-switch-drag';
 import { executeHeaderAction, isHeaderActionActive } from '../utils/ha-action';
 import { resolveEntityName, resolveStateContent } from '../utils/entity-display';
 
@@ -378,17 +379,16 @@ export class M3EPopupHeader extends LitElement {
       return html`
         <button
           type="button"
-          class="m3e-ph-btn shape-switch ${active ? 'is-active' : ''}"
+          class="m3e-switch has-icon ${active ? 'is-on' : ''}"
           role="switch"
           aria-checked=${String(active)}
           aria-label=${ariaLabel}
-          @pointerdown=${commonDown}
-          @pointerup=${this._onActionPointerEnd}
-          @pointerleave=${this._onActionPointerEnd}
-          @pointercancel=${this._onActionPointerEnd}
+          @pointerdown=${(e: PointerEvent) => {
+            onM3ESwitchPointerDown(e, active, () => this._onActionClick(action));
+          }}
           @click=${commonClick}
         >
-          <span class="m3e-ph-switch-thumb" aria-hidden="true">
+          <span class="m3e-switch-thumb" aria-hidden="true">
             <ha-icon .icon=${active ? 'mdi:check' : 'mdi:close'}></ha-icon>
           </span>
         </button>
@@ -465,7 +465,7 @@ export class M3EPopupHeader extends LitElement {
         : 'Close';
 
     return html`
-      <header class="m3e-ph-sticky-bar fmt-${fmt}">
+      <header class="m3e-ph-sticky-bar fmt-${fmt} ${this.fullscreen ? 'is-fullscreen' : ''}">
         ${!this.hideClose
           ? html`
               <button
@@ -496,7 +496,7 @@ export class M3EPopupHeader extends LitElement {
 
       ${isLarge
         ? html`
-            <div class="m3e-ph-large-block fmt-${fmt}">
+            <div class="m3e-ph-large-block fmt-${fmt} ${this.fullscreen ? 'is-fullscreen' : ''}">
               ${title ? html`<h2 class="m3e-ph-large-title">${title}</h2>` : nothing}
               ${subtitle ? html`<span class="m3e-ph-large-subtitle">${subtitle}</span>` : nothing}
             </div>
@@ -537,6 +537,26 @@ export class M3EPopupHeader extends LitElement {
 
       .m3e-ph-sticky-bar.fmt-fullscreen_tonal {
         gap: 12px;
+      }
+
+      @media (min-width: 768px) {
+        .m3e-ph-sticky-bar.is-fullscreen.fmt-large,
+        .m3e-ph-sticky-bar.is-fullscreen.fmt-fullscreen_tonal {
+          width: auto;
+          max-width: none;
+          margin-inline: calc(-1 * var(--m3e-header-bleed-x, 20px));
+          padding-inline: max(
+            var(--m3e-header-bleed-x, 20px),
+            calc((100% - var(--m3e-fullscreen-content-max-width, 880px)) / 2)
+          );
+        }
+
+        .m3e-ph-sticky-bar.is-fullscreen.fmt-small,
+        .m3e-ph-large-block.is-fullscreen {
+          width: 100%;
+          max-width: var(--m3e-fullscreen-content-max-width, 880px);
+          margin-inline: auto;
+        }
       }
 
       .m3e-ph-lead-btn {
@@ -724,51 +744,6 @@ export class M3EPopupHeader extends LitElement {
       }
       .m3e-ph-btn.shape-morph-toggle ha-icon {
         --mdc-icon-size: 22px;
-      }
-
-      /* 4. switch */
-      .m3e-ph-btn.shape-switch {
-        width: 52px;
-        height: 32px;
-        border-radius: 9999px;
-        background: var(--md-sys-color-surface-container-highest, #343438);
-        border: 1px solid var(--md-sys-color-outline, #8e9099);
-        justify-content: flex-start;
-        padding: 0 4px;
-        box-sizing: border-box;
-      }
-      .m3e-ph-btn.shape-switch.is-active {
-        background: var(--md-sys-color-primary-container, #4c5c92);
-        border-color: var(--md-sys-color-primary-container, #4c5c92);
-      }
-      .m3e-ph-switch-thumb {
-        width: 20px;
-        height: 20px;
-        border-radius: 50%;
-        background: var(--md-sys-color-outline, #8e9099);
-        color: var(--md-sys-color-surface-container-lowest, #0d0e12);
-        display: grid;
-        place-items: center;
-        transform: translateX(0);
-        transition:
-          transform var(--m3e-spring-spatial-fast, 350ms cubic-bezier(0.2, 0, 0, 1)),
-          width 180ms cubic-bezier(0.2, 0, 0, 1),
-          height 180ms cubic-bezier(0.2, 0, 0, 1),
-          background-color 180ms cubic-bezier(0.2, 0, 0, 1),
-          color 180ms cubic-bezier(0.2, 0, 0, 1);
-      }
-      .m3e-ph-switch-thumb ha-icon {
-        --mdc-icon-size: 14px;
-      }
-      .m3e-ph-btn.shape-switch.is-active .m3e-ph-switch-thumb {
-        width: 24px;
-        height: 24px;
-        transform: translateX(18px);
-        background: var(--md-sys-color-on-primary-container, #ced7ff);
-        color: var(--md-sys-color-primary-container, #4c5c92);
-      }
-      .m3e-ph-btn.shape-switch.is-active .m3e-ph-switch-thumb ha-icon {
-        --mdc-icon-size: 16px;
       }
 
       /* 5. filled_circle */

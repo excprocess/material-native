@@ -14,6 +14,7 @@ import { guardDialogTouchMove } from '../utils/scroll-lock';
 import { PendingActionController, PENDING_PROP } from '../utils/pending-action';
 import { getLocale } from '../utils/i18n';
 import { m3ePress, triggerM3EPress } from '../utils/m3e-press';
+import { onM3ESwitchPointerDown } from '../utils/m3e-switch-drag';
 import '../components/m3e-loading-indicator';
 import '../components/m3e-clock-picker';
 import '../components/m3e-option-selector';
@@ -756,10 +757,14 @@ export class M3EAlarmCard extends LitElement {
                 : it
                   ? 'Attiva sveglia'
                   : 'Enable alarm'}
-              class=${classMap({ 'm3-switch': true, checked: alarm.enabled })}
+              class=${classMap({ 'm3e-switch': true, 'is-on': alarm.enabled })}
+              @pointerdown=${(e: PointerEvent) => {
+                e.stopPropagation();
+                onM3ESwitchPointerDown(e, alarm.enabled, () => this._toggleAlarm(e, alarm));
+              }}
               @click=${(e: Event) => this._toggleAlarm(e, alarm)}
             >
-              <span class="m3-switch-thumb">
+              <span class="m3e-switch-thumb">
                 ${isPending
                   ? html`<m3e-loading-indicator size="14"></m3e-loading-indicator>`
                   : nothing}
@@ -858,7 +863,7 @@ export class M3EAlarmCard extends LitElement {
 
     return html`
       <dialog
-        class="m3e-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''}"
+        class="m3e-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''} ${isCreate ? 'is-wide-2pane alarm-create-dialog' : ''} ${this._soundSheetOpen && soundEntity && soundOptions.length > 0 ? 'has-side-pane' : ''}"
         @cancel=${(e: Event) => {
           e.preventDefault();
           this._closePopup();
@@ -891,9 +896,13 @@ export class M3EAlarmCard extends LitElement {
 
           ${isCreate
             ? html`
-                ${this._renderClockDial()}
+                <div class="m3e-adaptive-panes">
+                  <div class="m3e-pane alarm-dial-pane">
+                    ${this._renderClockDial()}
+                  </div>
 
-                <div class="m3-settings-stack">
+                  <div class="m3e-pane">
+                    <div class="m3-settings-stack">
                   <!-- Connected M3 Segmented Repeat Presets -->
                   <div class="m3-group">
                     <span class="m3-group-label">${it ? 'Ripetizione' : 'Repeat'}</span>
@@ -1067,6 +1076,13 @@ export class M3EAlarmCard extends LitElement {
                             role="switch"
                             aria-checked=${String(ascendingOn)}
                             class="m3e-switch ${ascendingOn ? 'is-on' : ''}"
+                            @pointerdown=${(e: PointerEvent) => {
+                              onM3ESwitchPointerDown(
+                                e,
+                                ascendingOn,
+                                (next) => void this._toggleAscendingAlarm(ascendingEntity.entity_id, next),
+                              );
+                            }}
                             @click=${() =>
                               void this._toggleAscendingAlarm(ascendingEntity.entity_id, !ascendingOn)}
                           >
@@ -1088,6 +1104,8 @@ export class M3EAlarmCard extends LitElement {
                     : html`<ha-icon icon="mdi:alarm-check"></ha-icon>`}
                   <span>${it ? 'Crea sveglia' : 'Create alarm'}</span>
                 </button>
+                  </div>
+                </div>
               `
             : alarm
               ? html`
@@ -1151,11 +1169,11 @@ export class M3EAlarmCard extends LitElement {
         ${this._soundSheetOpen && soundEntity && soundOptions.length > 0
           ? html`
               <div
-                class="sound-sheet-backdrop ${this._soundSheetClosing ? 'is-closing' : ''}"
+                class="sound-sheet-backdrop m3e-side-pane-backdrop ${this._soundSheetClosing ? 'is-closing' : ''}"
                 @click=${() => this._closeSoundSheet()}
               >
                 <div
-                  class="sound-sheet ${this._soundSheetClosing ? 'is-closing' : ''}"
+                  class="sound-sheet m3e-side-pane ${this._soundSheetClosing ? 'is-closing' : ''}"
                   @click=${(e: Event) => e.stopPropagation()}
                 >
                   <m3e-option-selector
@@ -1497,6 +1515,21 @@ export class M3EAlarmCard extends LitElement {
         gap: 16px;
         max-width: 420px;
         width: 100%;
+      }
+
+      @media (min-width: 768px) {
+        dialog.alarm-create-dialog.is-wide-2pane {
+          --m3e-pane-cols: 320px 1fr;
+          --m3e-pane-gap: 32px;
+        }
+
+        dialog.alarm-create-dialog.is-wide-2pane .alarm-sheet {
+          max-width: none;
+        }
+
+        dialog.alarm-create-dialog.is-wide-2pane .alarm-dial-pane {
+          align-self: center;
+        }
       }
 
       .sheet-header {

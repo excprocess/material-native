@@ -60,6 +60,7 @@ import type { ClockDialMode, ClockPickerChangeDetail } from '../components/m3e-c
 import '../components/m3e-option-selector';
 import { startSheetDrag } from '../utils/sheet-drag';
 import { m3ePress } from '../utils/m3e-press';
+import { onM3ESwitchPointerDown } from '../utils/m3e-switch-drag';
 import { resolveOptionIcon } from '../features/m3e-selector-feature';
 
 const ISO_TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/;
@@ -2506,6 +2507,26 @@ export class M3EStatusCard extends LitElement {
     `;
   }
 
+  private _hasSensorHistoryPane(): boolean {
+    const entity = this._entity;
+    if (!entity || this._resolvedPopupType !== 'sensor') return false;
+    const hideRing = Boolean(this._toggleablePowerEntity);
+    const useCompactHero = !hideRing && this._shouldUseCompactSensorHero(entity);
+    const rawState = String(entity.state ?? '').trim();
+    const parsedTs = ISO_TIMESTAMP_RE.test(rawState) ? new Date(rawState) : null;
+    const hasValidTs = Boolean(parsedTs && !Number.isNaN(parsedTs.getTime()));
+    if (useCompactHero && hasValidTs) return false;
+    const isBinaryLike =
+      entity.entity_id.startsWith('binary_sensor.') ||
+      entity.entity_id.startsWith('lock.') ||
+      entity.entity_id.startsWith('cover.');
+    if (isBinaryLike) return false;
+    return (
+      String(entity.attributes.device_class ?? '').toLowerCase() === 'battery' ||
+      Boolean(this._resolveHistoryTarget())
+    );
+  }
+
   private _renderSensorPopup(icon?: string) {
     const siblings = this._getSiblingSensors();
     const hideRing = Boolean(this._toggleablePowerEntity);
@@ -2516,8 +2537,11 @@ export class M3EStatusCard extends LitElement {
     const compactSubLabel = this._entity?.attributes.device_class
       ? String(this._entity.attributes.device_class).replace(/^./, (c) => c.toUpperCase())
       : 'Status';
+    const showHistory = !(useCompactHero && hasValidTs);
 
     return html`
+      <div class="m3e-adaptive-panes">
+        <div class="m3e-pane">
       ${hideRing
         ? nothing
         : useCompactHero && hasValidTs && parsedTs
@@ -2595,7 +2619,9 @@ export class M3EStatusCard extends LitElement {
           `
         : nothing}
 
-      ${useCompactHero && hasValidTs ? nothing : this._renderHistoryChart()}
+        </div>
+        ${showHistory ? html`<div class="m3e-pane">${this._renderHistoryChart()}</div>` : nothing}
+      </div>
     `;
   }
 
@@ -2844,15 +2870,20 @@ export class M3EStatusCard extends LitElement {
                       </span>
                       <button
                         type="button"
-                        class="m3-header-switch ${this._updateBackup ? 'is-on' : ''}"
+                        class="m3e-switch ${this._updateBackup ? 'is-on' : ''}"
                         role="switch"
                         aria-checked=${String(this._updateBackup)}
                         aria-label=${isIt ? 'Backup' : 'Backup'}
+                        @pointerdown=${(e: PointerEvent) => {
+                          onM3ESwitchPointerDown(e, this._updateBackup, (next) => {
+                            this._updateBackup = next;
+                          });
+                        }}
                         @click=${() => {
                           this._updateBackup = !this._updateBackup;
                         }}
                       >
-                        <span class="m3-header-switch-thumb" aria-hidden="true"></span>
+                        <span class="m3e-switch-thumb" aria-hidden="true"></span>
                       </button>
                     </div>
                   `
@@ -3169,11 +3200,11 @@ export class M3EStatusCard extends LitElement {
     if (!sheetConfig) return nothing;
     return html`
       <div
-        class="mode-sheet-backdrop ${this._activeSheetClosing ? 'is-closing' : ''}"
+        class="mode-sheet-backdrop m3e-side-pane-backdrop ${this._activeSheetClosing ? 'is-closing' : ''}"
         @click=${() => this._closeActiveSheet()}
       >
         <div
-          class="mode-sheet ${this._activeSheetClosing ? 'is-closing' : ''}"
+          class="mode-sheet m3e-side-pane ${this._activeSheetClosing ? 'is-closing' : ''}"
           @click=${(e: Event) => e.stopPropagation()}
         >
           <m3e-option-selector
@@ -3226,11 +3257,11 @@ export class M3EStatusCard extends LitElement {
     if (!this._remoteSelectorSheet) return nothing;
     return html`
       <div
-        class="mode-sheet-backdrop ${this._remoteSheetClosing ? 'is-closing' : ''}"
+        class="mode-sheet-backdrop m3e-side-pane-backdrop ${this._remoteSheetClosing ? 'is-closing' : ''}"
         @click=${() => this._closeRemoteSelectorSheet()}
       >
         <div
-          class="mode-sheet ${this._remoteSheetClosing ? 'is-closing' : ''}"
+          class="mode-sheet m3e-side-pane ${this._remoteSheetClosing ? 'is-closing' : ''}"
           @click=${(e: Event) => e.stopPropagation()}
         >
           <m3e-option-selector
@@ -4564,7 +4595,7 @@ export class M3EStatusCard extends LitElement {
           `}
 
       <dialog
-        class="status-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''} ${popupType === 'remote' ? 'is-side-sheet' : ''}"
+        class="status-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''} ${popupType === 'remote' ? 'is-side-sheet' : ''} ${this._hasSensorHistoryPane() ? 'is-wide-2pane' : ''} ${this._activeSheet || this._remoteSelectorSheet ? 'has-side-pane' : ''}"
         @click=${(e: MouseEvent) => {
           if (e.target === this._dialogEl) this.closePopup();
         }}
@@ -5207,6 +5238,11 @@ export class M3EStatusCard extends LitElement {
         padding-top: var(--m3e-header-bleed-top);
       }
 
+      .m3e-adaptive-panes,
+      .m3e-pane {
+        display: contents;
+      }
+
       @media (min-width: 768px) {
         dialog.status-dialog.is-side-sheet:not(.is-fullscreen) {
           position: fixed;
@@ -5223,6 +5259,100 @@ export class M3EStatusCard extends LitElement {
           max-height: 100dvh;
           border-radius: 28px 0 0 28px;
           clip-path: inset(0 round 28px 0 0 28px);
+        }
+
+        dialog.status-dialog.is-wide-2pane:not(.is-fullscreen) {
+          width: min(var(--m3e-dialog-wide-width, 840px), calc(100vw - 24px));
+          max-width: min(var(--m3e-dialog-wide-width, 840px), calc(100vw - 24px));
+        }
+
+        dialog.status-dialog.is-wide-2pane .m3e-adaptive-panes {
+          display: grid;
+          grid-template-columns: var(--m3e-pane-cols, minmax(280px, 0.9fr) minmax(0, 1.1fr));
+          gap: var(--m3e-pane-gap, 28px);
+          align-items: start;
+        }
+
+        dialog.status-dialog.is-wide-2pane .m3e-pane {
+          display: flex;
+          flex-direction: column;
+          gap: 16px;
+          min-width: 0;
+        }
+
+        dialog.status-dialog.is-fullscreen .dialog-surface > * {
+          width: 100%;
+          max-width: var(--m3e-fullscreen-content-max-width, 880px);
+          margin-inline: auto;
+          box-sizing: border-box;
+        }
+
+        dialog.status-dialog[open].has-side-pane {
+          display: flex;
+          flex-direction: row;
+          align-items: stretch;
+          background: var(--md-sys-color-surface, #131316);
+          border-radius: 32px;
+          overflow: hidden;
+          box-shadow: 0 24px 48px rgba(0, 0, 0, 0.36);
+        }
+
+        dialog.status-dialog[open].has-side-pane:not(.is-fullscreen):not(.is-side-sheet):not(.is-wide-2pane) {
+          width: min(800px, 92vw);
+          max-width: min(800px, 92vw);
+        }
+
+        dialog.status-dialog[open].is-wide-2pane.has-side-pane:not(.is-fullscreen) {
+          width: min(860px, 94vw);
+          max-width: min(860px, 94vw);
+        }
+
+        dialog.status-dialog[open].is-wide-2pane.has-side-pane .m3e-adaptive-panes {
+          grid-template-columns: 1fr;
+        }
+
+        dialog.status-dialog[open].is-side-sheet.has-side-pane:not(.is-fullscreen) {
+          width: min(760px, 94vw);
+          max-width: min(760px, 94vw);
+          border-radius: 28px 0 0 28px;
+        }
+
+        dialog.status-dialog[open].is-fullscreen.has-side-pane {
+          border-radius: 0;
+          box-shadow: none;
+        }
+
+        dialog.status-dialog[open].has-side-pane .dialog-surface {
+          flex: 1 1 auto;
+          min-width: 0;
+          border-radius: 0;
+          clip-path: none;
+          box-shadow: none;
+          max-height: 100%;
+        }
+
+        dialog.status-dialog[open].has-side-pane .m3e-side-pane-backdrop {
+          display: contents;
+          animation: none;
+        }
+
+        dialog.status-dialog[open].has-side-pane .m3e-side-pane {
+          position: static;
+          width: 360px;
+          flex: 0 0 360px;
+          max-width: 360px;
+          max-height: 100%;
+          height: auto;
+          margin: 0;
+          border-radius: 0;
+          box-shadow: none;
+          background: var(--md-sys-color-surface, #131316);
+          border-left: 1px solid var(--md-sys-color-outline-variant, #44464f);
+          padding: 20px 20px 24px;
+          box-sizing: border-box;
+          overflow-y: auto;
+          display: flex;
+          flex-direction: column;
         }
       }
 

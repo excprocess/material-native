@@ -553,7 +553,7 @@ export class M3EMediaPopup extends LitElement {
 
     return html`
       <dialog
-        class="media-dialog is-wide-2pane ${this.fullscreen ? 'is-fullscreen' : ''}"
+        class="media-dialog is-wide-2pane ${this.fullscreen ? 'is-fullscreen' : ''} ${this._castSheetOpen ? 'has-side-pane' : ''}"
         style=${paletteVars}
         @click=${(e: MouseEvent) => {
           if (e.target === this._dialogEl) this.close();
@@ -853,11 +853,11 @@ export class M3EMediaPopup extends LitElement {
               ${this._castSheetOpen
                   ? html`
                       <div
-                        class="cast-sheet-backdrop ${this._castSheetClosing ? 'is-closing' : ''}"
+                        class="cast-sheet-backdrop m3e-side-pane-backdrop ${this._castSheetClosing ? 'is-closing' : ''}"
                         @click=${() => this._closeCastSheet()}
                       >
                         <div
-                          class="cast-sheet ${this._castSheetClosing ? 'is-closing' : ''}"
+                          class="cast-sheet m3e-side-pane ${this._castSheetClosing ? 'is-closing' : ''}"
                           @click=${(e: Event) => e.stopPropagation()}
                         >
                           <div
@@ -888,10 +888,16 @@ export class M3EMediaPopup extends LitElement {
                               @click=${() => this._closeCastSheet()}
                               aria-label="Chiudi Cast"
                             >
-                              <svg viewBox="0 0 24 24">
+                              <svg class="icon-mobile" viewBox="0 0 24 24" aria-hidden="true">
                                 <path
                                   fill="currentColor"
                                   d="M7.41 8.59a1 1 0 0 1 1.41 0L12 11.77l3.18-3.18a1 1 0 1 1 1.41 1.41l-3.88 3.88a1 1 0 0 1-1.42 0L7.41 10a1 1 0 0 1 0-1.41Z"
+                                />
+                              </svg>
+                              <svg class="icon-desktop" viewBox="0 0 24 24" aria-hidden="true">
+                                <path
+                                  fill="currentColor"
+                                  d="M18.3 5.71a1 1 0 0 0-1.41 0L12 10.59 7.11 5.7A1 1 0 0 0 5.7 7.11L10.59 12 5.7 16.89a1 1 0 1 0 1.41 1.41L12 13.41l4.89 4.89a1 1 0 0 0 1.41-1.41L13.41 12l4.89-4.89a1 1 0 0 0 0-1.4Z"
                                 />
                               </svg>
                             </button>
@@ -1176,6 +1182,15 @@ export class M3EMediaPopup extends LitElement {
         box-shadow: none;
         --m3e-header-bleed-top: calc(16px + env(safe-area-inset-top, 0px));
         padding-top: var(--m3e-header-bleed-top);
+      }
+
+      @media (min-width: 768px) {
+        dialog.media-dialog.is-fullscreen .dialog-surface > * {
+          width: 100%;
+          max-width: var(--m3e-fullscreen-content-max-width, 880px);
+          margin-inline: auto;
+          box-sizing: border-box;
+        }
       }
 
       /* Header */
@@ -1723,6 +1738,122 @@ export class M3EMediaPopup extends LitElement {
         dialog.media-dialog.is-wide-2pane .cast-pill-btn {
           width: fit-content;
           height: 56px;
+        }
+
+        dialog.media-dialog[open].has-side-pane {
+          display: flex;
+          flex-direction: row;
+          align-items: stretch;
+          background: var(--md-sys-color-surface, #131316);
+          border-radius: 32px;
+          overflow: hidden;
+          box-shadow: 0 24px 48px rgba(0, 0, 0, 0.36);
+        }
+
+        dialog.media-dialog[open].is-wide-2pane.has-side-pane:not(.is-fullscreen) {
+          --m3e-dialog-wide-width: min(860px, 94vw);
+          width: min(860px, 94vw);
+          max-width: min(860px, 94vw);
+        }
+
+        dialog.media-dialog[open].is-fullscreen.has-side-pane {
+          border-radius: 0;
+          box-shadow: none;
+        }
+
+        dialog.media-dialog[open].has-side-pane .dialog-surface {
+          flex: 1 1 auto;
+          min-width: 0;
+          border-radius: 0;
+          clip-path: none;
+          box-shadow: none;
+          max-height: 100%;
+        }
+
+        dialog.media-dialog[open].has-side-pane .m3e-adaptive-panes {
+          grid-template-columns: 1fr;
+          gap: 16px;
+        }
+
+        dialog.media-dialog[open].has-side-pane .artwork-frame {
+          width: 190px;
+          height: 190px;
+          border-radius: 32px;
+        }
+
+        dialog.media-dialog[open].has-side-pane .meta-block {
+          text-align: center;
+        }
+
+        dialog.media-dialog[open].has-side-pane .meta-title {
+          font-size: 22px;
+        }
+
+        dialog.media-dialog[open].has-side-pane .cast-sheet-backdrop.m3e-side-pane-backdrop {
+          display: contents;
+          animation: none;
+        }
+
+        dialog.media-dialog[open].has-side-pane .cast-sheet.m3e-side-pane {
+          position: static;
+          width: 360px;
+          flex: 0 0 360px;
+          max-width: 360px;
+          max-height: 100%;
+          height: auto;
+          margin: 0;
+          border-radius: 0;
+          box-shadow: none;
+          background: var(--md-sys-color-surface, #131316);
+          border-left: 1px solid var(--md-sys-color-outline-variant, #44464f);
+          padding: 20px 20px 24px;
+          box-sizing: border-box;
+          overflow-y: auto;
+          display: flex;
+          flex-direction: column;
+          animation: m3eMediaSidePaneIn var(--m3e-spring-spatial-fast, 350ms cubic-bezier(0.2, 0, 0, 1)) both;
+        }
+
+        dialog.media-dialog[open].has-side-pane .cast-sheet.m3e-side-pane.is-closing {
+          animation: m3eMediaSidePaneOut 180ms cubic-bezier(0.3, 0, 0.8, 0.15) forwards;
+        }
+
+        dialog.media-dialog[open].has-side-pane .cast-sheet.m3e-side-pane .sheet-handle-zone {
+          display: none;
+        }
+
+        .cast-sheet-header .icon-btn .icon-mobile {
+          display: none;
+        }
+
+        .cast-sheet-header .icon-btn .icon-desktop {
+          display: block;
+        }
+      }
+
+      .cast-sheet-header .icon-btn .icon-desktop {
+        display: none;
+      }
+
+      @keyframes m3eMediaSidePaneIn {
+        from {
+          opacity: 0;
+          transform: translateX(20px);
+        }
+        to {
+          opacity: 1;
+          transform: translateX(0);
+        }
+      }
+
+      @keyframes m3eMediaSidePaneOut {
+        from {
+          opacity: 1;
+          transform: translateX(0);
+        }
+        to {
+          opacity: 0;
+          transform: translateX(20px);
         }
       }
 

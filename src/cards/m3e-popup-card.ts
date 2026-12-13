@@ -973,7 +973,7 @@ export class M3EPopupCard extends LitElement {
         : nothing}
 
       <dialog
-        class="m3e-dialog m3e-popup-dialog ${this._config?.fullscreen ? 'is-fullscreen' : ''}"
+        class="m3e-dialog m3e-popup-dialog ${this._config?.fullscreen ? 'is-fullscreen' : ''} ${(this._config?.cards?.length ?? 0) > 1 || this._isSectionGrid ? 'is-multi-card' : ''}"
         @click=${(e: MouseEvent) => {
           if (e.target === this._dialogEl) this.closePopup(true);
         }}
@@ -1030,6 +1030,25 @@ export class M3EPopupCard extends LitElement {
       dialog.m3e-popup-dialog {
         --m3e-dialog-max-width: 460px;
         --m3e-dialog-mobile-max-height: 100dvh;
+      }
+
+      @media (min-width: 768px) {
+        dialog.m3e-popup-dialog.is-multi-card:not(.is-fullscreen) {
+          --m3e-dialog-max-width: min(680px, 92vw);
+        }
+
+        .popup-body img,
+        .popup-body canvas,
+        .popup-body svg {
+          max-width: 100%;
+          height: auto;
+        }
+
+        .popup-body img,
+        .popup-body canvas {
+          max-height: min(420px, 55dvh);
+          object-fit: contain;
+        }
       }
 
       .dialog-header {

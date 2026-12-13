@@ -878,6 +878,15 @@ export class M3EToggleCard extends LitElement {
         padding-top: var(--m3e-header-bleed-top);
       }
 
+      @media (min-width: 768px) {
+        dialog.toggle-dialog.is-fullscreen .dialog-surface > * {
+          width: 100%;
+          max-width: var(--m3e-fullscreen-content-max-width, 880px);
+          margin-inline: auto;
+          box-sizing: border-box;
+        }
+      }
+
       .dialog-header {
         display: flex;
         align-items: center;

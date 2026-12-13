@@ -6,6 +6,7 @@ import { openModalDialog, closeModalDialog, forceCloseDialog } from '../utils/di
 import { guardDialogTouchMove } from '../utils/scroll-lock';
 import { getLocale } from '../utils/i18n';
 import { m3ePress } from '../utils/m3e-press';
+import { onM3ESwitchPointerDown } from '../utils/m3e-switch-drag';
 import { SwipeRowController } from '../utils/swipe-row';
 import '../components/m3e-popup-header';
 
@@ -1131,14 +1132,19 @@ export class M3ECalendarCard extends LitElement {
               <button
                 type="button"
                 role="switch"
-                class="m3-switch ${draft.allDay ? 'checked' : ''}"
+                class="m3e-switch ${draft.allDay ? 'is-on' : ''}"
                 aria-checked=${String(draft.allDay)}
                 aria-label=${it ? 'Tutto il giorno' : 'All day'}
+                @pointerdown=${(e: PointerEvent) => {
+                  onM3ESwitchPointerDown(e, draft.allDay, (next) => {
+                    this._draft = { ...draft, allDay: next };
+                  });
+                }}
                 @click=${() => {
                   this._draft = { ...draft, allDay: !draft.allDay };
                 }}
               >
-                <span class="m3-switch-thumb"></span>
+                <span class="m3e-switch-thumb"></span>
               </button>
             </div>
 
@@ -1907,49 +1913,6 @@ export class M3ECalendarCard extends LitElement {
         gap: 12px;
         font-size: 14.5px;
         font-weight: 600;
-      }
-
-      .m3-switch {
-        appearance: none;
-        position: relative;
-        width: 52px;
-        height: 32px;
-        border-radius: 9999px;
-        background: var(--md-sys-color-surface-container-highest, #343438);
-        border: 2px solid var(--md-sys-color-outline, #8f909a);
-        padding: 0 4px;
-        display: flex;
-        align-items: center;
-        cursor: pointer;
-        flex-shrink: 0;
-        transition:
-          background-color 180ms cubic-bezier(0.2, 0, 0, 1),
-          border-color 180ms cubic-bezier(0.2, 0, 0, 1);
-      }
-
-      .m3-switch.checked {
-        background: var(--md-sys-color-primary, #b5c4ff);
-        border-color: var(--md-sys-color-primary, #b5c4ff);
-      }
-
-      .m3-switch-thumb {
-        width: 16px;
-        height: 16px;
-        border-radius: 9999px;
-        background: var(--md-sys-color-outline, #8f909a);
-        transform: translateX(2px);
-        transition:
-          transform var(--m3e-spring-bouncy, 520ms cubic-bezier(0.34, 1.56, 0.64, 1)),
-          width 180ms cubic-bezier(0.2, 0, 0, 1),
-          height 180ms cubic-bezier(0.2, 0, 0, 1),
-          background-color 180ms cubic-bezier(0.2, 0, 0, 1);
-      }
-
-      .m3-switch.checked .m3-switch-thumb {
-        width: 24px;
-        height: 24px;
-        background: var(--md-sys-color-on-primary, #1c2d60);
-        transform: translateX(18px);
       }
 
       .native-datetime-box {

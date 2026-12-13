@@ -198,7 +198,13 @@ export class M3EOptionSelector extends LitElement {
                 aria-label="Close"
                 @click=${() => this._onClose()}
               >
-                ${CHEVRON_DOWN_SVG}
+                <span class="icon-mobile">${CHEVRON_DOWN_SVG}</span>
+                <svg class="icon-desktop" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    fill="currentColor"
+                    d="M18.3 5.71a1 1 0 0 0-1.41 0L12 10.59 7.11 5.7A1 1 0 0 0 5.7 7.11L10.59 12 5.7 16.89a1 1 0 1 0 1.41 1.41L12 13.41l4.89 4.89a1 1 0 0 0 1.41-1.41L13.41 12l4.89-4.89a1 1 0 0 0 0-1.4Z"
+                  />
+                </svg>
               </button>
               <span class="sheet-title">${this.sheetTitle}</span>
             </div>
@@ -329,6 +335,29 @@ export class M3EOptionSelector extends LitElement {
     .sheet-close-btn svg {
       width: 24px;
       height: 24px;
+    }
+
+    .sheet-close-btn .icon-mobile {
+      display: grid;
+      place-items: center;
+    }
+
+    .sheet-close-btn .icon-desktop {
+      display: none;
+    }
+
+    @media (min-width: 768px) {
+      .sheet-handle-zone {
+        display: none;
+      }
+
+      .sheet-close-btn .icon-mobile {
+        display: none;
+      }
+
+      .sheet-close-btn .icon-desktop {
+        display: block;
+      }
     }
 
     .sheet-title {

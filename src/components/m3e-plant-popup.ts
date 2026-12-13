@@ -20,6 +20,7 @@ import {
 } from '../utils/dialog-motion';
 import { guardDialogTouchMove } from '../utils/scroll-lock';
 import { startSheetDrag } from '../utils/sheet-drag';
+import { onM3ESwitchPointerDown } from '../utils/m3e-switch-drag';
 import {
   clampRangePct,
   discoverPlantData,
@@ -370,7 +371,7 @@ export class M3EPlantPopup extends LitElement {
 
     return html`
       <dialog
-        class="m3e-dialog ${this.fullscreen ? 'is-fullscreen' : ''} ${hasHistoryPane ? 'is-wide-2pane' : ''}"
+        class="m3e-dialog ${this.fullscreen ? 'is-fullscreen' : ''} ${hasHistoryPane ? 'is-wide-2pane' : ''} ${subMetric ? 'has-side-pane' : ''}"
         @click=${(e: MouseEvent) => {
           if (e.target === this._dialogEl) this.close();
         }}
@@ -575,11 +576,11 @@ export class M3EPlantPopup extends LitElement {
         ${subMetric
           ? html`
               <div
-                class="sub-sheet-backdrop ${this._subSheetClosing ? 'is-closing' : ''}"
+                class="sub-sheet-backdrop m3e-side-pane-backdrop ${this._subSheetClosing ? 'is-closing' : ''}"
                 @click=${() => this._closeSubSheet()}
               >
                 <div
-                  class="sub-sheet ${this._subSheetClosing ? 'is-closing' : ''}"
+                  class="sub-sheet m3e-side-pane ${this._subSheetClosing ? 'is-closing' : ''}"
                   @click=${(e: Event) => e.stopPropagation()}
                 >
                   <div
@@ -608,7 +609,8 @@ export class M3EPlantPopup extends LitElement {
                       aria-label=${isIt ? 'Chiudi' : 'Close'}
                       @click=${() => this._closeSubSheet()}
                     >
-                      <ha-icon icon="mdi:chevron-down"></ha-icon>
+                      <ha-icon class="icon-mobile" icon="mdi:chevron-down"></ha-icon>
+                      <ha-icon class="icon-desktop" icon="mdi:close"></ha-icon>
                     </button>
                     <span class="sub-title">
                       ${isIt ? 'Soglie' : 'Thresholds'} · ${subMetric.label}
@@ -671,6 +673,13 @@ export class M3EPlantPopup extends LitElement {
                             role="switch"
                             aria-checked=${String(subMetric.triggerEntity.state === 'on')}
                             class="m3e-switch ${subMetric.triggerEntity.state === 'on' ? 'is-on' : ''}"
+                            @pointerdown=${(e: PointerEvent) => {
+                              onM3ESwitchPointerDown(
+                                e,
+                                subMetric.triggerEntity!.state === 'on',
+                                () => this._toggleTrigger(subMetric.triggerEntity!),
+                              );
+                            }}
                             @click=${() => this._toggleTrigger(subMetric.triggerEntity!)}
                           >
                             <span class="m3e-switch-thumb"></span>
@@ -1066,6 +1075,20 @@ export class M3EPlantPopup extends LitElement {
         align-items: flex-end;
         justify-content: center;
         animation: m3e-fade-in 180ms cubic-bezier(0.2, 0, 0, 1);
+      }
+
+      .sub-header .icon-btn .icon-desktop {
+        display: none;
+      }
+
+      @media (min-width: 768px) {
+        .sub-header .icon-btn .icon-mobile {
+          display: none;
+        }
+
+        .sub-header .icon-btn .icon-desktop {
+          display: block;
+        }
       }
 
       .sub-sheet-backdrop.is-closing {

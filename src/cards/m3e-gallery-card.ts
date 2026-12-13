@@ -1191,7 +1191,7 @@ export class M3EGalleryCard extends LitElement {
 
       <!-- Fullscreen Image Preview Popup (Universal M3E Dialog Shell) -->
       <dialog
-        class="m3e-dialog gallery-dialog"
+        class="m3e-dialog gallery-dialog ${this._targetSheetOpen ? 'has-side-pane' : ''}"
         @click=${(e: MouseEvent) => {
           if (e.target === this._dialogEl) this._closePreview();
         }}
@@ -1331,11 +1331,11 @@ export class M3EGalleryCard extends LitElement {
               ${this._targetSheetOpen
                 ? html`
                     <div
-                      class="sub-sheet-backdrop ${this._targetSheetClosing ? 'is-closing' : ''}"
+                      class="sub-sheet-backdrop m3e-side-pane-backdrop ${this._targetSheetClosing ? 'is-closing' : ''}"
                       @click=${() => this._closeTargetSheet()}
                     >
                       <div
-                        class="sub-sheet ${this._targetSheetClosing ? 'is-closing' : ''}"
+                        class="sub-sheet m3e-side-pane ${this._targetSheetClosing ? 'is-closing' : ''}"
                         @click=${(e: Event) => e.stopPropagation()}
                       >
                         <m3e-option-selector

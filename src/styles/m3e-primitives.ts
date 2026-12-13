@@ -431,11 +431,12 @@ export const m3ePrimitivesStyles = css`
   }
 
   /* =========================================================================
-     7. M3 EXPRESSIVE SWITCH (52x32 track, 16px -> 24px -> 28px thumb)
+     7. M3 EXPRESSIVE SWITCH (52x32 track, 16px/24px/28px thumb, 40px state layer)
      ========================================================================= */
   .m3e-switch {
     position: relative;
     appearance: none;
+    box-sizing: border-box;
     width: 52px;
     height: 32px;
     border-radius: 9999px;
@@ -444,50 +445,132 @@ export const m3ePrimitivesStyles = css`
     padding: 0;
     cursor: pointer;
     flex-shrink: 0;
+    overflow: visible;
+    touch-action: pan-y;
+    user-select: none;
     -webkit-tap-highlight-color: transparent;
     transition:
       background-color 180ms cubic-bezier(0.2, 0, 0, 1),
       border-color 180ms cubic-bezier(0.2, 0, 0, 1);
   }
 
-  .m3e-switch.is-on,
-  .m3e-switch[aria-checked='true'] {
-    border-color: var(--md-sys-color-primary, #b5c4ff);
+  /* Invisible hit-area expansion to guarantee >= 48x48px touch target */
+  .m3e-switch::after {
+    content: '';
+    position: absolute;
+    inset: -8px -2px;
+  }
+
+  .m3e-switch.is-on:not(.is-drag-off),
+  .m3e-switch[aria-checked='true']:not(.is-drag-off),
+  .m3e-switch.is-drag-on {
+    border-color: transparent;
     background: var(--md-sys-color-primary, #b5c4ff);
+  }
+
+  .m3e-switch:disabled {
+    opacity: 0.38;
+    cursor: default;
+    pointer-events: none;
   }
 
   .m3e-switch-thumb {
     position: absolute;
-    top: 50%;
-    left: 6px;
+    left: 14px;
+    top: 14px;
     width: 16px;
     height: 16px;
     border-radius: 50%;
     background: var(--md-sys-color-outline, #8f909a);
-    transform: translateY(-50%);
+    color: var(--md-sys-color-surface-container-highest, #343438);
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    transform: translate(calc(-50% + var(--_switch-x, 0px)), -50%);
     transition:
-      transform 220ms cubic-bezier(0.2, 0, 0, 1),
+      transform var(--m3e-spring-spatial-fast, 350ms cubic-bezier(0.2, 0, 0, 1)),
       width 180ms cubic-bezier(0.2, 0, 0, 1),
       height 180ms cubic-bezier(0.2, 0, 0, 1),
-      background-color 180ms ease;
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      color 180ms cubic-bezier(0.2, 0, 0, 1);
   }
 
-  .m3e-switch.is-on .m3e-switch-thumb,
-  .m3e-switch[aria-checked='true'] .m3e-switch-thumb {
+  /* Circular 40x40px state layer centered on thumb (follows drag, never clipped by track) */
+  .m3e-switch-thumb::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    background: var(--md-sys-color-on-surface, #e4e2e7);
+    opacity: 0;
+    transition:
+      opacity 150ms cubic-bezier(0.2, 0, 0, 1),
+      background-color 150ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .m3e-switch.is-on:not(.is-drag-off) .m3e-switch-thumb::before,
+  .m3e-switch[aria-checked='true']:not(.is-drag-off) .m3e-switch-thumb::before,
+  .m3e-switch.is-drag-on .m3e-switch-thumb::before {
+    background: var(--md-sys-color-primary, #b5c4ff);
+  }
+
+  .m3e-switch:hover:not(:disabled) .m3e-switch-thumb::before {
+    opacity: 0.08;
+  }
+
+  .m3e-switch:focus-visible .m3e-switch-thumb::before,
+  .m3e-switch.is-pressed:not(:disabled) .m3e-switch-thumb::before,
+  .m3e-switch.is-dragging:not(:disabled) .m3e-switch-thumb::before {
+    opacity: 0.1;
+  }
+
+  .m3e-switch.has-icon .m3e-switch-thumb,
+  .m3e-switch:has(ha-icon, svg) .m3e-switch-thumb {
+    width: 24px;
+    height: 24px;
+  }
+
+  .m3e-switch.is-on:not(.is-drag-off) .m3e-switch-thumb,
+  .m3e-switch[aria-checked='true']:not(.is-drag-off) .m3e-switch-thumb,
+  .m3e-switch.is-drag-on .m3e-switch-thumb {
+    --_switch-x: 20px;
     width: 24px;
     height: 24px;
     background: var(--md-sys-color-on-primary, #1c2d60);
-    transform: translate(18px, -50%);
+    color: var(--md-sys-color-on-primary-container, var(--md-sys-color-primary, #b5c4ff));
   }
 
-  .m3e-switch:active .m3e-switch-thumb {
+  .m3e-switch.is-pressed:not(:disabled) .m3e-switch-thumb,
+  .m3e-switch.is-dragging:not(:disabled) .m3e-switch-thumb,
+  .m3e-switch:active:not(:disabled) .m3e-switch-thumb {
     width: 28px;
     height: 28px;
   }
 
-  .m3e-switch.is-on:active .m3e-switch-thumb,
-  .m3e-switch[aria-checked='true']:active .m3e-switch-thumb {
-    transform: translate(16px, -50%);
+  .m3e-switch.is-dragging .m3e-switch-thumb {
+    transition:
+      width 180ms cubic-bezier(0.2, 0, 0, 1),
+      height 180ms cubic-bezier(0.2, 0, 0, 1),
+      background-color 150ms cubic-bezier(0.2, 0, 0, 1),
+      color 150ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .m3e-switch-thumb ha-icon {
+    position: relative;
+    z-index: 1;
+    --mdc-icon-size: 16px;
+  }
+
+  .m3e-switch-thumb svg {
+    position: relative;
+    z-index: 1;
+    width: 16px;
+    height: 16px;
   }
 
   /* =========================================================================

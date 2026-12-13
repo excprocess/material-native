@@ -1285,7 +1285,7 @@ export class M3ELightCard extends LitElement {
       </ha-card>
 
       <dialog
-        class="m3e-dialog light-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''}"
+        class="m3e-dialog light-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''} ${this._scenesSheetOpen && (scenes.length > 0 || this._supportsRgb || this._supportsColorTemp) ? 'has-side-pane' : ''}"
         style="${colorVars}"
         @click=${this._onDialogBackdropClick}
         @cancel=${this._onDialogCancel}
@@ -1592,11 +1592,11 @@ export class M3ELightCard extends LitElement {
                     ) as [number, number, number];
                     return html`
                       <div
-                        class="scenes-sheet-backdrop ${this._scenesSheetClosing ? 'is-closing' : ''}"
+                        class="scenes-sheet-backdrop m3e-side-pane-backdrop ${this._scenesSheetClosing ? 'is-closing' : ''}"
                         @click=${() => this._closeScenesSheet()}
                       >
                         <div
-                          class="scenes-sheet ${this._scenesSheetClosing ? 'is-closing' : ''}"
+                          class="scenes-sheet m3e-side-pane ${this._scenesSheetClosing ? 'is-closing' : ''}"
                           @click=${(e: Event) => e.stopPropagation()}
                         >
                           ${scenes.length > 0
