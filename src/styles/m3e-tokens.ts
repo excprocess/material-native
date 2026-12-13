@@ -407,6 +407,8 @@ export const m3eDialogStyles = css`
 
     dialog.m3e-dialog.is-wide-2pane:not(.is-fullscreen) {
       --m3e-dialog-max-width: var(--m3e-dialog-wide-width, 840px);
+      width: min(var(--m3e-dialog-max-width), calc(100vw - 32px));
+      max-width: min(var(--m3e-dialog-max-width), calc(100vw - 32px));
     }
 
     dialog.m3e-dialog.is-wide-2pane .m3e-adaptive-panes {
@@ -447,6 +449,11 @@ export const m3eDialogStyles = css`
       box-shadow: 0 24px 48px rgba(0, 0, 0, 0.36);
     }
 
+    dialog.m3e-dialog[open].has-side-pane:not(.is-fullscreen):not(.is-side-sheet) {
+      width: min(var(--m3e-dialog-max-width), calc(100vw - 32px));
+      max-width: min(var(--m3e-dialog-max-width), calc(100vw - 32px));
+    }
+
     dialog.m3e-dialog[open].has-side-pane:not(.is-fullscreen):not(.is-side-sheet):not(.is-wide-2pane) {
       --m3e-dialog-max-width: min(800px, 92vw);
     }
@@ -466,12 +473,14 @@ export const m3eDialogStyles = css`
 
     dialog.m3e-dialog[open].is-fullscreen.has-side-pane {
       border-radius: 0;
+      clip-path: none;
       box-shadow: none;
     }
 
     dialog.m3e-dialog[open].has-side-pane .m3e-dialog-surface {
       flex: 1 1 auto;
       min-width: 0;
+      max-width: none;
       border-radius: 0;
       clip-path: none;
       box-shadow: none;
@@ -492,6 +501,7 @@ export const m3eDialogStyles = css`
       height: auto;
       margin: 0;
       border-radius: 0;
+      clip-path: none;
       box-shadow: none;
       background: var(--md-sys-color-surface, #131316);
       border-left: 1px solid var(--md-sys-color-outline-variant, #44464f);

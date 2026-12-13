@@ -20,7 +20,6 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - Refactor: refactor: update card imports and enhance CSS minification [src/cards/m3e-tabs-card.ts]
 
 ## Notes
-- New feature: feat: implement Material 3 expressive button styles and ripple effects [dist/m3e-cards.js]
 - New feature: Add train and transit card editors with configuration options [dist/ha-native-card-dialog-CiXa1yNT.js]
 - New feature: feat: add M3E Popup Header Editor component with customizable actions and styles [dist/index-8ItjXPFf.js]
 - New feature: feat: add swipe-to-reveal functionality for list rows and improve dismissal animations [dist/index-BvQQHrcN.js]
@@ -30,6 +29,7 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - New feature: feat: add M3E Train Card Editor and M3E Transit Card Editor components [dist/index-Xdd2L6Ut.js]
 - New feature: feat: add M3E train and transit card editors with configuration options [dist/index-CfR2Z7UY.js]
 - New feature: feat: remove duplicate entry for train and transit card editors in project summary
+- New feature: feat: add M3E Train Card Editor and M3E Transit Card Editor components [dist/index-CYxTjX4t.js]
 
 ## Key files
 - `dist/m3e-cards.js`
@@ -37,15 +37,15 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - `src/types/home-assistant.ts`
 - `src/cards/m3e-calendar-card.ts`
 - `src/cards/m3e-transit-card.ts`
+- `.agents/skills/material-3-expressive/SKILL.md`
 - `src/cards/m3e-remote-card.ts`
 - `src/editors/m3e-status-card-editor.ts`
-- `.agents/skills/material-3-expressive/SKILL.md`
 - `src/cards/m3e-history-card.ts`
 - `src/cards/m3e-light-card.ts`
 - `src/cards/m3e-todo-card.ts`
 - `src/cards/m3e-distribution-card.ts`
-- `src/cards/m3e-alarm-card.ts`
 - `src/index.ts`
+- `src/cards/m3e-alarm-card.ts`
 - `src/cards/m3e-timer-card.ts`
 - `src/cards/m3e-train-card.ts`
 - `src/cards/m3e-gallery-card.ts`

@@ -1327,42 +1327,6 @@ export class M3ELightGroupCard extends LitElement {
       /* =====================================================================
          COMPACT MODE POPUP DIALOG (Matches M3E Power Strip Popup)
          ===================================================================== */
-      dialog.group-dialog {
-        padding: 0;
-        border: 0;
-        border-radius: 0;
-        background: transparent;
-        max-width: 100vw;
-        max-height: calc(100dvh - 24px);
-        width: min(440px, calc(100vw - 24px));
-        margin: auto;
-        overflow: visible;
-        overscroll-behavior: contain;
-        touch-action: none;
-        color: var(--md-sys-color-on-surface, #e3e2e6);
-      }
-
-      dialog.group-dialog::backdrop {
-        background: rgba(0, 0, 0, 0.48);
-      }
-
-      .dialog-surface {
-        position: relative;
-        isolation: isolate;
-        background: var(--md-sys-color-surface, #131316);
-        color: var(--md-sys-color-on-surface, #e3e2e6);
-        border-radius: 32px;
-        clip-path: inset(0 round 32px);
-        padding: 20px 20px 24px;
-        box-shadow: 0 24px 48px rgba(0, 0, 0, 0.36);
-        max-height: calc(100dvh - 24px);
-        overflow-y: auto;
-        overflow-x: hidden;
-        overscroll-behavior: contain;
-        touch-action: pan-y;
-        -webkit-overflow-scrolling: touch;
-      }
-
       .dialog-header {
         display: flex;
         align-items: center;
@@ -1625,79 +1589,6 @@ export class M3ELightGroupCard extends LitElement {
         --m3e-card-border-radius: 24px;
       }
 
-      @media (max-width: 600px) {
-        dialog.group-dialog {
-          position: fixed;
-          inset: auto 0 0 0;
-          width: 100vw;
-          max-width: 100vw;
-          max-height: 100dvh;
-          margin: auto 0 0 0;
-          border-radius: 0;
-          overflow: visible;
-        }
-
-        .dialog-surface {
-          border-radius: 28px 28px 0 0;
-          clip-path: inset(0 round 28px 28px 0 0);
-          max-height: 100dvh;
-          box-shadow: none;
-          --m3e-header-bleed-x: 16px;
-          --m3e-header-bleed-top: 18px;
-          padding: 18px 16px calc(24px + env(safe-area-inset-bottom, 0px));
-        }
-
-        dialog.group-dialog.is-fullscreen-sheet .dialog-surface {
-          border-radius: 0;
-          clip-path: none;
-          --m3e-header-bleed-top: calc(18px + env(safe-area-inset-top, 0px));
-          padding-top: var(--m3e-header-bleed-top);
-        }
-      }
-
-      dialog.group-dialog.is-fullscreen {
-        position: fixed;
-        inset: 0;
-        margin: 0;
-        width: 100vw;
-        max-width: 100vw;
-        height: 100dvh;
-        max-height: 100dvh;
-        border-radius: 0;
-      }
-
-      dialog.group-dialog.is-fullscreen .dialog-surface {
-        width: 100%;
-        height: 100%;
-        max-height: 100dvh;
-        border-radius: 0;
-        clip-path: none;
-        box-shadow: none;
-        --m3e-header-bleed-top: calc(18px + env(safe-area-inset-top, 0px));
-        padding-top: var(--m3e-header-bleed-top);
-      }
-
-      @media (min-width: 768px) {
-        dialog.group-dialog.is-wide-2pane {
-          --m3e-pane-cols: 280px 1fr;
-          --m3e-pane-gap: 28px;
-        }
-
-        dialog.group-dialog[open].has-side-pane .child-sheet.m3e-side-pane {
-          width: 380px;
-          flex: 0 0 380px;
-          max-width: 380px;
-        }
-
-        .child-icon-btn .icon-mobile {
-          display: none;
-        }
-
-        .child-icon-btn .icon-desktop {
-          display: block;
-        }
-      }
-
       .child-sheet-backdrop {
         position: fixed;
         inset: 0;
@@ -1739,6 +1630,15 @@ export class M3ELightGroupCard extends LitElement {
         place-items: center;
         cursor: pointer;
         flex-shrink: 0;
+        transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1);
+      }
+
+      .child-icon-btn:hover {
+        background: color-mix(in srgb, currentColor 10%, transparent);
+      }
+
+      .child-icon-btn ha-icon {
+        --mdc-icon-size: 22px;
       }
 
       .child-icon-btn .icon-desktop {
@@ -1808,6 +1708,32 @@ export class M3ELightGroupCard extends LitElement {
         border-radius: 50%;
         border: 2px solid color-mix(in srgb, var(--md-sys-color-outline, #8f909a) 30%, transparent);
         cursor: pointer;
+      }
+
+      @media (min-width: 768px) {
+        dialog.group-dialog.is-wide-2pane {
+          --m3e-pane-cols: 280px 1fr;
+          --m3e-pane-gap: 28px;
+        }
+
+        dialog.group-dialog[open].has-side-pane .m3e-dialog-surface .capsule-wrapper {
+          width: 140px;
+          height: 210px;
+        }
+
+        dialog.group-dialog[open].has-side-pane .child-sheet.m3e-side-pane {
+          width: 380px;
+          flex: 0 0 380px;
+          max-width: 380px;
+        }
+
+        .child-icon-btn .icon-mobile {
+          display: none;
+        }
+
+        .child-icon-btn .icon-desktop {
+          display: block;
+        }
       }
     `,
   ];

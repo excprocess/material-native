@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
-import { m3eBaseStyles } from '../styles/m3e-tokens';
+import { m3eBaseStyles, m3eDialogStyles } from '../styles/m3e-tokens';
 import type {
   HassEntity,
   HomeAssistant,
@@ -1677,6 +1677,7 @@ export class M3ELightCard extends LitElement {
 
   static styles = [
     m3eBaseStyles,
+    m3eDialogStyles,
     css`
       :host {
         /* Expressive spatial spring with visible rebound overshoot for On <-> Off & drag release */
@@ -1906,96 +1907,11 @@ export class M3ELightCard extends LitElement {
       /* =====================================================================
          2. FULL LIGHT CONTROL POPUP DIALOG (Google Home Vertical Capsule)
          ===================================================================== */
-      dialog.light-dialog {
-        margin: auto;
-        padding: 0;
-        border: 0;
-        border-radius: 0;
-        background: transparent;
-        max-width: min(440px, calc(100vw - 24px));
-        max-height: calc(100dvh - 24px);
-        width: 100%;
-        overflow: visible;
-        overscroll-behavior: contain;
-        touch-action: none;
-        color: var(--md-sys-color-on-surface, #e3e2e6);
-      }
-
-      dialog.light-dialog::backdrop {
-        background: color-mix(in srgb, var(--md-sys-color-scrim, #000000) 56%, transparent);
-      }
-
       .dialog-surface {
-        position: relative;
-        isolation: isolate;
-        background: var(--md-sys-color-surface, #131316);
-        color: var(--md-sys-color-on-surface, #e3e2e6);
         user-select: none;
         -webkit-user-select: none;
         -webkit-touch-callout: none;
-        border-radius: 32px;
-        clip-path: inset(0 round 32px);
-        max-height: calc(100dvh - 24px);
-        overflow-y: auto;
-        overflow-x: hidden;
-        overscroll-behavior: contain;
-        touch-action: pan-y;
-        padding: 20px 20px 24px;
-        display: flex;
-        flex-direction: column;
         gap: 20px;
-        box-shadow: 0 24px 48px rgba(0, 0, 0, 0.36);
-      }
-
-      @media (max-width: 600px) {
-        dialog.light-dialog {
-          position: fixed;
-          inset: auto 0 0 0;
-          margin: auto 0 0 0;
-          max-width: 100vw;
-          max-height: 100dvh;
-          border-radius: 0;
-          overflow: visible;
-        }
-
-        .dialog-surface {
-          border-radius: 28px 28px 0 0;
-          clip-path: inset(0 round 28px 28px 0 0);
-          max-height: 100dvh;
-          box-shadow: none;
-          --m3e-header-bleed-x: 16px;
-          --m3e-header-bleed-top: 18px;
-          padding: 18px 16px calc(24px + env(safe-area-inset-bottom, 0px));
-        }
-
-        dialog.light-dialog.is-fullscreen-sheet .dialog-surface {
-          border-radius: 0;
-          clip-path: none;
-          --m3e-header-bleed-top: calc(18px + env(safe-area-inset-top, 0px));
-          padding-top: var(--m3e-header-bleed-top);
-        }
-      }
-
-      dialog.light-dialog.is-fullscreen {
-        position: fixed;
-        inset: 0;
-        margin: 0;
-        width: 100vw;
-        max-width: 100vw;
-        height: 100dvh;
-        max-height: 100dvh;
-        border-radius: 0;
-      }
-
-      dialog.light-dialog.is-fullscreen .dialog-surface {
-        width: 100%;
-        height: 100%;
-        max-height: 100dvh;
-        border-radius: 0;
-        clip-path: none;
-        box-shadow: none;
-        --m3e-header-bleed-top: calc(18px + env(safe-area-inset-top, 0px));
-        padding-top: var(--m3e-header-bleed-top);
       }
 
       .dialog-header {
