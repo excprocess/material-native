@@ -1,0 +1,4636 @@
+  return (n: string) => pmap.get(placeKey(n)) || { key: placeKey(n), name: n };
+}
+
+/**
+ * Port of `gtfs2-live-card` `planTrips`: searches bidirectional ways across
+ * all sensors' sliced stops, supporting intermediate boarding/alighting and transfers.
+ */
+export function planTrips(
+  rawTrips: Array<[string, string] | M3ETransitTripConfig>,
+  rides: TripRide[],
+  placeOf: (name: string) => { key: string; name: string },
+  maxChanges = 3,
+): PlannedWay[] {
+  const boardAt = new Map<string, Array<{ r: TripRide; i: number }>>();
+  for (const r of rides) {
+    r.stops.forEach((st, i) => {
+      if (i === r.stops.length - 1 || !st.board || !st.key) return;
+      const list = boardAt.get(st.key) ?? [];
+      list.push({ r, i });
+      boardAt.set(st.key, list);
+    });
+  }
+
+  const goesOn = (ride: { r: TripRide; i: number; j: number }, key: string) =>
+    ride.r.stops.slice(ride.j + 1).some((st) => st.key === key);
+
+  const ways = (fromKey: string, toKey: string) => {
+    const found: Array<Array<{ r: TripRide; i: number; j: number }>> = [];
+    const walk = (
+      key: string,
+      path: Array<{ r: TripRide; i: number; j: number }>,
+      seen: Set<string>,
+      used: Set<string>,
+    ) => {
+      for (const { r, i } of boardAt.get(key) || []) {
+        if (used.has(r.entity)) continue;
+        if (r.stops.slice(0, i).some((st) => seen.has(st.key))) continue;
+        const prev = path[path.length - 1];
+        const shared = new Set(
+          prev ? prev.r.stops.slice(prev.i + 1, prev.j + 1).map((st) => st.key) : [],
+        );
+        const passed = new Set(seen);
+        for (let j = i + 1; j < r.stops.length; j++) {
+          const st = r.stops[j];
+          if (!st.key) break;
+          if (passed.has(st.key)) {
+            if (shared.has(st.key)) continue;
+            break;
+          }
+          passed.add(st.key);
+          if (!st.alight) continue;
+          if (prev && goesOn(prev, st.key)) continue;
+          const next = [...path, { r, i, j }];
+          if (st.key === toKey) {
+            found.push(next);
+            break;
+          }
+          if (next.length <= maxChanges) {
+            walk(st.key, next, new Set(passed), new Set([...used, r.entity]));
+          }
+        }
+      }
+    };
+    walk(fromKey, [], new Set([fromKey]), new Set());
+    return found;
+  };
+
+  const out: PlannedWay[] = [];
+  const sig = new Set<string>();
+
+  for (const raw of rawTrips) {
+    const t: M3ETransitTripConfig = Array.isArray(raw)
+      ? { from: raw[0] ?? '', to: raw[1] ?? '' }
+      : raw;
+    if (!t?.from || !t?.to) continue;
+    const a = placeOf(t.from).key;
+    const b = placeOf(t.to).key;
+    if (!a || !b || a === b) continue;
+    for (const [from, to] of [
+      [a, b],
+      [b, a],
+    ] as Array<[string, string]>) {
+      for (const way of ways(from, to)) {
+        const legs: PlannedLeg[] = way.map(({ r, i, j }) => ({
+          entity: r.entity,
+          getOn: i === 0 ? null : r.stops[i].name,
+          getOff: j === r.stops.length - 1 ? null : r.stops[j].name,
+        }));
+        const k = legs.map((l) => `${l.entity}|${l.getOn}|${l.getOff}`).join('>');
+        if (sig.has(k)) continue;
+        sig.add(k);
+        out.push({
+          name: cleanGtfsStr(t.name) || null,
+          legs,
+          destColor: cleanGtfsStr(t.destination_color) || null,
+          planned: true,
+        });
+      }
+    }
+  }
+
+  return out;
+}
+
+/** Official Home Assistant `ui_color` palette mapped to Material hex values. */
+export const HA_UI_COLORS: Record<string, string> = {
+  red: '#f44336',
+  pink: '#e91e63',
+  purple: '#9c27b0',
+  'deep-purple': '#673ab7',
+  indigo: '#3f51b5',
+  blue: '#2196f3',
+  'light-blue': '#03a9f4',
+  cyan: '#00bcd4',
+  teal: '#009688',
+  green: '#4caf50',
+  'light-green': '#8bc34a',
+  lime: '#cddc39',
+  yellow: '#ffeb3b',
+  amber: '#ffc107',
+  orange: '#ff9800',
+  'deep-orange': '#ff5722',
+  brown: '#795548',
+  grey: '#9e9e9e',
+  'blue-grey': '#607d8b',
+  black: '#111315',
+  white: '#ffffff',
+  disabled: '#bdbdbd',
+};
+
+export function contrastTextHex(hexBg: string): string {
+  const c = hexBg.replace('#', '');
+  const r = parseInt(c.slice(0, 2), 16);
+  const g = parseInt(c.slice(2, 4), 16);
+  const b = parseInt(c.slice(4, 6), 16);
+  return (r * 299 + g * 587 + b * 114) / 1000 >= 150 ? '#111315' : '#FFFFFF';
+}
+
+/**
+ * Resolve a `#RRGGBB` hex string, `[r, g, b]` array, or HA `ui_color` name
+ * into CSS `{ bg, fg, hex }`.
+ */
+export function resolveHaColor(
+  raw?: string | number[] | null,
+): { bg: string; fg: string; hex?: string } | null {
+  if (!raw) return null;
+  if (Array.isArray(raw) && raw.length >= 3) {
+    const hex = `#${raw
+      .slice(0, 3)
+      .map((n) => Math.max(0, Math.min(255, Math.round(Number(n)))).toString(16).padStart(2, '0'))
+      .join('')}`;
+    return { bg: hex, fg: contrastTextHex(hex), hex };
+  }
+  const s = String(raw).trim();
+  if (!s || s.toLowerCase() === 'none') return null;
+
+  const low = s.toLowerCase();
+  if (low === 'primary') {
+    return { bg: 'var(--md-sys-color-primary)', fg: 'var(--md-sys-color-on-primary)' };
+  }
+  if (low === 'accent') {
+    return { bg: 'var(--md-sys-color-tertiary)', fg: 'var(--md-sys-color-on-tertiary)' };
+  }
+  const mappedHex = HA_UI_COLORS[low];
+  if (mappedHex) {
+    return { bg: mappedHex, fg: contrastTextHex(mappedHex), hex: mappedHex };
+  }
+  const cleanHex = s.replace(/^#/, '');
+  if (/^[0-9a-fA-F]{6}$/.test(cleanHex)) {
+    const hex = `#${cleanHex}`;
+    return { bg: hex, fg: contrastTextHex(hex), hex };
+  }
+  return null;
+}
+
+
+===== src/utils/ha-action.ts =====
+import type { HomeAssistant } from '../types/home-assistant';
+import type { M3ECardInternalAction, M3EHeaderActionConfig } from '../types/popup-header';
+import { executeNavigationTarget } from './navigation';
+
+export const DEFAULT_ACTIVE_STATES: readonly string[] = [
+  'on',
+  'playing',
+  'open',
+  'home',
+  'heat',
+  'cool',
+  'auto',
+];
+
+function extractTargetEntity(rawAction?: Record<string, unknown> | M3ECardInternalAction): string | undefined {
+  if (!rawAction || typeof rawAction !== 'object') return undefined;
+  const actionObj = rawAction as Record<string, unknown>;
+  if (typeof actionObj.entity === 'string' && actionObj.entity.trim()) {
+    return actionObj.entity.trim();
+  }
+  const target = actionObj.target as Record<string, unknown> | undefined;
+  if (target) {
+    if (typeof target.entity_id === 'string' && target.entity_id.trim()) {
+      return target.entity_id.trim();
+    }
+    if (Array.isArray(target.entity_id) && typeof target.entity_id[0] === 'string') {
+      return target.entity_id[0];
+    }
+  }
+  const data = (actionObj.data ?? actionObj.service_data) as Record<string, unknown> | undefined;
+  if (data) {
+    if (typeof data.entity_id === 'string' && data.entity_id.trim()) {
+      return data.entity_id.trim();
+    }
+    if (Array.isArray(data.entity_id) && typeof data.entity_id[0] === 'string') {
+      return data.entity_id[0];
+    }
+  }
+  return undefined;
+}
+
+export function resolveHeaderActionEntity(
+  action: M3EHeaderActionConfig,
+  fallbackEntityId?: string,
+): string | undefined {
+  if (action.state_entity && action.state_entity.trim()) return action.state_entity.trim();
+  return extractTargetEntity(action.tap_action) ?? fallbackEntityId;
+}
+
+export function isHeaderActionActive(
+  hass: HomeAssistant | undefined,
+  action: M3EHeaderActionConfig,
+  fallbackEntityId?: string,
+): boolean {
+  const entityId = resolveHeaderActionEntity(action, fallbackEntityId);
+  if (!entityId || !hass) return false;
+  const stateObj = hass.states[entityId];
+  if (!stateObj) return false;
+  const current = String(stateObj.state ?? '').toLowerCase();
+  const activeList = action.active_states?.length
+    ? action.active_states.map((s) => s.toLowerCase())
+    : DEFAULT_ACTIVE_STATES;
+  return activeList.includes(current);
+}
+
+export function executeHeaderAction(
+  host: HTMLElement,
+  hass: HomeAssistant | undefined,
+  rawAction: Record<string, unknown> | M3ECardInternalAction | undefined,
+  fallbackEntityId?: string,
+): void {
+  if (!rawAction || typeof rawAction !== 'object') return;
+  const actionObj = rawAction as Record<string, unknown>;
+  const type = typeof actionObj.action === 'string' ? actionObj.action : 'none';
+
+  if (type === 'none') return;
+
+  if (type === 'card-action') {
+    const cardAction = typeof actionObj.card_action === 'string' ? actionObj.card_action : '';
+    if (!cardAction) return;
+    host.dispatchEvent(
+      new CustomEvent<{ action: string }>('m3e-header-card-action', {
+        detail: { action: cardAction },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    return;
+  }
+
+  if (type === 'toggle') {
+    const entityId = extractTargetEntity(rawAction) ?? fallbackEntityId;
+    if (!entityId || !hass) return;
+    hass.callService('homeassistant', 'toggle', { entity_id: entityId });
+    return;
+  }
+
+  if (type === 'more-info') {
+    const entityId = extractTargetEntity(rawAction) ?? fallbackEntityId;
+    if (!entityId) return;
+    host.dispatchEvent(
+      new CustomEvent('hass-more-info', {
+        detail: { entityId },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    return;
+  }
+
+  if (type === 'navigate') {
+    const path = typeof actionObj.navigation_path === 'string' ? actionObj.navigation_path : '';
+    if (!path) return;
+    executeNavigationTarget(host, hass, path);
+    return;
+  }
+
+  if (type === 'url') {
+    const urlPath = typeof actionObj.url_path === 'string' ? actionObj.url_path : '';
+    if (!urlPath) return;
+    window.open(urlPath, '_blank', 'noopener,noreferrer');
+    return;
+  }
+
+  if (type === 'perform-action' || type === 'call-service') {
+    const serviceStr =
+      (typeof actionObj.perform_action === 'string' && actionObj.perform_action) ||
+      (typeof actionObj.service === 'string' && actionObj.service) ||
+      '';
+    if (!serviceStr.includes('.') || !hass) return;
+    const [domain, service] = serviceStr.split('.', 2);
+    const serviceData: Record<string, unknown> = {
+      ...((actionObj.data ?? actionObj.service_data ?? {}) as Record<string, unknown>),
+    };
+    const target = actionObj.target as Record<string, unknown> | undefined;
+    if (target) {
+      if (target.entity_id !== undefined && serviceData.entity_id === undefined) {
+        serviceData.entity_id = target.entity_id;
+      }
+      if (target.device_id !== undefined && serviceData.device_id === undefined) {
+        serviceData.device_id = target.device_id;
+      }
+      if (target.area_id !== undefined && serviceData.area_id === undefined) {
+        serviceData.area_id = target.area_id;
+      }
+    }
+    hass.callService(domain, service, serviceData);
+    return;
+  }
+
+  if (type === 'assist') {
+    host.dispatchEvent(
+      new CustomEvent('show-dialog', {
+        bubbles: true,
+        composed: true,
+        detail: {
+          dialogTag: 'dialog-voice-command',
+          dialogImport: () => Promise.resolve(),
+          dialogParams: {
+            pipeline_id:
+              typeof actionObj.pipeline_id === 'string' ? actionObj.pipeline_id : undefined,
+            start_listening: Boolean(actionObj.start_listening),
+          },
+        },
+      }),
+    );
+  }
+}
+
+
+===== src/utils/ha-card-features.ts =====
+/**
+ * Shared loader & helpers for Home Assistant's native Card Features
+ * (`<hui-card-features>`, `<hui-card-features-editor>`, `<hui-sub-element-editor>`).
+ *
+ * Targets Home Assistant 2025.2+ where card features accept `.context = { entity_id }`
+ * and `features_position: 'bottom' | 'inline'`, while also forwarding `.stateObj`
+ * for maximum compatibility with community custom card features (e.g. custom-card-features).
+ */
+
+export interface LovelaceCardFeatureConfig {
+  type: string;
+  [key: string]: unknown;
+}
+
+export type M3EFeaturesPosition = 'bottom' | 'inline';
+
+export interface SubElementEditorConfig {
+  index?: number;
+  elementConfig?: LovelaceCardFeatureConfig;
+  type: 'feature' | string;
+}
+
+interface CardHelpers {
+  createCardElement(config: Record<string, unknown>): Promise<HTMLElement> | HTMLElement;
+}
+
+declare global {
+  interface Window {
+    loadCardHelpers?: () => Promise<CardHelpers>;
+  }
+}
+
+let _featuresLoadPromise: Promise<boolean> | null = null;
+let _featuresEditorLoadPromise: Promise<boolean> | null = null;
+
+function waitForElement(tag: string, timeoutMs = 4000): Promise<boolean> {
+  if (typeof customElements === 'undefined') return Promise.resolve(false);
+  if (customElements.get(tag)) return Promise.resolve(true);
+  return Promise.race([
+    customElements.whenDefined(tag).then(() => true),
+    new Promise<boolean>((resolve) => window.setTimeout(() => resolve(Boolean(customElements.get(tag))), timeoutMs)),
+  ]);
+}
+
+/**
+ * Ensures `<hui-card-features>` is registered in `customElements` by triggering
+ * Home Assistant's lazy-loaded Tile card chunk if needed.
+ */
+export async function ensureCardFeaturesLoaded(): Promise<boolean> {
+  if (typeof customElements === 'undefined') return false;
+  if (customElements.get('hui-card-features')) return true;
+
+  if (!_featuresLoadPromise) {
+    _featuresLoadPromise = (async () => {
+      try {
+        if (window.loadCardHelpers) {
+          const helpers = await window.loadCardHelpers();
+          await helpers.createCardElement({ type: 'tile', entity: '' });
+        }
+        await waitForElement('hui-tile-card', 3000);
+        return await waitForElement('hui-card-features', 3000);
+      } catch {
+        return Boolean(customElements.get('hui-card-features'));
+      }
+    })();
+  }
+
+  const ok = await _featuresLoadPromise;
+  if (!ok) _featuresLoadPromise = null;
+  return ok;
+}
+
+/**
+ * Ensures `<hui-card-features-editor>` and `<hui-sub-element-editor>` are registered
+ * in `customElements` by properly awaiting `hui-tile-card` upgrade before invoking
+ * its static `getConfigElement()`.
+ */
+export async function ensureCardFeaturesEditorLoaded(): Promise<boolean> {
+  if (typeof customElements === 'undefined') return false;
+  if (
+    customElements.get('hui-card-features-editor') &&
+    customElements.get('hui-sub-element-editor')
+  ) {
+    return true;
+  }
+
+  if (!_featuresEditorLoadPromise) {
+    _featuresEditorLoadPromise = (async () => {
+      try {
+        if (window.loadCardHelpers) {
+          const helpers = await window.loadCardHelpers();
+          await helpers.createCardElement({ type: 'tile', entity: '' });
+        }
+        await waitForElement('hui-tile-card', 3500);
+        const tileCtor = customElements.get('hui-tile-card') as
+          | { getConfigElement?: () => Promise<HTMLElement> | HTMLElement }
+          | undefined;
+        if (tileCtor?.getConfigElement) {
+          await tileCtor.getConfigElement();
+        }
+        return await waitForElement('hui-card-features-editor', 4000);
+      } catch {
+        return Boolean(customElements.get('hui-card-features-editor'));
+      }
+    })();
+  }
+
+  const ok = await _featuresEditorLoadPromise;
+  if (!ok) _featuresEditorLoadPromise = null;
+  return ok;
+}
+
+/**
+ * Stops pointer/click events originating inside `<hui-card-features>` from bubbling
+ * up to the parent card's tap/toggle/hold handlers.
+ */
+export function stopFeatureEventPropagation(e: Event): void {
+  e.stopPropagation();
+}
+
+
+===== src/utils/ha-native-card-dialog.ts =====
+import type { HomeAssistant, LovelaceCardConfig, M3EPopupCardConfig } from '../types/home-assistant';
+
+interface DirtySlice {
+  initial?: unknown;
+  normalizedInitial?: unknown;
+  current?: unknown;
+}
+
+interface HaDialogElement extends HTMLElement {
+  _params?: Record<string, unknown>;
+  _dirtySlices?: Map<string, DirtySlice>;
+  _effectiveNormalize?: (cfg: unknown) => unknown;
+  _publishContext?: () => void;
+  showDialog?: (params: Record<string, unknown>) => unknown;
+  closeDialog?: (...args: unknown[]) => boolean;
+}
+
+interface ProxyLovelace {
+  config: {
+    views: Array<{
+      path: string;
+      title: string;
+      sections: Array<{ type: string; cards: LovelaceCardConfig[] }>;
+    }>;
+  };
+  editMode: boolean;
+  saveConfig: (newConfig: Record<string, unknown>) => Promise<void>;
+}
+
+interface HuiSectionProxy extends HTMLElement {
+  hass?: HomeAssistant;
+  index?: number;
+  viewIndex?: number;
+  config?: Record<string, unknown>;
+  lovelace?: ProxyLovelace;
+  _initializeConfig?: () => Promise<void>;
+  updateComplete?: Promise<unknown>;
+  _layoutElement?: HTMLElement;
+}
+
+interface HuiViewProxy extends HTMLElement {
+  hass?: HomeAssistant;
+  index?: number;
+  lovelace?: ProxyLovelace;
+}
+
+function cloneJson<T>(val: T): T {
+  return JSON.parse(JSON.stringify(val)) as T;
+}
+
+function getHomeAssistantHost(): HTMLElement | null {
+  return document.querySelector('body > home-assistant');
+}
+
+function getActiveEditCardDialog(): HaDialogElement | null {
+  return (
+    (getHomeAssistantHost()?.shadowRoot?.querySelector('hui-dialog-edit-card') as HaDialogElement) ??
+    null
+  );
+}
+
+function captureOriginalBaseline<T>(
+  dialog: HaDialogElement | null,
+  fallbackConfig: T,
+): unknown {
+  try {
+    const sliceInit = dialog?._dirtySlices?.get('__default__')?.initial;
+    if (sliceInit && typeof sliceInit === 'object') {
+      return cloneJson(sliceInit);
+    }
+    if (dialog?._params?.cardConfig) {
+      return cloneJson(dialog._params.cardConfig);
+    }
+  } catch {
+    // ignore
+  }
+  return cloneJson(fallbackConfig);
+}
+
+function applyDialogDirtyBaseline(dialog: HaDialogElement | null, originalConfig: unknown): void {
+  if (!dialog || !originalConfig) return;
+  const apply = (attempt = 0) => {
+    try {
+      const slice = dialog._dirtySlices?.get('__default__');
+      if (!slice) {
+        if (attempt < 8) requestAnimationFrame(() => apply(attempt + 1));
+        return;
+      }
+      slice.initial = cloneJson(originalConfig);
+      const normFn = dialog._effectiveNormalize;
+      slice.normalizedInitial =
+        typeof normFn === 'function' ? normFn(cloneJson(originalConfig)) : cloneJson(originalConfig);
+      dialog._publishContext?.();
+    } catch {
+      // ignore
+    }
+  };
+  requestAnimationFrame(() => apply(0));
+}
+
+function extractCardsFromProxyConfig(cfg: Record<string, unknown>): LovelaceCardConfig[] {
+  const views = cfg?.views as
+    | Array<{ sections?: Array<{ cards?: LovelaceCardConfig[] }>; cards?: LovelaceCardConfig[] }>
+    | undefined;
+  const sectionCards = views?.[0]?.sections?.[0]?.cards;
+  if (Array.isArray(sectionCards)) return sectionCards;
+  return Array.isArray(views?.[0]?.cards) ? views![0].cards! : [];
+}
+
+function reopenParentContainerDialog<T extends LovelaceCardConfig>(
+  parentParams: Record<string, unknown>,
+  updatedParentConfig: T,
+  originalBaseline: unknown,
+): void {
+  const homeAssistant = getHomeAssistantHost();
+  if (!homeAssistant) return;
+
+  const nextParams: Record<string, unknown> = {
+    ...parentParams,
+    cardConfig: updatedParentConfig,
+  };
+
+  setTimeout(() => {
+    homeAssistant.dispatchEvent(
+      new CustomEvent('show-dialog', {
+        bubbles: true,
+        composed: true,
+        detail: {
+          dialogTag: 'hui-dialog-edit-card',
+          dialogImport: () => Promise.resolve(),
+          dialogParams: nextParams,
+        },
+      }),
+    );
+
+    requestAnimationFrame(() => {
+      const dialog = getActiveEditCardDialog();
+      if (dialog && dialog._params !== nextParams && typeof dialog.showDialog === 'function') {
+        dialog.showDialog(nextParams);
+      }
+      applyDialogDirtyBaseline(getActiveEditCardDialog(), originalBaseline);
+    });
+  }, 30);
+}
+
+function openChildInOfficialEditDialog<T extends LovelaceCardConfig>(
+  childDialogParams: Record<string, unknown>,
+  parentParams: Record<string, unknown>,
+  originalBaseline: unknown,
+  getUpdatedParentConfig: () => T,
+  cleanupProxy: () => void,
+): boolean {
+  const activeDialog = getActiveEditCardDialog();
+  if (!activeDialog || typeof activeDialog.showDialog !== 'function') {
+    cleanupProxy();
+    return false;
+  }
+
+  let handled = false;
+  let fallbackTimer: number | undefined;
+  const hadOwnClose = Object.prototype.hasOwnProperty.call(activeDialog, 'closeDialog');
+  const origClose = activeDialog.closeDialog;
+
+  const restoreClose = () => {
+    if (activeDialog.closeDialog !== wrappedClose) return;
+    if (hadOwnClose) {
+      activeDialog.closeDialog = origClose;
+    } else {
+      delete activeDialog.closeDialog;
+    }
+  };
+
+  const finishAndReopen = () => {
+    if (handled) return;
+    handled = true;
+    if (fallbackTimer !== undefined) {
+      window.clearTimeout(fallbackTimer);
+      fallbackTimer = undefined;
+    }
+    restoreClose();
+    activeDialog.removeEventListener('dialog-closed', onDialogClosed);
+    window.removeEventListener('dialog-closed', onDialogClosed, true);
+    cleanupProxy();
+    reopenParentContainerDialog(parentParams, getUpdatedParentConfig(), originalBaseline);
+  };
+
+  function wrappedClose(this: HaDialogElement, ...args: unknown[]): boolean {
+    restoreClose();
+    const closed = typeof origClose === 'function' ? origClose.apply(this, args) : true;
+    if (closed === false) {
+      activeDialog!.closeDialog = wrappedClose;
+      return false;
+    }
+    // Wait for <ha-dialog> close animation & _dialogClosed() to fire `dialog-closed`.
+    // Keep a safety fallback in case an older HA build closes without emitting `dialog-closed`.
+    if (fallbackTimer === undefined) {
+      fallbackTimer = window.setTimeout(() => {
+        if (!handled && !activeDialog?._params) {
+          finishAndReopen();
+        }
+      }, 450);
+    }
+    return true;
+  }
+
+  const onDialogClosed = (ev: Event) => {
+    const detail = (ev as CustomEvent<{ dialog?: string }>).detail;
+    const isTargetDialog =
+      detail?.dialog === 'hui-dialog-edit-card' ||
+      ev.target === activeDialog ||
+      (typeof ev.composedPath === 'function' && ev.composedPath().includes(activeDialog));
+    if (!isTargetDialog) return;
+    finishAndReopen();
+  };
+
+  activeDialog.showDialog(childDialogParams);
+  activeDialog.closeDialog = wrappedClose;
+  activeDialog.addEventListener('dialog-closed', onDialogClosed);
+  window.addEventListener('dialog-closed', onDialogClosed, true);
+  return true;
+}
+
+/**
+ * Dispatches `ll-create-card` or `ll-edit-card` for both:
+ * - Home Assistant 2026.11+ (handlers on `hui-view` with `['views', 0, 'sections', 0, 'cards', ...]`)
+ * - Home Assistant 2025.2–2026.10 (handlers on `hui-section` with `[0, 0, index]`)
+ */
+async function dispatchOfficialCardEvent(
+  hass: HomeAssistant,
+  cards: LovelaceCardConfig[],
+  eventName: 'll-create-card' | 'll-edit-card',
+  cardIndex: number | undefined,
+  onSaveConfig: (newLovelaceConfig: Record<string, unknown>) => Promise<void>,
+): Promise<(() => void) | null> {
+  const homeAssistant = getHomeAssistantHost();
+  if (!homeAssistant) return null;
+
+  const sectionConfig = {
+    type: 'grid',
+    cards: cloneJson(cards),
+  };
+
+  const lovelaceProxy: ProxyLovelace = {
+    config: {
+      views: [
+        {
+          path: 'm3e-popup-editor',
+          title: 'M3E Pop-up',
+          sections: [sectionConfig],
+        },
+      ],
+    },
+    editMode: true,
+    saveConfig: onSaveConfig,
+  };
+
+  const testSection = customElements.get('hui-section')
+    ? (document.createElement('hui-section') as HuiSectionProxy)
+    : null;
+  const usesViewHandlers = Boolean(testSection && 'path' in testSection) || Boolean(customElements.get('hui-view') && !testSection);
+
+  // Path A: Home Assistant 2026.11+ (`hui-view` handles card creation/editing dialogs)
+  if (usesViewHandlers && customElements.get('hui-view')) {
+    const proxyView = document.createElement('hui-view') as HuiViewProxy;
+    proxyView.style.display = 'none';
+    proxyView.hass = hass;
+    proxyView.index = 0;
+    proxyView.lovelace = lovelaceProxy;
+
+    const basePath: Array<string | number> = ['views', 0, 'sections', 0, 'cards'];
+    const path =
+      eventName === 'll-edit-card' && typeof cardIndex === 'number'
+        ? [...basePath, cardIndex]
+        : basePath;
+
+    homeAssistant.appendChild(proxyView);
+    try {
+      proxyView.dispatchEvent(
+        new CustomEvent(eventName, {
+          bubbles: true,
+          composed: true,
+          detail: { path },
+        }),
+      );
+      return () => {
+        if (proxyView.isConnected) proxyView.remove();
+      };
+    } catch {
+      proxyView.remove();
+      return null;
+    } finally {
+      proxyView.remove();
+    }
+  }
+
+  // Path B: Home Assistant 2025.2–2026.10 (`hui-section` handles card creation/editing dialogs)
+  if (!testSection) return null;
+  testSection.style.display = 'none';
+  testSection.hass = hass;
+  testSection.index = 0;
+  testSection.viewIndex = 0;
+  testSection.config = sectionConfig;
+  testSection.lovelace = lovelaceProxy;
+
+  homeAssistant.appendChild(testSection);
+  const cleanup = () => {
+    if (testSection.isConnected) testSection.remove();
+  };
+
+  try {
+    if (typeof testSection._initializeConfig === 'function') {
+      await testSection._initializeConfig();
+    }
+    if (testSection.updateComplete) {
+      await testSection.updateComplete;
+    }
+    const layoutEl = testSection._layoutElement;
+    if (!layoutEl) {
+      cleanup();
+      return null;
+    }
+    const detail =
+      eventName === 'll-edit-card' && typeof cardIndex === 'number'
+        ? { path: [0, 0, cardIndex] }
+        : undefined;
+    layoutEl.dispatchEvent(
+      new CustomEvent(eventName, {
+        bubbles: true,
+        composed: true,
+        detail,
+      }),
+    );
+    return cleanup;
+  } catch {
+    cleanup();
+    return null;
+  }
+}
+
+/**
+ * Generic bridge that opens Home Assistant's official "Add to dashboard" (`hui-dialog-create-card`)
+ * or "Edit card" (`hui-dialog-edit-card`) dialog for a child card inside any container card
+ * (`m3e-popup-card`, `m3e-tabs-card`, etc.), then returns cleanly to the parent card editor.
+ */
+export async function openOfficialHAContainerCardDialog<T extends LovelaceCardConfig>(options: {
+  hass: HomeAssistant;
+  parentConfig: T;
+  cards: LovelaceCardConfig[];
+  applyCards: (parent: T, cards: LovelaceCardConfig[]) => T;
+  mode: 'add' | 'edit';
+  index?: number;
+  onCardsUpdated: (cards: LovelaceCardConfig[]) => void;
+}): Promise<boolean> {
+  const homeAssistant = getHomeAssistantHost();
+  const activeDialog = getActiveEditCardDialog();
+  const parentParams = activeDialog?._params ? { ...activeDialog._params } : null;
+  if (!homeAssistant || !parentParams) return false;
+
+  const originalBaseline = captureOriginalBaseline(activeDialog, options.parentConfig);
+
+  let cardsMutatedDirectly = false;
+  let nextParentConfig: T = options.applyCards(options.parentConfig, [...options.cards]);
+
+  const handleSaveConfig = async (lovelaceCfg: Record<string, unknown>) => {
+    const updatedCards = extractCardsFromProxyConfig(lovelaceCfg);
+    cardsMutatedDirectly = true;
+    nextParentConfig = options.applyCards(nextParentConfig, updatedCards);
+    options.onCardsUpdated(updatedCards);
+  };
+
+  if (options.mode === 'add') {
+    let pendingEditParams: Record<string, unknown> | null = null;
+    let cleanupProxy: (() => void) | null = null;
+
+    const onShowDialog = (ev: Event) => {
+      const detail = (
+        ev as CustomEvent<{ dialogTag?: string; dialogParams?: Record<string, unknown> }>
+      ).detail;
+      if (detail?.dialogTag !== 'hui-dialog-edit-card') return;
+      pendingEditParams = detail.dialogParams ?? null;
+      ev.stopImmediatePropagation?.();
+      ev.stopPropagation();
+    };
+
+    const onCreateClosed = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ dialog?: string }>).detail;
+      if (detail?.dialog !== 'hui-dialog-create-card') return;
+
+      homeAssistant.removeEventListener('show-dialog', onShowDialog, true);
+      window.removeEventListener('dialog-closed', onCreateClosed, true);
+
+      if (pendingEditParams) {
+        const params = pendingEditParams;
+        setTimeout(() => {
+          openChildInOfficialEditDialog(
+            params,
+            parentParams,
+            originalBaseline,
+            () => nextParentConfig,
+            () => cleanupProxy?.(),
+          );
+        }, 0);
+      } else {
+        cleanupProxy?.();
+        if (cardsMutatedDirectly) {
+          reopenParentContainerDialog(parentParams, nextParentConfig, originalBaseline);
+        }
+      }
+    };
+
+    homeAssistant.addEventListener('show-dialog', onShowDialog, true);
+    window.addEventListener('dialog-closed', onCreateClosed, true);
+
+    cleanupProxy = await dispatchOfficialCardEvent(
+      options.hass,
+      options.cards,
+      'll-create-card',
+      undefined,
+      handleSaveConfig,
+    );
+
+    if (!cleanupProxy) {
+      homeAssistant.removeEventListener('show-dialog', onShowDialog, true);
+      window.removeEventListener('dialog-closed', onCreateClosed, true);
+      return false;
+    }
+    return true;
+  }
+
+  if (typeof options.index !== 'number') return false;
+  let cleanupProxy: (() => void) | null = null;
+
+  const onShowDialog = (ev: Event) => {
+    const detail = (
+      ev as CustomEvent<{ dialogTag?: string; dialogParams?: Record<string, unknown> }>
+    ).detail;
+    if (detail?.dialogTag !== 'hui-dialog-edit-card') return;
+
+    homeAssistant.removeEventListener('show-dialog', onShowDialog, true);
+    ev.stopImmediatePropagation?.();
+    ev.stopPropagation();
+    if (detail.dialogParams) {
+      openChildInOfficialEditDialog(
+        detail.dialogParams,
+        parentParams,
+        originalBaseline,
+        () => nextParentConfig,
+        () => cleanupProxy?.(),
+      );
+    } else {
+      cleanupProxy?.();
+    }
+  };
+
+  homeAssistant.addEventListener('show-dialog', onShowDialog, true);
+
+  cleanupProxy = await dispatchOfficialCardEvent(
+    options.hass,
+    options.cards,
+    'll-edit-card',
+    options.index,
+    handleSaveConfig,
+  );
+
+  if (!cleanupProxy) {
+    homeAssistant.removeEventListener('show-dialog', onShowDialog, true);
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Convenience wrapper for `m3e-popup-card` child cards.
+ */
+export async function openOfficialHACardDialog(options: {
+  hass: HomeAssistant;
+  popupConfig: M3EPopupCardConfig;
+  mode: 'add' | 'edit';
+  index?: number;
+  onCardsUpdated: (cards: LovelaceCardConfig[]) => void;
+}): Promise<boolean> {
+  return openOfficialHAContainerCardDialog({
+    hass: options.hass,
+    parentConfig: options.popupConfig,
+    cards: options.popupConfig.cards ?? [],
+    applyCards: (parent, cards) => ({ ...parent, cards }),
+    mode: options.mode,
+    index: options.index,
+    onCardsUpdated: options.onCardsUpdated,
+  });
+}
+
+/**
+ * Expands the right-hand preview pane inside HA's `hui-dialog-edit-card`
+ * so multi-row Pop-up previews scroll cleanly at full viewport height.
+ */
+export function expandEditDialogPreviewPane(): void {
+  try {
+    const previewEl = getActiveEditCardDialog()?.shadowRoot?.querySelector(
+      'ha-dialog > div.content > div.element-preview',
+    ) as HTMLElement | null;
+    if (previewEl && previewEl.style.overflowY !== 'auto') {
+      previewEl.style.position = 'sticky';
+      previewEl.style.top = '0';
+      previewEl.style.maxHeight = 'calc(100vh - 210px)';
+      previewEl.style.overflowY = 'auto';
+    }
+  } catch {
+    // ignore
+  }
+}
+
+
+===== src/utils/i18n.ts =====
+import type { HomeAssistant } from '../types/home-assistant';
+
+export type M3ELocale = 'en' | 'it';
+
+const STRINGS = {
+  en: {
+    close: 'Close',
+    done: 'Done',
+    offline: 'Offline',
+    unavailable: 'Unavailable',
+    on: 'On',
+    off: 'Off',
+    turn_on: 'Turn on',
+    turn_off: 'Turn off',
+    started: 'Started',
+    history: 'Activity history',
+    history_tooltip: 'Home Assistant activity history',
+    more_options: 'More options',
+    ha_details: 'Home Assistant details',
+    now_playing: 'Now playing',
+    playing: 'Playing',
+    nothing_playing: 'Nothing playing',
+    sources: 'Sources',
+    stop_casting: 'Stop casting',
+    cast: 'Cast',
+    close_cast: 'Close Cast',
+    mute: 'Mute',
+    unmute: 'Unmute',
+    muted: 'Muted',
+    shuffle: 'Shuffle',
+    repeat: 'Repeat',
+    previous: 'Previous',
+    next: 'Next',
+    play: 'Play',
+    pause: 'Pause',
+    indoor: 'Indoor',
+    outdoor_temperature: 'Outdoor temperature',
+    humidity: 'Humidity',
+    media_controls: 'Media & Controls',
+    loading_features: 'Loading Features editor…',
+    features_unavailable: 'Features editor requires Home Assistant 2025.2+.',
+    home: 'Home',
+    away: 'Away',
+  },
+  it: {
+    close: 'Chiudi',
+    done: 'Fatto',
+    offline: 'Offline',
+    unavailable: 'Non disponibile',
+    on: 'On',
+    off: 'Off',
+    turn_on: 'Accendi',
+    turn_off: 'Spegni',
+    started: 'Avviata',
+    history: 'Cronologia attività',
+    history_tooltip: 'Cronologia attività Home Assistant',
+    more_options: 'Altre opzioni',
+    ha_details: 'Dettagli Home Assistant',
+    now_playing: 'In riproduzione',
+    playing: 'In riproduzione',
+    nothing_playing: 'Nessuna riproduzione',
+    sources: 'Sorgenti',
+    stop_casting: 'Interrompi cast',
+    cast: 'Cast',
+    close_cast: 'Chiudi Cast',
+    mute: 'Muto',
+    unmute: 'Riattiva audio',
+    muted: 'Muto',
+    shuffle: 'Casuale',
+    repeat: 'Ripeti',
+    previous: 'Precedente',
+    next: 'Successivo',
+    play: 'Riproduci',
+    pause: 'Pausa',
+    indoor: 'Interno',
+    outdoor_temperature: 'Temperatura esterna',
+    humidity: 'Umidità',
+    media_controls: 'Media & Controlli',
+    loading_features: 'Caricamento editor Features…',
+    features_unavailable: 'L’editor Features richiede Home Assistant 2025.2+.',
+    home: 'Casa',
+    away: 'Fuori casa',
+  },
+} as const;
+
+export type M3ETranslationKey = keyof (typeof STRINGS)['en'];
+
+export function getLocale(hass?: HomeAssistant): M3ELocale {
+  const lang = (hass?.language ?? 'en').toLowerCase();
+  return lang.startsWith('it') ? 'it' : 'en';
+}
+
+export function t(hass: HomeAssistant | undefined, key: M3ETranslationKey): string {
+  return STRINGS[getLocale(hass)][key];
+}
+
+
+===== src/utils/icons.ts =====
+import { html, TemplateResult } from 'lit';
+import type { HassEntity } from '../types/home-assistant';
+
+/**
+ * Renders a faithful Material 3 / Google Home SVG icon automatically detected from
+ * entity domain and device_class, always differentiating ON (filled) vs OFF (outlined).
+ */
+export function renderM3EntityIcon(
+  entity: HassEntity | undefined,
+  isActive: boolean,
+  fallbackType?: string,
+): TemplateResult {
+  const id = entity?.entity_id ?? '';
+  const domain = id.split('.')[0];
+  const dc = String(entity?.attributes.device_class ?? '').toLowerCase();
+  const state = String(entity?.state ?? '').toLowerCase();
+
+  // 1. Outlet (smart plug)
+  if (dc === 'outlet') {
+    return isActive
+      ? html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm-3 9H7.5V7.5H9V11Zm7.5 0H15V7.5h1.5V11ZM12 16.5a1.5 1.5 0 0 1-1.5-1.5h3a1.5 1.5 0 0 1-1.5 1.5Z"/></svg>`
+      : html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8Zm-3-9H7.5V7.5H9V11Zm7.5 0H15V7.5h1.5V11ZM12 16.5a1.5 1.5 0 0 1-1.5-1.5h3a1.5 1.5 0 0 1-1.5 1.5Z"/></svg>`;
+  }
+
+  // 2. Light
+  if (domain === 'light') {
+    return isActive
+      ? html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 2Zm-3 18a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-1H9v1Z"/></svg>`
+      : html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 2Zm2 11.7-.5.35V16h-3v-1.95l-.5-.35a5 5 0 1 1 4 0ZM9 20a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-1H9v1Z"/></svg>`;
+  }
+
+  // 3. Switch / Input Boolean (wall switch)
+  if (domain === 'switch' || domain === 'input_boolean') {
+    return isActive
+      ? html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Zm-4 14H9V7h6v10Zm-4-8v3h2V9h-2Z"/></svg>`
+      : html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Zm0 16H5V5h14v14ZM9 7h6v10H9V7Zm2 5v3h2v-3h-2Z"/></svg>`;
+  }
+
+  // 4. Door / Opening / Window
+  if (dc === 'door' || dc === 'opening' || dc === 'garage_door') {
+    return isActive
+      ? html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19 19V5a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v14H3v2h18v-2h-2Zm-6-6h-2v-2h2v2Zm4 6h-2V5h2v14Z"/></svg>`
+      : html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19 19V5a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v14H3v2h18v-2h-2ZM7 19V5h10v14H7Zm8-8h-2v2h2v-2Z"/></svg>`;
+  }
+
+  // 4b. Update entity (system update / package)
+  if (domain === 'update' || fallbackType === 'update') {
+    return isActive
+      ? html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21 10.12h-6.78l2.74-2.82c-2.73-2.7-7.15-2.8-9.88-.1a6.887 6.887 0 0 0 0 9.79 7.02 7.02 0 0 0 9.88 0C18.32 15.65 19 14.08 19 12.1h2c0 1.98-.88 4.55-2.64 6.29-3.51 3.48-9.21 3.48-12.72 0-3.5-3.47-3.53-9.11-.02-12.58 3.51-3.47 9.14-3.47 12.65 0L21 3v7.12ZM12.5 8v4.25l3.5 2.08-.72 1.21L11 13V8h1.5Z"/></svg>`
+      : html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96ZM19 18H6c-2.21 0-4-1.79-4-4 0-2.05 1.53-3.76 3.56-3.97l1.07-.11.5-.95A5.469 5.469 0 0 1 12 6c2.62 0 4.88 1.86 5.39 4.43l.3 1.5 1.53.11A2.98 2.98 0 0 1 22 15c0 1.65-1.35 3-3 3Zm-5.55-8h-2.9v3H8l4 4 4-4h-2.55v-3Z"/></svg>`;
+  }
+
+  if (dc === 'window') {
+    return isActive
+      ? html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 3h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm1 2v6h6V5H5Zm8 0v6h6V5h-6Zm-8 8v6h14v-6H5Z"/></svg>`
+      : html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 3h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm1 2v6h6V5H5Zm8 0v6h6V5h-6Zm-8 8v6h6v-6H5Zm8 0v6h6v-6h-6Z"/></svg>`;
+  }
+
+  // 5. Lock
+  if (domain === 'lock' || dc === 'lock') {
+    return isActive
+      ? html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18 8h-1V6a5 5 0 0 0-9.58-2l1.84.78A3 3 0 0 1 15 6v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2Zm-6 9a2 2 0 1 1 2-2 2 2 0 0 1-2 2Z"/></svg>`
+      : html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18 8h-1V6A5 5 0 0 0 7 6v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2ZM9 6a3 3 0 0 1 6 0v2H9V6Zm9 14H6V10h12v10Zm-6-3a2 2 0 1 0-2-2 2 2 0 0 0 2 2Z"/></svg>`;
+  }
+
+  // 6. Fan
+  if (domain === 'fan') {
+    return isActive
+      ? html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 11a1 1 0 1 0 1 1 1 1 0 0 0-1-1Zm.5-9C17 2 17.1 5.57 14.73 6.75a3.36 3.36 0 0 0-1.62 2.47 3.17 3.17 0 0 1 1.23.91C18 8.13 22 8.92 22 12.5c0 4.5-3.58 4.6-4.75 2.23a3.44 3.44 0 0 0-2.5-1.62 3.24 3.24 0 0 1-.91 1.23c2 3.69 1.2 7.66-2.38 7.66C7 22 6.89 18.42 9.26 17.24a3.46 3.46 0 0 0 1.62-2.45 3.17 3.17 0 0 1-1.25-.92C5.94 15.85 2 15.07 2 11.5 2 7 5.54 6.89 6.72 9.26a3.39 3.39 0 0 0 2.48 1.61 3.24 3.24 0 0 1 .92-1.22C8.16 5.95 8.92 2 12.5 2Z"/></svg>`
+      : html`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M12 9.8C12 6.5 14.5 4 15.8 5.4c1 1.1-.5 3.4-2.1 4.8M14.2 12c3.3 0 5.8 2.5 4.4 3.8-1.1 1-3.4-.5-4.8-2.1M12 14.2c0 3.3-2.5 5.8-3.8 4.4-1-1.1.5-3.4 2.1-4.8M9.8 12c-3.3 0-5.8-2.5-4.4-3.8 1.1-1 3.4.5 4.8 2.1"/></svg>`;
+  }
+
+  // 7. Climate
+  if (domain === 'climate' || fallbackType === 'climate') {
+    if (state === 'heat' || state === 'heating') {
+      return html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 19c1.5-2 1.5-4 0-6s-1.5-4 0-6M12 19c1.5-2 1.5-4 0-6s-1.5-4 0-6M17 19c1.5-2 1.5-4 0-6s-1.5-4 0-6" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" fill="none"/></svg>`;
+    }
+    if (state === 'cool' || state === 'cooling') {
+      return html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 2h2v4.17l2.59-2.58L17 5l-4 4v2h2l4-4 1.41 1.41L17.83 11H22v2h-4.17l2.58 2.59L19 17l-4-4h-2v2l4 4-1.41 1.41L13 17.83V22h-2v-4.17l-2.59 2.58L7 19l4-4v-2H9l-4 4-1.41-1.41L6.17 13H2v-2h4.17L3.59 8.41 5 7l4 4h2V9L7 5l1.41-1.41L11 6.17V2Z"/></svg>`;
+    }
+    return isActive
+      ? html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm0 14a4 4 0 1 1 4-4 4 4 0 0 1-4 4Z"/></svg>`
+      : html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8Zm0-12a4 4 0 1 0 4 4 4 4 0 0 0-4-4Z"/></svg>`;
+  }
+
+  // 8. TV / Remote
+  if (dc === 'tv' || domain === 'remote' || fallbackType === 'remote') {
+    return isActive
+      ? html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21 3H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5v2h8v-2h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Z"/></svg>`
+      : html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21 3H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5v2h8v-2h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Zm0 14H3V5h18v12Z"/></svg>`;
+  }
+
+  // 9. Media Player / Speaker
+  if (domain === 'media_player' || fallbackType === 'media') {
+    return isActive
+      ? html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 5V4L7 9H3Zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02ZM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77Z"/></svg>`
+      : html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M1 18v3h3a3 3 0 0 0-3-3Zm0-4v2a5 5 0 0 1 5 5h2a7 7 0 0 0-7-7Zm0-4v2a9 9 0 0 1 9 9h2A11 11 0 0 0 1 10Zm20-7H3a2 2 0 0 0-2 2v3h2V5h18v14h-7v2h7a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Z"/></svg>`;
+  }
+
+  // 10. Weather & Air Quality (Google Home At-a-Glance style)
+  if (domain === 'weather') {
+    if (state === 'sunny') {
+      return html`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.9"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>`;
+    }
+    if (state === 'clear-night') {
+      return html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M20.2 14.4A8.2 8.2 0 0 1 9.6 3.8a8.5 8.5 0 1 0 10.6 10.6Z"/></svg>`;
+    }
+    if (state === 'rainy' || state === 'pouring') {
+      return html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M6.8 15.5h10.4a3.6 3.6 0 0 0 .5-7.16A5.4 5.4 0 0 0 7.2 7.2a4.1 4.1 0 0 0-.4 8.3ZM8.5 18.2l-.9 2.3M12.5 18.2l-.9 2.3M16.5 18.2l-.9 2.3"/></svg>`;
+    }
+    if (state === 'lightning' || state === 'lightning-rainy') {
+      return html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M6.8 15.5h2.4M15.4 15.5h1.8a3.6 3.6 0 0 0 .5-7.16A5.4 5.4 0 0 0 7.2 7.2a4.1 4.1 0 0 0-.4 8.3ZM13 12.5l-2 4.2h2.6l-1.6 3.8"/></svg>`;
+    }
+    if (state === 'snowy' || state === 'snowy-rainy' || state === 'hail') {
+      return html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M6.8 15.5h10.4a3.6 3.6 0 0 0 .5-7.16A5.4 5.4 0 0 0 7.2 7.2a4.1 4.1 0 0 0-.4 8.3Z"/><circle cx="8.5" cy="19.2" r="1.1" fill="currentColor"/><circle cx="12.5" cy="19.2" r="1.1" fill="currentColor"/><circle cx="16.5" cy="19.2" r="1.1" fill="currentColor"/></svg>`;
+    }
+    // Cloudy / partlycloudy / fog / windy / default weather -> clean outlined cloud
+    return html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M6.8 18h10.4a3.8 3.8 0 0 0 .6-7.55A5.6 5.6 0 0 0 7.1 9.1 4.4 4.4 0 0 0 6.8 18Z"/></svg>`;
+  }
+
+  if (
+    dc === 'aqi' ||
+    dc === 'pm25' ||
+    dc === 'pm10' ||
+    dc === 'carbon_dioxide' ||
+    dc === 'volatile_organic_compounds' ||
+    id.includes('aqi') ||
+    id.includes('air_quality')
+  ) {
+    // 3 wavy air quality lines matching Google Home AQI badge
+    return html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 8.2c2.2-1.8 4.4-1.8 6.6 0s4.4 1.8 6.6 0 2.2-1.3 2.8-.8M4 12.2c2.2-1.8 4.4-1.8 6.6 0s4.4 1.8 6.6 0 2.2-1.3 2.8-.8M4 16.2c2.2-1.8 4.4-1.8 6.6 0s4.4 1.8 6.6 0 2.2-1.3 2.8-.8"/></svg>`;
+  }
+
+  // 11. Numeric Telemetry Sensors
+  if (dc === 'temperature' || id.includes('temp')) {
+    return html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15 13V5a3 3 0 0 0-6 0v8a5 5 0 1 0 6 0Zm-3-9a1 1 0 0 1 1 1v4h-2V5a1 1 0 0 1 1-1Z"/></svg>`;
+  }
+  if (dc === 'humidity') {
+    return html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0L12 2.69Z"/></svg>`;
+  }
+  if (dc === 'power' || dc === 'energy') {
+    return html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 21h-1l1-7H7.5c-.58 0-.57-.32-.38-.66l.19-.35L13 3h1l-1 7h3.5c.49 0 .56.33.47.51l-.07.15L11 21Z"/></svg>`;
+  }
+  if (dc === 'illuminance') {
+    return html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm-1-5h2v3h-2V2Zm0 17h2v3h-2v-3ZM2 11h3v2H2v-2Zm17 0h3v2h-3v-2ZM4.93 6.34l1.41-1.41 2.12 2.12-1.41 1.41-2.12-2.12Zm10.61 10.61 1.41-1.41 2.12 2.12-1.41 1.41-2.12-2.12ZM17.66 4.93l1.41 1.41-2.12 2.12-1.41-1.41 2.12-2.12ZM6.34 19.07l-1.41-1.41 2.12-2.12 1.41 1.41-2.12 2.12Z"/></svg>`;
+  }
+  if (dc === 'battery') {
+    return html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.67 4H14V2h-4v2H8.33A1.33 1.33 0 0 0 7 5.33v15.33A1.34 1.34 0 0 0 8.33 22h7.33A1.34 1.34 0 0 0 17 20.67V5.33A1.33 1.33 0 0 0 15.67 4Z"/></svg>`;
+  }
+
+  // 11. Default Motion / Presence / Generic Sensor: filled (●) when active, outlined (○) when inactive
+  return isActive
+    ? html`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.8" fill="currentColor"/><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M5.5 7.5a7 7 0 0 0 0 9M18.5 7.5a7 7 0 0 1 0 9"/></svg>`
+    : html`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M5.8 7.8a6.8 6.8 0 0 0 0 8.4M18.2 7.8a6.8 6.8 0 0 1 0 8.4"/></svg>`;
+}
+
+
+===== src/utils/m3-color-harmony.ts =====
+/**
+ * Lightweight Material 3 Matte Tonal Color Harmonizer.
+ *
+ * Converts any Home Assistant `ui_color` name, RGB tuple, or HEX string into a
+ * softly desaturated matte Material 3 Expressive tonal palette (`container`,
+ * `well`, `progressFill`, `onContainer`, `accent`, `onAccent`) adapted to Dark
+ * or Light mode, guaranteeing crisp contrast without harsh saturation.
+ */
+
+export type BadgeColorInput = [number, number, number] | string | undefined | null;
+
+export interface M3BadgeTonalPalette {
+  container: string;
+  well: string;
+  progressFill: string;
+  onContainer: string;
+  accent: string;
+  onAccent: string;
+}
+
+const HA_UI_COLOR_MAP: Record<string, [number, number, number]> = {
+  red: [244, 67, 54],
+  pink: [233, 30, 99],
+  purple: [156, 39, 176],
+  'deep-purple': [103, 58, 183],
+  indigo: [63, 81, 181],
+  blue: [33, 150, 243],
+  'light-blue': [3, 169, 244],
+  cyan: [0, 188, 212],
+  teal: [0, 150, 136],
+  green: [76, 175, 80],
+  'light-green': [139, 195, 74],
+  lime: [205, 220, 57],
+  yellow: [255, 235, 59],
+  amber: [255, 193, 7],
+  orange: [255, 152, 0],
+  'deep-orange': [255, 87, 34],
+  brown: [121, 85, 72],
+  'light-grey': [189, 189, 189],
+  grey: [158, 158, 158],
+  'dark-grey': [97, 97, 97],
+  'blue-grey': [96, 125, 139],
+  black: [33, 33, 33],
+  white: [245, 245, 245],
+};
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+function parseRgb(input: BadgeColorInput): [number, number, number] | null {
+  if (!input) return null;
+
+  if (Array.isArray(input) && input.length >= 3) {
+    const r = Number(input[0]);
+    const g = Number(input[1]);
+    const b = Number(input[2]);
+    if ([r, g, b].every((n) => Number.isFinite(n))) {
+      return [
+        clamp(Math.round(r), 0, 255),
+        clamp(Math.round(g), 0, 255),
+        clamp(Math.round(b), 0, 255),
+      ];
+    }
+    return null;
+  }
+
+  if (typeof input === 'string') {
+    const key = input.trim().toLowerCase();
+    if (key in HA_UI_COLOR_MAP) {
+      return HA_UI_COLOR_MAP[key];
+    }
+
+    const clean = key.replace(/^#/, '');
+    if (/^[0-9a-f]{6}$/.test(clean)) {
+      return [
+        parseInt(clean.slice(0, 2), 16),
+        parseInt(clean.slice(2, 4), 16),
+        parseInt(clean.slice(4, 6), 16),
+      ];
+    }
+    if (/^[0-9a-f]{3}$/.test(clean)) {
+      return [
+        parseInt(clean[0] + clean[0], 16),
+        parseInt(clean[1] + clean[1], 16),
+        parseInt(clean[2] + clean[2], 16),
+      ];
+    }
+    const rgbMatch = key.match(/rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/i);
+    if (rgbMatch) {
+      return [
+        clamp(Number(rgbMatch[1]), 0, 255),
+        clamp(Number(rgbMatch[2]), 0, 255),
+        clamp(Number(rgbMatch[3]), 0, 255),
+      ];
+    }
+  }
+
+  return null;
+}
+
+function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  const d = max - min;
+  const l = (max + min) / 2;
+
+  if (d === 0) return [0, 0, l * 100];
+
+  const s = d / (1 - Math.abs(2 * l - 1));
+  let h = 0;
+  if (max === rn) h = ((gn - bn) / d) % 6;
+  else if (max === gn) h = (bn - rn) / d + 2;
+  else h = (rn - gn) / d + 4;
+
+  h = Math.round(h * 60);
+  if (h < 0) h += 360;
+
+  return [h, s * 100, l * 100];
+}
+
+export function buildM3BadgeTonalPalette(
+  input: BadgeColorInput,
+  isDark: boolean,
+): M3BadgeTonalPalette | null {
+  if (typeof input === 'string') {
+    const key = input.trim().toLowerCase();
+    if (!key || key === 'state' || key === 'none') {
+      return null;
+    }
+    if (key === 'primary') {
+      return {
+        container:
+          'color-mix(in srgb, var(--md-sys-color-scrim, #000000) 28%, var(--md-sys-color-primary-container, #2e4379))',
+        well: 'color-mix(in srgb, var(--md-sys-color-scrim, #000000) 44%, var(--md-sys-color-primary-container, #2e4379))',
+        progressFill:
+          'color-mix(in srgb, var(--md-sys-color-primary, #b1c5ff) 35%, var(--md-sys-color-primary-container, #2e4379))',
+        onContainer: 'var(--md-sys-color-on-primary-container, #dae2ff)',
+        accent: 'var(--md-sys-color-primary, #b1c5ff)',
+        onAccent: 'var(--md-sys-color-on-primary, #142c60)',
+      };
+    }
+    if (key === 'accent') {
+      return {
+        container:
+          'color-mix(in srgb, var(--md-sys-color-scrim, #000000) 28%, var(--md-sys-color-tertiary-container, #5a3d5a))',
+        well: 'color-mix(in srgb, var(--md-sys-color-scrim, #000000) 44%, var(--md-sys-color-tertiary-container, #5a3d5a))',
+        progressFill:
+          'color-mix(in srgb, var(--md-sys-color-tertiary, #ebb5ea) 35%, var(--md-sys-color-tertiary-container, #5a3d5a))',
+        onContainer: 'var(--md-sys-color-on-tertiary-container, #ffd7fc)',
+        accent: 'var(--md-sys-color-tertiary, #ebb5ea)',
+        onAccent: 'var(--md-sys-color-on-tertiary, #482948)',
+      };
+    }
+  }
+
+  const rgb = parseRgb(input);
+  if (!rgb) return null;
+
+  const [h, rawS] = rgbToHsl(rgb[0], rgb[1], rgb[2]);
+  const isNeutral = rawS < 10;
+
+  if (isNeutral) {
+    if (isDark) {
+      return {
+        container: 'hsl(220, 6%, 20%)',
+        well: 'hsl(220, 7%, 13%)',
+        progressFill: 'hsl(220, 6%, 42%)',
+        onContainer: 'hsl(220, 10%, 90%)',
+        accent: 'hsl(220, 10%, 74%)',
+        onAccent: 'hsl(220, 10%, 14%)',
+      };
+    }
+    return {
+      container: 'hsl(220, 10%, 91%)',
+      well: 'hsl(220, 10%, 82%)',
+      progressFill: 'hsl(220, 10%, 75%)',
+      onContainer: 'hsl(220, 12%, 18%)',
+      accent: 'hsl(220, 12%, 42%)',
+      onAccent: '#ffffff',
+    };
+  }
+
+  // Adaptive 3-level Material You luminance hierarchy
+  const satContainer = clamp(rawS * 0.56, 18, 46);
+  const satWell = clamp(rawS * 0.62, 20, 52);
+  const satProgress = clamp(rawS * 0.68, 32, 58);
+  const satOn = clamp(rawS * 0.72, 24, 68);
+  const satAccent = clamp(rawS * 0.70, 30, 66);
+
+  if (isDark) {
+    return {
+      container: `hsl(${h}, ${satContainer.toFixed(0)}%, 20%)`,
+      well: `hsl(${h}, ${satWell.toFixed(0)}%, 13%)`,
+      progressFill: `hsl(${h}, ${satProgress.toFixed(0)}%, 52%)`,
+      onContainer: `hsl(${h}, ${satOn.toFixed(0)}%, 90%)`,
+      accent: `hsl(${h}, ${satAccent.toFixed(0)}%, 74%)`,
+      onAccent: `hsl(${h}, ${satWell.toFixed(0)}%, 14%)`,
+    };
+  }
+
+  return {
+    container: `hsl(${h}, ${satContainer.toFixed(0)}%, 91%)`,
+    well: `hsl(${h}, ${satWell.toFixed(0)}%, 82%)`,
+    progressFill: `hsl(${h}, ${satProgress.toFixed(0)}%, 75%)`,
+    onContainer: `hsl(${h}, ${satOn.toFixed(0)}%, 18%)`,
+    accent: `hsl(${h}, ${satAccent.toFixed(0)}%, 42%)`,
+    onAccent: '#ffffff',
+  };
+}
+
+
+===== src/utils/m3e-dialog-chrome.ts =====
+import { html, type TemplateResult } from 'lit';
+import { startSheetDrag } from './sheet-drag';
+
+/**
+ * Renders the standardized M3 Expressive bottom-sheet drag handle wired to
+ * `startSheetDrag` (1:1 downward drag, velocity dismiss, keyboard accessible).
+ * Requires `m3ePrimitivesStyles` (included in `m3eBaseStyles`).
+ */
+export function renderSheetHandle(
+  ariaLabel: string,
+  getSheetEl: (e: PointerEvent) => HTMLElement | null,
+  onDismiss: () => void,
+): TemplateResult {
+  return html`
+    <div
+      class="m3e-sheet-handle-zone"
+      role="button"
+      tabindex="0"
+      aria-label=${ariaLabel}
+      @pointerdown=${(e: PointerEvent) => startSheetDrag(e, getSheetEl(e), onDismiss)}
+      @keydown=${(e: KeyboardEvent) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onDismiss();
+        }
+      }}
+    >
+      <div class="m3e-sheet-handle" aria-hidden="true"></div>
+    </div>
+  `;
+}
+
+/**
+ * Renders the standardized static M3 Expressive close `X` button (`.m3e-close-btn`).
+ * Never animated on press; hover background only.
+ */
+export function renderCloseButton(
+  ariaLabel: string,
+  onClose: () => void,
+  extraClass = '',
+): TemplateResult {
+  return html`
+    <button
+      type="button"
+      class="m3e-close-btn ${extraClass}"
+      aria-label=${ariaLabel}
+      @click=${onClose}
+    >
+      <ha-icon icon="mdi:close"></ha-icon>
+    </button>
+  `;
+}
+
+
+===== src/utils/m3e-feature-sub-editor.ts =====
+import { LitElement, css, html, nothing } from 'lit';
+import { customElement, property, state } from 'lit/decorators.js';
+import type { HomeAssistant } from '../types/home-assistant';
+import type { LovelaceCardFeatureConfig, SubElementEditorConfig } from './ha-card-features';
+
+/**
+ * Reliable sub-editor host for editing a single native or HACS custom card feature.
+ * Works even when Home Assistant hasn't lazy-loaded `<hui-sub-element-editor>` yet:
+ * 1. Uses `<hui-sub-element-editor>` when defined.
+ * 2. Falls back to `<hui-card-feature-editor>` inside a native Back header.
+ * 3. Falls back to instantiating a `custom:*` feature's own `getConfigElement()` directly.
+ */
+@customElement('m3e-feature-sub-editor')
+export class M3EFeatureSubEditor extends LitElement {
+  @property({ attribute: false }) public hass?: HomeAssistant;
+  @property({ attribute: false }) public lovelace?: unknown;
+  @property({ attribute: false }) public config?: SubElementEditorConfig;
+  @property({ attribute: false }) public context?: { entity_id?: string };
+
+  @state() private _customEditorEl?: HTMLElement;
+  private _mountedType = '';
+  private _lastFeatureCfg?: LovelaceCardFeatureConfig;
+
+  protected updated(): void {
+    const featureCfg = this.config?.elementConfig;
+    const type = featureCfg?.type ?? '';
+    const hasSubEditor =
+      typeof customElements !== 'undefined' && Boolean(customElements.get('hui-sub-element-editor'));
+    const hasFeatureEditor =
+      typeof customElements !== 'undefined' && Boolean(customElements.get('hui-card-feature-editor'));
+
+    if (!hasSubEditor && !hasFeatureEditor && type && type !== this._mountedType) {
+      this._mountedType = type;
+      this._lastFeatureCfg = undefined;
+      void this._mountDirectCustomEditor(type, featureCfg!);
+    }
+
+    if (this._customEditorEl) {
+      const el = this._customEditorEl as HTMLElement & {
+        hass?: HomeAssistant;
+        lovelace?: unknown;
+        context?: { entity_id?: string };
+        stateObj?: unknown;
+        setConfig?: (cfg: LovelaceCardFeatureConfig) => void;
+      };
+      el.hass = this.hass;
+      el.lovelace = this.lovelace;
+      el.context = this.context;
+      if (this.context?.entity_id && this.hass?.states) {
+        el.stateObj = this.hass.states[this.context.entity_id];
+      }
+      if (featureCfg && featureCfg !== this._lastFeatureCfg) {
+        this._lastFeatureCfg = featureCfg;
+        el.setConfig?.(featureCfg);
+      }
+    }
+  }
+
+  private async _mountDirectCustomEditor(
+    type: string,
+    featureCfg: LovelaceCardFeatureConfig,
+  ): Promise<void> {
+    if (!type.startsWith('custom:') || typeof customElements === 'undefined') return;
+    const tag = type.slice('custom:'.length);
+    const ctor = customElements.get(tag) as
+      | { getConfigElement?: () => Promise<HTMLElement> | HTMLElement }
+      | undefined;
+    if (!ctor?.getConfigElement) return;
+    try {
+      const editorEl = await ctor.getConfigElement();
+      const typed = editorEl as HTMLElement & {
+        hass?: HomeAssistant;
+        lovelace?: unknown;
+        context?: { entity_id?: string };
+        stateObj?: unknown;
+        setConfig?: (cfg: LovelaceCardFeatureConfig) => void;
+      };
+      typed.hass = this.hass;
+      typed.lovelace = this.lovelace;
+      typed.context = this.context;
+      if (this.context?.entity_id && this.hass?.states) {
+        typed.stateObj = this.hass.states[this.context.entity_id];
+      }
+      this._lastFeatureCfg = featureCfg;
+      typed.setConfig?.(featureCfg);
+      typed.addEventListener('config-changed', (ev: Event) => {
+        ev.stopPropagation();
+        const detail = (ev as CustomEvent<{ config?: LovelaceCardFeatureConfig }>).detail;
+        this._emitConfigChanged(detail?.config);
+      });
+      this._customEditorEl = typed;
+    } catch {
+      this._customEditorEl = undefined;
+    }
+  }
+
+  private _goBack = (): void => {
+    this.dispatchEvent(new CustomEvent('go-back', { bubbles: true, composed: true }));
+  };
+
+  private _emitConfigChanged(cfg?: LovelaceCardFeatureConfig): void {
+    this.dispatchEvent(
+      new CustomEvent('config-changed', {
+        bubbles: true,
+        composed: true,
+        detail: { config: cfg },
+      }),
+    );
+  }
+
+  protected render() {
+    if (!this.hass || !this.config) return nothing;
+
+    const hasSubEditor =
+      typeof customElements !== 'undefined' && Boolean(customElements.get('hui-sub-element-editor'));
+
+    if (hasSubEditor) {
+      return html`
+        <hui-sub-element-editor
+          .hass=${this.hass}
+          .lovelace=${this.lovelace}
+          .config=${this.config}
+          .context=${this.context}
+          @go-back=${this._goBack}
+          @config-changed=${(e: CustomEvent<{ config?: LovelaceCardFeatureConfig }>) => {
+            e.stopPropagation();
+            this._emitConfigChanged(e.detail?.config);
+          }}
+        ></hui-sub-element-editor>
+      `;
+    }
+
+    const featureCfg = this.config.elementConfig;
+    const hasFeatureEditor =
+      typeof customElements !== 'undefined' && Boolean(customElements.get('hui-card-feature-editor'));
+    const stateObj =
+      this.context?.entity_id && this.hass.states
+        ? this.hass.states[this.context.entity_id]
+        : undefined;
+
+    return html`
+      <div class="sub-editor-shell">
+        <div class="sub-header">
+          <button type="button" class="back-btn" @click=${this._goBack} aria-label="Back">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                fill="currentColor"
+                d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2Z"
+              />
+            </svg>
+          </button>
+          <span class="sub-title">Feature</span>
+        </div>
+
+        <div class="sub-body">
+          ${hasFeatureEditor && featureCfg
+            ? html`
+                <hui-card-feature-editor
+                  .hass=${this.hass}
+                  .lovelace=${this.lovelace}
+                  .context=${this.context}
+                  .stateObj=${stateObj}
+                  .config=${featureCfg}
+                  @config-changed=${(e: CustomEvent<{ config?: LovelaceCardFeatureConfig }>) => {
+                    e.stopPropagation();
+                    this._emitConfigChanged(e.detail?.config);
+                  }}
+                ></hui-card-feature-editor>
+              `
+            : this._customEditorEl
+              ? html`${this._customEditorEl}`
+              : html`
+                  <div class="fallback-msg">
+                    Editor visuale non disponibile per questa feature. Usa <strong>Show code editor</strong> per modificarla in YAML.
+                  </div>
+                `}
+        </div>
+      </div>
+    `;
+  }
+
+  static styles = css`
+    :host {
+      display: block;
+    }
+
+    .sub-editor-shell {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .sub-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--divider-color, rgba(128, 128, 128, 0.2));
+    }
+
+    .back-btn {
+      width: 36px;
+      height: 36px;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--primary-text-color);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .back-btn:hover {
+      background: rgba(128, 128, 128, 0.14);
+    }
+
+    .back-btn svg {
+      width: 22px;
+      height: 22px;
+    }
+
+    .sub-title {
+      font-size: 16px;
+      font-weight: 500;
+      color: var(--primary-text-color);
+    }
+
+    .fallback-msg {
+      font-size: 13px;
+      color: var(--secondary-text-color);
+      padding: 12px 4px;
+    }
+  `;
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'm3e-feature-sub-editor': M3EFeatureSubEditor;
+  }
+}
+
+
+===== src/utils/m3e-press.ts =====
+/**
+ * Universal Material 3 Expressive tactile press & radial ripple utility.
+ *
+ * Works natively inside Lit Shadow DOM with zero component state or re-renders:
+ * - Adds `.is-pressed` on `pointerdown` (primary button only).
+ * - Enforces a 120ms minimum press duration on quick taps (`pointerup`) so
+ *   corner morphing and ripple expansion are always smooth and visible.
+ * - Immediately cancels on `pointerleave` / `pointercancel`.
+ * - Spawns a `<span class="m3e-ripple">` anchored at the exact pointer coordinates,
+ *   expanding to cover the farthest corner in 240ms, persisting during hold,
+ *   and fading out in 180ms on release/cancel.
+ */
+
+const MIN_PRESS_MS = 120;
+const RIPPLE_FADE_MS = 200;
+
+interface ActivePressState {
+  cleanupListeners: () => void;
+  releaseTimer: number | null;
+}
+
+const activePressMap = new WeakMap<HTMLElement, ActivePressState>();
+
+function fadeAndRemoveRipple(ripple: HTMLSpanElement): void {
+  ripple.classList.add('is-fading');
+  window.setTimeout(() => {
+    ripple.remove();
+  }, RIPPLE_FADE_MS);
+}
+
+/**
+ * Triggers M3E press + radial ripple on a specific target element from a PointerEvent.
+ */
+export function triggerM3EPress(target: HTMLElement | null, e: PointerEvent): void {
+  if (!target || e.button !== 0) return;
+  if ((target as HTMLButtonElement).disabled || target.getAttribute('aria-disabled') === 'true') {
+    return;
+  }
+
+  // Cancel any pending release timer on the same target from a rapid previous tap
+  const prev = activePressMap.get(target);
+  if (prev) {
+    prev.cleanupListeners();
+    if (prev.releaseTimer !== null) {
+      window.clearTimeout(prev.releaseTimer);
+    }
+    activePressMap.delete(target);
+  }
+
+  const startTime = performance.now();
+  target.classList.add('is-pressed');
+
+  // Spawn radial ripple anchored at local pointer coordinates
+  const rect = target.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  const maxDist = Math.hypot(
+    Math.max(x, rect.width - x),
+    Math.max(y, rect.height - y),
+  );
+  const size = Math.max(16, Math.ceil(maxDist * 2));
+
+  const ripple = document.createElement('span');
+  ripple.className = 'm3e-ripple';
+  ripple.setAttribute('aria-hidden', 'true');
+  ripple.style.left = `${x.toFixed(1)}px`;
+  ripple.style.top = `${y.toFixed(1)}px`;
+  ripple.style.width = `${size}px`;
+  ripple.style.height = `${size}px`;
+  target.appendChild(ripple);
+
+  let ended = false;
+  const state: ActivePressState = {
+    cleanupListeners: () => {},
+    releaseTimer: null,
+  };
+
+  const finish = (immediate: boolean) => {
+    if (ended) return;
+    ended = true;
+    state.cleanupListeners();
+
+    const doRelease = () => {
+      state.releaseTimer = null;
+      if (activePressMap.get(target) === state) {
+        activePressMap.delete(target);
+        target.classList.remove('is-pressed');
+      }
+      fadeAndRemoveRipple(ripple);
+    };
+
+    if (immediate) {
+      doRelease();
+      return;
+    }
+
+    const elapsed = performance.now() - startTime;
+    const remaining = Math.max(0, MIN_PRESS_MS - elapsed);
+    if (remaining > 0) {
+      state.releaseTimer = window.setTimeout(doRelease, remaining);
+    } else {
+      doRelease();
+    }
+  };
+
+  const onUp = () => finish(false);
+  const onCancel = () => finish(true);
+
+  target.addEventListener('pointerup', onUp, { passive: true });
+  target.addEventListener('pointerleave', onCancel, { passive: true });
+  target.addEventListener('pointercancel', onCancel, { passive: true });
+  window.addEventListener('pointerup', onUp, { passive: true });
+  window.addEventListener('pointercancel', onCancel, { passive: true });
+
+  state.cleanupListeners = () => {
+    target.removeEventListener('pointerup', onUp);
+    target.removeEventListener('pointerleave', onCancel);
+    target.removeEventListener('pointercancel', onCancel);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onCancel);
+  };
+
+  activePressMap.set(target, state);
+}
+
+/**
+ * Direct Lit template event handler: `@pointerdown=${m3ePress}`.
+ */
+export function m3ePress(e: PointerEvent): void {
+  triggerM3EPress(e.currentTarget as HTMLElement | null, e);
+}
+
+/**
+ * Imperative binder for non-Lit or ref-based elements. Returns a cleanup function.
+ */
+export function bindM3EPress(el: HTMLElement): () => void {
+  const handler = (e: PointerEvent) => triggerM3EPress(el, e);
+  el.addEventListener('pointerdown', handler, { passive: true });
+  return () => {
+    el.removeEventListener('pointerdown', handler);
+    const prev = activePressMap.get(el);
+    if (prev) {
+      prev.cleanupListeners();
+      if (prev.releaseTimer !== null) window.clearTimeout(prev.releaseTimer);
+      activePressMap.delete(el);
+    }
+    el.classList.remove('is-pressed');
+  };
+}
+
+
+===== src/utils/media-brand.ts =====
+import { html, TemplateResult } from 'lit';
+import type { HassEntity, HomeAssistant } from '../types/home-assistant';
+
+const APP_TO_HA_BRAND: Array<[RegExp, string]> = [
+  [/spotify/i, 'spotify'],
+  [/music\s*assistant|mass/i, 'music_assistant'],
+  [/alexa/i, 'alexa_media'],
+  [/youtube/i, 'youtube'],
+  [/plex/i, 'plex'],
+  [/jellyfin/i, 'jellyfin'],
+  [/emby/i, 'emby'],
+  [/kodi/i, 'kodi'],
+  [/sonos/i, 'sonos'],
+  [/tidal/i, 'tidal'],
+  [/deezer/i, 'deezer'],
+  [/soundcloud/i, 'soundcloud'],
+  [/tunein/i, 'tunein'],
+  [/apple\s*(music|tv)|airplay/i, 'apple_tv'],
+  [/chromecast|google\s*cast|cast/i, 'cast'],
+  [/heos/i, 'heos'],
+  [/denon/i, 'denonavr'],
+  [/yamaha|musiccast/i, 'yamaha_musiccast'],
+  [/squeezebox|lms/i, 'squeezebox'],
+  [/vlc/i, 'vlc_telnet'],
+  [/mpd/i, 'mpd'],
+  [/webos|lg/i, 'webostv'],
+  [/samsung/i, 'samsungtv'],
+  [/bravia|sony/i, 'braviatv'],
+  [/android\s*tv/i, 'androidtv_remote'],
+  [/dlna/i, 'dlna_dmr'],
+];
+
+const PLATFORM_ALIASES: Record<string, string> = {
+  spotifyplus: 'spotify',
+  spotcast: 'spotify',
+  alexa_media: 'alexa',
+};
+
+/**
+ * Resolves the Home Assistant integration/brand domain dynamically from:
+ * 1. Active app_name / source (when a cast/multi-source player is streaming a specific app)
+ * 2. Home Assistant's entity registry `hass.entities[entity_id].platform` (e.g. spotify, alexa_media, music_assistant, sonos, cast...)
+ * 3. Entity icon / entity_id hint (e.g. mdi:spotify or media_player.spotify when platform is absent)
+ */
+export function resolveMediaBrandDomain(
+  hass: HomeAssistant | undefined,
+  entity: HassEntity | undefined,
+): string | null {
+  if (!entity) return null;
+
+  const rawPlatform = hass?.entities?.[entity.entity_id]?.platform?.trim().toLowerCase() || '';
+  const platform = PLATFORM_ALIASES[rawPlatform] || rawPlatform;
+  const appName = String(entity.attributes.app_name ?? '').trim();
+  const source = String(entity.attributes.source ?? '').trim();
+  const icon = String(entity.attributes.icon ?? '').trim();
+
+  // Check active app_name first (e.g. Spotify playing on a Cast speaker)
+  if (appName) {
+    for (const [re, domain] of APP_TO_HA_BRAND) {
+      if (re.test(appName)) return domain;
+    }
+  }
+
+  // If Home Assistant entity registry exposes the integration platform, prefer it!
+  if (platform) {
+    return platform;
+  }
+
+  // Fallback: infer from source, icon, or entity_id
+  for (const candidate of [source, icon, entity.entity_id]) {
+    if (!candidate) continue;
+    for (const [re, domain] of APP_TO_HA_BRAND) {
+      if (re.test(candidate)) return domain;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Renders the dynamic Home Assistant integration icon from HA's official Brands CDN
+ * (`https://brands.home-assistant.io/_/<domain>/icon.png`), automatically falling back
+ * to a clean Material 3 tonal music badge if offline or unavailable.
+ */
+export function renderMediaBrandBadge(
+  hass: HomeAssistant | undefined,
+  entity: HassEntity | undefined,
+): TemplateResult {
+  const brand = resolveMediaBrandDomain(hass, entity);
+
+  if (brand) {
+    const iconUrl = `https://brands.home-assistant.io/_/${encodeURIComponent(brand)}/icon.png`;
+    return html`
+      <span class="app-badge is-brand" title=${brand} aria-label=${brand}>
+        <img
+          class="brand-icon-img"
+          src=${iconUrl}
+          alt=${brand}
+          loading="lazy"
+          @error=${(e: Event) => {
+            const img = e.currentTarget as HTMLImageElement;
+            img.style.display = 'none';
+            const fallback = img.nextElementSibling as HTMLElement | null;
+            if (fallback) fallback.style.display = 'block';
+          }}
+        />
+        <svg viewBox="0 0 24 24" class="brand-fallback-svg" style="display:none" aria-hidden="true">
+          <path fill="currentColor" d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6Z" />
+        </svg>
+      </span>
+    `;
+  }
+
+  return html`
+    <span class="app-badge is-tonal" aria-hidden="true">
+      <svg viewBox="0 0 24 24">
+        <path fill="currentColor" d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6Z" />
+      </svg>
+    </span>
+  `;
+}
+
+
+===== src/utils/navigation-picker-bridge.ts =====
+import { normalizePopupTarget } from './navigation';
+
+const M3E_POPUP_SECTION_ID = 'm3e_popups';
+const M3E_POPUP_SECTION_LABEL = 'M3E Pop-ups';
+
+interface PopupRegistration {
+  ref: WeakRef<HTMLElement>;
+  hash: string;
+  path: string;
+  name?: string;
+  icon?: string;
+}
+
+interface NavPickerItem {
+  id: string;
+  primary: string;
+  secondary?: string;
+  icon?: string;
+  sorting_label?: string;
+}
+
+interface HaGenericPicker extends HTMLElement {
+  sections?: Array<{ id: string; label: string }>;
+}
+
+interface HaNavigationPicker extends HTMLElement {
+  _navigationGroups?: Record<string, NavPickerItem[]>;
+  _navigationItems?: NavPickerItem[];
+  _getItems?: (searchString?: string, section?: string) => unknown[];
+  _loadNavigationItems?: (...args: unknown[]) => Promise<void>;
+  _sortBySortingLabel?: (a: NavPickerItem, b: NavPickerItem) => number;
+  updated?: (changedProps: Map<string, unknown>) => void;
+  requestUpdate?: () => void;
+  renderRoot?: ShadowRoot | HTMLElement;
+  __m3ePopUpItems?: NavPickerItem[];
+  __m3eGetItemsPatched?: boolean;
+}
+
+declare global {
+  interface Window {
+    __m3eNavPickerBridgeInit?: boolean;
+  }
+}
+
+const registrations: PopupRegistration[] = [];
+
+function getCurrentPath(): string {
+  try {
+    return window.location.pathname || '/';
+  } catch {
+    return '/';
+  }
+}
+
+function cleanupDead(): void {
+  for (let i = registrations.length - 1; i >= 0; i--) {
+    if (!registrations[i].ref.deref()?.isConnected) {
+      registrations.splice(i, 1);
+    }
+  }
+}
+
+/**
+ * Registers a live M3E Pop-up Card element so its hash/path, title, and icon
+ * appear immediately in Home Assistant's native `<ha-navigation-picker>`.
+ */
+export function registerM3EPopupForPicker(
+  element: HTMLElement,
+  rawHash: string | undefined,
+  meta: { name?: string; icon?: string } = {},
+): void {
+  cleanupDead();
+  const hash = normalizePopupTarget(rawHash);
+  const idx = registrations.findIndex((r) => r.ref.deref() === element);
+  if (!hash || !element.isConnected) {
+    if (idx !== -1) registrations.splice(idx, 1);
+    return;
+  }
+
+  const entry: PopupRegistration = {
+    ref: new WeakRef(element),
+    hash,
+    path: getCurrentPath(),
+    name: meta.name?.trim() || undefined,
+    icon: meta.icon?.trim() || undefined,
+  };
+  if (idx !== -1) {
+    registrations[idx] = entry;
+  } else {
+    registrations.push(entry);
+  }
+}
+
+export function unregisterM3EPopupForPicker(element: HTMLElement): void {
+  const idx = registrations.findIndex((r) => r.ref.deref() === element);
+  if (idx !== -1) registrations.splice(idx, 1);
+}
+
+/**
+ * Recursively collects `custom:m3e-popup-card` configs from a Lovelace view tree
+ * so even unrendered / off-screen pop-ups on the current view are listed.
+ */
+function collectPopupConfigsFromTree(
+  node: unknown,
+  out: Array<{ hash: string; name?: string; icon?: string }>,
+): void {
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node)) {
+    for (const item of node) collectPopupConfigsFromTree(item, out);
+    return;
+  }
+  const obj = node as Record<string, unknown>;
+  if (obj.type === 'custom:m3e-popup-card' && typeof obj.hash === 'string') {
+    const hash = normalizePopupTarget(obj.hash);
+    if (hash) {
+      out.push({
+        hash,
+        name: typeof obj.name === 'string' ? obj.name.trim() : undefined,
+        icon: typeof obj.icon === 'string' ? obj.icon.trim() : undefined,
+      });
+    }
+  }
+  if (Array.isArray(obj.cards)) collectPopupConfigsFromTree(obj.cards, out);
+  if (Array.isArray(obj.sections)) collectPopupConfigsFromTree(obj.sections, out);
+}
+
+function getCurrentViewPopupConfigs(): Array<{ hash: string; name?: string; icon?: string }> {
+  const out: Array<{ hash: string; name?: string; icon?: string }> = [];
+  try {
+    const ha = document.querySelector('home-assistant');
+    const main = ha?.shadowRoot?.querySelector('home-assistant-main');
+    const drawer = main?.shadowRoot?.querySelector('ha-drawer');
+    const panel = drawer?.querySelector('ha-panel-lovelace');
+    const root = panel?.shadowRoot?.querySelector('hui-root') as
+      | (HTMLElement & { lovelace?: { config?: { views?: Array<Record<string, unknown>> } } })
+      | null;
+    const views = root?.lovelace?.config?.views;
+    if (!Array.isArray(views) || views.length === 0) return out;
+
+    const segments = getCurrentPath().split('/').filter(Boolean);
+    const viewKey = segments[segments.length - 1] ?? '';
+    const view =
+      views.find((v, idx) => String(v.path ?? idx) === viewKey) ??
+      views[Number(viewKey)] ??
+      views[0];
+    if (view) collectPopupConfigsFromTree(view, out);
+  } catch {
+    // ignore DOM lookup errors
+  }
+  return out;
+}
+
+function filterItems(items: NavPickerItem[], search?: string): NavPickerItem[] {
+  const q = typeof search === 'string' ? search.trim().toLowerCase() : '';
+  if (!q) return items;
+  return items.filter((item) =>
+    [item.id, item.primary, item.secondary].some((f) => (f || '').toLowerCase().includes(q)),
+  );
+}
+
+function buildM3EPopupItems(): NavPickerItem[] {
+  cleanupDead();
+  const currentPath = getCurrentPath();
+  const liveByHash = new Map<string, PopupRegistration>();
+  for (const reg of registrations) {
+    if (reg.path === currentPath && reg.ref.deref()?.isConnected && !liveByHash.has(reg.hash)) {
+      liveByHash.set(reg.hash, reg);
+    }
+  }
+
+  const items: NavPickerItem[] = [];
+  const seen = new Set<string>();
+  const add = (hash: string, meta?: { name?: string; icon?: string }) => {
+    if (!hash || seen.has(hash)) return;
+    seen.add(hash);
+    const name = meta?.name?.trim();
+    items.push({
+      id: hash,
+      primary: name || hash,
+      secondary: name ? hash : 'M3E Pop-up',
+      icon: meta?.icon || 'mdi:pound',
+      sorting_label: `zzz_m3e_popup_${hash}`,
+    });
+  };
+
+  for (const cfg of getCurrentViewPopupConfigs()) {
+    add(cfg.hash, liveByHash.get(cfg.hash) ?? cfg);
+  }
+  for (const [hash, reg] of liveByHash.entries()) {
+    add(hash, reg);
+  }
+
+  return items;
+}
+
+function injectM3EPopupItems(picker: HaNavigationPicker): void {
+  if (!picker?._navigationItems) return;
+
+  const m3eItems = buildM3EPopupItems();
+  if (typeof picker._sortBySortingLabel === 'function') {
+    m3eItems.sort((a, b) => picker._sortBySortingLabel!(a, b));
+  }
+
+  const prevIds = new Set((picker.__m3ePopUpItems ?? []).map((i) => i.id));
+  const baseItems = picker._navigationItems.filter((item) => !prevIds.has(item?.id));
+  const existingIds = new Set(baseItems.map((item) => item?.id));
+  const uniqueM3E = m3eItems.filter((item) => !existingIds.has(item.id));
+
+  picker.__m3ePopUpItems = uniqueM3E;
+  picker._navigationItems = [...baseItems, ...uniqueM3E];
+}
+
+function updatePickerSections(picker: HaNavigationPicker): void {
+  const genericPicker = picker.renderRoot?.querySelector('ha-generic-picker') as HaGenericPicker | null;
+  if (!genericPicker) return;
+
+  const hasItems = (picker.__m3ePopUpItems?.length ?? 0) > 0;
+  const sections = Array.isArray(genericPicker.sections) ? genericPicker.sections : [];
+  const filtered = sections.filter((s) => s?.id !== M3E_POPUP_SECTION_ID);
+
+  if (hasItems) {
+    genericPicker.sections = [
+      ...filtered,
+      { id: M3E_POPUP_SECTION_ID, label: M3E_POPUP_SECTION_LABEL },
+    ];
+  } else if (filtered.length !== sections.length) {
+    genericPicker.sections = filtered;
+  }
+}
+
+function patchInstanceGetItems(instance: HaNavigationPicker): void {
+  if (instance.__m3eGetItemsPatched) return;
+  const originalGetItems = instance._getItems;
+  if (typeof originalGetItems !== 'function') return;
+
+  instance._getItems = function (searchString?: string, section?: string) {
+    injectM3EPopupItems(instance);
+    const m3eItems = filterItems(instance.__m3ePopUpItems ?? [], searchString);
+
+    if (section === M3E_POPUP_SECTION_ID) return m3eItems;
+
+    const items = originalGetItems.call(instance, searchString, section);
+    if (section || m3eItems.length === 0) return items;
+    return [...items, M3E_POPUP_SECTION_LABEL, ...m3eItems];
+  };
+  instance.__m3eGetItemsPatched = true;
+}
+
+function patchNavigationPicker(): boolean {
+  const Ctor = customElements.get('ha-navigation-picker') as
+    | { prototype?: HaNavigationPicker }
+    | undefined;
+  const proto = Ctor?.prototype;
+  if (!proto || typeof proto._loadNavigationItems !== 'function') return false;
+  if ((proto as unknown as { __m3ePatched?: boolean }).__m3ePatched) return true;
+
+  const originalLoad = proto._loadNavigationItems;
+  const originalUpdated = proto.updated;
+
+  proto._loadNavigationItems = async function (this: HaNavigationPicker, ...args: unknown[]) {
+    await originalLoad.apply(this, args);
+    patchInstanceGetItems(this);
+    injectM3EPopupItems(this);
+  };
+
+  proto.updated = function (this: HaNavigationPicker, changedProps: Map<string, unknown>) {
+    originalUpdated?.call(this, changedProps);
+    try {
+      patchInstanceGetItems(this);
+      injectM3EPopupItems(this);
+      updatePickerSections(this);
+    } catch {
+      // ignore
+    }
+  };
+
+  (proto as unknown as { __m3ePatched?: boolean }).__m3ePatched = true;
+  return true;
+}
+
+export function initM3ENavigationPickerBridge(): void {
+  if (typeof window === 'undefined' || window.__m3eNavPickerBridgeInit) return;
+  window.__m3eNavPickerBridgeInit = true;
+
+  if (!patchNavigationPicker()) {
+    customElements
+      .whenDefined('ha-navigation-picker')
+      .then(() => {
+        patchNavigationPicker();
+      })
+      .catch(() => {
+        // ignore
+      });
+  }
+}
+
+
+===== src/utils/navigation.ts =====
+import type { HomeAssistant } from '../types/home-assistant';
+
+declare global {
+  interface Window {
+    __m3ePopupRegistry?: Set<string>;
+  }
+}
+
+export function normalizePopupTarget(raw?: string): string {
+  const s = (raw || '').trim();
+  if (!s) return '';
+  if (s.startsWith('#') || s.startsWith('/')) return s.toLowerCase();
+  return `#${s.toLowerCase()}`;
+}
+
+export function registerPopupTarget(raw?: string): string {
+  const norm = normalizePopupTarget(raw);
+  if (!norm) return '';
+  window.__m3ePopupRegistry = window.__m3ePopupRegistry || new Set<string>();
+  window.__m3ePopupRegistry.add(norm);
+  return norm;
+}
+
+export function unregisterPopupTarget(norm?: string): void {
+  if (!norm || !window.__m3ePopupRegistry) return;
+  window.__m3ePopupRegistry.delete(norm);
+}
+
+/**
+ * Executes a Home Assistant dashboard navigation, M3E Pop-Up hash (#popup),
+ * or script/service action cleanly from a single target string.
+ */
+export function executeNavigationTarget(
+  host: HTMLElement,
+  hass: HomeAssistant | undefined,
+  rawTarget?: string,
+): void {
+  const target = (rawTarget || '').trim();
+  if (!target) return;
+
+  // 0. Check if target matches an active M3E Pop-Up Card (hash OR path)
+  const norm = normalizePopupTarget(target);
+  if (norm && window.__m3ePopupRegistry?.has(norm)) {
+    if (target.startsWith('#')) {
+      const oldURL = window.location.href;
+      window.history.pushState(null, '', target);
+      window.dispatchEvent(new HashChangeEvent('hashchange', { oldURL, newURL: window.location.href }));
+    }
+    window.dispatchEvent(new CustomEvent('m3e-popup-open', { detail: { target: norm } }));
+    return;
+  }
+
+  // 1. Hash popup (e.g. "#cucina" for M3E Pop-Up)
+  if (target.startsWith('#')) {
+    const oldURL = window.location.href;
+    window.history.pushState(null, '', target);
+    window.dispatchEvent(new CustomEvent('location-changed', { bubbles: true, composed: true }));
+    window.dispatchEvent(new HashChangeEvent('hashchange', { oldURL, newURL: window.location.href }));
+    window.dispatchEvent(new CustomEvent('m3e-popup-open', { detail: { target: norm } }));
+    return;
+  }
+
+  // 2. Script entity (e.g. "script.open_browser_mod_popup")
+  if (target.startsWith('script.') && hass) {
+    hass.callService('script', 'turn_on', { entity_id: target });
+    return;
+  }
+
+  // 3. Direct service call (e.g. "browser_mod.popup" or "service:browser_mod.more_info")
+  const cleaned = target.startsWith('service:') ? target.slice(8).trim() : target;
+  if (/^[a-z0-9_]+\.[a-z0-9_]+$/i.test(cleaned) && !cleaned.startsWith('/') && hass) {
+    const [domain, service] = cleaned.split('.');
+    hass.callService(domain, service, {});
+    return;
+  }
+
+  // 4. Home Assistant dashboard path (e.g. "/lovelace/cucina" or "/lovelace/home#popup")
+  const oldURL = window.location.href;
+  window.history.pushState(null, '', target);
+  host.dispatchEvent(
+    new CustomEvent('location-changed', {
+      bubbles: true,
+      composed: true,
+      detail: { replace: false },
+    }),
+  );
+  window.dispatchEvent(new CustomEvent('location-changed', { bubbles: true, composed: true }));
+  if (target.includes('#')) {
+    window.dispatchEvent(new HashChangeEvent('hashchange', { oldURL, newURL: window.location.href }));
+  }
+}
+
+
+===== src/utils/pending-action.ts =====
+import type { ReactiveController, ReactiveControllerHost } from 'lit';
+
+/**
+ * Property key passed to `host.requestUpdate(PENDING_PROP)` when a pending
+ * loading indicator transitions visibility. Cards with a strict `shouldUpdate()`
+ * Hass Gate MUST include `changedProps.has(PENDING_PROP)`.
+ */
+export const PENDING_PROP = '__m3ePending';
+
+interface PendingEntry {
+  snapshot: string;
+  visible: boolean;
+  delayTimer: number | null;
+  timeoutTimer: number | null;
+}
+
+export interface StartPendingOptions {
+  /** Anti-flicker delay before showing the indicator (default: 150ms). */
+  delayMs?: number;
+  /** Safety timeout to auto-clear if HA never confirms (default: 6000ms). */
+  timeoutMs?: number;
+}
+
+/**
+ * Truthful asynchronous action tracker for Home Assistant cards.
+ *
+ * - Waits `delayMs` (default 150ms) before showing `<m3e-loading-indicator>` so fast
+ *   local integrations never flicker.
+ * - Clears immediately once `sync(key, currentSnapshot)` observes that Home Assistant
+ *   confirmed a state/attribute change, letting the real M3 Expressive morph run.
+ * - Auto-clears after `timeoutMs` (default 6000ms) if the device is unreachable.
+ */
+export class PendingActionController implements ReactiveController {
+  private readonly _host: ReactiveControllerHost & {
+    requestUpdate(name?: PropertyKey, oldValue?: unknown): void;
+  };
+  private readonly _entries = new Map<string, PendingEntry>();
+
+  constructor(
+    host: ReactiveControllerHost & {
+      requestUpdate(name?: PropertyKey, oldValue?: unknown): void;
+    },
+  ) {
+    this._host = host;
+    host.addController(this);
+  }
+
+  public hostDisconnected(): void {
+    this.clearAll();
+  }
+
+  /** Starts tracking a stateful action against its pre-action snapshot string. */
+  public start(key: string, snapshot: string, opts: StartPendingOptions = {}): void {
+    this.clear(key, false);
+    const delayMs = opts.delayMs ?? 150;
+    const timeoutMs = opts.timeoutMs ?? 6000;
+
+    const entry: PendingEntry = {
+      snapshot,
+      visible: delayMs <= 0,
+      delayTimer: null,
+      timeoutTimer: null,
+    };
+
+    if (delayMs > 0) {
+      entry.delayTimer = window.setTimeout(() => {
+        entry.delayTimer = null;
+        if (this._entries.get(key) !== entry) return;
+        entry.visible = true;
+        this._notify();
+      }, delayMs);
+    }
+
+    entry.timeoutTimer = window.setTimeout(() => {
+      entry.timeoutTimer = null;
+      if (this._entries.get(key) !== entry) return;
+      this.clear(key);
+    }, timeoutMs);
+
+    this._entries.set(key, entry);
+    if (entry.visible) {
+      this._notify();
+    }
+  }
+
+  /**
+   * Brief tactile confirmation for stateless actions (`scene.turn_on`, `button.press`,
+   * `script.*`) that have no persistent state transition to wait for.
+   */
+  public triggerStateless(key: string, durationMs = 650): void {
+    this.start(key, '__stateless__', { delayMs: 0, timeoutMs: durationMs });
+  }
+
+  /**
+   * Call during `updated()` / `shouldUpdate()` with the latest state snapshot for `key`.
+   * If the snapshot changed from the pre-action value, clears pending immediately.
+   */
+  public sync(key: string, currentSnapshot: string): void {
+    const entry = this._entries.get(key);
+    if (!entry || entry.snapshot === '__stateless__') return;
+    if (currentSnapshot !== entry.snapshot) {
+      this.clear(key);
+    }
+  }
+
+  /** Returns `true` when the loading indicator should currently be displayed for `key`. */
+  public isPending(key: string): boolean {
+    return this._entries.get(key)?.visible === true;
+  }
+
+  /** Returns `true` while an action is in-flight (including during the anti-flicker window). */
+  public isBusy(key: string): boolean {
+    return this._entries.has(key);
+  }
+
+  public clear(key: string, notify = true): void {
+    const entry = this._entries.get(key);
+    if (!entry) return;
+    if (entry.delayTimer !== null) window.clearTimeout(entry.delayTimer);
+    if (entry.timeoutTimer !== null) window.clearTimeout(entry.timeoutTimer);
+    const wasVisible = entry.visible;
+    this._entries.delete(key);
+    if (notify && wasVisible) {
+      this._notify();
+    }
+  }
+
+  public clearAll(): void {
+    for (const entry of this._entries.values()) {
+      if (entry.delayTimer !== null) window.clearTimeout(entry.delayTimer);
+      if (entry.timeoutTimer !== null) window.clearTimeout(entry.timeoutTimer);
+    }
+    this._entries.clear();
+  }
+
+  private _notify(): void {
+    this._host.requestUpdate(PENDING_PROP);
+  }
+}
+
+
+===== src/utils/plant-data.ts =====
+import type { HassEntity, HomeAssistant } from '../types/home-assistant';
+import type { HistoryMetricKind } from '../components/m3e-history-chart';
+import { getLocale } from './i18n';
+
+export type PlantMetricKey =
+  | 'moisture'
+  | 'illuminance'
+  | 'temperature'
+  | 'humidity'
+  | 'conductivity';
+
+export interface PlantSensorOverrides {
+  entity?: string;
+  species?: string;
+  image?: string;
+  moisture_entity?: string;
+  illuminance_entity?: string;
+  temperature_entity?: string;
+  humidity_entity?: string;
+  conductivity_entity?: string;
+  dli_entity?: string;
+  vpd_entity?: string;
+  battery_entity?: string;
+  next_watering_entity?: string;
+}
+
+export interface ResolvedPlantMetric {
+  key: PlantMetricKey;
+  entity: HassEntity;
+  label: string;
+  value: number | null;
+  unit: string;
+  min: number | null;
+  max: number | null;
+  absMin: number;
+  absMax: number;
+  minEntity?: HassEntity;
+  maxEntity?: HassEntity;
+  triggerEntity?: HassEntity;
+  isProblem: boolean;
+  problemKind?: 'low' | 'high';
+  historyKind?: HistoryMetricKind;
+}
+
+export interface ExtraPlantMetric {
+  key: 'dli' | 'vpd' | 'battery';
+  entity: HassEntity;
+  label: string;
+  valueText: string;
+  isProblem: boolean;
+}
+
+export interface NextWateringInfo {
+  entity: HassEntity;
+  date: Date;
+  dateText: string;
+  isOverdue: boolean;
+}
+
+export interface DiscoveredPlantData {
+  backend: 'olen' | 'native' | 'generic';
+  primaryEntityId: string;
+  species: string;
+  pictureUrl: string;
+  isOffline: boolean;
+  hasProblem: boolean;
+  problemSummary: string;
+  metrics: ResolvedPlantMetric[];
+  extras: ExtraPlantMetric[];
+  nextWatering?: NextWateringInfo;
+  watchedIds: string[];
+}
+
+export function parsePlantNumber(raw: unknown): number | null {
+  if (raw === undefined || raw === null || raw === '') return null;
+  const n = Number(String(raw).replace(',', '.').trim());
+  return Number.isFinite(n) ? n : null;
+}
+
+export function formatPlantValue(val: number | null, unit: string): string {
+  if (val === null) return '—';
+  const rounded =
+    Math.abs(val) >= 100 || Number.isInteger(val) ? String(Math.round(val)) : val.toFixed(1);
+  if (!unit) return rounded;
+  return unit === '%' || unit === '°C' || unit === '°F' ? `${rounded}${unit}` : `${rounded} ${unit}`;
+}
+
+export function clampRangePct(val: number, absMin: number, absMax: number): number {
+  const span = Math.max(1, absMax - absMin);
+  return Math.max(2, Math.min(98, ((val - absMin) / span) * 100));
+}
+
+export function getPlantMetricIcon(key: PlantMetricKey | ExtraPlantMetric['key'] | 'leaf'): string {
+  const map: Record<string, string> = {
+    leaf: 'mdi:leaf',
+    moisture: 'mdi:water-percent',
+    illuminance: 'mdi:white-balance-sunny',
+    temperature: 'mdi:thermometer',
+    humidity: 'mdi:water-outline',
+    conductivity: 'mdi:flash-outline',
+    dli: 'mdi:sun-clock-outline',
+    vpd: 'mdi:weather-windy',
+    battery: 'mdi:battery',
+  };
+  return map[key] || 'mdi:leaf';
+}
+
+export function resolvePrimaryPlantEntityId(cfg: PlantSensorOverrides): string {
+  const direct = cfg.entity?.trim();
+  if (direct) return direct;
+  return (
+    cfg.moisture_entity?.trim() ||
+    cfg.illuminance_entity?.trim() ||
+    cfg.temperature_entity?.trim() ||
+    cfg.humidity_entity?.trim() ||
+    cfg.conductivity_entity?.trim() ||
+    cfg.dli_entity?.trim() ||
+    cfg.vpd_entity?.trim() ||
+    cfg.battery_entity?.trim() ||
+    ''
+  );
+}
+
+/**
+ * 3-Tier Plant Discovery supporting:
+ * 1. Olen/homeassistant-plant (`plant.*` device with sibling sensors, `number.*` thresholds & `switch.*` triggers)
+ * 2. Native Home Assistant `plant.*` (`attributes.sensors`, `attributes.problem`, `min_*` / `max_*`)
+ * 3. Standalone individual sensors (`sensor.*` without ranges, thresholds, or images)
+ */
+export function discoverPlantData(
+  hass: HomeAssistant | undefined,
+  cfg: PlantSensorOverrides,
+): DiscoveredPlantData {
+  const isIt = getLocale(hass) === 'it';
+  const primaryEntityId = resolvePrimaryPlantEntityId(cfg);
+  const primary = primaryEntityId ? hass?.states[primaryEntityId] : undefined;
+  const watched = new Set<string>(primaryEntityId ? [primaryEntityId] : []);
+  const isPlantDomain = primaryEntityId.startsWith('plant.');
+
+  const deviceId = isPlantDomain ? (hass?.entities?.[primaryEntityId]?.device_id ?? null) : null;
+  const siblings: HassEntity[] = [];
+  if (deviceId && hass?.entities) {
+    for (const [eid, entry] of Object.entries(hass.entities)) {
+      if (entry.device_id === deviceId && eid !== primaryEntityId) {
+        const st = hass.states[eid];
+        if (st) {
+          siblings.push(st);
+          watched.add(eid);
+        }
+      }
+    }
+  }
+
+  const explicitIds = [
+    cfg.moisture_entity,
+    cfg.illuminance_entity,
+    cfg.temperature_entity,
+    cfg.humidity_entity,
+    cfg.conductivity_entity,
+    cfg.dli_entity,
+    cfg.vpd_entity,
+    cfg.battery_entity,
+    cfg.next_watering_entity,
+  ]
+    .map((x) => x?.trim())
+    .filter(Boolean) as string[];
+  explicitIds.forEach((id) => watched.add(id));
+
+  const hasOlenThresholds = siblings.some((e) => e.entity_id.startsWith('number.'));
+  const backend: DiscoveredPlantData['backend'] = !isPlantDomain
+    ? 'generic'
+    : hasOlenThresholds || siblings.length > 0
+      ? 'olen'
+      : 'native';
+
+  const attrs = (primary?.attributes ?? {}) as Record<string, unknown>;
+  const nativeSensors = (attrs.sensors && typeof attrs.sensors === 'object'
+    ? attrs.sensors
+    : {}) as Record<string, string>;
+
+  const findSibling = (
+    domain: string,
+    predicate: (e: HassEntity, hay: string) => boolean,
+  ): HassEntity | undefined =>
+    siblings.find((e) => {
+      if (!e.entity_id.startsWith(`${domain}.`)) return false;
+      const hay = `${e.entity_id} ${String(e.attributes.friendly_name ?? '')}`.toLowerCase();
+      return predicate(e, hay);
+    });
+
+  const resolveSensor = (
+    explicitId: string | undefined,
+    nativeKey: string,
+    dc: string,
+    keywords: string[],
+  ): HassEntity | undefined => {
+    const cleanId = explicitId?.trim();
+    if (cleanId && hass?.states[cleanId]) return hass.states[cleanId];
+    if (!isPlantDomain) {
+      // If the primary entity itself is a single sensor, match by device_class/keywords when no override is set
+      if (primary && explicitIds.length === 0) {
+        const pDc = String(primary.attributes.device_class ?? '').toLowerCase();
+        const pHay = `${primary.entity_id} ${String(primary.attributes.friendly_name ?? '')}`.toLowerCase();
+        if (pDc === dc || keywords.some((k) => pHay.includes(k))) return primary;
+      }
+      return undefined;
+    }
+    const fromNative = nativeSensors[nativeKey];
+    if (fromNative && hass?.states[fromNative]) {
+      watched.add(fromNative);
+      return hass.states[fromNative];
+    }
+    return findSibling('sensor', (e, hay) => {
+      const eDc = String(e.attributes.device_class ?? '').toLowerCase();
+      if (dc && eDc === dc) return true;
+      return keywords.some((k) => hay.includes(k));
+    });
+  };
+
+  const MIN_BOUND_RE = /(?:^|[_\s-])min(?:$|[_\s-]|im)/i;
+  const MAX_BOUND_RE = /(?:^|[_\s-])max(?:$|[_\s-]|im)|massim/i;
+
+  const findThreshold = (bound: 'min' | 'max', keywords: string[]): HassEntity | undefined =>
+    isPlantDomain
+      ? findSibling('number', (_e, hay) => {
+          const matchesBound =
+            bound === 'min'
+              ? MIN_BOUND_RE.test(hay) && !MAX_BOUND_RE.test(hay)
+              : MAX_BOUND_RE.test(hay) && !MIN_BOUND_RE.test(hay);
+          return matchesBound && keywords.some((k) => hay.includes(k));
+        })
+      : undefined;
+
+  const findTrigger = (keywords: string[]): HassEntity | undefined =>
+    isPlantDomain
+      ? findSibling('switch', (_e, hay) => keywords.some((k) => hay.includes(k)))
+      : undefined;
+
+  const metricSpecs: Array<{
+    key: PlantMetricKey;
+    label: string;
+    explicit?: string;
+    nativeKey: string;
+    dc: string;
+    keywords: string[];
+    threshKeys: string[];
+    absMin: number;
+    absMax: number;
+    defaultUnit: string;
+    historyKind?: HistoryMetricKind;
+  }> = [
+    {
+      key: 'moisture',
+      label: isIt ? 'Terreno' : 'Moisture',
+      explicit: cfg.moisture_entity,
+      nativeKey: 'moisture',
+      dc: 'moisture',
+      keywords: ['moisture', 'umidita_terreno', 'soil'],
+      threshKeys: ['moisture', 'umidit'],
+      absMin: 0,
+      absMax: 100,
+      defaultUnit: '%',
+      historyKind: 'moisture',
+    },
+    {
+      key: 'illuminance',
+      label: isIt ? 'Luce' : 'Light',
+      explicit: cfg.illuminance_entity,
+      nativeKey: 'brightness',
+      dc: 'illuminance',
+      keywords: ['illuminance', 'brightness', 'lux', 'luce'],
+      threshKeys: ['illuminance', 'brightness', 'lux', 'luce'],
+      absMin: 0,
+      absMax: 12000,
+      defaultUnit: 'lx',
+      historyKind: 'illuminance',
+    },
+    {
+      key: 'temperature',
+      label: isIt ? 'Temperatura' : 'Temperature',
+      explicit: cfg.temperature_entity,
+      nativeKey: 'temperature',
+      dc: 'temperature',
+      keywords: ['temperature', 'temperatura'],
+      threshKeys: ['temperature', 'temperatura'],
+      absMin: 5,
+      absMax: 42,
+      defaultUnit: '°C',
+      historyKind: 'temperature',
+    },
+    {
+      key: 'humidity',
+      label: isIt ? 'Umidità aria' : 'Humidity',
+      explicit: cfg.humidity_entity,
+      nativeKey: 'humidity',
+      dc: 'humidity',
+      keywords: ['humidity', 'umidita_aria'],
+      threshKeys: ['humidity'],
+      absMin: 0,
+      absMax: 100,
+      defaultUnit: '%',
+      historyKind: 'humidity',
+    },
+    {
+      key: 'conductivity',
+      label: isIt ? 'Conduttività' : 'Conductivity',
+      explicit: cfg.conductivity_entity,
+      nativeKey: 'conductivity',
+      dc: 'conductivity',
+      keywords: ['conductivity', 'conduttiv'],
+      threshKeys: ['conductivity', 'conduttiv'],
+      absMin: 0,
+      absMax: 2500,
+      defaultUnit: 'µS/cm',
+    },
+  ];
+
+  const metrics: ResolvedPlantMetric[] = [];
+  const problemParts: string[] = [];
+
+  for (const spec of metricSpecs) {
+    const ent = resolveSensor(spec.explicit, spec.nativeKey, spec.dc, spec.keywords);
+    if (!ent) continue;
+
+    const value = parsePlantNumber(ent.state);
+    const unit = String(ent.attributes.unit_of_measurement ?? spec.defaultUnit).trim();
+
+    let minEnt: HassEntity | undefined;
+    let maxEnt: HassEntity | undefined;
+    let trigEnt: HassEntity | undefined;
+    let minVal: number | null = null;
+    let maxVal: number | null = null;
+    let absMin = spec.absMin;
+    let absMax = spec.absMax;
+    let isProblem = false;
+    let problemKind: 'low' | 'high' | undefined;
+
+    if (isPlantDomain) {
+      minEnt = findThreshold('min', spec.threshKeys);
+      maxEnt = findThreshold('max', spec.threshKeys);
+      if (minEnt && maxEnt && minEnt.entity_id === maxEnt.entity_id) {
+        maxEnt = undefined;
+      }
+      trigEnt = findTrigger(spec.threshKeys);
+
+      minVal =
+        parsePlantNumber(minEnt?.state) ??
+        parsePlantNumber(attrs[`min_${spec.key}`]) ??
+        parsePlantNumber(attrs[`min_${spec.nativeKey}`]);
+      maxVal =
+        parsePlantNumber(maxEnt?.state) ??
+        parsePlantNumber(attrs[`max_${spec.key}`]) ??
+        parsePlantNumber(attrs[`max_${spec.nativeKey}`]);
+
+      absMin = parsePlantNumber(minEnt?.attributes.min) ?? spec.absMin;
+      absMax = parsePlantNumber(maxEnt?.attributes.max) ?? spec.absMax;
+
+      const triggerActive = !trigEnt || trigEnt.state === 'on';
+      const olenStatus = String(attrs[`${spec.key}_status`] ?? '').toLowerCase();
+      if (olenStatus === 'low') {
+        isProblem = true;
+        problemKind = 'low';
+      } else if (olenStatus === 'high') {
+        isProblem = true;
+        problemKind = 'high';
+      } else if (triggerActive && value !== null) {
+        if (minVal !== null && value < minVal) {
+          isProblem = true;
+          problemKind = 'low';
+        } else if (maxVal !== null && value > maxVal) {
+          isProblem = true;
+          problemKind = 'high';
+        }
+      }
+
+      if (isProblem && value !== null) {
+        if (spec.key === 'moisture') {
+          problemParts.push(
+            problemKind === 'low'
+              ? `${isIt ? 'Terreno secco' : 'Dry soil'} · ${formatPlantValue(value, unit)}`
+              : `${isIt ? 'Troppo umido' : 'Overwatered'} · ${formatPlantValue(value, unit)}`,
+          );
+        } else {
+          problemParts.push(
+            `${spec.label} ${problemKind === 'low' ? (isIt ? 'bassa' : 'low') : isIt ? 'alta' : 'high'} · ${formatPlantValue(value, unit)}`,
+          );
+        }
+      }
+    }
+
+    metrics.push({
+      key: spec.key,
+      entity: ent,
+      label: spec.label,
+      value,
+      unit,
+      min: minVal,
+      max: maxVal,
+      absMin,
+      absMax,
+      minEntity: minEnt,
+      maxEntity: maxEnt,
+      triggerEntity: trigEnt,
+      isProblem,
+      problemKind,
+      historyKind: spec.historyKind,
+    });
+  }
+
+  // Extra derived Olen / auxiliary metrics (DLI, VPD, Battery)
+  const extras: ExtraPlantMetric[] = [];
+  const dliEnt =
+    (cfg.dli_entity?.trim() ? hass?.states[cfg.dli_entity.trim()] : undefined) ??
+    (isPlantDomain
+      ? findSibling('sensor', (_e, hay) => hay.includes('dli') || hay.includes('daily_light'))
+      : undefined);
+  if (dliEnt && dliEnt.state !== 'unavailable' && dliEnt.state !== 'unknown') {
+    const u = String(dliEnt.attributes.unit_of_measurement ?? 'mol/d·m²').trim();
+    const dliSt = isPlantDomain ? String(attrs.dli_status ?? '').toLowerCase() : '';
+    extras.push({
+      key: 'dli',
+      entity: dliEnt,
+      label: 'DLI',
+      valueText: formatPlantValue(parsePlantNumber(dliEnt.state), u),
+      isProblem: dliSt === 'low' || dliSt === 'high',
+    });
+  }
+
+  const vpdEnt =
+    (cfg.vpd_entity?.trim() ? hass?.states[cfg.vpd_entity.trim()] : undefined) ??
+    (isPlantDomain
+      ? findSibling('sensor', (_e, hay) => hay.includes('vpd') || hay.includes('vapour'))
+      : undefined);
+  if (vpdEnt && vpdEnt.state !== 'unavailable' && vpdEnt.state !== 'unknown') {
+    const u = String(vpdEnt.attributes.unit_of_measurement ?? 'kPa').trim();
+    const vpdSt = isPlantDomain ? String(attrs.vpd_status ?? '').toLowerCase() : '';
+    extras.push({
+      key: 'vpd',
+      entity: vpdEnt,
+      label: 'VPD',
+      valueText: formatPlantValue(parsePlantNumber(vpdEnt.state), u),
+      isProblem: vpdSt === 'low' || vpdSt === 'high',
+    });
+  }
+
+  const batEnt =
+    (cfg.battery_entity?.trim() ? hass?.states[cfg.battery_entity.trim()] : undefined) ??
+    (isPlantDomain && nativeSensors.battery ? hass?.states[nativeSensors.battery] : undefined) ??
+    (isPlantDomain
+      ? findSibling(
+          'sensor',
+          (e, hay) => String(e.attributes.device_class ?? '').toLowerCase() === 'battery' || hay.includes('battery'),
+        )
+      : undefined);
+  if (batEnt && batEnt.state !== 'unavailable' && batEnt.state !== 'unknown') {
+    const bVal = parsePlantNumber(batEnt.state);
+    extras.push({
+      key: 'battery',
+      entity: batEnt,
+      label: isIt ? 'Batteria' : 'Battery',
+      valueText: formatPlantValue(bVal, '%'),
+      isProblem: bVal !== null && bVal < 15,
+    });
+  }
+
+  let nextWatering: NextWateringInfo | undefined;
+  const slug = isPlantDomain ? primaryEntityId.replace(/^plant\./, '') : '';
+  const slugNextWateringId = slug ? `sensor.${slug}_next_watering` : '';
+  if (slugNextWateringId && hass?.states[slugNextWateringId]) {
+    watched.add(slugNextWateringId);
+  }
+  const nextWateringEnt =
+    (cfg.next_watering_entity?.trim() ? hass?.states[cfg.next_watering_entity.trim()] : undefined) ??
+    (isPlantDomain
+      ? findSibling(
+          'sensor',
+          (_e, hay) =>
+            hay.includes('next_watering') ||
+            hay.includes('next watering') ||
+            hay.includes('prossima_irrigazione') ||
+            hay.includes('prossima irrigazione') ||
+            hay.includes('watering'),
+        )
+      : undefined) ??
+    (slugNextWateringId ? hass?.states[slugNextWateringId] : undefined);
+
+  if (
+    nextWateringEnt &&
+    nextWateringEnt.state &&
+    !['unavailable', 'unknown', 'none', ''].includes(nextWateringEnt.state.toLowerCase())
+  ) {
+    const parsedDate = new Date(nextWateringEnt.state);
+    if (!Number.isNaN(parsedDate.getTime())) {
+      const now = new Date();
+      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const startOfTarget = new Date(
+        parsedDate.getFullYear(),
+        parsedDate.getMonth(),
+        parsedDate.getDate(),
+      );
+      const dayDiff = Math.round(
+        (startOfTarget.getTime() - startOfToday.getTime()) / (24 * 60 * 60 * 1000),
+      );
+      const locale = hass?.language || (isIt ? 'it-IT' : 'en-US');
+      const sameYear = parsedDate.getFullYear() === now.getFullYear();
+      const formatted = new Intl.DateTimeFormat(locale, {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        ...(sameYear ? {} : { year: 'numeric' }),
+      }).format(parsedDate);
+
+      let prefix = '';
+      if (dayDiff === 0) prefix = isIt ? 'Oggi · ' : 'Today · ';
+      else if (dayDiff === 1) prefix = isIt ? 'Domani · ' : 'Tomorrow · ';
+
+      nextWatering = {
+        entity: nextWateringEnt,
+        date: parsedDate,
+        dateText: `${prefix}${formatted}`,
+        isOverdue: parsedDate.getTime() < startOfToday.getTime(),
+      };
+    }
+  }
+
+  const primaryOffline = !primary || primary.state === 'unavailable' || primary.state === 'unknown';
+  const isOffline = isPlantDomain
+    ? primaryOffline
+    : metrics.length === 0 && extras.length === 0 && primaryOffline;
+
+  const nativeProblemStr =
+    isPlantDomain && typeof attrs.problem === 'string' && attrs.problem !== 'none' ? attrs.problem : '';
+  const hasProblem =
+    isPlantDomain &&
+    !isOffline &&
+    (primary?.state === 'problem' || problemParts.length > 0 || Boolean(nativeProblemStr));
+
+  const species = isPlantDomain
+    ? cfg.species?.trim() ||
+      String(attrs.species ?? attrs.species_original ?? '').trim() ||
+      (backend === 'olen' ? 'Plant Monitor' : 'Home Assistant Plant')
+    : '';
+
+  const pictureUrl = isPlantDomain
+    ? cfg.image?.trim() ||
+      String(attrs.entity_picture_local || attrs.entity_picture || '').trim()
+    : '';
+
+  return {
+    backend,
+    primaryEntityId,
+    species,
+    pictureUrl,
+    isOffline,
+    hasProblem,
+    problemSummary:
+      problemParts[0] || nativeProblemStr || (isIt ? 'Attenzione richiesta' : 'Attention needed'),
+    metrics,
+    extras,
+    nextWatering,
+    watchedIds: Array.from(watched),
+  };
+}
+
+
+===== src/utils/popup-editor-bridge.ts =====
+import type {
+  LovelaceCardConfig,
+  M3EPopupCardConfig,
+  M3ETabsCardConfig,
+} from '../types/home-assistant';
+import { normalizePopupTarget } from './navigation';
+
+export interface M3EPopupEditorHandle {
+  getConfig(): M3EPopupCardConfig | undefined;
+  updateCards(cards: LovelaceCardConfig[]): void;
+  openAddCard(): void;
+  openEditCard(index: number): void;
+}
+
+export interface M3ETabsEditorHandle {
+  getConfig(): M3ETabsCardConfig | undefined;
+  getActiveTab(): number;
+  setActiveTab(tabIndex: number): void;
+  updateTabCards(tabIndex: number, cards: LovelaceCardConfig[]): void;
+  openAddCard(tabIndex: number): void;
+  openEditCard(tabIndex: number, cardIndex: number): void;
+}
+
+const activeEditors = new Set<M3EPopupEditorHandle>();
+const activeTabsEditors = new Set<M3ETabsEditorHandle>();
+
+export function registerTabsEditor(handle: M3ETabsEditorHandle): void {
+  activeTabsEditors.add(handle);
+}
+
+export function unregisterTabsEditor(handle: M3ETabsEditorHandle): void {
+  activeTabsEditors.delete(handle);
+}
+
+export function findMatchingTabsEditor(): M3ETabsEditorHandle | null {
+  if (activeTabsEditors.size === 0) return null;
+  return Array.from(activeTabsEditors)[activeTabsEditors.size - 1] ?? null;
+}
+
+export function registerPopupEditor(handle: M3EPopupEditorHandle): void {
+  activeEditors.add(handle);
+}
+
+export function unregisterPopupEditor(handle: M3EPopupEditorHandle): void {
+  activeEditors.delete(handle);
+}
+
+export function findMatchingPopupEditor(
+  popupConfig?: M3EPopupCardConfig,
+): M3EPopupEditorHandle | null {
+  if (activeEditors.size === 0) return null;
+  const targetHash = normalizePopupTarget(popupConfig?.hash);
+
+  for (const editor of activeEditors) {
+    const cfg = editor.getConfig();
+    if (cfg && normalizePopupTarget(cfg.hash) === targetHash) {
+      return editor;
+    }
+  }
+  // Fallback to most recently registered connected editor
+  return Array.from(activeEditors)[activeEditors.size - 1] ?? null;
+}
+
+const DASHBOARD_CLIPBOARD_KEY = 'dashboardCardClipboard';
+
+export function writeDashboardCardClipboard(card: LovelaceCardConfig): void {
+  try {
+    sessionStorage.setItem(DASHBOARD_CLIPBOARD_KEY, JSON.stringify(card));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function readDashboardCardClipboard(): LovelaceCardConfig | null {
+  try {
+    const raw = sessionStorage.getItem(DASHBOARD_CLIPBOARD_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as LovelaceCardConfig)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+
+===== src/utils/remote-commands.ts =====
+import type {
+  HassEntity,
+  HomeAssistant,
+  M3ERemoteButtonsConfig,
+  M3ERemoteCustomActionType,
+} from '../types/home-assistant';
+
+export type RemoteActionKey = keyof M3ERemoteButtonsConfig;
+
+interface PlatformCommandMap {
+  service?: string; // defaults to 'remote.send_command'
+  paramKey?: string; // defaults to 'command'
+  commands: Partial<Record<RemoteActionKey, string>>;
+}
+
+/**
+ * Out-of-the-box platform command tables modeled after Home Assistant native
+ * integrations & Nerwyn/universal-remote-card.
+ */
+const PLATFORM_MAPS: Record<string, PlatformCommandMap> = {
+  androidtv_remote: {
+    commands: {
+      dpad_up: 'DPAD_UP',
+      dpad_down: 'DPAD_DOWN',
+      dpad_left: 'DPAD_LEFT',
+      dpad_right: 'DPAD_RIGHT',
+      dpad_center: 'DPAD_CENTER',
+      back: 'BACK',
+      home: 'HOME',
+      assist: 'ASSIST',
+      volume_up: 'VOLUME_UP',
+      volume_down: 'VOLUME_DOWN',
+      mute: 'MUTE',
+      unmute: 'MUTE',
+      power_on: 'POWER',
+      power_off: 'POWER',
+      play: 'MEDIA_PLAY',
+      pause: 'MEDIA_PAUSE',
+      prev: 'MEDIA_PREVIOUS',
+      next: 'MEDIA_NEXT',
+      ch_up: 'CHANNEL_UP',
+      ch_down: 'CHANNEL_DOWN',
+    },
+  },
+  androidtv: {
+    commands: {
+      dpad_up: 'UP',
+      dpad_down: 'DOWN',
+      dpad_left: 'LEFT',
+      dpad_right: 'RIGHT',
+      dpad_center: 'CENTER',
+      back: 'BACK',
+      home: 'HOME',
+      assist: 'SEARCH',
+      volume_up: 'VOLUME_UP',
+      volume_down: 'VOLUME_DOWN',
+      mute: 'MUTE',
+      unmute: 'MUTE',
+      power_on: 'POWER',
+      power_off: 'POWER',
+      play: 'MEDIA_PLAY',
+      pause: 'MEDIA_PAUSE',
+      prev: 'MEDIA_PREVIOUS',
+      next: 'MEDIA_NEXT',
+      ch_up: 'CHANNEL_UP',
+      ch_down: 'CHANNEL_DOWN',
+    },
+  },
+  firetv: {
+    commands: {
+      dpad_up: 'UP',
+      dpad_down: 'DOWN',
+      dpad_left: 'LEFT',
+      dpad_right: 'RIGHT',
+      dpad_center: 'CENTER',
+      back: 'BACK',
+      home: 'HOME',
+      assist: 'SEARCH',
+      volume_up: 'VOLUME_UP',
+      volume_down: 'VOLUME_DOWN',
+      mute: 'MUTE',
+      unmute: 'MUTE',
+      power_on: 'POWER',
+      power_off: 'POWER',
+      play: 'MEDIA_PLAY',
+      pause: 'MEDIA_PAUSE',
+      prev: 'MEDIA_PREVIOUS',
+      next: 'MEDIA_NEXT',
+    },
+  },
+  apple_tv: {
+    commands: {
+      dpad_up: 'up',
+      dpad_down: 'down',
+      dpad_left: 'left',
+      dpad_right: 'right',
+      dpad_center: 'select',
+      back: 'menu',
+      home: 'home',
+      assist: 'top_menu',
+      volume_up: 'volume_up',
+      volume_down: 'volume_down',
+      power_on: 'wakeup',
+      power_off: 'suspend',
+      play: 'play',
+      pause: 'pause',
+      prev: 'previous',
+      next: 'next',
+    },
+  },
+  webostv: {
+    service: 'webostv.button',
+    paramKey: 'button',
+    commands: {
+      dpad_up: 'UP',
+      dpad_down: 'DOWN',
+      dpad_left: 'LEFT',
+      dpad_right: 'RIGHT',
+      dpad_center: 'ENTER',
+      back: 'BACK',
+      home: 'HOME',
+      assist: 'MENU',
+      volume_up: 'VOLUMEUP',
+      volume_down: 'VOLUMEDOWN',
+      mute: 'MUTE',
+      unmute: 'MUTE',
+      play: 'PLAY',
+      pause: 'PAUSE',
+      prev: 'REWIND',
+      next: 'FASTFORWARD',
+      ch_up: 'CHANNELUP',
+      ch_down: 'CHANNELDOWN',
+    },
+  },
+  samsungtv: {
+    commands: {
+      dpad_up: 'KEY_UP',
+      dpad_down: 'KEY_DOWN',
+      dpad_left: 'KEY_LEFT',
+      dpad_right: 'KEY_RIGHT',
+      dpad_center: 'KEY_ENTER',
+      back: 'KEY_RETURN',
+      home: 'KEY_HOME',
+      assist: 'KEY_MENU',
+      volume_up: 'KEY_VOLUP',
+      volume_down: 'KEY_VOLDOWN',
+      mute: 'KEY_MUTE',
+      unmute: 'KEY_MUTE',
+      power_on: 'KEY_POWER',
+      power_off: 'KEY_POWER',
+      play: 'KEY_PLAY',
+      pause: 'KEY_PAUSE',
+      prev: 'KEY_REWIND',
+      next: 'KEY_FF',
+      ch_up: 'KEY_CHUP',
+      ch_down: 'KEY_CHDOWN',
+    },
+  },
+  samsungtv_smart: {
+    commands: {
+      dpad_up: 'KEY_UP',
+      dpad_down: 'KEY_DOWN',
+      dpad_left: 'KEY_LEFT',
+      dpad_right: 'KEY_RIGHT',
+      dpad_center: 'KEY_ENTER',
+      back: 'KEY_RETURN',
+      home: 'KEY_HOME',
+      assist: 'KEY_MENU',
+      volume_up: 'KEY_VOLUP',
+      volume_down: 'KEY_VOLDOWN',
+      mute: 'KEY_MUTE',
+      unmute: 'KEY_MUTE',
+      power_on: 'KEY_POWER',
+      power_off: 'KEY_POWER',
+      play: 'KEY_PLAY',
+      pause: 'KEY_PAUSE',
+      prev: 'KEY_REWIND',
+      next: 'KEY_FF',
+      ch_up: 'KEY_CHUP',
+      ch_down: 'KEY_CHDOWN',
+    },
+  },
+  samsungtv_tizen: {
+    commands: {
+      dpad_up: 'KEY_UP',
+      dpad_down: 'KEY_DOWN',
+      dpad_left: 'KEY_LEFT',
+      dpad_right: 'KEY_RIGHT',
+      dpad_center: 'KEY_ENTER',
+      back: 'KEY_RETURN',
+      home: 'KEY_HOME',
+      assist: 'KEY_MENU',
+      volume_up: 'KEY_VOLUP',
+      volume_down: 'KEY_VOLDOWN',
+      mute: 'KEY_MUTE',
+      unmute: 'KEY_MUTE',
+      power_on: 'KEY_POWER',
+      power_off: 'KEY_POWER',
+      play: 'KEY_PLAY',
+      pause: 'KEY_PAUSE',
+      prev: 'KEY_REWIND',
+      next: 'KEY_FF',
+      ch_up: 'KEY_CHUP',
+      ch_down: 'KEY_CHDOWN',
+    },
+  },
+  braviatv: {
+    commands: {
+      dpad_up: 'Up',
+      dpad_down: 'Down',
+      dpad_left: 'Left',
+      dpad_right: 'Right',
+      dpad_center: 'Confirm',
+      back: 'Return',
+      home: 'Home',
+      assist: 'GoogleAssistant',
+      volume_up: 'VolumeUp',
+      volume_down: 'VolumeDown',
+      mute: 'Mute',
+      unmute: 'Mute',
+      power_on: 'WakeUp',
+      power_off: 'Sleep',
+      play: 'Play',
+      pause: 'Pause',
+      prev: 'Prev',
+      next: 'Next',
+      ch_up: 'ChannelUp',
+      ch_down: 'ChannelDown',
+    },
+  },
+  roku: {
+    commands: {
+      dpad_up: 'up',
+      dpad_down: 'down',
+      dpad_left: 'left',
+      dpad_right: 'right',
+      dpad_center: 'select',
+      back: 'back',
+      home: 'home',
+      assist: 'search',
+      volume_up: 'volume_up',
+      volume_down: 'volume_down',
+      mute: 'volume_mute',
+      unmute: 'volume_mute',
+      power_on: 'power',
+      power_off: 'power',
+      play: 'play',
+      pause: 'play',
+      prev: 'rev',
+      next: 'fwd',
+      ch_up: 'channel_up',
+      ch_down: 'channel_down',
+    },
+  },
+  philips_js: {
+    commands: {
+      dpad_up: 'CursorUp',
+      dpad_down: 'CursorDown',
+      dpad_left: 'CursorLeft',
+      dpad_right: 'CursorRight',
+      dpad_center: 'Confirm',
+      back: 'Back',
+      home: 'Home',
+      assist: 'Search',
+      volume_up: 'VolumeUp',
+      volume_down: 'VolumeDown',
+      mute: 'Mute',
+      unmute: 'Mute',
+      power_on: 'Standby',
+      power_off: 'Standby',
+      play: 'Play',
+      pause: 'Pause',
+      prev: 'Previous',
+      next: 'Next',
+      ch_up: 'ChannelStepUp',
+      ch_down: 'ChannelStepDown',
+    },
+  },
+  panasonic_viera: {
+    commands: {
+      dpad_up: 'NRC_UP-ONOFF',
+      dpad_down: 'NRC_DOWN-ONOFF',
+      dpad_left: 'NRC_LEFT-ONOFF',
+      dpad_right: 'NRC_RIGHT-ONOFF',
+      dpad_center: 'NRC_ENTER-ONOFF',
+      back: 'NRC_RETURN-ONOFF',
+      home: 'NRC_HOME-ONOFF',
+      assist: 'NRC_MENU-ONOFF',
+      volume_up: 'NRC_VOLUP-ONOFF',
+      volume_down: 'NRC_VOLDOWN-ONOFF',
+      mute: 'NRC_MUTE-ONOFF',
+      unmute: 'NRC_MUTE-ONOFF',
+      power_on: 'NRC_POWER-ONOFF',
+      power_off: 'NRC_POWER-ONOFF',
+      play: 'NRC_PLAY-ONOFF',
+      pause: 'NRC_PAUSE-ONOFF',
+      prev: 'NRC_SKIP_PREV-ONOFF',
+      next: 'NRC_SKIP_NEXT-ONOFF',
+      ch_up: 'NRC_CH_UP-ONOFF',
+      ch_down: 'NRC_CH_DOWN-ONOFF',
+    },
+  },
+};
+
+const MEDIA_PLAYER_SUPPORT: Partial<Record<RemoteActionKey, number>> = {
+  pause: 1,
+  volume_up: 1024,
+  volume_down: 1024,
+  mute: 8,
+  unmute: 8,
+  prev: 16,
+  next: 32,
+  power_on: 128,
+  power_off: 256,
+  play: 16384,
+};
+
+const MEDIA_PLAYER_SERVICES: Partial<
+  Record<RemoteActionKey, { service: string; data?: Record<string, unknown> }>
+> = {
+  volume_up: { service: 'volume_up' },
+  volume_down: { service: 'volume_down' },
+  mute: { service: 'volume_mute', data: { is_volume_muted: true } },
+  unmute: { service: 'volume_mute', data: { is_volume_muted: false } },
+  power_on: { service: 'turn_on' },
+  power_off: { service: 'turn_off' },
+  play: { service: 'media_play' },
+  pause: { service: 'media_pause' },
+  prev: { service: 'media_previous_track' },
+  next: { service: 'media_next_track' },
+};
+
+const GENERIC_REMOTE_FALLBACK: Record<RemoteActionKey, string> = {
+  dpad_up: 'DPAD_UP',
+  dpad_down: 'DPAD_DOWN',
+  dpad_left: 'DPAD_LEFT',
+  dpad_right: 'DPAD_RIGHT',
+  dpad_center: 'DPAD_CENTER',
+  back: 'BACK',
+  home: 'HOME',
+  assist: 'ASSIST',
+  volume_up: 'VolumeUp',
+  volume_down: 'VolumeDown',
+  mute: 'Mute',
+  unmute: 'Mute',
+  power_on: 'PowerOn',
+  power_off: 'PowerOff',
+  play: 'Play',
+  pause: 'Pause',
+  prev: 'Previous',
+  next: 'Next',
+  ch_up: 'ChannelUp',
+  ch_down: 'ChannelDown',
+};
+
+export function findSiblingEntityId(
+  hass: HomeAssistant,
+  primaryEntityId: string,
+  domain: string,
+): string | undefined {
+  if (primaryEntityId.startsWith(`${domain}.`)) return primaryEntityId;
+  const deviceId = hass.entities?.[primaryEntityId]?.device_id;
+  if (!deviceId || !hass.entities) return undefined;
+  for (const [eid, entry] of Object.entries(hass.entities)) {
+    if (entry.device_id === deviceId && eid.startsWith(`${domain}.`) && hass.states[eid]) {
+      return eid;
+    }
+  }
+  return undefined;
+}
+
+function findSiblingButtonId(
+  hass: HomeAssistant,
+  primaryEntityId: string,
+  key: RemoteActionKey,
+): string | undefined {
+  const deviceId = hass.entities?.[primaryEntityId]?.device_id;
+  if (!deviceId || !hass.entities) return undefined;
+
+  const patterns: Record<RemoteActionKey, string[]> = {
+    dpad_up: ['dpad_up', 'nav_up', '_up'],
+    dpad_down: ['dpad_down', 'nav_down', '_down'],
+    dpad_left: ['dpad_left', 'nav_left', '_left'],
+    dpad_right: ['dpad_right', 'nav_right', '_right'],
+    dpad_center: ['dpad_center', 'select', 'enter', '_ok'],
+    back: ['back', 'return'],
+    home: ['home'],
+    assist: ['assist', 'voice', 'search', 'menu'],
+    volume_up: ['volume_up', 'vol_up', 'vol+'],
+    volume_down: ['volume_down', 'vol_down', 'vol-'],
+    mute: ['mute'],
+    unmute: ['unmute', 'mute'],
+    power_on: ['power_on', 'turn_on', 'power'],
+    power_off: ['power_off', 'turn_off', 'standby', 'power'],
+    play: ['play'],
+    pause: ['pause'],
+    prev: ['previous', 'prev', 'rewind'],
+    next: ['next', 'forward'],
+    ch_up: ['channel_up', 'ch_up', 'prog_up'],
+    ch_down: ['channel_down', 'ch_down', 'prog_down'],
+  };
+
+  const needles = patterns[key] ?? [];
+  for (const [eid, entry] of Object.entries(hass.entities)) {
+    if (entry.device_id !== deviceId || !eid.startsWith('button.')) continue;
+    const low = eid.toLowerCase();
+    if (needles.some((n) => low.includes(n))) return eid;
+  }
+  return undefined;
+}
+
+/**
+ * Executes a Remote popup command with 4-tier out-of-the-box resolution:
+ * 1. Explicit manual override in `config.remote_buttons[key]`
+ * 2. Linked `media_player.*` native service (when supported; channel keys prefer remote)
+ * 3. Platform-aware `remote.send_command` / `webostv.button` using HA entity registry platform
+ * 4. Sibling `button.*` auto-discovery or generic `remote.send_command` fallback
+ */
+export function executeRemoteCommand(
+  hass: HomeAssistant,
+  primaryEntityId: string,
+  key: RemoteActionKey,
+  manualButtons?: M3ERemoteButtonsConfig,
+  remoteDevice?: string,
+  remoteEntityOverride?: string,
+): void {
+  const explicitRemote = remoteEntityOverride?.trim() || undefined;
+  const remoteId =
+    (explicitRemote?.startsWith('remote.') ? explicitRemote : undefined) ||
+    findSiblingEntityId(hass, primaryEntityId, 'remote');
+  const mediaId =
+    (explicitRemote?.startsWith('media_player.') ? explicitRemote : undefined) ||
+    findSiblingEntityId(hass, primaryEntityId, 'media_player');
+  const mediaEntity: HassEntity | undefined = mediaId ? hass.states[mediaId] : undefined;
+
+  // 1. Explicit manual override
+  const manual = manualButtons?.[key]?.trim();
+  if (manual) {
+    if (manual.startsWith('button.') || manual.startsWith('input_button.')) {
+      hass.callService(manual.split('.')[0], 'press', { entity_id: manual });
+      return;
+    }
+    if (manual.startsWith('script.')) {
+      hass.callService('script', 'turn_on', { entity_id: manual });
+      return;
+    }
+    if (manual.startsWith('switch.')) {
+      hass.callService('switch', key === 'power_off' ? 'turn_off' : 'turn_on', {
+        entity_id: manual,
+      });
+      return;
+    }
+    const targetRemote = remoteId || primaryEntityId;
+    if (targetRemote.startsWith('remote.')) {
+      const payload: Record<string, unknown> = { entity_id: targetRemote, command: manual };
+      if (remoteDevice?.trim()) payload.device = remoteDevice.trim();
+      hass.callService('remote', 'send_command', payload);
+      return;
+    }
+  }
+
+  // 2. Direct media_player service (for non-channel actions when media_player supports it)
+  const mpSvc = MEDIA_PLAYER_SERVICES[key];
+  if (mediaEntity && mpSvc) {
+    const features = Number(mediaEntity.attributes.supported_features ?? 0);
+    const reqBit = MEDIA_PLAYER_SUPPORT[key] ?? 0;
+    const supported = features === 0 || reqBit === 0 || (features & reqBit) !== 0;
+    if (supported) {
+      hass.callService('media_player', mpSvc.service, {
+        entity_id: mediaEntity.entity_id,
+        ...(mpSvc.data ?? {}),
+      });
+      return;
+    }
+  }
+
+  // 3. Platform-aware out-of-the-box remote command (from entity registry platform)
+  const platform = (
+    (remoteId ? hass.entities?.[remoteId]?.platform : undefined) ||
+    (mediaId ? hass.entities?.[mediaId]?.platform : undefined) ||
+    hass.entities?.[primaryEntityId]?.platform ||
+    ''
+  ).toLowerCase();
+
+  const platformMap = PLATFORM_MAPS[platform];
+  if (platformMap) {
+    // Handle webostv.button directly on the media_player entity
+    if (platformMap.service === 'webostv.button' && mediaId && platformMap.commands[key]) {
+      hass.callService('webostv', 'button', {
+        entity_id: mediaId,
+        [platformMap.paramKey ?? 'button']: platformMap.commands[key],
+      });
+      return;
+    }
+    if (remoteId && (key === 'power_on' || key === 'power_off') && platform === 'apple_tv') {
+      hass.callService('remote', key === 'power_on' ? 'turn_on' : 'turn_off', {
+        entity_id: remoteId,
+      });
+      return;
+    }
+    const cmd = platformMap.commands[key];
+    if (remoteId && cmd) {
+      const payload: Record<string, unknown> = { entity_id: remoteId, command: cmd };
+      if (remoteDevice?.trim()) payload.device = remoteDevice.trim();
+      hass.callService('remote', 'send_command', payload);
+      return;
+    }
+  }
+
+  // 4. Fallback: sibling button.* entity, channel->media skip, or generic remote command
+  const siblingBtn = findSiblingButtonId(hass, primaryEntityId, key);
+  if (siblingBtn) {
+    hass.callService('button', 'press', { entity_id: siblingBtn });
+    return;
+  }
+
+  if (mediaEntity && (key === 'ch_up' || key === 'ch_down')) {
+    hass.callService(
+      'media_player',
+      key === 'ch_up' ? 'media_next_track' : 'media_previous_track',
+      { entity_id: mediaEntity.entity_id },
+    );
+    return;
+  }
+
+  if (remoteId) {
+    if ((key === 'power_on' || key === 'power_off') && !remoteDevice?.trim()) {
+      hass.callService('remote', key === 'power_on' ? 'turn_on' : 'turn_off', {
+        entity_id: remoteId,
+      });
+      return;
+    }
+    const payload: Record<string, unknown> = {
+      entity_id: remoteId,
+      command: GENERIC_REMOTE_FALLBACK[key],
+    };
+    if (remoteDevice?.trim()) payload.device = remoteDevice.trim();
+    hass.callService('remote', 'send_command', payload);
+  }
+}
+
+export interface CustomRemoteActionSpec {
+  action_type?: M3ERemoteCustomActionType;
+  player_action?: RemoteActionKey;
+  entity?: string;
+  remote_entity?: string;
+  entity_action?: 'auto' | 'toggle' | 'turn_on' | 'turn_off' | 'select_option';
+  value?: string;
+  command?: string;
+  device?: string;
+  active_state?: string;
+}
+
+/**
+ * Executes a custom Remote button or segment action:
+ * - 'player': delegates to executeRemoteCommand (player/remote action)
+ * - 'source': calls media_player.select_source with `value`
+ * - 'entity': controls any HA entity (script, scene, button, switch, light, input_boolean, input_select, media_player)
+ * - 'remote_command': sends raw remote.send_command (or webostv.button on WebOS)
+ */
+export function executeCustomRemoteAction(
+  hass: HomeAssistant,
+  primaryEntityId: string,
+  spec: CustomRemoteActionSpec,
+  manualButtons?: M3ERemoteButtonsConfig,
+  defaultRemoteDevice?: string,
+  defaultRemoteEntity?: string,
+): void {
+  const mode: M3ERemoteCustomActionType =
+    spec.action_type ||
+    (spec.command?.trim()
+      ? 'remote_command'
+      : spec.entity?.trim()
+        ? 'entity'
+        : spec.value?.trim() && !spec.player_action
+          ? 'source'
+          : 'player');
+
+  if (mode === 'player' && spec.player_action) {
+    executeRemoteCommand(
+      hass,
+      primaryEntityId,
+      spec.player_action,
+      manualButtons,
+      spec.device || defaultRemoteDevice,
+      defaultRemoteEntity,
+    );
+    return;
+  }
+
+  if (mode === 'source' && spec.value?.trim()) {
+    const mediaId = spec.entity?.trim() || findSiblingEntityId(hass, primaryEntityId, 'media_player');
+    if (mediaId) {
+      hass.callService('media_player', 'select_source', {
+        entity_id: mediaId,
+        source: spec.value.trim(),
+      });
+    }
+    return;
+  }
+
+  if ((mode === 'remote_command' || mode === 'ir_command') && spec.command?.trim()) {
+    const itemRemote = spec.remote_entity?.trim() || undefined;
+    const explicitRemote = defaultRemoteEntity?.trim() || undefined;
+    const remoteId =
+      itemRemote ||
+      (spec.entity?.trim().startsWith('remote.') ? spec.entity.trim() : undefined) ||
+      (explicitRemote?.startsWith('remote.') ? explicitRemote : undefined) ||
+      findSiblingEntityId(hass, primaryEntityId, 'remote');
+    const mediaId =
+      (explicitRemote?.startsWith('media_player.') ? explicitRemote : undefined) ||
+      findSiblingEntityId(hass, primaryEntityId, 'media_player');
+
+    if (mode === 'remote_command' && !itemRemote) {
+      const platform = (
+        (remoteId ? hass.entities?.[remoteId]?.platform : undefined) ||
+        (mediaId ? hass.entities?.[mediaId]?.platform : undefined) ||
+        hass.entities?.[primaryEntityId]?.platform ||
+        ''
+      ).toLowerCase();
+
+      if (platform === 'webostv' && mediaId) {
+        hass.callService('webostv', 'button', {
+          entity_id: mediaId,
+          button: spec.command.trim(),
+        });
+        return;
+      }
+    }
+
+    if (remoteId) {
+      const payload: Record<string, unknown> = {
+        entity_id: remoteId,
+        command: spec.command.trim(),
+      };
+      const dev = (spec.device || defaultRemoteDevice)?.trim();
+      if (dev) payload.device = dev;
+      hass.callService('remote', 'send_command', payload);
+    }
+    return;
+  }
+
+  if (mode === 'entity' && spec.entity?.trim()) {
+    const target = spec.entity.trim();
+    const domain = target.split('.')[0];
+    const act = spec.entity_action || 'auto';
+
+    if (domain === 'button' || domain === 'input_button') {
+      hass.callService(domain, 'press', { entity_id: target });
+      return;
+    }
+    if (domain === 'script' || domain === 'scene') {
+      hass.callService(domain, 'turn_on', { entity_id: target });
+      return;
+    }
+    if (
+      (domain === 'input_select' || domain === 'select') &&
+      (act === 'select_option' || spec.value?.trim())
+    ) {
+      if (spec.value?.trim()) {
+        hass.callService(domain, 'select_option', {
+          entity_id: target,
+          option: spec.value.trim(),
+        });
+      }
+      return;
+    }
+    if (domain === 'media_player' && spec.value?.trim() && act === 'auto') {
+      hass.callService('media_player', 'select_source', {
+        entity_id: target,
+        source: spec.value.trim(),
+      });
+      return;
+    }
+    if (act === 'turn_on' || act === 'turn_off' || act === 'toggle') {
+      hass.callService(domain, act, { entity_id: target });
+      return;
+    }
+    // Smart default for switch / light / input_boolean / fan / media_player / remote
+    hass.callService(domain, 'toggle', { entity_id: target });
+  }
+}
+
+/**
+ * Evaluates whether a custom remote button or segment is currently active.
+ */
+export function isCustomRemoteItemActive(
+  hass: HomeAssistant,
+  primaryEntityId: string,
+  spec: CustomRemoteActionSpec,
+  overrideStateEntity?: string,
+): boolean {
+  const mode: M3ERemoteCustomActionType =
+    spec.action_type ||
+    (spec.command?.trim()
+      ? 'remote_command'
+      : spec.entity?.trim()
+        ? 'entity'
+        : spec.value?.trim() && !spec.player_action
+          ? 'source'
+          : 'player');
+
+  if (mode === 'source' && spec.value?.trim()) {
+    const mediaId =
+      overrideStateEntity?.trim() ||
+      spec.entity?.trim() ||
+      findSiblingEntityId(hass, primaryEntityId, 'media_player');
+    const ent = mediaId ? hass.states[mediaId] : undefined;
+    const currentSource = String(ent?.attributes.source ?? '').trim().toLowerCase();
+    return currentSource !== '' && currentSource === spec.value.trim().toLowerCase();
+  }
+
+  if (mode === 'player' && spec.player_action && !overrideStateEntity) {
+    const mediaId = findSiblingEntityId(hass, primaryEntityId, 'media_player');
+    const ent = (mediaId ? hass.states[mediaId] : undefined) ?? hass.states[primaryEntityId];
+    if (!ent) return false;
+    const st = String(ent.state ?? '').toLowerCase();
+    if (spec.player_action === 'mute') return ent.attributes.is_volume_muted === true;
+    if (spec.player_action === 'unmute') return ent.attributes.is_volume_muted === false;
+    if (spec.player_action === 'play') return st === 'playing';
+    if (spec.player_action === 'pause') return st === 'paused';
+    if (spec.player_action === 'power_on')
+      return st !== '' && st !== 'off' && st !== 'standby' && st !== 'unavailable' && st !== 'unknown';
+    if (spec.player_action === 'power_off') return st === 'off' || st === 'standby';
+    return false;
+  }
+
+  const stateEntityId = overrideStateEntity?.trim() || spec.entity?.trim();
+  if (!stateEntityId) return false;
+  const ent = hass.states[stateEntityId];
+  if (!ent) return false;
+  const current = String(ent.state ?? '').toLowerCase();
+  if (current === 'unavailable' || current === 'unknown') return false;
+
+  if (spec.active_state?.trim()) {
+    return current === spec.active_state.trim().toLowerCase();
+  }
+  if (spec.value?.trim() && (stateEntityId.startsWith('input_select.') || stateEntityId.startsWith('select.'))) {
+    return current === spec.value.trim().toLowerCase();
+  }
+  if (spec.entity_action === 'turn_off') {
+    return current === 'off' || current === 'standby';
+  }
+  return ['on', 'playing', 'home', 'open', 'active', 'true'].includes(current);
+}
+
+
+===== src/utils/remote-custom-controls.ts =====
+import { css, html, nothing, TemplateResult } from 'lit';
+import type {
+  HomeAssistant,
+  M3ERemoteButtonsConfig,
+  M3ERemoteCustomControl,
+} from '../types/home-assistant';
+import {
+  executeCustomRemoteAction,
+  findSiblingEntityId,
+  isCustomRemoteItemActive,
+} from './remote-commands';
+
+export interface RemoteSelectorRequest {
+  title: string;
+  options: string[];
+  current: string;
+  onSelect: (option: string) => void;
+}
+
+const CHEVRON_DOWN_SVG = html`
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path fill="currentColor" d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41Z" />
+  </svg>
+`;
+
+function dedupStrings(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return Array.from(new Set(raw.map((v) => String(v ?? '').trim()).filter(Boolean)));
+}
+
+export function resolveCustomSelector(
+  hass: HomeAssistant,
+  primaryEntityId: string,
+  ctrl: M3ERemoteCustomControl,
+): { title: string; current: string; request: RemoteSelectorRequest | null; entityId?: string } {
+  const targetId =
+    ctrl.entity?.trim() ||
+    findSiblingEntityId(hass, primaryEntityId, 'media_player') ||
+    primaryEntityId;
+  const ent = targetId ? hass.states[targetId] : undefined;
+  const domain = targetId.split('.')[0];
+  const title =
+    ctrl.label?.trim() ||
+    String(ent?.attributes.friendly_name ?? '').trim() ||
+    targetId;
+
+  if (!ent) {
+    return { title, current: '', request: null, entityId: targetId };
+  }
+
+  const mode = ctrl.selector_attribute || 'auto';
+
+  if (mode === 'options' || (mode === 'auto' && (domain === 'input_select' || domain === 'select'))) {
+    const options = dedupStrings(ent.attributes.options);
+    const current = String(ent.state ?? '').trim();
+    return {
+      title,
+      current,
+      entityId: targetId,
+      request:
+        options.length > 0
+          ? {
+              title,
+              options,
+              current,
+              onSelect: (option: string) => {
+                hass.callService(domain === 'select' ? 'select' : 'input_select', 'select_option', {
+                  entity_id: targetId,
+                  option,
+                });
+              },
+            }
+          : null,
+    };
+  }
+
+  if (mode === 'sound_mode_list') {
+    const options = dedupStrings(ent.attributes.sound_mode_list);
+    const current = String(ent.attributes.sound_mode ?? '').trim();
+    return {
+      title,
+      current,
+      entityId: targetId,
+      request:
+        options.length > 0
+          ? {
+              title,
+              options,
+              current,
+              onSelect: (option: string) => {
+                hass.callService('media_player', 'select_sound_mode', {
+                  entity_id: targetId,
+                  sound_mode: option,
+                });
+              },
+            }
+          : null,
+    };
+  }
+
+  // Default for media_player / source_list
+  const sourceOptions = dedupStrings(ent.attributes.source_list);
+  if (sourceOptions.length > 0) {
+    const current = String(ent.attributes.source ?? '').trim();
+    return {
+      title,
+      current,
+      entityId: targetId,
+      request: {
+        title,
+        options: sourceOptions,
+        current,
+        onSelect: (option: string) => {
+          hass.callService('media_player', 'select_source', {
+            entity_id: targetId,
+            source: option,
+          });
+        },
+      },
+    };
+  }
+
+  // Fallback to sound_mode_list if present
+  const soundOptions = dedupStrings(ent.attributes.sound_mode_list);
+  if (soundOptions.length > 0) {
+    const current = String(ent.attributes.sound_mode ?? '').trim();
+    return {
+      title,
+      current,
+      entityId: targetId,
+      request: {
+        title,
+        options: soundOptions,
+        current,
+        onSelect: (option: string) => {
+          hass.callService('media_player', 'select_sound_mode', {
+            entity_id: targetId,
+            sound_mode: option,
+          });
+        },
+      },
+    };
+  }
+
+  return { title, current: String(ent.state ?? ''), request: null, entityId: targetId };
+}
+
+export const remoteCustomControlStyles = css`
+  .custom-controls-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .custom-btn-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .custom-btn-grid.is-single {
+    grid-template-columns: 1fr;
+  }
+
+  .custom-remote-btn {
+    height: 52px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 20px;
+    background: var(--md-sys-color-surface-container-high, #282930);
+    color: var(--md-sys-color-on-surface, #e3e2e6);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    overflow: hidden;
+    transition:
+      transform var(--m3e-spring-spatial-fast, 200ms cubic-bezier(0.2, 0, 0, 1)),
+      border-radius var(--m3e-spring-bouncy, 420ms cubic-bezier(0.34, 1.4, 0.64, 1)),
+      background-color var(--m3e-spring-effects-fast, 160ms ease),
+      color var(--m3e-spring-effects-fast, 160ms ease);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .custom-remote-btn.is-active {
+    border-radius: var(--m3e-corner-full, 9999px);
+    background: var(--md-sys-color-primary-container, #364067);
+    color: var(--md-sys-color-on-primary-container, #dce2ff);
+    font-weight: 600;
+  }
+
+  .custom-remote-btn:hover:not(.is-active) {
+    background: color-mix(
+      in srgb,
+      var(--md-sys-color-on-surface, #e3e2e6) 7%,
+      var(--md-sys-color-surface-container-high, #282930)
+    );
+  }
+
+  .custom-remote-btn:active {
+    transform: scale(0.96);
+  }
+
+  .custom-remote-btn ha-icon {
+    --mdc-icon-size: 20px;
+    flex: 0 0 auto;
+    display: inline-flex;
+  }
+
+  .custom-remote-btn-label {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Custom Native Selector Pill */
+  .custom-selector-card {
+    height: 54px;
+    width: 100%;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 20px;
+    background: var(--md-sys-color-surface-container-high, #282930);
+    color: var(--md-sys-color-on-surface, #e3e2e6);
+    font: inherit;
+    font-size: 14.5px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    cursor: pointer;
+    transition:
+      transform var(--m3e-spring-spatial-fast, 200ms cubic-bezier(0.2, 0, 0, 1)),
+      border-radius var(--m3e-spring-bouncy, 420ms cubic-bezier(0.34, 1.4, 0.64, 1)),
+      background-color var(--m3e-spring-effects-fast, 160ms ease);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .custom-selector-card:hover {
+    background: color-mix(
+      in srgb,
+      var(--md-sys-color-on-surface, #e3e2e6) 7%,
+      var(--md-sys-color-surface-container-high, #282930)
+    );
+  }
+
+  .custom-selector-card:active {
+    transform: scale(0.97);
+    border-radius: 16px;
+  }
+
+  .custom-selector-left {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .custom-selector-left ha-icon {
+    --mdc-icon-size: 20px;
+    flex: 0 0 auto;
+    color: var(--md-sys-color-on-surface-variant, #c4c6d0);
+  }
+
+  .custom-selector-text {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    line-height: 1.2;
+  }
+
+  .custom-selector-title {
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .custom-selector-val {
+    font-size: 12px;
+    color: var(--md-sys-color-on-surface-variant, #c4c6d0);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .custom-selector-chevron {
+    flex: 0 0 20px;
+    width: 20px;
+    height: 20px;
+    display: grid;
+    place-items: center;
+    color: var(--md-sys-color-on-surface-variant, #c4c6d0);
+  }
+
+  .custom-selector-chevron svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* Custom Segmented M3 Pill (2 to 4 segments with sliding tonal indicator) */
+  .custom-seg-pill {
+    position: relative;
+    height: 52px;
+    border-radius: var(--m3e-corner-full, 9999px);
+    background: var(--md-sys-color-surface-container-high, #282930);
+    display: grid;
+    grid-template-columns: repeat(var(--seg-count, 2), minmax(0, 1fr));
+    overflow: hidden;
+  }
+
+  .custom-seg-pill.has-active {
+    padding: 4px;
+  }
+
+  .custom-seg-indicator {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 4px;
+    width: calc((100% - 8px) / var(--seg-count, 2));
+    border-radius: var(--m3e-corner-full, 9999px);
+    background: var(--md-sys-color-primary-container, #364067);
+    transform: translateX(calc(var(--seg-idx, 0) * 100%));
+    transition: transform var(--m3e-spring-spatial-fast, 240ms cubic-bezier(0.2, 0, 0, 1));
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .custom-seg-btn {
+    position: relative;
+    z-index: 1;
+    border: 0;
+    padding: 0 10px;
+    border-radius: var(--m3e-corner-full, 9999px);
+    background: transparent;
+    color: var(--md-sys-color-on-surface, #e3e2e6);
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    overflow: hidden;
+    transition:
+      color var(--m3e-spring-effects-fast, 160ms ease),
+      background-color var(--m3e-spring-effects-fast, 160ms ease),
+      transform var(--m3e-spring-spatial-fast, 180ms ease);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .custom-seg-pill:not(.has-active) .custom-seg-btn + .custom-seg-btn::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 12px;
+    bottom: 12px;
+    width: 1px;
+    background: var(--md-sys-color-outline-variant, #44464f);
+    pointer-events: none;
+  }
+
+  .custom-seg-btn.is-selected {
+    color: var(--md-sys-color-on-primary-container, #dce2ff);
+    font-weight: 600;
+  }
+
+  .custom-seg-btn:hover:not(.is-selected) {
+    background: color-mix(in srgb, currentColor 7%, transparent);
+  }
+
+  .custom-seg-btn:active {
+    transform: scale(0.96);
+  }
+
+  .custom-seg-btn ha-icon {
+    --mdc-icon-size: 18px;
+    flex: 0 0 auto;
+    display: inline-flex;
+  }
+
+  .custom-seg-label {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+`;
+
+export function renderRemoteCustomControls(
+  hass: HomeAssistant | undefined,
+  primaryEntityId: string,
+  controls: M3ERemoteCustomControl[] | undefined,
+  manualButtons?: M3ERemoteButtonsConfig,
+  defaultRemoteDevice?: string,
+  onOpenSelector?: (req: RemoteSelectorRequest) => void,
+  onFallbackMoreInfo?: (entityId: string) => void,
+  defaultRemoteEntity?: string,
+): TemplateResult | typeof nothing {
+  if (!hass || !controls || controls.length === 0) return nothing;
+
+  const blocks: Array<
+    | { kind: 'buttons'; items: M3ERemoteCustomControl[] }
+    | { kind: 'segmented'; item: M3ERemoteCustomControl }
+    | { kind: 'selector'; item: M3ERemoteCustomControl }
+  > = [];
+
+  for (const ctrl of controls) {
+    if (ctrl.type === 'segmented') {
+      blocks.push({ kind: 'segmented', item: ctrl });
+    } else if (ctrl.type === 'selector') {
+      blocks.push({ kind: 'selector', item: ctrl });
+    } else {
+      const last = blocks[blocks.length - 1];
+      if (last && last.kind === 'buttons') {
+        last.items.push(ctrl);
+      } else {
+        blocks.push({ kind: 'buttons', items: [ctrl] });
+      }
+    }
+  }
+
+  return html`
+    <div class="custom-controls-stack">
+      ${blocks.map((block) => {
+        if (block.kind === 'buttons') {
+          return html`
+            <div class="custom-btn-grid ${block.items.length === 1 ? 'is-single' : ''}">
+              ${block.items.map((btn) => {
+                const active = isCustomRemoteItemActive(hass, primaryEntityId, btn, btn.state_entity);
+                const label = btn.label?.trim() || btn.command || btn.player_action || btn.value || 'Button';
+                return html`
+                  <button
+                    type="button"
+                    class="custom-remote-btn ${active ? 'is-active' : ''}"
+                    aria-pressed=${String(active)}
+                    @click=${() => {
+                      navigator.vibrate?.(10);
+                      executeCustomRemoteAction(
+                        hass,
+                        primaryEntityId,
+                        btn,
+                        manualButtons,
+                        defaultRemoteDevice,
+                        defaultRemoteEntity,
+                      );
+                    }}
+                  >
+                    ${btn.icon ? html`<ha-icon .icon=${btn.icon}></ha-icon>` : nothing}
+                    <span class="custom-remote-btn-label">${label}</span>
+                  </button>
+                `;
+              })}
+            </div>
+          `;
+        }
+
+        if (block.kind === 'selector') {
+          const resolved = resolveCustomSelector(hass, primaryEntityId, block.item);
+          return html`
+            <button
+              type="button"
+              class="custom-selector-card"
+              @click=${() => {
+                navigator.vibrate?.(10);
+                if (resolved.request && onOpenSelector) {
+                  onOpenSelector(resolved.request);
+                } else if (resolved.entityId && onFallbackMoreInfo) {
+                  onFallbackMoreInfo(resolved.entityId);
+                }
+              }}
+            >
+              <span class="custom-selector-left">
+                ${block.item.icon ? html`<ha-icon .icon=${block.item.icon}></ha-icon>` : nothing}
+                <span class="custom-selector-text">
+                  <span class="custom-selector-title">${resolved.title}</span>
+                  ${resolved.current
+                    ? html`<span class="custom-selector-val">${resolved.current}</span>`
+                    : nothing}
+                </span>
+              </span>
+              <span class="custom-selector-chevron">${CHEVRON_DOWN_SVG}</span>
+            </button>
+          `;
+        }
+
+        const segs = (block.item.segments ?? []).slice(0, 4);
+        if (segs.length === 0) return nothing;
+        const activeIdx = segs.findIndex((seg) =>
+          isCustomRemoteItemActive(hass, primaryEntityId, seg, block.item.state_entity),
+        );
+        const hasActive = activeIdx >= 0;
+
+        return html`
+          <div
+            class="custom-seg-pill ${hasActive ? 'has-active' : ''}"
+            role="group"
+            style="--seg-count: ${segs.length}; --seg-idx: ${Math.max(0, activeIdx)};"
+          >
+            ${hasActive ? html`<span class="custom-seg-indicator" aria-hidden="true"></span>` : nothing}
+            ${segs.map((seg, idx) => {
+              const selected = idx === activeIdx;
+              const label = seg.label?.trim() || seg.value || seg.command || seg.player_action || `Option ${idx + 1}`;
+              return html`
+                <button
+                  type="button"
+                  class="custom-seg-btn ${selected ? 'is-selected' : ''}"
+                  aria-pressed=${String(selected)}
+                  @click=${() => {
+                    navigator.vibrate?.(10);
+                    executeCustomRemoteAction(
+                      hass,
+                      primaryEntityId,
+                      seg,
+                      manualButtons,
+                      defaultRemoteDevice,
+                      defaultRemoteEntity,
+                    );
+                  }}
+                >
+                  ${seg.icon ? html`<ha-icon .icon=${seg.icon}></ha-icon>` : nothing}
+                  <span class="custom-seg-label">${label}</span>
+                </button>
+              `;
+            })}
+          </div>
+        `;
+      })}
+    </div>
+  `;
+}
+
+
+===== src/utils/scroll-lock.ts =====
+/**
+ * Prevents touchmove events inside an open <dialog> from leaking through and
+ * scrolling the Home Assistant dashboard behind it on Android/iOS WebView,
+ * while preserving scrolling inside genuinely overflowing containers
+ * (e.g. color swatch strip, scenes sheet, selector list, or tall popups).
+ */
+export function guardDialogTouchMove(e: TouchEvent, dialogEl?: HTMLDialogElement | null): void {
+  if (!dialogEl || !dialogEl.open) return;
+
+  const path = e.composedPath();
+  for (const node of path) {
+    if (node === dialogEl) break;
+    if (!(node instanceof HTMLElement)) continue;
+
+    const style = window.getComputedStyle(node);
+    const canScrollY =
+      (style.overflowY === 'auto' || style.overflowY === 'scroll') &&
+      node.scrollHeight > node.clientHeight + 1;
+    const canScrollX =
+      (style.overflowX === 'auto' || style.overflowX === 'scroll') &&
+      node.scrollWidth > node.clientWidth + 1;
+
+    if (canScrollY || canScrollX) {
+      return;
+    }
+  }
+
+  if (e.cancelable) {
+    e.preventDefault();
+  }
+}
+
+
+===== src/utils/sheet-drag.ts =====
+/**
+ * Shared interactive drag-handle controller for M3 Expressive selector & sub-menu bottom sheets.
+ * Provides 1:1 downward drag-to-dismiss, subtle upward rubber-band resistance,
+ * velocity/distance threshold dismissal, spring snap-back, and tap-to-dismiss.
+ */
+export function startSheetDrag(
+  e: PointerEvent,
+  sheetEl: HTMLElement | null,
+  onDismiss: () => void,
+): void {
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  const handleEl = e.currentTarget as HTMLElement | null;
+  if (!handleEl) return;
+
+  e.stopPropagation();
+  try {
+    handleEl.setPointerCapture(e.pointerId);
+  } catch {
+    // ignore pointer capture errors in synthetic events
+  }
+
+  const startY = e.clientY;
+  const startTime = performance.now();
+  let lastDy = 0;
+
+  if (sheetEl) {
+    sheetEl.style.transition = 'none';
+  }
+
+  const clearInlineStyles = () => {
+    if (!sheetEl) return;
+    sheetEl.style.transform = '';
+    sheetEl.style.transition = '';
+  };
+
+  const onMove = (ev: PointerEvent) => {
+    if (ev.pointerId !== e.pointerId) return;
+    const dy = ev.clientY - startY;
+    lastDy = dy;
+    if (!sheetEl) return;
+    if (dy >= 0) {
+      sheetEl.style.transform = `translateY(${dy}px)`;
+    } else {
+      const damped = Math.max(-22, dy * 0.18);
+      sheetEl.style.transform = `translateY(${damped}px)`;
+    }
+  };
+
+  const onEnd = (ev: PointerEvent) => {
+    if (ev.pointerId !== e.pointerId) return;
+    handleEl.removeEventListener('pointermove', onMove);
+    handleEl.removeEventListener('pointerup', onEnd);
+    handleEl.removeEventListener('pointercancel', onEnd);
+    try {
+      if (handleEl.hasPointerCapture(e.pointerId)) {
+        handleEl.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // ignore
+    }
+
+    const elapsed = Math.max(1, performance.now() - startTime);
+    const velocity = lastDy / elapsed;
+    const sheetH = sheetEl?.getBoundingClientRect().height || 360;
+    const isTap = ev.type === 'pointerup' && Math.abs(lastDy) < 6 && elapsed < 260;
+    const shouldDismiss =
+      ev.type === 'pointerup' &&
+      (isTap || lastDy > Math.min(100, sheetH * 0.26) || (lastDy > 28 && velocity > 0.45));
+
+    if (shouldDismiss) {
+      navigator.vibrate?.(6);
+      if (sheetEl && lastDy > 8) {
+        const remaining = Math.max(0, sheetH - lastDy);
+        const speed = Math.max(1.0, velocity);
+        const duration = Math.max(120, Math.min(220, Math.round(remaining / speed)));
+        const backdropEl =
+          sheetEl.parentElement &&
+          sheetEl.parentElement.className.toString().includes('backdrop')
+            ? sheetEl.parentElement
+            : null;
+
+        // Lock off CSS close keyframes so the sheet continues smoothly from lastDy
+        sheetEl.style.animation = 'none';
+        sheetEl.style.transition = 'none';
+        sheetEl.style.transform = `translateY(${lastDy}px)`;
+
+        let finished = false;
+        const finishDismiss = () => {
+          if (finished) return;
+          finished = true;
+          sheetEl.style.transform = `translateY(${sheetH}px)`;
+          if (backdropEl) {
+            backdropEl.style.animation = 'none';

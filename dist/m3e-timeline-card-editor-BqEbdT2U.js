@@ -1,10 +1,10 @@
-import { i as l, g as h, A as p, b as m, a as _, n as d, r as g, t as u } from "./index-8ItjXPFf.js";
+import { i as l, n as h, r as p, a as m, g as _, A as d, b as g, t as u } from "./index-BvQQHrcN.js";
 var f = Object.defineProperty, v = Object.getOwnPropertyDescriptor, c = (e, t, o, i) => {
   for (var a = i > 1 ? void 0 : i ? v(t, o) : t, s = e.length - 1, r; s >= 0; s--)
     (r = e[s]) && (a = (i ? r(t, o, a) : r(a)) || a);
   return i && a && f(t, o, a), a;
 };
-let n = class extends l {
+let n = class extends m {
   constructor() {
     super(...arguments), this._onChanged = (e) => {
       if (!this._config) return;
@@ -52,7 +52,7 @@ let n = class extends l {
     };
   }
   get _isIt() {
-    return h(this.hass) === "it";
+    return _(this.hass) === "it";
   }
   _emit(e) {
     this._config = e, this.dispatchEvent(
@@ -64,7 +64,7 @@ let n = class extends l {
     );
   }
   render() {
-    if (!this.hass || !this._config) return p;
+    if (!this.hass || !this._config) return d;
     const e = this._isIt, t = [
       {
         name: "entity",
@@ -130,7 +130,7 @@ let n = class extends l {
       tap_action: this._config.tap_action ?? "more-info",
       transparent: this._config.transparent === !0
     };
-    return m`
+    return g`
       <div class="editor-root">
         <ha-expansion-panel outlined expanded>
           <ha-icon slot="leading-icon" icon="mdi:timeline-clock-outline"></ha-icon>
@@ -177,12 +177,12 @@ let n = class extends l {
     `;
   }
 };
-n.styles = _`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}ha-expansion-panel{display:block;--expansion-panel-summary-padding:0 16px;--expansion-panel-content-padding:0}.panel-body{padding:12px 16px 16px}`;
+n.styles = l`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}ha-expansion-panel{display:block;--expansion-panel-summary-padding:0 16px;--expansion-panel-content-padding:0}.panel-body{padding:12px 16px 16px}`;
 c([
-  d({ attribute: !1 })
+  h({ attribute: !1 })
 ], n.prototype, "hass", 2);
 c([
-  g()
+  p()
 ], n.prototype, "_config", 2);
 n = c([
   u("m3e-timeline-card-editor")

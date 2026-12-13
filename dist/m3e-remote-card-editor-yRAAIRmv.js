@@ -1,4 +1,4 @@
-import { i as _, g as u, A as f, b as m, a as g, n as p, r as b, t as y } from "./index-8ItjXPFf.js";
+import { i as _, n as p, r as u, a as f, g, A as b, b as m, t as y } from "./index-BvQQHrcN.js";
 var v = Object.defineProperty, $ = Object.getOwnPropertyDescriptor, d = (e, t, o, a) => {
   for (var i = a > 1 ? void 0 : a ? $(t, o) : t, r = e.length - 1, n; r >= 0; r--)
     (n = e[r]) && (i = (a ? n(t, o, i) : n(i)) || i);
@@ -7,7 +7,7 @@ var v = Object.defineProperty, $ = Object.getOwnPropertyDescriptor, d = (e, t, o
 function h(e) {
   return Array.isArray(e) ? e.map((t) => typeof t == "string" ? { entity: t } : { ...t }) : [];
 }
-let c = class extends _ {
+let c = class extends f {
   constructor() {
     super(...arguments), this.embedded = !1, this._onGeneralChanged = (e) => {
       if (!this._config) return;
@@ -73,7 +73,7 @@ let c = class extends _ {
     };
   }
   get _isIt() {
-    return u(this.hass) === "it";
+    return g(this.hass) === "it";
   }
   _emit(e) {
     this._config = e, this.dispatchEvent(
@@ -104,7 +104,7 @@ let c = class extends _ {
     o[e] = a, this._emit({ ...this._config, extra_buttons: o });
   }
   render() {
-    if (!this.hass || !this._config) return f;
+    if (!this.hass || !this._config) return b;
     const e = this._isIt, t = this._config.toggles ?? [], o = h(this._config.selectors), a = this._config.extra_buttons ?? [], i = [
       ...this.embedded ? [] : [{ name: "entity", required: !0, selector: { entity: { domain: ["remote", "media_player"] } } }],
       { name: "media_player_entity", selector: { entity: { domain: "media_player" } } },
@@ -374,7 +374,7 @@ let c = class extends _ {
     `;
   }
 };
-c.styles = g`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}ha-expansion-panel{display:block;--expansion-panel-content-padding:0}.panel-body{padding:12px 16px 16px}.stack{display:flex;flex-direction:column;gap:12px}.item-box{padding:12px;border-radius:var(--ha-border-radius-lg,16px);border:1px solid var(--divider-color,var(--outline-color));display:flex;flex-direction:column;gap:10px}.item-head{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600;color:var(--secondary-text-color)}.del-btn{color:var(--error-color,#ba1a1a)}`;
+c.styles = _`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}ha-expansion-panel{display:block;--expansion-panel-content-padding:0}.panel-body{padding:12px 16px 16px}.stack{display:flex;flex-direction:column;gap:12px}.item-box{padding:12px;border-radius:var(--ha-border-radius-lg,16px);border:1px solid var(--divider-color,var(--outline-color));display:flex;flex-direction:column;gap:10px}.item-head{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600;color:var(--secondary-text-color)}.del-btn{color:var(--error-color,#ba1a1a)}`;
 d([
   p({ attribute: !1 })
 ], c.prototype, "hass", 2);
@@ -385,7 +385,7 @@ d([
   p({ attribute: !1 })
 ], c.prototype, "remoteConfig", 1);
 d([
-  b()
+  u()
 ], c.prototype, "_config", 2);
 c = d([
   y("m3e-remote-card-editor")

@@ -1,0 +1,4540 @@
+    return { config: { type: 'custom:m3e-media-bar-card', entity: entityId } };
+  },
+});
+
+registerCard({
+  type: 'm3e-media-player-card',
+  name: 'Media Player',
+  description:
+    'Full-bleed Material 3 Expressive media player card with dynamic artwork color extraction, shape-morphing Play/Pause, and animated wavy progress slider.',
+  preview: true,
+  getEntitySuggestion: (_hass, entityId) => {
+    if (getDomain(entityId) !== 'media_player') return null;
+    return { config: { type: 'custom:m3e-media-player-card', entity: entityId } };
+  },
+});
+
+registerCard({
+  type: 'm3e-popup-card',
+  name: 'Pop-up Card',
+  description:
+    'Customizable Material 3 Expressive pop-up container with entity header button, native HA Add card picker / vertical-stack support, and hash/path navigation trigger.',
+  preview: true,
+});
+
+registerCard({
+  type: 'm3e-tabs-card',
+  name: 'Tabs Card',
+  description:
+    'Flat Material 3 Expressive animated tab pills (up to 4 tabs) with morphing active indicator, 12-column card grid per tab, and native HA drag-and-drop / Add card editor.',
+  preview: true,
+});
+
+registerCard({
+  type: 'm3e-remote-card',
+  name: 'Remote Card',
+  description:
+    'Google Home–style Material 3 Expressive TV & Media remote card with gesture touchpad / D-Pad, volume rocker, out-of-the-box multi-platform commands, and custom native buttons & segmented pills.',
+  preview: true,
+  getEntitySuggestion: (_hass, entityId) => {
+    const domain = getDomain(entityId);
+    if (domain !== 'remote' && domain !== 'media_player') return null;
+    return { config: { type: 'custom:m3e-remote-card', entity: entityId } };
+  },
+});
+
+registerCard({
+  type: 'm3e-history-card',
+  name: 'History Card',
+  description:
+    'Fitbit–style Material 3 Expressive history card with Week/Month capsule bar carousel, cumulative stats, touch swipe, and multi-sensor line/dot analytics.',
+  preview: true,
+  getEntitySuggestion: (hass, entityId) => {
+    if (!isNumericSensor(hass, entityId) && getDomain(entityId) !== 'counter') return null;
+    return {
+      config: {
+        type: 'custom:m3e-history-card',
+        entity: entityId,
+        chart_style: 'bar',
+        default_range: 'M',
+      },
+    };
+  },
+});
+
+registerCard({
+  type: 'm3e-gallery-card',
+  name: 'Photo Gallery Carousel',
+  description:
+    'Material 3 Carousel photo & art gallery with dynamic focal masking, folder sensors, fullscreen M3 preview popup, Chromecast casting, and Samsung Frame Art support.',
+  preview: true,
+  getEntitySuggestion: (hass, entityId) => {
+    if (getDomain(entityId) !== 'sensor') return null;
+    const attrs = hass?.states?.[entityId]?.attributes;
+    if (!attrs || (attrs.file_list === undefined && attrs.images === undefined)) return null;
+    return {
+      config: {
+        type: 'custom:m3e-gallery-card',
+        folder_sensor: entityId,
+        carousel_layout: 'multi_browse',
+        action_mode: 'cast',
+      },
+    };
+  },
+});
+
+registerCard({
+  type: 'm3e-transit-card',
+  name: 'Transit Departures (GTFS)',
+  description:
+    'Material 3 Expressive public transit departures board supporting both GTFS Realtime (bcpearce) and GTFS2 (vingerha), with auto stop grouping, line filters, live status, and vehicle map popup.',
+  preview: true,
+  getEntitySuggestion: (hass, entityId) => {
+    if (!entityId.startsWith('sensor.')) return null;
+    const ent = hass?.states?.[entityId];
+    if (!ent) return null;
+    const a = ent.attributes as Record<string, unknown>;
+    const isTransit =
+      Array.isArray(a.next_departures) ||
+      Array.isArray(a.departures) ||
+      ((a.unit_of_measurement === 'min' || a.device_class === 'duration') &&
+        (a.route_id !== undefined || a.trip_id !== undefined)) ||
+      entityId.toLowerCase().includes('gtfs');
+    if (!isTransit) return null;
+    return {
+      config: {
+        type: 'custom:m3e-transit-card',
+        entities: [entityId],
+        max_departures: 4,
+        show_duration: true,
+        show_map: true,
+      },
+    };
+  },
+});
+
+registerCard({
+  type: 'm3e-train-card',
+  name: 'Train Station Board (MyTreno / ViaggiaTreno)',
+  description:
+    'Material 3 Expressive railway station departures & arrivals board for MyTreno / ViaggiaTreno sensors, with sliding direction toggle, destination filter chips, live platform & delay pills, and vertical route stops sheet.',
+  preview: true,
+  getEntitySuggestion: (hass, entityId) => {
+    if (!entityId.startsWith('sensor.')) return null;
+    const ent = hass?.states?.[entityId];
+    if (!ent) return null;
+    const a = ent.attributes as Record<string, unknown>;
+    const isTrain =
+      Array.isArray(a.partenze) ||
+      Array.isArray(a.arrivi) ||
+      Array.isArray(a.departures) ||
+      Array.isArray(a.arrivals) ||
+      Array.isArray(a.trains) ||
+      /mytreno|viaggiatreno|trenitalia|treni|train/i.test(entityId);
+    if (!isTrain) return null;
+    return {
+      config: {
+        type: 'custom:m3e-train-card',
+        entity: entityId,
+        max_trains: 6,
+        show_filters: true,
+      },
+    };
+  },
+});
+
+registerCard({
+  type: 'm3e-alarm-card',
+  name: 'Alarm Card (Alexa)',
+  description:
+    'Material 3 Expressive alarm carousel mirroring Timer Card, auto-detecting active and disabled Alexa Media Player alarms with native enable/disable, skip next, delete, and create actions.',
+  preview: true,
+  getEntitySuggestion: (_hass, entityId) => {
+    if (!entityId.toLowerCase().endsWith('_next_alarm')) return null;
+    return {
+      config: {
+        type: 'custom:m3e-alarm-card',
+        entity: entityId,
+        auto_detect: true,
+        show_disabled: true,
+      },
+    };
+  },
+});
+
+registerCard({
+  type: 'm3e-todo-card',
+  name: 'M3E To-do Card',
+  description:
+    'Material 3 Expressive to-do card with expandable source groups, swipe quick actions, M3 completion checkboxes, and task editor popup.',
+  preview: true,
+  getEntitySuggestion: (_hass, entityId) => {
+    if (getDomain(entityId) !== 'todo') return null;
+    return { config: { type: 'custom:m3e-todo-card', entities: [entityId] } };
+  },
+});
+
+registerCard({
+  type: 'm3e-calendar-card',
+  name: 'Calendar Card',
+  description:
+    'Material 3 Expressive multi-calendar range picker with expandable calendar groups, swipe quick actions, and native event create/edit/delete popup.',
+  preview: true,
+  getEntitySuggestion: (_hass, entityId) => {
+    if (!entityId.startsWith('calendar.')) return null;
+    return {
+      config: {
+        type: 'custom:m3e-calendar-card',
+        entities: [entityId],
+        default_view: 'calendar',
+        initial_days: 4,
+        show_create_button: true,
+      },
+    };
+  },
+});
+
+registerCard({
+  type: 'm3e-timer-card',
+  name: 'Timer Card',
+  description:
+    'Google Clock–inspired Material 3 Expressive timer card with circular ring countdown, auto-detect for HA timers, Voice Assistant, Alexa Media Player, and Google Home timers, assigned timer labels, and custom stop actions.',
+  preview: true,
+  getEntitySuggestion: (_hass, entityId) => {
+    const low = entityId.toLowerCase();
+    if (
+      !low.startsWith('timer.') &&
+      !low.endsWith('_next_timer') &&
+      !low.endsWith('_timers')
+    ) {
+      return null;
+    }
+    return {
+      config: {
+        type: 'custom:m3e-timer-card',
+        entity: entityId,
+        tap_action: 'more-info',
+      },
+    };
+  },
+});
+
+registerCard({
+  type: 'm3e-timeline-card',
+  name: 'Timeline Track',
+  description:
+    'Material 3 Expressive horizontal segmented timeline track with separated capsule pills, guaranteed micro-pulse dots, compact mode, and interactive scrubber tooltip.',
+  preview: true,
+  getEntitySuggestion: (_hass, entityId) => {
+    const dom = getDomain(entityId);
+    if (!['binary_sensor', 'person', 'device_tracker', 'switch', 'light', 'climate', 'lock', 'cover'].includes(dom)) {
+      return null;
+    }
+    return {
+      config: {
+        type: 'custom:m3e-timeline-card',
+        entity: entityId,
+        hours_to_show: 24,
+      },
+    };
+  },
+});
+
+if (typeof window !== 'undefined') {
+  window.customCardFeatures = window.customCardFeatures || [];
+  if (!window.customCardFeatures.some((f) => f.type === 'm3e-timeline-feature')) {
+    window.customCardFeatures.push({
+      type: 'm3e-timeline-feature',
+      name: 'M3E Timeline Track',
+      configurable: true,
+      isSupported: (arg1: unknown, arg2?: unknown) => {
+        const ctx = arg2 as { entity_id?: string } | undefined;
+        const st = arg1 as { entity_id?: string } | undefined;
+        return Boolean(ctx?.entity_id || st?.entity_id);
+      },
+    });
+  }
+  if (!window.customCardFeatures.some((f) => f.type === 'm3e-selector-feature')) {
+    window.customCardFeatures.push({
+      type: 'm3e-selector-feature',
+      name: 'M3E Selector',
+      configurable: true,
+      isSupported: (arg1: unknown, arg2?: unknown) => {
+        const ctx = arg2 as { entity_id?: string } | undefined;
+        const st = arg1 as { entity_id?: string } | undefined;
+        return Boolean(ctx?.entity_id || st?.entity_id);
+      },
+    });
+  }
+}
+
+const statusBadgeEntry: CustomCardEntry = {
+  type: 'm3e-status-badge',
+  name: 'Status Badge',
+  description:
+    'Compact Material 3 Expressive status badge (Glance Mini, Split Tonal Pill, Minimal Dot, Squircle Alert) for dashboard headers or compact grids.',
+  preview: true,
+  getEntitySuggestion: (_hass, entityId) => {
+    if (!BADGE_DOMAINS.has(getDomain(entityId))) return null;
+    return { config: { type: 'custom:m3e-status-badge', entity: entityId } };
+  },
+};
+registerBadge(statusBadgeEntry);
+registerCard(statusBadgeEntry);
+
+
+===== src/styles/m3e-primitives.ts =====
+import { css } from 'lit';
+
+/**
+ * Universal Material 3 Expressive Component Primitives.
+ *
+ * Single source of truth for all recurring official M3 / M3E UI components across
+ * cards and popups. Composed into `m3eBaseStyles` in `src/styles/m3e-tokens.ts`
+ * so every card inherits these primitives automatically.
+ *
+ * Pair interactive controls with `m3ePress` / `triggerM3EPress` from `src/utils/m3e-press.ts`.
+ */
+export const m3ePrimitivesStyles = css`
+  /* =========================================================================
+     0. UNIVERSAL RADIAL RIPPLE (spawned by m3ePress / triggerM3EPress)
+     ========================================================================= */
+  @keyframes m3e-ripple-expand {
+    from {
+      transform: translate(-50%, -50%) scale(0);
+    }
+    to {
+      transform: translate(-50%, -50%) scale(1);
+    }
+  }
+
+  .m3e-ripple {
+    position: absolute;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.12;
+    pointer-events: none;
+    z-index: 0;
+    transform: translate(-50%, -50%) scale(0);
+    animation: m3e-ripple-expand 240ms cubic-bezier(0.2, 0, 0, 1) forwards;
+    transition: opacity 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .m3e-ripple.is-fading {
+    opacity: 0 !important;
+  }
+
+  /* =========================================================================
+     1. M3E CONNECTED BUTTON GROUP (Horizontal & Vertical)
+     ========================================================================= */
+  .m3e-connected-group {
+    display: flex;
+    align-items: stretch;
+    gap: 2px;
+  }
+
+  .m3e-connected-group.is-vertical {
+    flex-direction: column;
+  }
+
+  .m3e-connected-btn {
+    --_r-outer: var(--m3e-connected-outer-radius, 26px);
+    --_r-inner: 8px;
+    --_tl: var(--_r-inner);
+    --_tr: var(--_r-inner);
+    --_br: var(--_r-inner);
+    --_bl: var(--_r-inner);
+
+    position: relative;
+    overflow: hidden;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    border-radius: var(--_tl) var(--_tr) var(--_br) var(--_bl);
+    transition:
+      border-radius var(--m3e-spring-spatial-fast, 350ms cubic-bezier(0.2, 0, 0, 1)),
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      color 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .m3e-connected-btn > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  .m3e-connected-btn > .m3e-ripple {
+    position: absolute;
+    z-index: 0;
+  }
+
+  .m3e-connected-group:not(.is-vertical) > .m3e-connected-btn:first-child {
+    --_tl: var(--_r-outer);
+    --_bl: var(--_r-outer);
+  }
+
+  .m3e-connected-group:not(.is-vertical) > .m3e-connected-btn:last-child {
+    --_tr: var(--_r-outer);
+    --_br: var(--_r-outer);
+  }
+
+  .m3e-connected-group.is-vertical > .m3e-connected-btn:first-child {
+    --_tl: var(--_r-outer);
+    --_tr: var(--_r-outer);
+  }
+
+  .m3e-connected-group.is-vertical > .m3e-connected-btn:last-child {
+    --_bl: var(--_r-outer);
+    --_br: var(--_r-outer);
+  }
+
+  .m3e-connected-btn.is-pressed {
+    --_r-inner: 4px;
+  }
+
+  .m3e-connected-btn.is-selected:not(.is-pressed) {
+    --_r-inner: var(--_r-outer);
+  }
+
+  /* =========================================================================
+     2. M3E SQUARE FAB / TONAL SQUARE BUTTON (fixed ~28% radius, zero scale)
+     ========================================================================= */
+  .m3e-square-fab {
+    position: relative;
+    overflow: hidden;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    border: 0;
+    padding: 0;
+    border-radius: var(--m3e-fab-radius, 16px);
+    background: var(--md-sys-color-primary-container, #4c5c92);
+    color: var(--md-sys-color-on-primary-container, #ced7ff);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition:
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      color 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .m3e-square-fab.is-elevated {
+    box-shadow: var(--md-sys-elevation-level3, 0 4px 12px rgba(0, 0, 0, 0.16));
+  }
+
+  .m3e-square-fab > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  .m3e-square-fab > .m3e-ripple {
+    position: absolute;
+    z-index: 0;
+  }
+
+  /* =========================================================================
+     3. M3E ISOLATED CIRCULAR ICON BUTTON (50% -> squircle on .is-pressed)
+     ========================================================================= */
+  .m3e-icon-btn {
+    position: relative;
+    overflow: hidden;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    border-radius: var(--m3e-icon-btn-radius, 50%);
+    transition:
+      border-radius var(--m3e-spring-spatial-fast, 350ms cubic-bezier(0.2, 0, 0, 1)),
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      color 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .m3e-icon-btn.is-pressed {
+    border-radius: var(--m3e-icon-btn-pressed-radius, 14px);
+  }
+
+  .m3e-icon-btn > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  .m3e-icon-btn > .m3e-ripple {
+    position: absolute;
+    z-index: 0;
+  }
+
+  /* =========================================================================
+     4. M3 FILLED / TONAL / OUTLINED / TEXT PILL BUTTONS
+     ========================================================================= */
+  .m3e-btn-filled,
+  .m3e-btn-tonal,
+  .m3e-btn-outlined,
+  .m3e-btn-text {
+    position: relative;
+    overflow: hidden;
+    appearance: none;
+    height: var(--m3e-btn-height, 44px);
+    padding: 0 20px;
+    border: 0;
+    border-radius: 22px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.1px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      border-radius var(--m3e-spring-spatial-fast, 350ms cubic-bezier(0.2, 0, 0, 1)),
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      color 180ms cubic-bezier(0.2, 0, 0, 1),
+      opacity 150ms ease;
+  }
+
+  .m3e-btn-filled > *,
+  .m3e-btn-tonal > *,
+  .m3e-btn-outlined > *,
+  .m3e-btn-text > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  .m3e-btn-filled > .m3e-ripple,
+  .m3e-btn-tonal > .m3e-ripple,
+  .m3e-btn-outlined > .m3e-ripple,
+  .m3e-btn-text > .m3e-ripple {
+    position: absolute;
+    z-index: 0;
+  }
+
+  .m3e-btn-filled {
+    background: var(--md-sys-color-primary, #b5c4ff);
+    color: var(--md-sys-color-on-primary, #1c2d60);
+  }
+
+  .m3e-btn-tonal {
+    background: var(--md-sys-color-secondary-container, #40465c);
+    color: var(--md-sys-color-on-secondary-container, #dbe1ff);
+  }
+
+  .m3e-btn-outlined {
+    background: transparent;
+    color: var(--md-sys-color-primary, #b5c4ff);
+    border: 1px solid var(--md-sys-color-outline, #8f909a);
+  }
+
+  .m3e-btn-text {
+    background: transparent;
+    color: var(--md-sys-color-primary, #b5c4ff);
+    padding: 0 12px;
+  }
+
+  .m3e-btn-filled.is-pressed:not(:disabled),
+  .m3e-btn-tonal.is-pressed:not(:disabled),
+  .m3e-btn-outlined.is-pressed:not(:disabled),
+  .m3e-btn-text.is-pressed:not(:disabled) {
+    border-radius: 12px;
+  }
+
+  .m3e-btn-filled:disabled,
+  .m3e-btn-tonal:disabled,
+  .m3e-btn-outlined:disabled,
+  .m3e-btn-text:disabled {
+    opacity: 0.38;
+    cursor: default;
+  }
+
+  /* =========================================================================
+     5. M3 OUTLINED SEGMENTED BUTTON (with animated checkmark)
+     ========================================================================= */
+  .m3e-segmented-btn {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    height: 40px;
+    border: 1px solid var(--md-sys-color-outline, #8f909a);
+    border-radius: 20px;
+    background-color: transparent;
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  .m3e-seg-option {
+    position: relative;
+    overflow: hidden;
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--md-sys-color-on-surface, #e4e2e7);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.1px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0 12px;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      background-color 200ms cubic-bezier(0.2, 0, 0, 1),
+      color 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .m3e-seg-option > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  .m3e-seg-option > .m3e-ripple {
+    position: absolute;
+    z-index: 0;
+  }
+
+  .m3e-seg-option + .m3e-seg-option {
+    border-left: 1px solid var(--md-sys-color-outline, #8f909a);
+  }
+
+  .m3e-seg-option.selected,
+  .m3e-seg-option.active {
+    background-color: var(--md-sys-color-secondary-container, #40465c);
+    color: var(--md-sys-color-on-secondary-container, #dbe1ff);
+    font-weight: 600;
+  }
+
+  .m3e-seg-check-wrap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 0;
+    opacity: 0;
+    margin-right: 0;
+    overflow: hidden;
+    transform: scale(0.5);
+    transition:
+      width 200ms cubic-bezier(0.2, 0, 0, 1),
+      margin-right 200ms cubic-bezier(0.2, 0, 0, 1),
+      opacity 160ms ease,
+      transform 200ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .m3e-seg-check-wrap.is-shown {
+    width: 18px;
+    margin-right: 6px;
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .m3e-seg-check {
+    --mdc-icon-size: 18px;
+  }
+
+  /* =========================================================================
+     6. M3 FILTER & ASSIST CHIPS (8px fixed radius + animated checkmark)
+     ========================================================================= */
+  .m3e-chips-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .m3e-filter-chip,
+  .m3e-assist-chip {
+    position: relative;
+    overflow: hidden;
+    appearance: none;
+    border: 1px solid var(--md-sys-color-outline, #8f909a);
+    background: transparent;
+    color: var(--md-sys-color-on-surface-variant, #c5c6d1);
+    height: 32px;
+    padding: 0 16px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      background-color 200ms cubic-bezier(0.2, 0, 0, 1),
+      border-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      color 180ms cubic-bezier(0.2, 0, 0, 1),
+      padding 200ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .m3e-filter-chip > *,
+  .m3e-assist-chip > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  .m3e-filter-chip > .m3e-ripple,
+  .m3e-assist-chip > .m3e-ripple {
+    position: absolute;
+    z-index: 0;
+  }
+
+  .m3e-filter-chip:hover,
+  .m3e-assist-chip:hover {
+    background-color: color-mix(in srgb, var(--md-sys-color-on-surface, #e4e2e7) 8%, transparent);
+  }
+
+  .m3e-filter-chip.selected {
+    border-color: transparent;
+    padding: 0 16px 0 8px;
+    background-color: var(--md-sys-color-secondary-container, #40465c);
+    color: var(--md-sys-color-on-secondary-container, #dbe1ff);
+    font-weight: 600;
+  }
+
+  .m3e-chip-check-wrap {
+    display: inline-flex;
+    align-items: center;
+    width: 0;
+    opacity: 0;
+    margin-right: 0;
+    overflow: hidden;
+    transform: scale(0.5);
+    transition:
+      width 200ms cubic-bezier(0.2, 0, 0, 1),
+      margin-right 200ms cubic-bezier(0.2, 0, 0, 1),
+      opacity 160ms ease,
+      transform 200ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .m3e-chip-check-wrap.is-shown {
+    width: 18px;
+    margin-right: 2px;
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .m3e-chip-icon {
+    --mdc-icon-size: 18px;
+  }
+
+  /* =========================================================================
+     7. M3 EXPRESSIVE SWITCH (52x32 track, 16px -> 24px -> 28px thumb)
+     ========================================================================= */
+  .m3e-switch {
+    position: relative;
+    appearance: none;
+    width: 52px;
+    height: 32px;
+    border-radius: 9999px;
+    border: 2px solid var(--md-sys-color-outline, #8f909a);
+    background: var(--md-sys-color-surface-container-highest, #343438);
+    padding: 0;
+    cursor: pointer;
+    flex-shrink: 0;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      border-color 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .m3e-switch.is-on,
+  .m3e-switch[aria-checked='true'] {
+    border-color: var(--md-sys-color-primary, #b5c4ff);
+    background: var(--md-sys-color-primary, #b5c4ff);
+  }
+
+  .m3e-switch-thumb {
+    position: absolute;
+    top: 50%;
+    left: 6px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--md-sys-color-outline, #8f909a);
+    transform: translateY(-50%);
+    transition:
+      transform 220ms cubic-bezier(0.2, 0, 0, 1),
+      width 180ms cubic-bezier(0.2, 0, 0, 1),
+      height 180ms cubic-bezier(0.2, 0, 0, 1),
+      background-color 180ms ease;
+  }
+
+  .m3e-switch.is-on .m3e-switch-thumb,
+  .m3e-switch[aria-checked='true'] .m3e-switch-thumb {
+    width: 24px;
+    height: 24px;
+    background: var(--md-sys-color-on-primary, #1c2d60);
+    transform: translate(18px, -50%);
+  }
+
+  .m3e-switch:active .m3e-switch-thumb {
+    width: 28px;
+    height: 28px;
+  }
+
+  .m3e-switch.is-on:active .m3e-switch-thumb,
+  .m3e-switch[aria-checked='true']:active .m3e-switch-thumb {
+    transform: translate(16px, -50%);
+  }
+
+  /* =========================================================================
+     8. M3 FILLED TEXT FIELD (4px top corners, bottom active indicator)
+     ========================================================================= */
+  .m3e-text-field {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 56px;
+    padding: 8px 16px;
+    border-radius: 4px 4px 0 0;
+    background-color: var(--md-sys-color-surface-container-highest, #343438);
+    border-bottom: 1px solid var(--md-sys-color-on-surface-variant, #c5c6d1);
+    box-sizing: border-box;
+    transition: border-color 150ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .m3e-text-field:focus-within {
+    border-bottom: 2px solid var(--md-sys-color-primary, #b5c4ff);
+    padding-bottom: 7px;
+  }
+
+  .m3e-tf-label {
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+    color: var(--md-sys-color-on-surface-variant, #c5c6d1);
+  }
+
+  .m3e-text-field:focus-within .m3e-tf-label {
+    color: var(--md-sys-color-primary, #b5c4ff);
+  }
+
+  .m3e-tf-input {
+    width: 100%;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--md-sys-color-on-surface, #e4e2e7);
+    caret-color: var(--md-sys-color-primary, #b5c4ff);
+    font-family: inherit;
+    font-size: 16px;
+    line-height: 24px;
+    outline: none;
+  }
+
+  .m3e-tf-input::placeholder {
+    color: var(--md-sys-color-on-surface-variant, #c5c6d1);
+    opacity: 0.7;
+  }
+
+  /* =========================================================================
+     9. M3 BOTTOM SHEET / DIALOG CHROME (Handle, Header, Static Close X)
+     ========================================================================= */
+  .m3e-sheet-handle-zone {
+    display: flex;
+    justify-content: center;
+    padding: 4px 0 6px;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .m3e-sheet-handle {
+    width: 36px;
+    height: 4px;
+    border-radius: 9999px;
+    background: color-mix(in srgb, var(--md-sys-color-on-surface-variant, #c5c6d1) 42%, transparent);
+  }
+
+  .m3e-dialog-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  /* Close X is intentionally static (zero transform/border-radius animation) */
+  .m3e-close-btn {
+    appearance: none;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--md-sys-color-on-surface, #e4e2e7);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .m3e-close-btn:hover {
+    background: color-mix(in srgb, currentColor 8%, transparent);
+  }
+
+  /* =========================================================================
+     10. M3 EXPRESSIVE SEGMENTED LIST (2px gap, 16px outer / 4px inner)
+     ========================================================================= */
+  .m3e-segmented-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .m3e-seg-item {
+    position: relative;
+    overflow: hidden;
+    appearance: none;
+    border: none;
+    width: 100%;
+    text-align: left;
+    background-color: var(--md-sys-color-surface-container-high, #292a2e);
+    color: var(--md-sys-color-on-surface, #e4e2e7);
+    border-radius: 4px;
+    transition: background-color 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .m3e-seg-item:first-child {
+    border-top-left-radius: var(--m3e-seg-list-outer-radius, 16px);
+    border-top-right-radius: var(--m3e-seg-list-outer-radius, 16px);
+  }
+
+  .m3e-seg-item:last-child {
+    border-bottom-left-radius: var(--m3e-seg-list-outer-radius, 16px);
+    border-bottom-right-radius: var(--m3e-seg-list-outer-radius, 16px);
+  }
+
+  /* =========================================================================
+     11. M3 CHECKBOX (18x18 box, 40px state layer, SVG tick draw + bounce)
+     ========================================================================= */
+  @keyframes m3e-check-bounce {
+    0% {
+      transform: scale(1);
+    }
+    35% {
+      transform: scale(0.84);
+    }
+    75% {
+      transform: scale(1.08);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+
+  .m3e-check-btn {
+    appearance: none;
+    border: none;
+    position: relative;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: transparent;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    cursor: pointer;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .m3e-check-state-layer {
+    position: absolute;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: transparent;
+    pointer-events: none;
+    transition:
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      transform 200ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .m3e-check-btn:hover .m3e-check-state-layer {
+    background: color-mix(in srgb, var(--md-sys-color-on-surface, #e4e2e7) 8%, transparent);
+  }
+
+  .m3e-check-btn.is-checked:hover .m3e-check-state-layer {
+    background: color-mix(in srgb, var(--md-sys-color-primary, #b5c4ff) 12%, transparent);
+  }
+
+  .m3e-check-btn:active .m3e-check-state-layer {
+    background: color-mix(in srgb, var(--md-sys-color-primary, #b5c4ff) 20%, transparent);
+    transform: scale(1.06);
+  }
+
+  .m3e-check-box {
+    position: relative;
+    z-index: 1;
+    width: 18px;
+    height: 18px;
+    border-radius: 2px;
+    border: 2px solid var(--md-sys-color-on-surface-variant, #c5c6d1);
+    background: transparent;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    transition:
+      background-color 160ms cubic-bezier(0.2, 0, 0, 1),
+      border-color 160ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .m3e-check-btn.is-checked .m3e-check-box {
+    background: var(--md-sys-color-primary, #b5c4ff);
+    border-color: var(--md-sys-color-primary, #b5c4ff);
+    animation: m3e-check-bounce 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .m3e-check-svg {
+    width: 14px;
+    height: 14px;
+    display: block;
+  }
+
+  .m3e-check-path {
+    fill: none;
+    stroke: var(--md-sys-color-on-primary, #1c2d60);
+    stroke-width: 2.2;
+    stroke-linecap: square;
+    stroke-linejoin: miter;
+    stroke-dasharray: 18;
+    stroke-dashoffset: 18;
+    transition: stroke-dashoffset 220ms cubic-bezier(0.2, 0, 0, 1) 40ms;
+  }
+
+  .m3e-check-btn.is-checked .m3e-check-path {
+    stroke-dashoffset: 0;
+  }
+`;
+
+
+===== src/styles/m3e-tokens.ts =====
+import { css } from 'lit';
+import { m3ePrimitivesStyles } from './m3e-primitives';
+
+export { m3ePrimitivesStyles };
+
+const GOOGLE_SANS_FLEX_LINK_ID = 'm3e-google-sans-flex';
+if (typeof document !== 'undefined' && !document.getElementById(GOOGLE_SANS_FLEX_LINK_ID)) {
+  const link = document.createElement('link');
+  link.id = GOOGLE_SANS_FLEX_LINK_ID;
+  link.rel = 'stylesheet';
+  link.href = 'https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,1..1000&display=swap';
+  document.head.appendChild(link);
+}
+
+/**
+ * Shared Material 3 Expressive design tokens.
+ *
+ * Every color, elevation, and card surface token defers directly to
+ * Nerwyn/material-you-utilities (--md-sys-color-*, --ha-card-*, --md-sys-elevation-*)
+ * so card_type, contrast (-1..+1), and color scheme stay 100% in sync.
+ */
+export const m3eBaseStyles = css`
+  :host {
+    display: block;
+    height: auto;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    font-family:
+      'Google Sans Flex',
+      var(
+        --font-family,
+        var(--ha-font-family-body, 'Google Sans', 'Roboto Flex', Roboto, system-ui, sans-serif)
+      );
+
+    /* M3 Expressive Motion Physics (falls back to CSS linear() spring approximations) */
+    --m3e-spring-spatial-fast: var(
+      --md-sys-motion-expressive-spatial-fast,
+      350ms linear(
+        0, 0.232 6.8%, 0.789 20.6%, 1.045 33.7%, 1.09 42.3%,
+        1.023 58.6%, 0.992 73.1%, 1.002 88.2%, 1
+      )
+    );
+    --m3e-spring-spatial-default: var(
+      --md-sys-motion-expressive-spatial-default,
+      500ms linear(
+        0, 0.14 6.5%, 0.52 17.5%, 0.85 30.8%, 1.01 46.8%,
+        1.03 56.5%, 1.005 74.2%, 1
+      )
+    );
+    --m3e-spring-effects-fast: var(
+      --md-sys-motion-expressive-effects-fast,
+      150ms cubic-bezier(0.2, 0, 0, 1)
+    );
+    --m3e-spring-effects-default: var(
+      --md-sys-motion-expressive-effects-default,
+      250ms cubic-bezier(0.2, 0, 0, 1)
+    );
+    --m3e-spring-bouncy: 520ms linear(
+      0, 0.168 7%, 0.618 18%, 0.962 31%, 1.072 43%,
+      1.038 56%, 0.992 71%, 1.005 86%, 1
+    );
+
+    /* M3 Expressive Shape Scale */
+    --m3e-corner-xs: var(--md-sys-shape-corner-extra-small, 4px);
+    --m3e-corner-sm: var(--md-sys-shape-corner-small, 8px);
+    --m3e-corner-md: var(--md-sys-shape-corner-medium, 12px);
+    --m3e-corner-lg: var(--md-sys-shape-corner-large, 16px);
+    --m3e-corner-xl: var(--md-sys-shape-corner-extra-large, 28px);
+    --m3e-corner-full: var(--md-sys-shape-corner-full, 9999px);
+
+    /* Uniform Tactile Press-Rebound Scale (tiles vs wide cards) */
+    --m3e-press-scale-tile: 0.965;
+    --m3e-press-scale-card: 0.978;
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  ha-state-icon {
+    --mdc-icon-size: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 0;
+  }
+
+  ha-card {
+    display: block;
+    position: relative;
+    height: auto;
+    min-height: 100%;
+    overflow: hidden;
+    background: var(--ha-card-background, var(--md-sys-color-surface-container-low, #f3f3fa));
+    box-shadow: var(--ha-card-box-shadow, var(--md-sys-elevation-level1, none));
+    border-style: solid;
+    border-width: var(--ha-card-border-width, 0px);
+    border-color: var(--ha-card-border-color, transparent);
+    border-radius: var(--m3e-card-border-radius, var(--ha-card-border-radius, 28px));
+    color: var(--md-sys-color-on-surface, #1b1b1f);
+    transition:
+      transform var(--m3e-spring-spatial-fast),
+      background-color var(--m3e-spring-effects-default),
+      border-color var(--m3e-spring-effects-default),
+      box-shadow var(--m3e-spring-effects-default);
+  }
+
+  /* Uniform Tactile Spring Press-Rebound across all interactive cards */
+  ha-card.is-pressed:not(.is-dragging):not(.is-unavailable) {
+    transform: scale(var(--m3e-press-scale-tile, 0.965));
+  }
+
+  ha-card.is-wide-card.is-pressed:not(.is-dragging):not(.is-unavailable) {
+    transform: scale(var(--m3e-press-scale-card, 0.978));
+  }
+
+  /* =========================================================================
+     SHARED MATERIAL 3 EXPRESSIVE TILE / PILL DESIGN VARIANTS
+     All variants strictly inherit --ha-card-* & --md-sys-color-* from M3Y
+     and keep --ha-card-border-radius in sync with border-radius.
+     ========================================================================= */
+
+  /* 1. Full Stadium Pill (Android QS / M3 Expressive Pill) */
+  ha-card.style-pill {
+    --ha-card-border-radius: var(--m3e-corner-full);
+    border-radius: var(--m3e-corner-full);
+  }
+
+  /* 2. Google Home Morph (28px/HA standard inactive <-> full round pill active) */
+  ha-card.style-morph {
+    --ha-card-border-radius: var(--m3e-card-border-radius, 28px);
+    border-radius: var(--m3e-card-border-radius, 28px);
+    transition:
+      border-radius 520ms linear(
+        0, 0.168 7%, 0.618 18%, 0.962 31%, 1.072 43%,
+        1.038 56%, 0.992 71%, 1.005 86%, 1
+      ),
+      transform var(--m3e-spring-spatial-fast),
+      background-color var(--m3e-spring-effects-default),
+      border-color var(--m3e-spring-effects-default),
+      box-shadow var(--m3e-spring-effects-default);
+  }
+
+  ha-card.style-morph.is-on,
+  ha-card.style-morph.is-active {
+    --ha-card-border-radius: var(--m3e-corner-full);
+    border-radius: var(--m3e-corner-full);
+  }
+
+  /* 3. M3 Expressive Dynamic Shape Morph (20px inactive <-> full pill active) */
+  ha-card.style-expressive {
+    --ha-card-border-radius: 20px;
+    border-radius: 20px;
+    transition:
+      border-radius 520ms linear(
+        0, 0.168 7%, 0.618 18%, 0.962 31%, 1.072 43%,
+        1.038 56%, 0.992 71%, 1.005 86%, 1
+      ),
+      transform var(--m3e-spring-spatial-fast),
+      background-color var(--m3e-spring-effects-default),
+      border-color var(--m3e-spring-effects-default),
+      box-shadow var(--m3e-spring-effects-default);
+  }
+
+  ha-card.style-expressive.is-on,
+  ha-card.style-expressive.is-active {
+    --ha-card-border-radius: var(--m3e-corner-full);
+    border-radius: var(--m3e-corner-full);
+  }
+
+  ha-card.style-expressive.is-pressed {
+    --ha-card-border-radius: 14px;
+    border-radius: 14px;
+  }
+
+  /* 4. Compact M3 Tile (56px height / 18px corners for dense 1-row Sections) */
+  ha-card.style-compact {
+    min-height: 56px;
+    --ha-card-border-radius: 18px;
+    border-radius: 18px;
+  }
+
+  ha-card.style-compact .tile-content,
+  ha-card.style-compact .tile-inner {
+    min-height: 56px;
+    padding: 8px 10px 8px 12px;
+    gap: 8px;
+  }
+
+  /* =========================================================================
+     SHARED GOOGLE HOME M3 OFFLINE STATE (unavailable / unknown)
+     Opaque muted disabled surface + muted text/icons + trailing warning badge
+     ========================================================================= */
+  ha-card.is-unavailable {
+    opacity: 1 !important;
+    cursor: not-allowed;
+    background: color-mix(
+      in srgb,
+      var(--md-sys-color-on-surface, #1b1b1f) 11%,
+      var(--md-sys-color-surface, #faf8ff)
+    ) !important;
+    box-shadow: none !important;
+  }
+
+  ha-card.is-unavailable .title,
+  ha-card.is-unavailable .subtitle,
+  ha-card.is-unavailable .tile-title,
+  ha-card.is-unavailable .tile-subtitle,
+  ha-card.is-unavailable .bulb-icon,
+  ha-card.is-unavailable .tile-icon,
+  ha-card.is-unavailable .scene-icon,
+  ha-card.is-unavailable .offline-badge {
+    color: color-mix(
+      in srgb,
+      var(--md-sys-color-on-surface, #1b1b1f) 46%,
+      transparent
+    ) !important;
+  }
+
+  .offline-badge {
+    flex: 0 0 auto;
+    margin-inline-start: auto;
+    width: 24px;
+    height: 24px;
+    display: grid;
+    place-items: center;
+  }
+
+  .offline-badge svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  /* =========================================================================
+     SHARED MATERIAL 3 EXPRESSIVE POPUP & SHEET MOTION KEYFRAMES
+     ========================================================================= */
+  @keyframes m3e-fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes m3e-sheet-up {
+    from {
+      transform: translateY(48px);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+
+  dialog[open]::backdrop {
+    animation: m3e-fade-in 220ms cubic-bezier(0.2, 0, 0, 1);
+    transition:
+      opacity 220ms cubic-bezier(0.3, 0, 0.8, 0.15),
+      background-color 220ms cubic-bezier(0.3, 0, 0.8, 0.15);
+  }
+
+  dialog.is-closing::backdrop {
+    opacity: 0 !important;
+    background-color: transparent !important;
+  }
+
+  ${m3ePrimitivesStyles}
+`;
+
+/**
+ * Universal Material 3 Expressive Dialog & Mobile Bottom-Sheet shell.
+ *
+ * Pair with `animateDialogOpen` / `animateDialogClose` from `src/utils/dialog-motion.ts`
+ * and `guardDialogTouchMove` from `src/utils/scroll-lock.ts` for identical,
+ * GPU-composited desktop modals and bottom-docked mobile sheets across all cards.
+ *
+ * Custom properties:
+ * - `--m3e-dialog-max-width`: desktop modal max-width (default `440px`)
+ * - `--m3e-dialog-mobile-max-height`: mobile sheet max-height (default `100dvh`)
+ */
+export const m3eDialogStyles = css`
+  dialog.m3e-dialog {
+    margin: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    overflow: visible;
+    width: min(var(--m3e-dialog-max-width, 440px), calc(100vw - 24px));
+    max-width: min(var(--m3e-dialog-max-width, 440px), calc(100vw - 24px));
+    max-height: calc(100dvh - 24px);
+    overscroll-behavior: contain;
+    touch-action: none;
+    pointer-events: auto;
+    color: var(--md-sys-color-on-surface, #e3e2e6);
+  }
+
+  dialog.m3e-dialog::backdrop {
+    background: color-mix(in srgb, var(--md-sys-color-scrim, #000000) 56%, transparent);
+  }
+
+  .m3e-dialog-surface {
+    position: relative;
+    isolation: isolate;
+    background: var(--md-sys-color-surface, #131316);
+    color: var(--md-sys-color-on-surface, #e3e2e6);
+    border-radius: 32px;
+    clip-path: inset(0 round 32px);
+    --m3e-header-bleed-x: 20px;
+    --m3e-header-bleed-top: 20px;
+    padding: 20px 20px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.36);
+  }
+
+  dialog.m3e-dialog.is-fullscreen {
+    position: fixed;
+    inset: 0;
+    margin: 0;
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    overflow: visible;
+  }
+
+  dialog.m3e-dialog.is-fullscreen .m3e-dialog-surface {
+    width: 100%;
+    height: 100%;
+    max-height: 100dvh;
+    border-radius: 0;
+    clip-path: none;
+    box-shadow: none;
+    --m3e-header-bleed-top: calc(18px + env(safe-area-inset-top, 0px));
+    padding-top: var(--m3e-header-bleed-top);
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+
+  @media (max-width: 600px) {
+    dialog.m3e-dialog {
+      position: fixed;
+      inset: auto 0 0 0;
+      margin: auto 0 0 0;
+      width: 100vw;
+      max-width: 100vw;
+      max-height: var(--m3e-dialog-mobile-max-height, 100dvh);
+      border-radius: 0;
+      overflow: visible;
+    }
+
+    .m3e-dialog-surface {
+      border-radius: 28px 28px 0 0;
+      clip-path: inset(0 round 28px 28px 0 0);
+      max-height: var(--m3e-dialog-mobile-max-height, 100dvh);
+      box-shadow: none;
+      --m3e-header-bleed-x: 16px;
+      --m3e-header-bleed-top: 18px;
+      padding: 18px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+    }
+
+    dialog.m3e-dialog.is-fullscreen-sheet .m3e-dialog-surface {
+      border-radius: 0;
+      clip-path: none;
+      --m3e-header-bleed-top: calc(18px + env(safe-area-inset-top, 0px));
+      padding-top: var(--m3e-header-bleed-top);
+    }
+  }
+`;
+
+
+===== src/types/home-assistant.ts =====
+import type {
+  LovelaceCardFeatureConfig,
+  M3EFeaturesPosition,
+} from '../utils/ha-card-features';
+import type { EntityNameConfig, StateContentConfig } from '../utils/entity-display';
+import type { M3EPopupHeaderConfig } from './popup-header';
+export * from './popup-header';
+
+export interface HassEntity {
+  entity_id: string;
+  state: string;
+  attributes: {
+    friendly_name?: string;
+    icon?: string;
+    brightness?: number;
+    color_temp_kelvin?: number;
+    min_color_temp_kelvin?: number;
+    max_color_temp_kelvin?: number;
+    rgb_color?: [number, number, number];
+    supported_color_modes?: string[];
+    [key: string]: unknown;
+  };
+  last_changed?: string;
+  last_updated?: string;
+}
+
+export interface HassEntityRegistryEntry {
+  entity_id: string;
+  device_id?: string | null;
+  area_id?: string | null;
+  platform?: string;
+  options?: {
+    light?: {
+      favorite_colors?: Array<{
+        rgb_color?: [number, number, number];
+        color_temp_kelvin?: number;
+      }>;
+    };
+  };
+}
+
+export interface HassDeviceRegistryEntry {
+  id: string;
+  name?: string | null;
+  name_by_user?: string | null;
+  area_id?: string | null;
+  via_device_id?: string | null;
+  model?: string | null;
+  manufacturer?: string | null;
+}
+
+export interface HomeAssistant {
+  states: Record<string, HassEntity>;
+  entities?: Record<string, HassEntityRegistryEntry>;
+  devices?: Record<string, HassDeviceRegistryEntry>;
+  areas?: Record<string, { area_id: string; name: string; floor_id?: string | null }>;
+  floors?: Record<string, { floor_id: string; name: string }>;
+  formatEntityName?: (stateObj: HassEntity, type: EntityNameConfig) => string;
+  formatEntityState?: (stateObj: HassEntity, state?: string) => string;
+  formatEntityAttributeValue?: (stateObj: HassEntity, attribute: string, value?: unknown) => string;
+  callService(
+    domain: string,
+    service: string,
+    serviceData?: Record<string, unknown>,
+  ): Promise<void> | void;
+  callWS?<T = unknown>(msg: Record<string, unknown>): Promise<T>;
+  callApi?<T = unknown>(method: string, path: string): Promise<T>;
+  themes?: {
+    darkMode?: boolean;
+    theme?: string;
+  };
+  language?: string;
+}
+
+export interface LovelaceCardConfig {
+  type: string;
+  [key: string]: unknown;
+}
+
+export interface M3ELightColorPreset {
+  label?: string;
+  rgb_color?: [number, number, number];
+  color_temp_kelvin?: number;
+}
+
+export interface M3ELightCardConfig extends LovelaceCardConfig {
+  entity: string;
+  name?: EntityNameConfig;
+  icon?: string;
+  /** Hide the secondary state/brightness line on the tile (default: false) */
+  hide_state?: boolean;
+  /** Use Home Assistant's native entity icon (ha-state-icon) instead of the default Google Home SVG */
+  use_entity_icon?: boolean;
+  /** Native Home Assistant state content selector (state, last_changed, or entity attributes) */
+  state_content?: StateContentConfig;
+  /** Use the light's actual rgb_color / color_temp_kelvin when ON (default: true). Set false to always use Material You theme primary. */
+  use_light_color?: boolean;
+  /** Allow dragging all the way to 0% to turn the light off (default: true) */
+  allow_drag_off?: boolean;
+  /** Optional custom color/temperature presets (falls back to HA favorite_colors + recent colors + defaults) */
+  favorite_colors?: M3ELightColorPreset[];
+  /** Optional scene entities linked to this light (in addition to auto-discovered Hue/device/area scenes) */
+  scenes?: string[];
+  /** Material 3 Expressive tile shape style: default (28px), pill (full stadium), expressive (morphs 20px <-> pill), compact (56px / 18px) */
+  card_style?: M3ECardStyle;
+  /** Open the popup in fullscreen mode (enables large / fullscreen_tonal header formats) */
+  popup_fullscreen?: boolean;
+  /** Unified first-level popup header customization */
+  header?: M3EPopupHeaderConfig;
+}
+
+export type M3ESliderCardConfig = M3ELightCardConfig;
+
+export interface M3EOptionIconConfig {
+  option: string;
+  icon: string;
+}
+
+export interface M3ESelectorFeatureConfig {
+  type: string;
+  entity?: string;
+  name?: string;
+  icon?: string;
+  option_icons?: M3EOptionIconConfig[];
+}
+
+export type M3EStatusPopupType =
+  | 'auto'
+  | 'selector'
+  | 'power_strip'
+  | 'container'
+  | 'counter'
+  | 'input_number'
+  | 'input_datetime'
+  | 'sensor'
+  | 'update'
+  | 'climate'
+  | 'remote'
+  | 'media'
+  | 'plant'
+  | 'lock'
+  | 'custom'
+  | 'none';
+
+export type M3EHoldAction = 'popup' | 'more-info' | 'navigate' | 'none';
+export type M3ETapAction = 'popup' | 'toggle' | 'navigate' | 'more-info' | 'none';
+export type M3ECardStyle = 'default' | 'pill' | 'morph' | 'expressive' | 'compact';
+export type M3ESubtitleFormat = 'auto' | 'relative' | 'time' | 'datetime' | 'raw';
+export type M3ESubtitleVisibility = 'both' | 'on' | 'off';
+
+export interface M3EAssistCardConfig extends LovelaceCardConfig {
+  /** Optional input_select / select entity for Home/Away mode (replaces Google Home's presence dot on the left) */
+  entity?: string;
+  /** Placeholder text inside the Assist bar (e.g. "Ask Corazza's" or "Chiedi a Casa") */
+  placeholder?: string;
+  /** Assist pipeline ID ('preferred', 'last_used', or specific pipeline ID) */
+  pipeline_id?: string;
+  /** Start voice listening immediately when opening Assist (default: false = opens chat) */
+  start_listening?: boolean;
+}
+
+export type M3EGlanceTapAction = 'popup' | 'more-info' | 'toggle' | 'navigate' | 'none';
+
+export interface M3EGlanceItemConfig {
+  /** Home Assistant entity ID */
+  entity: string;
+  /** Custom bottom label (defaults to entity friendly_name) */
+  name?: string;
+  /** Optional attribute to display as the primary top value (defaults to entity state) */
+  attribute?: string;
+  /** Optional secondary attribute appended after " • " on the bottom label (e.g. AQI • Moderate) */
+  secondary_attribute?: string;
+  /** Optional custom MDI icon override (empty = auto M3 / Google Home SVG) */
+  icon?: string;
+  /** Optional unit/suffix override (e.g. "°" instead of "°C") */
+  unit?: string;
+  /** Action on tap: more-info (default), toggle, navigate, none */
+  tap_action?: M3EGlanceTapAction;
+  /** Target path / Bubble hash / script.* when tap_action is navigate */
+  navigation_path?: string;
+}
+
+export interface M3EGlanceCardConfig extends LovelaceCardConfig {
+  /** Ordered list of glance items displayed in the horizontal strip */
+  items: M3EGlanceItemConfig[];
+  /** Transparent background blending with dashboard (default: true). Set false to wrap in ha-card surface. */
+  transparent?: boolean;
+}
+
+export type M3EPeopleLayout = 'scroll' | 'row' | 'list';
+export type M3EPeopleSize = 'default' | 'compact';
+
+export interface M3EPeopleItemConfig {
+  /** Home Assistant person.* or device_tracker.* entity ID */
+  entity: string;
+  /** Optional custom display name (defaults to entity friendly_name) */
+  name?: string;
+  /** Optional custom MDI icon override (used instead of entity_picture if set) */
+  icon?: string;
+  /** Optional custom image URL override (defaults to entity.attributes.entity_picture) */
+  image?: string;
+  /** Optional tap action: popup (full-bleed map if GPS available, default), more-info, navigate, none */
+  tap_action?: 'popup' | 'more-info' | 'navigate' | 'none';
+  /** Target path / Bubble hash / script.* when tap_action is navigate */
+  navigation_path?: string;
+  /** Optional bottom action button label inside the full-bleed map popup */
+  popup_action_label?: string;
+  /** Optional bottom action button MDI icon (e.g. mdi:cellphone-sound) */
+  popup_action_icon?: string;
+  /** Optional entity to trigger on bottom button press (button.*, input_button.*, script.*, scene.*, switch.*, etc.) */
+  popup_action_entity?: string;
+  /** Optional custom HA service (domain.service) to call on bottom button press */
+  popup_action_service?: string;
+  /** Optional service payload data when popup_action_service is set */
+  popup_action_data?: Record<string, unknown>;
+  /** Optional navigation path / #hash when bottom button is pressed */
+  popup_action_navigation?: string;
+}
+
+export interface M3EPeopleCardConfig extends LovelaceCardConfig {
+  /** Ordered list of people to display */
+  items: M3EPeopleItemConfig[];
+  /** Layout mode: scroll (horizontal scrollable like At a Glance), row (no scroll, fills full row), list (vertical full-width list) */
+  layout?: M3EPeopleLayout;
+  /** Visual size: default (46px avatar) or compact (36px avatar) */
+  size?: M3EPeopleSize;
+  /** Transparent background blending with dashboard (default: true). Set false to wrap in ha-card surface. */
+  transparent?: boolean;
+  /** Show subtle M3 presence indicator ring/dot when person is Home (default: true) */
+  show_presence_indicator?: boolean;
+  popup_fullscreen?: boolean;
+  header?: M3EPopupHeaderConfig;
+}
+
+export interface M3EThermostatCardConfig extends LovelaceCardConfig {
+  /** Home Assistant climate.* entity ID */
+  entity: string;
+  /** Optional custom name override */
+  name?: string;
+  /** Optional custom outdoor temperature sensor (forwarded to the Climate popup) */
+  outdoor_entity?: string;
+  /** Optional temperature step override (defaults to entity target_temp_step or 0.5) */
+  step?: number;
+}
+
+export interface M3EStackItemConfig {
+  /** Home Assistant entity ID (sensor.*, climate.*, etc.) */
+  entity: string;
+  /** Optional custom row label (defaults to entity friendly_name) */
+  name?: string;
+  /** Optional attribute to display instead of entity state (for climate.* defaults to current_temperature) */
+  attribute?: string;
+}
+
+export interface M3EStackCardConfig extends LovelaceCardConfig {
+  /** Header title on the top-left (e.g. "Indoor temperatures") */
+  title?: string;
+  /** Optional custom MDI icon on the top-left (empty = Google Home outlined house) */
+  icon?: string;
+  /** Show unit_of_measurement next to values (default: false to match Google Home clean numbers) */
+  show_unit?: boolean;
+  /** Ordered list of sensors/entities to compare */
+  items: M3EStackItemConfig[];
+}
+
+export interface M3EMediaBarCardConfig extends LovelaceCardConfig {
+  /** Primary media_player.* entity ID */
+  entity: string;
+  /** Optional additional media_player.* entities (auto-switches to active playing player & selectable via Cast button) */
+  entities?: string[];
+  /** Optional custom title override (defaults to active player's friendly_name) */
+  name?: string;
+  /** Show Cast / Output selector button (default: true when sources or multiple players are available) */
+  show_cast?: boolean;
+  /** Hide the footer bar when player is off/idle/unavailable (default: false) */
+  hide_when_inactive?: boolean;
+  /** Tap action on the bar body: popup (default M3E Now Playing), more-info, or none */
+  tap_action?: 'popup' | 'more-info' | 'none';
+  popup_fullscreen?: boolean;
+  header?: M3EPopupHeaderConfig;
+}
+
+export interface M3EMediaPlayerCardConfig extends LovelaceCardConfig {
+  /** Home Assistant media_player.* entity ID */
+  entity: string;
+  /** Optional additional media_player.* entities selectable from the Cast sheet */
+  entities?: string[];
+  /** Optional custom name override */
+  name?: string;
+  /** Extract dynamic Material 3 Expressive colors from entity_picture artwork (default: true) */
+  dynamic_color?: boolean;
+  /** Show the device/output chip in the top-right corner (default: true) */
+  show_device_chip?: boolean;
+  /** Tap action on the card background: popup (default M3E Now Playing), more-info, or none */
+  tap_action?: 'popup' | 'more-info' | 'none';
+  popup_fullscreen?: boolean;
+  header?: M3EPopupHeaderConfig;
+}
+
+export interface M3ELightControlCardConfig extends LovelaceCardConfig {
+  /** Optional list of light entities/groups. Leave empty to control ALL lights in Home Assistant. */
+  entities?: string[];
+  label_on?: string;
+  label_off?: string;
+  /** Use Material You theme primary-container instead of Google Home warm amber (default: false) */
+  use_theme_color?: boolean;
+}
+
+export interface M3ELightGroupCardConfig extends LovelaceCardConfig {
+  /** Home Assistant light group entity (exposing attributes.entity_id) */
+  entity: string;
+  name?: EntityNameConfig;
+  icon?: string;
+  /** Hide the secondary state line on the tile (default: false) */
+  hide_state?: boolean;
+  /** Use Home Assistant's native entity icon (ha-state-icon) instead of the default Google Home SVG */
+  use_entity_icon?: boolean;
+  /** Native Home Assistant state content selector */
+  state_content?: StateContentConfig;
+  /** Start expanded by default (default: false) */
+  expanded?: boolean;
+  /** Compact half-width tile (6 cols) where the chevron opens a 2-column popup instead of expanding inline (default: false) */
+  compact?: boolean;
+  /** Use the group/light real color when ON (default: true) */
+  use_light_color?: boolean;
+  /** Card shape style for the group header & child tiles */
+  card_style?: M3ECardStyle;
+  popup_fullscreen?: boolean;
+  header?: M3EPopupHeaderConfig;
+}
+
+export interface M3ESceneCardConfig extends LovelaceCardConfig {
+  entity: string;
+  name?: EntityNameConfig;
+  /** Hide the secondary state/subtitle line on the tile (default: false) */
+  hide_state?: boolean;
+  /** Use Home Assistant's native entity icon (ha-state-icon) instead of the default Google Home SVG */
+  use_entity_icon?: boolean;
+  /** Native Home Assistant state content selector */
+  state_content?: StateContentConfig;
+  /** Optional resting subtitle (leave empty for clean centered title) */
+  subtitle?: string;
+  /** Optional custom MDI icon (empty = standard Google Home outline -> filled sparkles) */
+  icon?: string;
+  /** Optional accent color role during activation (default: primary) */
+  accent?: 'primary' | 'secondary' | 'tertiary';
+  /** Material 3 Expressive tile shape style */
+  card_style?: M3ECardStyle;
+}
+
+export interface M3EToggleCardConfig extends LovelaceCardConfig {
+  entity: string;
+  name?: EntityNameConfig;
+  icon_on?: string;
+  icon_off?: string;
+  label_on?: string;
+  label_off?: string;
+  /** Hide the secondary state line on the tile (default: false) */
+  hide_state?: boolean;
+  /** Use Home Assistant's native entity icon (ha-state-icon) instead of the default Google Home SVG */
+  use_entity_icon?: boolean;
+  /** Native Home Assistant state content selector */
+  state_content?: StateContentConfig;
+  /** Action on long-press: open M3E popup (default), native HA more-info, navigate/Bubble/Browser Mod, or none */
+  hold_action?: M3EHoldAction;
+  /** Dashboard path (/lovelace/...), Bubble Card hash (#popup), or script.* / browser_mod.* service */
+  navigation_path?: string;
+  /** Material 3 Expressive tile shape style */
+  card_style?: M3ECardStyle;
+  /** Native Home Assistant & HACS Card Features rendered in a sub-row */
+  features?: LovelaceCardFeatureConfig[];
+  /** Position of Card Features: bottom (stacked sub-row) or inline */
+  features_position?: M3EFeaturesPosition;
+  popup_fullscreen?: boolean;
+  header?: M3EPopupHeaderConfig;
+}
+
+export interface M3ERemoteButtonsConfig {
+  dpad_up?: string;
+  dpad_down?: string;
+  dpad_left?: string;
+  dpad_right?: string;
+  dpad_center?: string;
+  back?: string;
+  home?: string;
+  assist?: string;
+  volume_up?: string;
+  volume_down?: string;
+  mute?: string;
+  unmute?: string;
+  power_on?: string;
+  power_off?: string;
+  play?: string;
+  pause?: string;
+  prev?: string;
+  next?: string;
+  ch_up?: string;
+  ch_down?: string;
+}
+
+export type M3ERemoteCustomActionType =
+  | 'player'
+  | 'entity'
+  | 'remote_command'
+  | 'ir_command'
+  | 'source';
+
+export interface M3ERemoteCustomSegment {
+  label: string;
+  icon?: string;
+  action_type?: M3ERemoteCustomActionType;
+  player_action?: keyof M3ERemoteButtonsConfig;
+  entity?: string;
+  remote_entity?: string;
+  entity_action?: 'auto' | 'toggle' | 'turn_on' | 'turn_off' | 'select_option';
+  value?: string;
+  command?: string;
+  device?: string;
+  active_state?: string;
+}
+
+export interface M3ERemoteCustomControl {
+  type: 'button' | 'segmented' | 'selector';
+  label?: string;
+  icon?: string;
+  action_type?: M3ERemoteCustomActionType;
+  player_action?: keyof M3ERemoteButtonsConfig;
+  entity?: string;
+  remote_entity?: string;
+  entity_action?: 'auto' | 'toggle' | 'turn_on' | 'turn_off' | 'select_option';
+  value?: string;
+  command?: string;
+  device?: string;
+  state_entity?: string;
+  active_state?: string;
+  /** For type === 'selector': which attribute supplies the option list */
+  selector_attribute?: 'auto' | 'options' | 'source_list' | 'sound_mode_list';
+  segments?: M3ERemoteCustomSegment[];
+}
+
+export interface M3EPopupCardConfig extends LovelaceCardConfig {
+  /** Trigger hash or HA navigation path (e.g. "#soggiorno" or "/lovelace/soggiorno") */
+  hash: string;
+  /** Optional custom title (if omitted, automatically uses entity's friendly_name) */
+  name?: EntityNameConfig;
+  /** Optional entity linked to the left header action button and/or title */
+  entity?: string;
+  /** Optional custom MDI icon for the left header button */
+  icon?: string;
+  /** Use HA's native entity icon on the left header button */
+  use_entity_icon?: boolean;
+  /** Show the left header action button when an entity is configured (default: true) */
+  show_header_button?: boolean;
+  /** Show the entity state subtitle under the title (default: true when entity is set) */
+  show_state?: boolean;
+  /** Cards rendered inside the popup body (standalone mode; also works as first card of a vertical-stack) */
+  cards?: LovelaceCardConfig[];
+  /** Open popup in fullscreen mode (enables large / fullscreen_tonal header formats) */
+  fullscreen?: boolean;
+  /** Unified first-level popup header customization */
+  header?: M3EPopupHeaderConfig;
+}
+
+export interface M3ETabItemConfig {
+  title: string;
+  icon?: string;
+  cards?: LovelaceCardConfig[];
+}
+
+export interface M3ETabsCardConfig extends LovelaceCardConfig {
+  /** Up to 4 customizable tabs, each hosting its own 12-column grid of Lovelace cards */
+  tabs: M3ETabItemConfig[];
+  /** Horizontal alignment of the flat tab pills: center (default), start, or end */
+  tabs_alignment?: 'center' | 'start' | 'end';
+  /** Default active tab index (0..3) */
+  default_tab?: number;
+  /** Remember last selected tab in localStorage */
+  remember_tab?: boolean;
+}
+
+export interface M3ERemoteButtonConfig {
+  name?: string;
+  icon?: string;
+  command?: string;
+  entity?: string;
+}
+
+export interface M3ERemoteToggleConfig {
+  name?: string;
+  entity?: string;
+  on_label?: string;
+  off_label?: string;
+  on_command?: string;
+  off_command?: string;
+}
+
+export interface M3ERemoteSelectorConfig {
+  entity: string;
+  name?: string;
+  icon?: string;
+}
+
+export interface M3ERemoteCardConfig extends LovelaceCardConfig {
+  entity: string;
+  media_player_entity?: string;
+  status_entity?: string;
+  name?: EntityNameConfig;
+  icon?: string;
+  use_entity_icon?: boolean;
+  /** Navigation pad mode: 'touchpad' (Google Home gesture pad) or 'dpad' (4-way buttons) */
+  pad_mode?: 'touchpad' | 'dpad';
+  show_touchpad?: boolean;
+  show_volume?: boolean;
+  show_essentials?: boolean;
+  show_transport?: boolean;
+  show_channels?: boolean;
+  show_source?: boolean;
+  show_source_chips?: boolean;
+  show_media_controls?: boolean;
+  show_channel_rocker?: boolean;
+  show_assistant?: boolean;
+  show_power?: boolean;
+  /** Bypass Material You Utilities card surface and render with transparent background (default: false) */
+  transparent?: boolean;
+  /** Optional separate remote / media_player entity to transmit commands (e.g. IR blaster) */
+  remote_entity?: string;
+  remote_device?: string;
+  remote_buttons?: M3ERemoteButtonsConfig;
+  /** Custom native M3 buttons & segmented pills rendered at the bottom */
+  remote_custom_controls?: M3ERemoteCustomControl[];
+  extra_buttons?: M3ERemoteButtonConfig[];
+  toggles?: M3ERemoteToggleConfig[];
+  selectors?: Array<string | M3ERemoteSelectorConfig>;
+}
+
+export type M3EStatusBadgeStyle = 'glance' | 'glance_icon' | 'split' | 'dot' | 'alert';
+
+export interface M3EStatusBadgeConfig extends LovelaceCardConfig {
+  entity: string;
+  badge_style?: M3EStatusBadgeStyle;
+  name?: EntityNameConfig;
+  icon?: string;
+  use_entity_icon?: boolean;
+  hide_state?: boolean;
+  state_content?: StateContentConfig;
+  active_state?: string;
+  alert_color?: boolean;
+  /** Optional custom base color (RGB tuple or HEX), harmonized through the Material 3 tonal system */
+  base_color?: [number, number, number] | string;
+  /** Optional custom alert color (RGB tuple or HEX), harmonized through the Material 3 tonal system */
+  alert_custom_color?: [number, number, number] | string;
+  /** Optional attribute on the same entity to watch for Alert mode (empty = main entity state) */
+  alert_attribute?: string;
+  /** Alert condition operator: equals, not_equals, above, below, or changed */
+  alert_operator?: 'equals' | 'not_equals' | 'above' | 'below' | 'changed';
+  /** Target state/attribute value(s) (comma-separated) or numeric threshold for Alert mode */
+  alert_value?: string;
+  tap_action?: 'popup' | 'more-info' | 'toggle' | 'navigate' | 'none';
+  navigation_path?: string;
+  /** Enable Material 3 Expressive progress fill / ring on the badge */
+  progress_enabled?: boolean;
+  /** Optional entity supplying the current progress value (e.g. history_stats, battery, timer; defaults to primary entity) */
+  progress_entity?: string;
+  /** Entity providing the start / minimum value (number, counter, date, timestamp, input_datetime) */
+  progress_start_entity?: string;
+  /** Static start / minimum value (number, HH:MM, ISO date, or "now") */
+  progress_start_value?: string | number;
+  /** Use current time ("now") as the start reference for alarms / remaining time / countdowns */
+  progress_start_now?: boolean;
+  /** Use the entity's last_changed timestamp (when it turned on/active) as start reference up to the end timestamp */
+  progress_start_last_changed?: boolean;
+  /** Entity providing the end / maximum value (number, counter, date, timestamp, input_datetime, timer) */
+  progress_end_entity?: string;
+  /** Static end / maximum value (number, HH:MM, ISO date, or max minutes for remaining time) */
+  progress_end_value?: string | number;
+  /** Invert progress bar direction (100% -> 0% instead of 0% -> 100%) */
+  progress_invert?: boolean;
+  /** Append/show percentage in the badge value */
+  progress_show_percent?: boolean;
+  /** Display the state of `progress_entity` in the badge value instead of the primary entity's state */
+  progress_show_entity_state?: boolean;
+}
+
+export interface M3ECustomPopupSelectorItem {
+  entity: string;
+  name?: string;
+}
+
+export interface M3ECustomPopupIrItem {
+  label: string;
+  command: string;
+}
+
+export interface M3ECustomPopupConfig {
+  /** Shared IR remote entity & device for custom IR commands across sections */
+  remote_entity?: string;
+  remote_device?: string;
+
+  // 1. Start & Stop
+  show_start_stop?: boolean;
+  start_stop_entity?: string;
+  start_stop_on_entity?: string;
+  start_stop_on_service?: string;
+  start_stop_on_ir?: string;
+  start_stop_off_entity?: string;
+  start_stop_off_service?: string;
+  start_stop_off_ir?: string;
+  start_label?: string;
+  stop_label?: string;
+
+  // 2. Volume (Slider or Up/Down Rocker)
+  show_volume?: boolean;
+  volume_mode?: 'slider' | 'buttons';
+  volume_entity?: string;
+  volume_name?: string;
+  volume_icon?: string;
+  volume_up_entity?: string;
+  volume_up_service?: string;
+  volume_up_ir?: string;
+  volume_down_entity?: string;
+  volume_down_service?: string;
+  volume_down_ir?: string;
+
+  // 3. Mute / Custom Action Pill
+  show_mute?: boolean;
+  mute_label?: string;
+  mute_active_label?: string;
+  mute_icon?: string;
+  mute_mode?: 'toggle' | 'on' | 'off' | 'action';
+  mute_entity?: string;
+  mute_service?: string;
+  mute_ir?: string;
+
+  // 4. Status Text
+  show_state?: boolean;
+  state_entity?: string;
+  state_attribute?: string;
+  state_prefix?: string;
+
+  // 5. On / Off Segmented Control
+  show_on_off?: boolean;
+  power_entity?: string;
+  on_label?: string;
+  off_label?: string;
+  on_entity?: string;
+  on_service?: string;
+  on_ir?: string;
+  off_entity?: string;
+  off_service?: string;
+  off_ir?: string;
+
+  // 6. Media Transport Controls
+  show_player?: boolean;
+  media_player_entity?: string;
+  prev_entity?: string;
+  prev_service?: string;
+  prev_ir?: string;
+  play_entity?: string;
+  play_service?: string;
+  play_ir?: string;
+  pause_entity?: string;
+  pause_service?: string;
+  pause_ir?: string;
+  next_entity?: string;
+  next_service?: string;
+  next_ir?: string;
+
+  // 7. Single App / Scene / IR Selector
+  show_single_selector?: boolean;
+  single_selector_name?: string;
+  single_selector_mode?: 'entity' | 'scenes' | 'ir_commands';
+  single_selector_entity?: string;
+  single_selector_scenes?: string[];
+  single_selector_ir_items?: M3ECustomPopupIrItem[];
+
+  // 8. Multiple Selectors Grid (max 2 per row)
+  show_selectors?: boolean;
+  selectors?: M3ECustomPopupSelectorItem[];
+}
+
+export interface M3EStatusCardConfig extends LovelaceCardConfig {
+  entity: string;
+  name?: EntityNameConfig;
+  /** Show the entity's artwork/entity_picture on the left side (1:1 max, dissolving smoothly into the card) instead of the icon */
+  show_entity_picture?: boolean;
+  /** Hide the secondary state/subtitle line on the tile (default: false) */
+  hide_state?: boolean;
+  /** Use Home Assistant's native entity icon (ha-state-icon) instead of the default Google Home SVG */
+  use_entity_icon?: boolean;
+  /** Native Home Assistant state content selector (state, last_changed, or entity attributes) */
+  state_content?: StateContentConfig;
+  /** Optional linked entity used to determine active/inactive status (e.g. smart plug or ping sensor for a remote) */
+  status_entity?: string;
+  /** Icon shown when the entity is in an active state */
+  icon_active?: string;
+  /** Icon shown when the entity is in an inactive state */
+  icon_inactive?: string;
+  /** Custom icons mapped to specific selector/scene options */
+  option_icons?: M3EOptionIconConfig[];
+  /** Comma-separated state values treated as active (e.g. "on,home,detected,playing,heat,cool") */
+  active_state?: string;
+  /** Optional custom label when active (e.g. "Motion", "In casa") */
+  label_active?: string;
+  /** Optional custom label when inactive (e.g. "No motion", "Fuori") */
+  label_inactive?: string;
+  /** Optional entity whose state/attribute is displayed as the card subtitle (e.g. next alarm sensor on Night Mode card) */
+  subtitle_entity?: string;
+  /** Optional attribute name to display as the card subtitle (reads from subtitle_entity if set, otherwise primary entity) */
+  subtitle_attribute?: string;
+  /** Optional text prefix before the custom subtitle value */
+  subtitle_prefix?: string;
+  /** Optional text suffix after the custom subtitle value */
+  subtitle_suffix?: string;
+  /** Timestamp / value display format: auto (HH:MM for ISO timestamps), relative (Tra 5h 40m), time (HH:MM), datetime (Oggi HH:MM), raw */
+  subtitle_format?: M3ESubtitleFormat;
+  /** When to show the custom subtitle/attribute: both (always), on (only when active), off (only when inactive) */
+  subtitle_visibility?: M3ESubtitleVisibility;
+  /** @deprecated Use subtitle_visibility: 'on' */
+  subtitle_only_when_active?: boolean;
+  /** Popup screen variant to open on tap/hold */
+  popup_type?: M3EStatusPopupType;
+  /** Optional secondary telemetry entity (auto-discovered from same device_id if omitted) */
+  secondary_entity?: string;
+  /** Optional list of additional entities (up to 10) displayed as clickable telemetry pills in the popup */
+  extra_entities?: string[];
+  /** Optional outdoor temperature entity (for climate popup telemetry) */
+  outdoor_entity?: string;
+  /** Primary tap behavior: open popup (default), toggle, navigate/Bubble/Browser Mod, more-info, or none */
+  tap_action?: M3ETapAction;
+  /** Action on long-press: open M3E popup (default), native HA more-info, navigate/Bubble/Browser Mod, or none */
+  hold_action?: M3EHoldAction;
+  /** Dashboard path (/lovelace/...), Bubble Card hash (#popup), or script.* / browser_mod.* service */
+  navigation_path?: string;
+  /** Optional separate remote / media_player entity to transmit commands (e.g. IR blaster) */
+  remote_entity?: string;
+  /** Optional target device ID for multi-device remote transmitters (remote.send_command device parameter) */
+  remote_device?: string;
+  /** Show touchpad & Back/Home/Assist navigation buttons in Remote popup (auto-hidden when primary entity has no media_player) */
+  remote_show_nav?: boolean;
+  /** Optional manual button entity IDs (button/script) or remote command names for Remote popup */
+  remote_buttons?: M3ERemoteButtonsConfig;
+  /** Optional custom native M3 buttons & segmented pills at the bottom of Remote popup */
+  remote_custom_controls?: M3ERemoteCustomControl[];
+  /** Full embedded Remote Card configuration (synced with m3e-remote-card) */
+  remote_config?: Record<string, unknown>;
+  /** Modular custom popup configuration for popup_type === 'custom' */
+  custom_popup?: M3ECustomPopupConfig;
+  /** Optional linked door/window binary_sensor for Lock popup (keeps unlocked until closed) */
+  door_sensor_entity?: string;
+  /** Action for "Media & Controls" button in Media popup: popup (default M3E Now Playing) or more-info (native HA) */
+  media_controls_action?: 'popup' | 'more-info';
+  /** Native Home Assistant & HACS Card Features rendered in a sub-row */
+  features?: LovelaceCardFeatureConfig[];
+  /** Position of Card Features: bottom (stacked sub-row) or inline */
+  features_position?: M3EFeaturesPosition;
+  /** History window in hours for the Timeline Track in the sensor popup (default: 24, range 1-168) */
+  timeline_hours?: number;
+  /** Track thickness in pixels for the Timeline Track in the sensor popup (default: 14, range 8-24) */
+  timeline_track_height?: number;
+  /** Show time axis labels under the Timeline Track in the sensor popup (default: true) */
+  timeline_show_time_axis?: boolean;
+  /** Optional individual plant sensor overrides when popup_type is 'plant' */
+  moisture_entity?: string;
+  illuminance_entity?: string;
+  temperature_entity?: string;
+  humidity_entity?: string;
+  conductivity_entity?: string;
+  dli_entity?: string;
+  vpd_entity?: string;
+  battery_entity?: string;
+  show_history?: boolean;
+  popup_fullscreen?: boolean;
+  header?: M3EPopupHeaderConfig;
+}
+
+export interface M3EHistoryCardConfig extends LovelaceCardConfig {
+  entity: string;
+  entities?: string[];
+  name?: EntityNameConfig;
+  transparent?: boolean;
+  compact?: boolean;
+  chart_style?: 'bar' | 'line' | 'battery';
+  default_range?: 'W' | 'M';
+  aggregation?: 'auto' | 'avg' | 'sum' | 'max';
+  bar_color?: [number, number, number] | string;
+  accent_color?: [number, number, number] | string;
+  metric_label?: string;
+  collapsible_legend?: boolean;
+}
+
+export type M3EGalleryCarouselLayout = 'multi_browse' | 'hero' | 'center_hero' | 'uncontained';
+export type M3EGalleryActionMode =
+  | 'cast'
+  | 'frame_select'
+  | 'frame_upload'
+  | 'custom'
+  | 'none';
+
+export interface M3EGalleryFolderConfig {
+  name?: string;
+  sensor?: string;
+  folder_sensor?: string;
+  folder?: string;
+  image_list?: Array<string | Record<string, unknown>>;
+}
+
+export interface M3ETimerCardConfig extends LovelaceCardConfig {
+  /** Optional primary timer entity (timer.*, Alexa sensor.*_next_timer, Google Home sensor.*_timers, Assist sensor/satellite) */
+  entity?: string;
+  /** Optional additional timer entities to monitor */
+  entities?: string[];
+  /** Automatically discover active timers across HA timers, Voice Assist, Alexa Media Player, and Google Home */
+  auto_detect?: boolean;
+  /** Include native Home Assistant timer.* entities in auto-detect (default: true) */
+  include_ha_timers?: boolean;
+  /** Include Home Assistant Voice Assistant / Assist Satellite timers in auto-detect (default: true) */
+  include_voice_assist?: boolean;
+  /** Include Alexa Media Player next_timer sensors in auto-detect (default: true) */
+  include_alexa?: boolean;
+  /** Include Google Home timers sensors in auto-detect (default: true) */
+  include_google_home?: boolean;
+  /** Optional custom card title */
+  name?: string;
+  /** Optional custom MDI icon */
+  icon?: string;
+  /** Tap action on card body: 'popup' (default), 'more-info', 'toggle', 'none' */
+  tap_action?: 'popup' | 'more-info' | 'toggle' | 'none';
+  /** Wide card press scale variant */
+  wide?: boolean;
+  /** Custom action button label (for Alexa / Google Home / Voice timers without native cancel, or custom override) */
+  custom_action_label?: string;
+  /** Custom action button MDI icon */
+  custom_action_icon?: string;
+  /** M3 Progress indicator style: 'wavy' (M3 Expressive, default) or 'flat' (M3 Standard) */
+  progress_style?: 'wavy' | 'flat';
+  /** Card size preset: 'small' | 'medium' (default) | 'large' */
+  size?: 'small' | 'medium' | 'large';
+  /** Custom action entity (script.*, button.*, input_button.*, automation.*, scene.*, switch.*) */
+  custom_action_entity?: string;
+  /** Custom HA service (domain.service) to invoke */
+  custom_action_service?: string;
+  /** Optional service data payload (supports {{entity_id}}, {{timer_name}}, {{device_name}}) */
+  custom_action_data?: Record<string, unknown>;
+  popup_fullscreen?: boolean;
+  header?: M3EPopupHeaderConfig;
+}
+
+export interface M3ETransitLineEntry {
+  entity: string;
+  line?: string;
+  color?: string;
+  positions_url?: string;
+  route_url?: string;
+}
+
+export interface M3ETransitTripConfig {
+  from: string;
+  to: string;
+  name?: string;
+  destination_color?: string;
+}
+
+export interface M3ETransitCardConfig extends LovelaceCardConfig {
+  /** GTFS2 line entries (entity IDs or objects with custom line/color/GeoJSON URLs) */
+  lines?: Array<string | M3ETransitLineEntry>;
+  /** Shorthand list of GTFS2 / GTFS Realtime sensor entities */
+  entities?: string[];
+  /** Optional single entity shorthand */
+  entity?: string;
+  /** Optional configured direct or 1-transfer journeys */
+  trips?: Array<[string, string] | M3ETransitTripConfig>;
+  /** Optional place alias map for stop name normalization & transfer matching */
+  places?: Record<string, string[]>;
+  /** Optional custom HA ui_color name or HEX color per line number (affects ONLY line badge, map dots/route, and journey stops rail) */
+  line_colors?: Record<string, string>;
+  /** Optional GeoJSON URL for live vehicle positions (e.g. /local/gtfs2/positions.json) */
+  positions_url?: string;
+  /** Optional GeoJSON URL for route shapes & stops (e.g. /local/gtfs2/routes.json) */
+  route_url?: string;
+  /** Optional custom card title (alias: name) */
+  title?: string;
+  /** Optional custom stop title (backward-compatible alias for title) */
+  name?: string;
+  /** Optional custom MDI icon */
+  icon?: string;
+  /** Maximum upcoming departures to display (default: 4) */
+  max_departures?: number;
+  /** Maximum transfer wait minutes for chained journeys (default: 120) */
+  max_transfer_wait?: number;
+  /** Maximum transfers allowed when planning custom trips (default: 3) */
+  max_changes?: number;
+  /** Show arrival time & trip duration when available (default: true) */
+  show_duration?: boolean;
+  /** Show recently departed trips by default (default: false) */
+  show_previous?: boolean;
+  /** Show Live Map button in card header (default: true) */
+  show_map?: boolean;
+  /** Show transport mode icons on filter chips (default: true) */
+  mode_icons?: boolean;
+  /** Wide card press scale variant (default: true) */
+  wide?: boolean;
+  /** Optional transparent background bypassing Material You Utilities card_type (default: false) */
+  transparent?: boolean;
+  popup_fullscreen?: boolean;
+  header?: M3EPopupHeaderConfig;
+}
+
+export interface M3ETrainCardConfig extends LovelaceCardConfig {
+  /** Primary station / departures sensor (e.g. sensor.mytreno_milano_centrale) */
+  entity?: string;
+  /** Alias for entity (compatible with mytreno-card YAML `sensor:`) */
+  sensor?: string;
+  /** Optional separate arrivals sensor */
+  arrivals_entity?: string;
+  /** Optional custom station title */
+  name?: string;
+  /** Optional custom subtitle / line name */
+  subtitle?: string;
+  /** Optional custom MDI icon (default: mdi:train) */
+  icon?: string;
+  /** Maximum upcoming trains to display (default: 6) */
+  max_trains?: number;
+  /** Show recently departed/arrived trains by default (default: false) */
+  show_departed?: boolean;
+  /** Show destination/origin filter chips (default: true) */
+  show_filters?: boolean;
+  /** Minutes before train departure/arrival to display the alternating blinking railway departure indicator (default: 5, set 0 to disable) */
+  imminent_minutes?: number;
+  /** Wide card press scale variant (default: true) */
+  wide?: boolean;
+  /** Optional transparent background bypassing Material You Utilities card_type (default: false) */
+  transparent?: boolean;
+  popup_fullscreen?: boolean;
+  header?: M3EPopupHeaderConfig;
+}
+
+export interface M3EAlarmCardConfig extends LovelaceCardConfig {
+  /** Optional primary alarm sensor entity (Alexa sensor.*_next_alarm) */
+  entity?: string;
+  /** Optional additional alarm sensor entities */
+  entities?: string[];
+  /** Automatically discover all Alexa Media Player alarms (active & disabled) */
+  auto_detect?: boolean;
+  /** Show disabled/inactive alarms in addition to active ones (default: true) */
+  show_disabled?: boolean;
+  /** Optional custom title */
+  name?: string;
+  /** Optional custom icon */
+  icon?: string;
+  /** Tap action on alarm card: 'popup' (default), 'more-info', 'none' */
+  tap_action?: 'popup' | 'more-info' | 'none';
+  popup_fullscreen?: boolean;
+  header?: M3EPopupHeaderConfig;
+}
+
+export interface M3ETimelineCardConfig extends LovelaceCardConfig {
+  /** Home Assistant entity ID to visualize as a segmented timeline track */
+  entity: string;
+  /** Optional custom card title (defaults to entity friendly_name) */
+  name?: EntityNameConfig;
+  /** Optional custom MDI icon override */
+  icon?: string;
+  /** Hours of history to show (default: 24) */
+  hours_to_show?: number;
+  /** Compact single-row density mode (default: false) */
+  compact?: boolean;
+  /** Track bar thickness in px (default: 14, range 8..24) */
+  track_height?: number;
+  /** Show compact time labels along the track (default: true) */
+  show_time_axis?: boolean;
+  /** Show compact active/inactive legend in header (default: true) */
+  show_legend?: boolean;
+  /** Optional custom active state values (comma-separated or string[]) */
+  active_states?: string | string[];
+  /** Tap action on card header: 'more-info' (default), 'toggle', 'none' */
+  tap_action?: 'more-info' | 'toggle' | 'none';
+  /** Optional transparent background bypassing Material You Utilities card_type (default: false) */
+  transparent?: boolean;
+}
+
+export interface M3ETimelineFeatureConfig {
+  type: 'custom:m3e-timeline-feature';
+  /** Optional entity override (defaults to parent card entity from context/stateObj) */
+  entity?: string;
+  /** Hours of history to show (default: 24) */
+  hours_to_show?: number;
+  /** Track bar thickness in px (default: 12) */
+  track_height?: number;
+  /** Show compact time labels below the track (default: false) */
+  show_time_axis?: boolean;
+  /** Optional custom active state values */
+  active_states?: string | string[];
+}
+
+export interface M3EGalleryActionConfig {
+  service?: string;
+  perform_action?: string;
+  target?: Record<string, unknown>;
+  data?: Record<string, unknown>;
+}
+
+export interface M3EGalleryCardConfig extends LovelaceCardConfig {
+  title?: string;
+  /** Folder sensor (e.g. sensor.<tv>_personal or HA folder/template sensor) */
+  folder_sensor?: string;
+  /** Alias for folder_sensor */
+  sensor?: string;
+  /** Optional base folder path (/local/... or /config/www/...) */
+  folder?: string;
+  /** Optional explicit list of multiple folder sources */
+  folders?: M3EGalleryFolderConfig[];
+  /** Optional static list of image URLs or objects */
+  image_list?: Array<string | Record<string, unknown>>;
+  /** Group nested file_list paths into selectable subfolders */
+  group_by_subfolder?: boolean;
+  /** Initial subfolder name/key to display */
+  default_folder?: string;
+  /** M3 Carousel layout variant (default: multi_browse) */
+  carousel_layout?: M3EGalleryCarouselLayout;
+  /** Transparent card background (no ha-card surface/shadow/border), matching m3e-history-card */
+  transparent?: boolean;
+  /** Carousel item height in px (default: 220) */
+  height?: number;
+  /** Show subtle image title caption on focused/uncontained items */
+  show_filename?: boolean;
+  /** Primary action mode when clicking the popup CTA button (default: cast) */
+  action_mode?: M3EGalleryActionMode;
+  /** Target media_player.* entity (Chromecast, Nest Hub, Google TV, Samsung Frame) */
+  target_entity?: string;
+  /** Alias for Samsung Frame TV entity (backward compatible with folder-gallery-card) */
+  frame_tv_entity?: string;
+  /** Custom label for the M3 Filled CTA button in the fullscreen preview popup */
+  action_label?: string;
+  /** Custom HA service action (when action_mode is 'custom' or legacy folder-gallery-card YAML) */
+  action?: M3EGalleryActionConfig;
+  /** Tap behavior on carousel item: 'popup' (default M3 fullscreen preview) or 'action' (immediate) */
+  tap_action?: 'popup' | 'action' | 'none';
+  /** Optional SamsungTV Smart server-side thumbnail resize (/api/samsungtv_smart/thumbnail) */
+  server_thumbnails?: boolean;
+  thumbnail_width?: number;
+  /** Pin the current Samsung Frame Art / Cast artwork as the first item in the carousel */
+  show_current_artwork?: boolean;
+  /** Optional Frame Art sensor / image entity (auto-detected from target_entity if omitted) */
+  current_artwork_entity?: string;
+  popup_fullscreen?: boolean;
+  header?: M3EPopupHeaderConfig;
+}
+
+export interface M3ECalendarCardConfig extends LovelaceCardConfig {
+  type: 'custom:m3e-calendar-card';
+  /** Calendar entities to display (e.g. ['calendar.lavoro', 'calendar.casa']) */
+  entities?: string[];
+  /** Optional single-calendar fallback */
+  entity?: string;
+  /** Default list grouping mode: 'calendar' (default) or 'chronological' */
+  default_view?: 'calendar' | 'chronological';
+  /** Initial date range span in days starting from today (default: 4) */
+  initial_days?: number;
+  /** Show '+' create event button in header when at least one calendar supports CREATE_EVENT (default: true) */
+  show_create_button?: boolean;
+  popup_fullscreen?: boolean;
+  header?: M3EPopupHeaderConfig;
+}
+
+export interface M3ETodoCardConfig extends LovelaceCardConfig {
+  type: 'custom:m3e-todo-card';
+  /** Optional custom card title (default: 'Attività' / 'To-do') */
+  title?: string;
+  /** To-do list entities (e.g. ['todo.spesa', 'todo.casa']). Empty = auto-detect all todo.* */
+  entities?: string[];
+  /** Optional single-entity fallback */
+  entity?: string;
+  /** Show '+' button in header to add a new task (default: true) */
+  show_add_button?: boolean;
+  popup_fullscreen?: boolean;
+  header?: M3EPopupHeaderConfig;
+}
+
+
+===== src/types/popup-header.ts =====
+export type M3EHeaderFormat = 'small' | 'large' | 'fullscreen_tonal';
+
+export type M3EHeaderActionShape =
+  | 'icon_transparent'
+  | 'power_circle'
+  | 'morph_toggle'
+  | 'switch'
+  | 'filled_circle'
+  | 'outlined_circle'
+  | 'pill_text'
+  | 'extended_pill';
+
+export interface M3ECardInternalAction {
+  action: 'card-action';
+  card_action: string;
+}
+
+export interface M3EHeaderActionConfig {
+  id?: string;
+  shape: M3EHeaderActionShape;
+  icon?: string;
+  label?: string;
+  aria_label?: string;
+  /** Entity used to determine active state for power_circle / morph_toggle / switch */
+  state_entity?: string;
+  active_states?: string[];
+  /** Standard HA Lovelace action config or internal card action */
+  tap_action: Record<string, unknown> | M3ECardInternalAction;
+  hold_action?: Record<string, unknown> | M3ECardInternalAction;
+}
+
+export interface M3EPopupHeaderConfig {
+  format?: M3EHeaderFormat;
+  title?: string;
+  subtitle?: string;
+  hide_subtitle?: boolean;
+  /** undefined = use card defaultActions; [] = no buttons */
+  actions?: M3EHeaderActionConfig[];
+}
+
+export interface M3EHeaderCardActionOption {
+  value: string;
+  label: string;
+  icon?: string;
+}
+
+export const WIDE_HEADER_ACTION_SHAPES: ReadonlySet<M3EHeaderActionShape> = new Set([
+  'switch',
+  'pill_text',
+  'extended_pill',
+]);
+
+export const STATEFUL_HEADER_ACTION_SHAPES: ReadonlySet<M3EHeaderActionShape> = new Set([
+  'power_circle',
+  'morph_toggle',
+  'switch',
+]);
+
+
+===== src/utils/artwork-color.ts =====
+export interface ArtworkPalette {
+  /** Deep tonal dark color derived from artwork hue for readable scrim/vignette */
+  scrim: string;
+  /** Vibrant light tonal accent for Play/Pause button & active wavy progress track */
+  accent: string;
+  /** High-contrast dark ink on top of accent */
+  onAccent: string;
+  /** M3 Expressive Dark-mode tonal container derived from artwork hue */
+  containerDark: string;
+  /** High-contrast foreground on containerDark */
+  onContainerDark: string;
+  /** M3 Expressive Light-mode tonal container derived from artwork hue */
+  containerLight: string;
+  /** High-contrast foreground on containerLight */
+  onContainerLight: string;
+}
+
+const paletteCache = new Map<string, ArtworkPalette | null>();
+
+function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
+  r /= 255;
+  g /= 255;
+  b /= 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h = 0;
+  if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+  else if (max === g) h = ((b - r) / d + 2) / 6;
+  else h = ((r - g) / d + 4) / 6;
+  return [h * 360, s * 100, l * 100];
+}
+
+/**
+ * Extracts a Material 3 Expressive tonal palette (scrim, vibrant accent, on-accent)
+ * from an artwork URL using a tiny 24x24 offscreen canvas.
+ * Falls back gracefully to null if the image is monochromatic or blocked by CORS.
+ */
+export async function extractArtworkPalette(url: string): Promise<ArtworkPalette | null> {
+  if (!url) return null;
+  if (paletteCache.has(url)) {
+    return paletteCache.get(url) ?? null;
+  }
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.decoding = 'async';
+
+    img.onload = () => {
+      try {
+        const size = 24;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (!ctx) {
+          paletteCache.set(url, null);
+          resolve(null);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, size, size);
+        const data = ctx.getImageData(0, 0, size, size).data;
+
+        // Quantize into 24 hue buckets weighted by saturation & mid-luminance
+        const buckets = new Array<{ w: number; hSin: number; hCos: number; s: number }>(24);
+        for (let i = 0; i < 24; i++) buckets[i] = { w: 0, hSin: 0, hCos: 0, s: 0 };
+
+        let totalSat = 0;
+        let pixelCount = 0;
+
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i + 3] < 128) continue;
+          const [h, s, l] = rgbToHsl(data[i], data[i + 1], data[i + 2]);
+          pixelCount++;
+          totalSat += s;
+
+          // Ignore near-black, near-white, and grey pixels for vibrant accent selection
+          if (s < 12 || l < 10 || l > 92) continue;
+
+          const idx = Math.floor((h % 360) / 15) % 24;
+          const lumWeight = 1 - Math.abs(l - 50) / 52;
+          const weight = (s / 100) * (0.4 + 0.6 * lumWeight);
+          const rad = (h * Math.PI) / 180;
+          buckets[idx].w += weight;
+          buckets[idx].hSin += Math.sin(rad) * weight;
+          buckets[idx].hCos += Math.cos(rad) * weight;
+          buckets[idx].s += s * weight;
+        }
+
+        let best = buckets[0];
+        for (let i = 1; i < 24; i++) {
+          if (buckets[i].w > best.w) best = buckets[i];
+        }
+
+        // Monochrome / B&W artwork -> return sleek warm-neutral M3 palette
+        if (best.w < 0.7 || (pixelCount > 0 && totalSat / pixelCount < 5)) {
+          const mono: ArtworkPalette = {
+            scrim: 'hsl(240, 6%, 11%)',
+            accent: 'hsl(28, 16%, 90%)',
+            onAccent: 'hsl(240, 8%, 13%)',
+            containerDark: 'hsl(30, 8%, 22%)',
+            onContainerDark: 'hsl(30, 12%, 92%)',
+            containerLight: 'hsl(30, 14%, 89%)',
+            onContainerLight: 'hsl(30, 10%, 16%)',
+          };
+          paletteCache.set(url, mono);
+          resolve(mono);
+          return;
+        }
+
+        let hue = (Math.atan2(best.hSin, best.hCos) * 180) / Math.PI;
+        if (hue < 0) hue += 360;
+        const h = Math.round(hue);
+        const avgSat = best.s / best.w;
+
+        const scrimSat = Math.round(Math.max(18, Math.min(46, avgSat * 0.55)));
+        const accentSat = Math.round(Math.max(42, Math.min(82, avgSat * 0.95)));
+        const onAccentSat = Math.round(Math.max(28, Math.min(60, avgSat * 0.65)));
+        const darkContSat = Math.round(Math.max(22, Math.min(48, avgSat * 0.62)));
+        const darkOnSat = Math.round(Math.max(24, Math.min(72, avgSat * 0.78)));
+        const lightContSat = Math.round(Math.max(30, Math.min(74, avgSat * 0.82)));
+        const lightOnSat = Math.round(Math.max(28, Math.min(62, avgSat * 0.68)));
+
+        const palette: ArtworkPalette = {
+          scrim: `hsl(${h}, ${scrimSat}%, 12%)`,
+          accent: `hsl(${h}, ${accentSat}%, 86%)`,
+          onAccent: `hsl(${h}, ${onAccentSat}%, 14%)`,
+          containerDark: `hsl(${h}, ${darkContSat}%, 22%)`,
+          onContainerDark: `hsl(${h}, ${darkOnSat}%, 91%)`,
+          containerLight: `hsl(${h}, ${lightContSat}%, 88%)`,
+          onContainerLight: `hsl(${h}, ${lightOnSat}%, 16%)`,
+        };
+
+        paletteCache.set(url, palette);
+        resolve(palette);
+      } catch {
+        // SecurityError from CORS-restricted image -> fallback to theme tokens
+        paletteCache.set(url, null);
+        resolve(null);
+      }
+    };
+
+    img.onerror = () => {
+      paletteCache.set(url, null);
+      resolve(null);
+    };
+
+    img.src = url;
+  });
+}
+
+
+===== src/utils/badge-progress.ts =====
+import type {
+  HassEntity,
+  HomeAssistant,
+  M3EStatusBadgeConfig,
+} from '../types/home-assistant';
+
+export interface BadgeProgressResult {
+  /** Clamped 0..100 percentage, or null if not computable */
+  percent: number | null;
+  /** Whether the progress depends on live wall-clock time (needs periodic ticking) */
+  isTimeBased: boolean;
+  /** Optional formatted live remaining text (e.g. for active HA timer.* entities) */
+  liveRemainingText?: string;
+}
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
+const TIME_HMS_RE = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/;
+const TIME_UNITS = new Set(['s', 'sec', 'secs', 'second', 'seconds', 'min', 'mins', 'minute', 'minutes', 'm', 'h', 'hr', 'hrs', 'hour', 'hours', 'd', 'day', 'days']);
+
+function clampPct(v: number): number {
+  if (!Number.isFinite(v)) return 0;
+  return Math.max(0, Math.min(100, v));
+}
+
+/**
+ * Parses a duration string ("01:30:00", "45:00", "1h 20m", "35 min") into milliseconds.
+ */
+export function parseDurationMs(raw: unknown): number | null {
+  if (raw === null || raw === undefined) return null;
+  const s = String(raw).trim();
+  if (!s) return null;
+
+  // HH:MM:SS or HH:MM
+  const hms = s.match(/^(\d+):(\d{2}):(\d{2})$/);
+  if (hms) {
+    return (Number(hms[1]) * 3600 + Number(hms[2]) * 60 + Number(hms[3])) * 1000;
+  }
+
+  // Human text like "1h 25m", "45 min", "2 ore 10 min"
+  let totalMs = 0;
+  let matched = false;
+  const rx = /(\d+(?:\.\d+)?)\s*(d|days?|giorn[io]|h|hrs?|hours?|or[ae]|m|mins?|minutes?|minut[io]|s|secs?|seconds?|second[io])\b/gi;
+  let m: RegExpExecArray | null;
+  while ((m = rx.exec(s)) !== null) {
+    matched = true;
+    const val = parseFloat(m[1]);
+    const u = m[2].toLowerCase();
+    if (u.startsWith('d') || u.startsWith('giorn')) totalMs += val * 86400000;
+    else if (u.startsWith('h') || u.startsWith('or')) totalMs += val * 3600000;
+    else if (u.startsWith('m')) totalMs += val * 60000;
+    else if (u.startsWith('s')) totalMs += val * 1000;
+  }
+  return matched ? totalMs : null;
+}
+
+/**
+ * Converts a numeric value + unit_of_measurement into milliseconds if it is a time unit.
+ */
+function numericTimeUnitToMs(val: number, unit?: string): number | null {
+  if (!unit) return null;
+  const u = unit.trim().toLowerCase();
+  if (!TIME_UNITS.has(u)) return null;
+  if (u === 's' || u.startsWith('sec')) return val * 1000;
+  if (u === 'm' || u.startsWith('min')) return val * 60000;
+  if (u === 'h' || u.startsWith('hr') || u.startsWith('hour')) return val * 3600000;
+  if (u === 'd' || u.startsWith('day')) return val * 86400000;
+  return null;
+}
+
+/**
+ * Parses a timestamp from a string, number, or HassEntity into epoch ms.
+ */
+function parseTimestampMs(raw: unknown, entity?: HassEntity): number | null {
+  if (entity) {
+    if (typeof entity.attributes.timestamp === 'number' && Number.isFinite(entity.attributes.timestamp)) {
+      const ts = entity.attributes.timestamp;
+      // input_datetime with only time stores seconds since midnight (< 86400)
+      if (ts >= 0 && ts <= 86400 && entity.attributes.has_date === false) {
+        const d = new Date();
+        d.setHours(0, 0, 0, 0);
+        return d.getTime() + ts * 1000;
+      }
+      return ts > 1e12 ? ts : ts * 1000;
+    }
+    if (typeof entity.attributes.finishes_at === 'string') {
+      const parsed = Date.parse(entity.attributes.finishes_at);
+      if (Number.isFinite(parsed)) return parsed;
+    }
+  }
+
+  if (raw === null || raw === undefined) return null;
+  const s = String(raw).trim();
+  if (!s || s === 'unavailable' || s === 'unknown' || s === 'none') return null;
+
+  if (s.toLowerCase() === 'now') return Date.now();
+
+  const hms = s.match(TIME_HMS_RE);
+  if (hms) {
+    const d = new Date();
+    d.setHours(Number(hms[1]), Number(hms[2]), Number(hms[3] ?? 0), 0);
+    return d.getTime();
+  }
+
+  if (ISO_DATE_RE.test(s) || entity?.attributes.device_class === 'timestamp') {
+    const parsed = Date.parse(s);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+
+  return null;
+}
+
+function parseNumeric(raw: unknown, entity?: HassEntity): number | null {
+  if (raw !== null && raw !== undefined && raw !== '') {
+    const n = Number(String(raw).trim().replace(',', '.'));
+    if (Number.isFinite(n)) return n;
+  }
+  if (entity) {
+    const n = Number(String(entity.state ?? '').trim().replace(',', '.'));
+    if (Number.isFinite(n)) return n;
+    if (typeof entity.attributes.percentage === 'number') return entity.attributes.percentage;
+    if (typeof entity.attributes.battery_level === 'number') return entity.attributes.battery_level;
+  }
+  return null;
+}
+
+function formatCompactDuration(ms: number): string {
+  const totalSec = Math.max(0, Math.round(ms / 1000));
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  if (h > 0) return m > 0 ? `${h}h ${m}m` : `${h}h`;
+  if (m > 0) return s > 0 && m < 10 ? `${m}m ${s}s` : `${m}m`;
+  return `${s}s`;
+}
+
+interface StoredBaseline {
+  sig: string;
+  startMs: number;
+  peakVal?: number;
+}
+
+function getOrStoreBaseline(key: string, sig: string, nowMs: number, currentVal?: number): StoredBaseline {
+  const storageKey = `m3e_badge_prog_${key}`;
+  try {
+    const raw = window.localStorage.getItem(storageKey);
+    if (raw) {
+      const parsed = JSON.parse(raw) as StoredBaseline;
+      if (parsed && parsed.sig === sig && Number.isFinite(parsed.startMs)) {
+        if (currentVal !== undefined && (parsed.peakVal === undefined || currentVal > parsed.peakVal)) {
+          const updated: StoredBaseline = { sig, startMs: parsed.startMs, peakVal: currentVal };
+          window.localStorage.setItem(storageKey, JSON.stringify(updated));
+          return updated;
+        }
+        return parsed;
+      }
+    }
+  } catch {
+    // ignore storage quota / privacy errors
+  }
+
+  const fresh: StoredBaseline = { sig, startMs: nowMs, peakVal: currentVal };
+  try {
+    window.localStorage.setItem(storageKey, JSON.stringify(fresh));
+  } catch {
+    // ignore
+  }
+  return fresh;
+}
+
+const REMAINING_HINT_RE =
+  /(remain|left|rimanent|restant|time_to_full|time_left|charging_time|eta|countdown)/i;
+
+function isRemainingTimeEntity(entity?: HassEntity): boolean {
+  if (!entity) return false;
+  const idAndName = `${entity.entity_id} ${String(entity.attributes.friendly_name ?? '')}`;
+  return REMAINING_HINT_RE.test(idAndName);
+}
+
+const INACTIVE_DEVICE_STATES = new Set([
+  'off',
+  'idle',
+  'standby',
+  'closed',
+  'locked',
+  'unavailable',
+  'unknown',
+  'none',
+  '',
+]);
+
+function isEntityInactive(entity?: HassEntity): boolean {
+  if (!entity) return true;
+  return INACTIVE_DEVICE_STATES.has(String(entity.state ?? '').trim().toLowerCase());
+}
+
+function resolveEntityLastChangedMs(entity?: HassEntity): number | null {
+  if (!entity) return null;
+  const raw = entity.last_changed || entity.last_updated;
+  if (!raw) return null;
+  const ms = Date.parse(raw);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+/**
+ * Computes 0..100 progress for Status Badge across:
+ * - HA `timer.*` entities (duration + remaining / finishes_at)
+ * - Timestamps, dates, alarms (`next_alarm`, `charging_end`, `start_now`, `start_entity` -> `end_entity`)
+ * - Companion app / appliance remaining-time sensors (countdown duration)
+ * - `history_stats`, uptime, counters, numeric sensors, input_number, battery levels (`start` -> `end`)
+ */
+export function computeBadgeProgress(
+  hass: HomeAssistant | undefined,
+  config: M3EStatusBadgeConfig,
+  nowMs = Date.now(),
+): BadgeProgressResult {
+  if (!hass || !config.progress_enabled) {
+    return { percent: null, isTimeBased: false };
+  }
+
+  const progressEntityId = config.progress_entity?.trim() || config.entity;
+  const primary = hass.states[progressEntityId];
+  const startEnt = config.progress_start_entity ? hass.states[config.progress_start_entity] : undefined;
+  const endEnt = config.progress_end_entity ? hass.states[config.progress_end_entity] : undefined;
+
+  const finalize = (
+    pct: number | null,
+    isTimeBased: boolean,
+    liveRemainingText?: string,
+  ): BadgeProgressResult => {
+    if (pct === null) return { percent: null, isTimeBased, liveRemainingText };
+    const clamped = clampPct(pct);
+    return {
+      percent: config.progress_invert ? clampPct(100 - clamped) : clamped,
+      isTimeBased,
+      liveRemainingText,
+    };
+  };
+
+  // 1. Native Home Assistant timer.* entity (primary or end entity)
+  const timerEnt = primary?.entity_id.startsWith('timer.')
+    ? primary
+    : endEnt?.entity_id.startsWith('timer.')
+      ? endEnt
+      : undefined;
+
+  if (timerEnt) {
+    const totalMs = parseDurationMs(timerEnt.attributes.duration);
+    if (timerEnt.state === 'idle' || !totalMs || totalMs <= 0) {
+      return finalize(0, false);
+    }
+    if (timerEnt.state === 'active' && typeof timerEnt.attributes.finishes_at === 'string') {
+      const endMs = Date.parse(timerEnt.attributes.finishes_at);
+      if (Number.isFinite(endMs)) {
+        const remMs = Math.max(0, endMs - nowMs);
+        const pct = ((totalMs - remMs) / totalMs) * 100;
+        return finalize(pct, true, formatCompactDuration(remMs));
+      }
+    }
+    if (timerEnt.state === 'paused') {
+      const remMs = parseDurationMs(timerEnt.attributes.remaining);
+      if (remMs !== null) {
+        const pct = ((totalMs - remMs) / totalMs) * 100;
+        return finalize(pct, false, formatCompactDuration(remMs));
+      }
+    }
+    return finalize(0, false);
+  }
+
+  // 2. Timestamp / Date / Alarm window
+  const primaryTs = parseTimestampMs(primary?.state, primary);
+  const startIsNow =
+    Boolean(config.progress_start_now) ||
+    String(config.progress_start_value ?? '').trim().toLowerCase() === 'now';
+  const startIsLastChanged =
+    Boolean(config.progress_start_last_changed) ||
+    String(config.progress_start_value ?? '').trim().toLowerCase() === 'last_changed';
+
+  let explicitStartTs: number | null = null;
+  let usedDeviceLastChanged = false;
+  if (startIsLastChanged) {
+    const refEnt = startEnt ?? primary;
+    if (isEntityInactive(refEnt)) {
+      return finalize(0, false);
+    }
+    explicitStartTs = resolveEntityLastChangedMs(refEnt);
+    usedDeviceLastChanged = explicitStartTs !== null;
+  } else if (startEnt) {
+    const parsedStart = parseTimestampMs(startEnt.state, startEnt);
+    if (parsedStart !== null) {
+      explicitStartTs = parsedStart;
+    } else {
+      // Non-timestamp device entity (e.g. switch/climate/light): track from its last_changed while active
+      if (isEntityInactive(startEnt)) {
+        return finalize(0, false);
+      }
+      explicitStartTs = resolveEntityLastChangedMs(startEnt);
+      usedDeviceLastChanged = explicitStartTs !== null;
+    }
+  } else if (!startIsNow) {
+    explicitStartTs = parseTimestampMs(config.progress_start_value);
+  }
+
+  const explicitEndTs = endEnt
+    ? parseTimestampMs(endEnt.state, endEnt)
+    : parseTimestampMs(config.progress_end_value);
+
+  // Determine target end timestamp (either explicit end or primary timestamp)
+  let targetEndTs = explicitEndTs ?? primaryTs;
+  if (targetEndTs !== null) {
+    // If HH:MM already passed today and startIsNow, assume tomorrow's alarm
+    if (startIsNow && targetEndTs < nowMs - 60000 && !ISO_DATE_RE.test(String(endEnt?.state ?? primary?.state ?? ''))) {
+      targetEndTs += 86400000;
+    }
+
+    let startTs = explicitStartTs;
+    if (startTs === null) {
+      // If startIsNow (or no explicit start for a future alarm/charge timestamp):
+      // check if end_value/start_value gave a numeric window in minutes, else snapshot "now"
+      const windowMin =
+        !startIsNow &&
+        !startIsLastChanged &&
+        config.progress_start_value !== undefined &&
+        config.progress_start_value !== ''
+          ? Number(config.progress_start_value)
+          : NaN;
+      if (Number.isFinite(windowMin) && windowMin > 0) {
+        startTs = targetEndTs - windowMin * 60000;
+      } else {
+        const baseline = getOrStoreBaseline(config.entity, `ts:${targetEndTs}`, nowMs);
+        startTs = baseline.startMs;
+      }
+    }
+
+    // Handle overnight time windows (e.g. 22:00 -> 07:00)
+    if (targetEndTs <= startTs && !usedDeviceLastChanged) {
+      if (nowMs < targetEndTs) {
+        startTs -= 86400000;
+      } else {
+        targetEndTs += 86400000;
+      }
+    }
+
+    const span = targetEndTs - startTs;
+    if (span <= 0) return finalize(100, true);
+    const currentTs =
+      explicitStartTs !== null && explicitEndTs !== null && primaryTs !== null && primaryTs !== targetEndTs
+        ? primaryTs
+        : nowMs;
+    const pct = ((currentTs - startTs) / span) * 100;
+    const remText =
+      usedDeviceLastChanged && targetEndTs > nowMs
+        ? formatCompactDuration(targetEndTs - nowMs)
+        : undefined;
+    return finalize(pct, true, remText);
+  }
+
+  // 3. Remaining-time duration string or numeric time-unit sensor (Companion App charging, appliances)
+  // Note: elapsed sensors like `history_stats` (state_class: measurement, unit: h) fall through to Step 4
+  // so they count UP cleanly from start -> end (e.g. 0 -> 1h = 0% -> 100%).
+  const rawPrimary = String(primary?.state ?? '').trim();
+  const unit = String(primary?.attributes.unit_of_measurement ?? '').trim();
+  const numericVal = parseNumeric(primary?.state, primary);
+  const remDurationMs =
+    parseDurationMs(rawPrimary) ??
+    (numericVal !== null ? numericTimeUnitToMs(numericVal, unit) : null);
+
+  const treatAsCountdown =
+    isRemainingTimeEntity(primary) ||
+    Boolean(config.progress_start_now) ||
+    (parseDurationMs(rawPrimary) !== null && numericVal === null);
+
+  if (
+    treatAsCountdown &&
+    remDurationMs !== null &&
+    (TIME_UNITS.has(unit.toLowerCase()) ||
+      primary?.attributes.device_class === 'duration' ||
+      parseDurationMs(rawPrimary) !== null)
+  ) {
+    if (remDurationMs <= 0) return finalize(100, false);
+
+    // Explicit max duration from end_entity or end_value
+    const maxFromEndEnt = endEnt
+      ? parseDurationMs(endEnt.state) ??
+        (parseNumeric(endEnt.state, endEnt) !== null
+          ? numericTimeUnitToMs(
+              parseNumeric(endEnt.state, endEnt)!,
+              String(endEnt.attributes.unit_of_measurement ?? unit),
+            )
+          : null)
+      : null;
+
+    const maxFromConfig =
+      parseDurationMs(config.progress_end_value) ??
+      (config.progress_end_value !== undefined && config.progress_end_value !== ''
+        ? numericTimeUnitToMs(Number(config.progress_end_value), unit || 'min')
+        : null);
+
+    let totalMs = maxFromEndEnt ?? maxFromConfig;
+    if (!totalMs || totalMs <= 0) {
+      // Auto-snapshot peak remaining time for this session
+      const baseline = getOrStoreBaseline(progressEntityId, 'rem_session', nowMs, remDurationMs);
+      totalMs = Math.max(remDurationMs, baseline.peakVal ?? remDurationMs);
+    }
+
+    const pct = totalMs > 0 ? ((totalMs - remDurationMs) / totalMs) * 100 : 0;
+    return finalize(pct, false);
+  }
+
+  // 4. General numeric / counter / input_number / percentage entity
+  if (numericVal !== null) {
+    const minVal =
+      (startEnt ? parseNumeric(startEnt.state, startEnt) : null) ??
+      parseNumeric(config.progress_start_value) ??
+      (typeof primary?.attributes.min === 'number' ? primary.attributes.min : null) ??
+      (typeof primary?.attributes.minimum === 'number' ? primary.attributes.minimum : null) ??
+      0;
+
+    const maxVal =
+      (endEnt ? parseNumeric(endEnt.state, endEnt) : null) ??
+      parseNumeric(config.progress_end_value) ??
+      (typeof primary?.attributes.max === 'number' ? primary.attributes.max : null) ??
+      (typeof primary?.attributes.maximum === 'number' ? primary.attributes.maximum : null) ??
+      100;
+
+    const span = maxVal - minVal;
+    if (span === 0) return finalize(0, false);
+    const pct = ((numericVal - minVal) / span) * 100;
+    return finalize(pct, false);
+  }
+
+  return finalize(null, false);
+}
+
+
+===== src/utils/dialog-motion.ts =====
+/**
+ * Shared Material 3 Expressive dialog open / close Web Animations and universal
+ * modal lifecycle manager.
+ *
+ * Prevents zombie `<dialog open>` overlays and stale card state across:
+ * - Android / browser System Back (`popstate` capture + per-dialog history sentinel)
+ * - Chromium CloseWatcher native `<dialog>` `'close'` events
+ * - Home Assistant view navigation (`location-changed`) and element unmount (`disconnectedCallback`)
+ */
+
+const M3_EMPHASIZED_DECEL = 'cubic-bezier(0.05, 0.7, 0.1, 1.0)';
+const M3_EMPHASIZED_ACCEL = 'cubic-bezier(0.3, 0.0, 0.8, 0.15)';
+const HISTORY_KEY = '__m3eDialogId';
+
+interface ActiveDialogEntry {
+  id: number;
+  dialog: HTMLDialogElement;
+  surface: HTMLElement | null;
+  originPath: string;
+  pushedHistory: boolean;
+  historyPopped: boolean;
+  isFullscreenSheet: boolean;
+  resizeObserver?: ResizeObserver;
+  onRequestClose: () => void;
+  onForceReset: () => void;
+  closeListener: () => void;
+  ghostClickGuard: (e: MouseEvent) => void;
+}
+
+interface ActiveSubSheetEntry {
+  id: number;
+  pushedHistory: boolean;
+  historyPopped: boolean;
+  onRequestClose: () => void;
+}
+
+const activeDialogs: ActiveDialogEntry[] = [];
+const activeSubSheets: ActiveSubSheetEntry[] = [];
+let dialogSeq = 0;
+let ignoreNextPopState = 0;
+let ignorePopResetTimer: number | null = null;
+let listenersInstalled = false;
+
+let statusBarTinted = false;
+let appliedStatusBarHex: string | null = null;
+let savedMetaThemeColor: string | null = null;
+let savedAppHeaderBg: string | null = null;
+
+function cssColorToHex(color: string): string | null {
+  const trimmed = color.trim();
+  if (/^#[0-9a-f]{6}$/i.test(trimmed)) return trimmed.toLowerCase();
+  if (/^#[0-9a-f]{3}$/i.test(trimmed)) {
+    const [, r, g, b] = trimmed;
+    return `#${r}${r}${g}${g}${b}${b}`.toLowerCase();
+  }
+  const m = trimmed.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+  if (!m) return null;
+  const toHex = (n: string) => Math.max(0, Math.min(255, Number(n))).toString(16).padStart(2, '0');
+  return `#${toHex(m[1])}${toHex(m[2])}${toHex(m[3])}`;
+}
+
+function notifyExternalThemeUpdate(): void {
+  try {
+    const w = window as unknown as {
+      externalApp?: { externalBus?: (msg: string) => void };
+      webkit?: { messageHandlers?: { externalBus?: { postMessage?: (msg: unknown) => void } } };
+    };
+    if (typeof w.externalApp?.externalBus === 'function') {
+      w.externalApp.externalBus(JSON.stringify({ type: 'theme-update' }));
+    } else if (typeof w.webkit?.messageHandlers?.externalBus?.postMessage === 'function') {
+      w.webkit.messageHandlers.externalBus.postMessage({ type: 'theme-update' });
+    }
+  } catch {
+    // ignore external bus errors outside Companion App
+  }
+}
+
+function syncStatusBarTheme(): void {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return;
+
+  let targetHex: string | null = null;
+  for (let i = activeDialogs.length - 1; i >= 0; i--) {
+    const entry = activeDialogs[i];
+    if (entry.isFullscreenSheet && entry.surface && entry.dialog.open) {
+      try {
+        targetHex = cssColorToHex(getComputedStyle(entry.surface).backgroundColor);
+      } catch {
+        targetHex = null;
+      }
+      if (targetHex) break;
+    }
+  }
+
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+
+  if (targetHex) {
+    if (!statusBarTinted) {
+      savedMetaThemeColor = meta?.getAttribute('content') ?? null;
+      savedAppHeaderBg = document.documentElement.style.getPropertyValue(
+        '--app-header-background-color',
+      );
+      statusBarTinted = true;
+    }
+    if (appliedStatusBarHex === targetHex) return;
+    appliedStatusBarHex = targetHex;
+    if (meta) meta.setAttribute('content', targetHex);
+    document.documentElement.style.setProperty('--app-header-background-color', targetHex);
+    notifyExternalThemeUpdate();
+  } else if (statusBarTinted) {
+    statusBarTinted = false;
+    appliedStatusBarHex = null;
+    if (meta && savedMetaThemeColor !== null) {
+      meta.setAttribute('content', savedMetaThemeColor);
+    }
+    if (savedAppHeaderBg) {
+      document.documentElement.style.setProperty('--app-header-background-color', savedAppHeaderBg);
+    } else {
+      document.documentElement.style.removeProperty('--app-header-background-color');
+    }
+    savedMetaThemeColor = null;
+    savedAppHeaderBg = null;
+    notifyExternalThemeUpdate();
+  }
+}
+
+function updateEntryFullscreenState(entry: ActiveDialogEntry): void {
+  if (typeof window === 'undefined' || !entry.surface) return;
+  const isMobile = window.matchMedia('(max-width: 600px)').matches;
+  const explicitFull = entry.dialog.classList.contains('is-fullscreen');
+  let isFull = explicitFull;
+  if (!isFull && isMobile && entry.dialog.open && entry.dialog.isConnected) {
+    const rect = entry.surface.getBoundingClientRect();
+    const vh = Math.min(
+      window.innerHeight,
+      document.documentElement.clientHeight || window.innerHeight,
+    );
+    isFull = rect.height >= vh - 2 && vh > 0;
+  }
+  if (entry.isFullscreenSheet !== isFull) {
+    entry.isFullscreenSheet = isFull;
+    entry.dialog.classList.toggle('is-fullscreen-sheet', isFull);
+    syncStatusBarTheme();
+  }
+}
+
+function scheduleIgnorePopReset(): void {
+  if (ignorePopResetTimer !== null) {
+    window.clearTimeout(ignorePopResetTimer);
+  }
+  ignorePopResetTimer = window.setTimeout(() => {
+    ignoreNextPopState = 0;
+    ignorePopResetTimer = null;
+  }, 500);
+}
+
+function getHistoryDialogId(): number | undefined {
+  try {
+    const st = window.history.state as Record<string, unknown> | null;
+    const raw = st?.[HISTORY_KEY];
+    return typeof raw === 'number' ? raw : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function stripHistorySentinel(dialogId: number): void {
+  try {
+    if (getHistoryDialogId() !== dialogId) return;
+    const st = window.history.state;
+    if (st && typeof st === 'object') {
+      const rest = { ...(st as Record<string, unknown>) };
+      delete rest[HISTORY_KEY];
+      window.history.replaceState(
+        Object.keys(rest).length > 0 ? rest : null,
+        '',
+        window.location.href,
+      );
+    } else {
+      window.history.replaceState(null, '', window.location.href);
+    }
+  } catch {
+    // ignore history errors
+  }
+}
+
+function popEntryByDialog(dialog: HTMLDialogElement): ActiveDialogEntry | undefined {
+  const idx = activeDialogs.findIndex((e) => e.dialog === dialog);
+  if (idx === -1) return undefined;
+  const [entry] = activeDialogs.splice(idx, 1);
+  dialog.removeEventListener('close', entry.closeListener);
+  dialog.removeEventListener('click', entry.ghostClickGuard, true);
+  entry.resizeObserver?.disconnect();
+  entry.resizeObserver = undefined;
+  dialog.classList.remove('is-fullscreen-sheet');
+  syncStatusBarTheme();
+  return entry;
+}
+
+function isDialogTrulyModal(dialog: HTMLDialogElement): boolean {
+  if (!dialog.open) return false;
+  try {
+    return dialog.matches(':modal');
+  } catch {
+    return dialog.open;
+  }
+}
+
+function installGlobalDialogListeners(): void {
+  if (listenersInstalled || typeof window === 'undefined') return;
+  listenersInstalled = true;
+
+  window.addEventListener(
+    'popstate',
+    (ev: PopStateEvent) => {
+      if (ignoreNextPopState > 0) {
+        ignoreNextPopState--;
+        if (ignoreNextPopState <= 0 && ignorePopResetTimer !== null) {
+          window.clearTimeout(ignorePopResetTimer);
+          ignorePopResetTimer = null;
+        }
+        ev.stopImmediatePropagation();
+        ev.stopPropagation();
+        return;
+      }
+
+      const curId = getHistoryDialogId();
+
+      // 1. Sub-sheets take LIFO priority: System Back closes ONLY the topmost sub-popup
+      //    and returns to its parent modal dialog instead of closing the whole stack.
+      const topSub = activeSubSheets[activeSubSheets.length - 1];
+      if (topSub && topSub.pushedHistory && curId !== topSub.id) {
+        topSub.historyPopped = true;
+        activeSubSheets.pop();
+        ev.stopImmediatePropagation();
+        ev.stopPropagation();
+        topSub.onRequestClose();
+        return;
+      }
+
+      const top = activeDialogs[activeDialogs.length - 1];
+      if (!top) return;
+
+      if (top.pushedHistory && curId !== top.id) {
+        top.historyPopped = true;
+        ev.stopImmediatePropagation();
+        ev.stopPropagation();
+        if (!top.dialog.isConnected) {
+          forceCloseDialog(top.dialog, top.surface, top.onForceReset);
+        } else {
+          top.onRequestClose();
+        }
+        return;
+      }
+
+      const curPath = window.location.pathname + window.location.search;
+      const toClose = activeDialogs.filter((e) => e.originPath !== curPath);
+      for (const entry of toClose) {
+        forceCloseDialog(entry.dialog, entry.surface, entry.onForceReset);
+      }
+    },
+    true,
+  );
+
+  window.addEventListener(
+    'location-changed',
+    () => {
+      const curPath = window.location.pathname + window.location.search;
+      const toClose = activeDialogs.filter((e) => e.originPath !== curPath);
+      for (const entry of toClose) {
+        forceCloseDialog(entry.dialog, entry.surface, entry.onForceReset);
+      }
+    },
+    true,
+  );
+}
+
+export function animateDialogOpen(
+  surface: HTMLElement | undefined | null,
+  originRect?: DOMRect | null,
+): void {
+  if (!surface) return;
+  const dialog = surface.closest('dialog');
+  dialog?.classList.remove('is-closing');
+  surface.style.pointerEvents = '';
+  for (const a of surface.getAnimations()) {
+    a.cancel();
+  }
+
+  const isMobile = window.matchMedia('(max-width: 600px)').matches;
+
+  if (originRect && !isMobile) {
+    const targetRect = surface.getBoundingClientRect();
+    if (targetRect.width > 0 && targetRect.height > 0) {
+      const dx = originRect.left + originRect.width / 2 - (targetRect.left + targetRect.width / 2);
+      const dy = originRect.top + originRect.height / 2 - (targetRect.top + targetRect.height / 2);
+      const sx = Math.max(0.35, Math.min(1, originRect.width / targetRect.width));
+      const sy = Math.max(0.22, Math.min(1, originRect.height / targetRect.height));
+
+      surface.animate(
+        [
+          {
+            transform: `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`,
+            borderRadius: '28px',
+            opacity: 0.65,
+          },
+          {
+            transform: 'translate3d(0, 0, 0) scale(1, 1)',
+            borderRadius: '32px',
+            opacity: 1,
+          },
+        ],
+        {
+          duration: 320,
+          easing: M3_EMPHASIZED_DECEL,
+        },
+      );
+      return;
+    }
+  }
+
+  surface.animate(
+    isMobile
+      ? [
+          { transform: 'translate3d(0, 100%, 0)' },
+          { transform: 'translate3d(0, 0, 0)' },
+        ]
+      : [
+          { transform: 'translate3d(0, 12px, 0) scale(0.94)', opacity: 0 },
+          { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
+        ],
+    {
+      duration: isMobile ? 300 : 260,
+      easing: M3_EMPHASIZED_DECEL,
+    },
+  );
+}
+
+export function animateDialogClose(
+  dialog: HTMLDialogElement | undefined | null,
+  surface: HTMLElement | undefined | null,
+  onDone: () => void,
+): void {
+  if (!dialog || !dialog.open) {
+    dialog?.removeAttribute('open');
+    onDone();
+    return;
+  }
+
+  if (dialog.classList.contains('is-closing')) {
+    return;
+  }
+
+  if (!surface) {
+    try {
+      dialog.close();
+    } catch {
+      // ignore
+    }
+    dialog.removeAttribute('open');
+    onDone();
+    return;
+  }
+
+  dialog.classList.add('is-closing');
+  surface.style.pointerEvents = 'none';
+  for (const a of surface.getAnimations()) {
+    a.cancel();
+  }
+
+  const isMobile = window.matchMedia('(max-width: 600px)').matches;
+  const anim = surface.animate(
+    isMobile
+      ? [
+          { transform: 'translate3d(0, 0, 0)', opacity: 1 },
+          { transform: 'translate3d(0, 100%, 0)', opacity: 0.92 },
+        ]
+      : [
+          { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
+          { transform: 'translate3d(0, 10px, 0) scale(0.94)', opacity: 0 },
+        ],
+    {
+      duration: isMobile ? 220 : 190,
+      easing: M3_EMPHASIZED_ACCEL,
+      fill: 'forwards',
+    },
+  );
+
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    if (dialog.open) {
+      try {
+        dialog.close();
+      } catch {
+        // ignore
+      }
+    }
+    dialog.removeAttribute('open');
+    dialog.classList.remove('is-closing');
+    surface.style.pointerEvents = '';
+    anim.cancel();
+    onDone();
+  };
+
+  anim.onfinish = finish;
+  anim.oncancel = finish;
+}
+
+export interface OpenModalDialogOptions {
+  originRect?: DOMRect | null;
+  pushHistory?: boolean;
+  onRequestClose: () => void;
+  onForceReset: () => void;
+}
+
+/**
+ * Opens `<dialog>` modally, self-healing any non-modal zombie `open` attribute,
+ * registers a LIFO history sentinel so System Back closes the dialog instead of
+ * leaving the view, and attaches a native `'close'` safety listener.
+ */
+export function openModalDialog(
+  dialog: HTMLDialogElement | undefined | null,
+  surface: HTMLElement | undefined | null,
+  options: OpenModalDialogOptions,
+): void {
+  if (!dialog) return;
+  installGlobalDialogListeners();
+
+  // Clean up any prior registration on this element
+  popEntryByDialog(dialog);
+
+  // Self-heal non-modal zombie `<dialog open>` state
+  if (dialog.hasAttribute('open') && !isDialogTrulyModal(dialog)) {
+    try {
+      dialog.close();
+    } catch {
+      // ignore
+    }
+    dialog.removeAttribute('open');
+  }
+
+  if (!dialog.open) {
+    dialog.showModal();
+  }
+
+  const id = ++dialogSeq;
+  const shouldPush = options.pushHistory !== false;
+  let pushedHistory = false;
+
+  if (shouldPush) {
+    try {
+      const base =
+        window.history.state && typeof window.history.state === 'object'
+          ? (window.history.state as Record<string, unknown>)
+          : {};
+      window.history.pushState({ ...base, [HISTORY_KEY]: id }, '', window.location.href);
+      pushedHistory = true;
+    } catch {
+      pushedHistory = false;
+    }
+  }
+
+  const openedAt = performance.now();
+  const closeListener = () => {
+    forceCloseDialog(dialog, surface, options.onForceReset);
+  };
+  const ghostClickGuard = (e: MouseEvent) => {
+    if (e.target === dialog && performance.now() - openedAt < 320) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    }
+  };
+
+  const entry: ActiveDialogEntry = {
+    id,
+    dialog,
+    surface: surface ?? null,
+    originPath: window.location.pathname + window.location.search,
+    pushedHistory,
+    historyPopped: false,
+    isFullscreenSheet: false,
+    onRequestClose: options.onRequestClose,
+    onForceReset: options.onForceReset,
+    closeListener,
+    ghostClickGuard,
+  };
+
+  activeDialogs.push(entry);
+  dialog.addEventListener('close', closeListener);
+  dialog.addEventListener('click', ghostClickGuard, true);
+  animateDialogOpen(surface, options.originRect);
+
+  if (surface && typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(() => {
+      updateEntryFullscreenState(entry);
+    });
+    ro.observe(surface);
+    entry.resizeObserver = ro;
+  }
+  window.requestAnimationFrame(() => updateEntryFullscreenState(entry));
+}
+
+/**
+ * Closes a modal `<dialog>` with M3 exit motion and cleans up its history sentinel.
+ */
+export function closeModalDialog(
+  dialog: HTMLDialogElement | undefined | null,
+  surface: HTMLElement | undefined | null,
+  onDone: () => void,
+): void {
+  const entry = dialog ? popEntryByDialog(dialog) : undefined;
+
+  if (entry?.pushedHistory && !entry.historyPopped && getHistoryDialogId() === entry.id) {
+    ignoreNextPopState++;
+    scheduleIgnorePopReset();
+    try {
+      window.history.back();
+    } catch {
+      // fallback to synchronous replace if back fails
+      stripHistorySentinel(entry.id);
+    }
+  }
+
+  animateDialogClose(dialog, surface, onDone);
+}
+
+/**
+ * Immediately & synchronously tears down a `<dialog>` and clears card state without
+ * animation or async `history.back()`. Safe for `disconnectedCallback`, route changes,
+ * and transitions into native HA `hass-more-info`.
+ */
+export function forceCloseDialog(
+  dialog: HTMLDialogElement | undefined | null,
+  surface: HTMLElement | undefined | null,
+  onReset?: () => void,
+): void {
+  const entry = dialog ? popEntryByDialog(dialog) : undefined;
+
+  if (entry?.pushedHistory && !entry.historyPopped) {
+    stripHistorySentinel(entry.id);
+  }
+
+  if (surface) {
+    for (const a of surface.getAnimations()) {
+      a.cancel();
+    }
+    surface.style.pointerEvents = '';
+  }
+
+  if (dialog) {
+    dialog.classList.remove('is-closing');
+    if (dialog.open) {
+      try {
+        dialog.close();
+      } catch {
+        // ignore
+      }
+    }
+    dialog.removeAttribute('open');
+  }
+
+  onReset?.();
+}
+
+/**
+ * Safely hands off from an open M3E `<dialog>` to a native Home Assistant dialog
+ * (e.g. `hass-more-info`). Synchronously tears down our `<dialog>` and any active
+ * sub-sheets via `replaceState` (never `window.history.back()`), then defers
+ * `dispatchNative()` to `requestAnimationFrame` so Chromium's `CloseWatcher` and
+ * Home Assistant's `makeDialogManager` history stack settle cleanly without closing both.
+ */
+export function handoffToNativeDialog(
+  dialog: HTMLDialogElement | undefined | null,
+  surface: HTMLElement | undefined | null,
+  onReset: (() => void) | undefined,
+  dispatchNative: () => void,
+): void {
+  while (activeSubSheets.length > 0) {
+    const sub = activeSubSheets.pop();
+    if (sub?.pushedHistory && !sub.historyPopped) {
+      stripHistorySentinel(sub.id);
+    }
+  }
+  forceCloseDialog(dialog, surface, onReset);
+  window.requestAnimationFrame(() => {
+    dispatchNative();
+  });
+}
+
+/**
+ * Registers an inline sub-popup / bottom sheet on the LIFO System Back stack so
+ * Android/Companion Back closes ONLY the sub-popup and returns to the parent dialog.
+ */
+export function pushSubSheet(onRequestClose: () => void): number {
+  installGlobalDialogListeners();
+  const id = ++dialogSeq;
+  let pushedHistory = false;
+  try {
+    const base =
+      window.history.state && typeof window.history.state === 'object'
+        ? (window.history.state as Record<string, unknown>)
+        : {};
+    window.history.pushState({ ...base, [HISTORY_KEY]: id }, '', window.location.href);
+    pushedHistory = true;
+  } catch {
+    pushedHistory = false;
+  }
+  activeSubSheets.push({
+    id,
+    pushedHistory,
+    historyPopped: false,
+    onRequestClose,
+  });
+  return id;
+}
+
+/**
+ * Pops a sub-popup's Back-stack entry when closed via UI (backdrop tap, close button,
+ * or option selection), cleanly rewinding its history sentinel if still active.
+ */
+export function popSubSheet(token: number | null | undefined): void {
+  if (token == null) return;
+  const idx = activeSubSheets.findIndex((e) => e.id === token);
+  if (idx === -1) return;
+  const [entry] = activeSubSheets.splice(idx, 1);
+  if (entry.pushedHistory && !entry.historyPopped && getHistoryDialogId() === entry.id) {
+    ignoreNextPopState++;
+    scheduleIgnorePopReset();
+    try {
+      window.history.back();
+    } catch {
+      stripHistorySentinel(entry.id);
+    }
+  }
+}
+
+/**
+ * Synchronously removes a sub-popup's Back-stack entry without calling `history.back()`.
+ * Use inside `disconnectedCallback`, `forceCloseDialog`, or parent dialog teardown.
+ */
+export function clearSubSheet(token: number | null | undefined): void {
+  if (token == null) return;
+  const idx = activeSubSheets.findIndex((e) => e.id === token);
+  if (idx === -1) return;
+  const [entry] = activeSubSheets.splice(idx, 1);
+  if (entry.pushedHistory && !entry.historyPopped) {
+    stripHistorySentinel(entry.id);
+  }
+}
+
+
+===== src/utils/entity-display.ts =====
+import type { HassEntity, HomeAssistant } from '../types/home-assistant';
+import { formatLastChanged } from './time';
+import { getLocale } from './i18n';
+
+const ISO_TS_RE = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/;
+
+/**
+ * Formats an ISO timestamp string into a compact relative label:
+ * - EN: "In 38m", "In 2h 15m", "In 1d 4h", "12m ago", "Now"
+ * - IT: "Tra 38m", "Tra 2h 15m", "Tra 1g 4h", "12m fa", "Ora"
+ */
+export function formatRelativeTimestamp(
+  raw: string,
+  hass?: HomeAssistant,
+): string | null {
+  const trimmed = raw.trim();
+  if (!ISO_TS_RE.test(trimmed)) return null;
+  const date = new Date(trimmed);
+  if (Number.isNaN(date.getTime())) return null;
+
+  const isIt = getLocale(hass) === 'it';
+  const diffSec = Math.round((date.getTime() - Date.now()) / 1000);
+  const absMin = Math.round(Math.abs(diffSec) / 60);
+
+  if (diffSec >= 0) {
+    if (absMin < 1) return isIt ? 'Tra <1m' : 'In <1m';
+    if (absMin < 60) return isIt ? `Tra ${absMin}m` : `In ${absMin}m`;
+    const h = Math.floor(absMin / 60);
+    const m = absMin % 60;
+    if (h < 24) {
+      const hm = m > 0 ? `${h}h ${m}m` : `${h}h`;
+      return isIt ? `Tra ${hm}` : `In ${hm}`;
+    }
+    const d = Math.floor(h / 24);
+    const remH = h % 24;
+    const dUnit = isIt ? 'g' : 'd';
+    const dh = remH > 0 ? `${d}${dUnit} ${remH}h` : `${d}${dUnit}`;
+    return isIt ? `Tra ${dh}` : `In ${dh}`;
+  }
+
+  if (absMin < 1) return isIt ? 'Ora' : 'Now';
+  if (absMin < 60) return isIt ? `${absMin}m fa` : `${absMin}m ago`;
+  const h = Math.floor(absMin / 60);
+  const m = absMin % 60;
+  if (h < 24) {
+    const hm = m > 0 ? `${h}h ${m}m` : `${h}h`;
+    return isIt ? `${hm} fa` : `${hm} ago`;
+  }
+  const d = Math.floor(h / 24);
+  return isIt ? `${d}g fa` : `${d}d ago`;
+}
+
+const UPTIME_HINT_RE =
+  /\b(uptime|tempo\s+di\s+attivit[aà]|last[\s_-]?boot|boot[\s_-]?time|avvio|attivo\s+da|online\s+since)\b/i;
+
+/**
+ * Returns true if the entity represents a past-timestamp uptime / boot-time sensor.
+ */
+export function isUptimeEntity(entity?: HassEntity): boolean {
+  if (!entity) return false;
+  const raw = String(entity.state ?? '').trim();
+  if (!ISO_TS_RE.test(raw)) return false;
+  const ts = Date.parse(raw);
+  if (Number.isNaN(ts) || ts > Date.now() + 60_000) return false;
+
+  const dc = String(entity.attributes.device_class ?? '').toLowerCase();
+  if (dc === 'uptime') return true;
+  if (dc !== 'timestamp' && dc !== '' && dc !== 'duration') return false;
+
+  const lowId = entity.entity_id.toLowerCase();
+  const friendly = String(entity.attributes.friendly_name ?? '');
+  return lowId.includes('uptime') || UPTIME_HINT_RE.test(lowId) || UPTIME_HINT_RE.test(friendly);
+}
+
+/**
+ * Formats an ISO past timestamp into a compact elapsed duration without "ago"/"fa"
+ * (e.g. "7g 15h" / "7d 15h", "3h 24m", "42m", "18s").
+ */
+export function formatElapsedDuration(
+  raw: string,
+  hass?: HomeAssistant,
+): string | null {
+  const trimmed = raw.trim();
+  if (!ISO_TS_RE.test(trimmed)) return null;
+  const ts = Date.parse(trimmed);
+  if (Number.isNaN(ts)) return null;
+
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (diffSec === 0) return '<1m';
+  if (diffSec < 60) return `${diffSec}s`;
+
+  const totalMin = Math.floor(diffSec / 60);
+  if (totalMin < 60) return `${totalMin}m`;
+
+  const totalHours = Math.floor(totalMin / 60);
+  const mins = totalMin % 60;
+  if (totalHours < 24) {
+    return mins > 0 ? `${totalHours}h ${mins}m` : `${totalHours}h`;
+  }
+
+  const isIt = getLocale(hass) === 'it';
+  const dUnit = isIt ? 'g' : 'd';
+  const days = Math.floor(totalHours / 24);
+  const remHours = totalHours % 24;
+  return remHours > 0 ? `${days}${dUnit} ${remHours}h` : `${days}${dUnit}`;
+}
+
+/**
+ * Formats an ISO timestamp into a concise start date/time label for sensor subtitles
+ * (e.g. "Attivo dal 28 nov, 22:10" / "Up since Nov 28, 10:10 PM").
+ */
+export function formatTimestampStartLabel(
+  raw: string,
+  hass?: HomeAssistant,
+  isUptime = false,
+): string | null {
+  const trimmed = raw.trim();
+  if (!ISO_TS_RE.test(trimmed)) return null;
+  const date = new Date(trimmed);
+  if (Number.isNaN(date.getTime())) return null;
+
+  const isIt = getLocale(hass) === 'it';
+  const now = new Date();
+  const sameDay = (a: Date, b: Date) =>
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate();
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+
+  const timeStr = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const isToday = sameDay(date, now);
+  const isYesterday = sameDay(date, yesterday);
+
+  let dateStr: string;
+  if (isToday) {
+    dateStr = isIt ? 'oggi' : 'today';
+  } else if (isYesterday) {
+    dateStr = isIt ? 'ieri' : 'yesterday';
+  } else {
+    dateStr = date.toLocaleDateString([], { day: 'numeric', month: 'short' });
+  }
+
+  if (isUptime) {
+    if (isToday || isYesterday) {
+      return isIt ? `Attivo da ${dateStr}, ${timeStr}` : `Up since ${dateStr}, ${timeStr}`;
+    }
+    return isIt ? `Attivo dal ${dateStr}, ${timeStr}` : `Up since ${dateStr}, ${timeStr}`;
+  }
+
+  const capDate = isToday || isYesterday
+    ? dateStr.charAt(0).toUpperCase() + dateStr.slice(1)
+    : dateStr;
+  return `${capDate}, ${timeStr}`;
+}
+
+export type EntityNamePart =
+  | { type: 'entity' | 'device' | 'area' | 'floor' }
+  | { type: 'text'; text: string };
+
+export type EntityNameConfig = string | EntityNamePart | EntityNamePart[];
+export type StateContentConfig = string | string[];
+
+/**
+ * Resolves a card's configured `name` (plain string, composed EntityNameItem/array,
+ * or undefined) using Home Assistant's native `hass.formatEntityName()` API when available,
+ * with a clean fallback for mock/preview environments.
+ */
+export function resolveEntityName(
+  hass: HomeAssistant | undefined,
+  entity: HassEntity | undefined,
+  nameConfig: EntityNameConfig | undefined,
+  fallbackId?: string,
+): string {
+  if (typeof nameConfig === 'string') {
+    const trimmed = nameConfig.trim();
+    if (trimmed) return trimmed;
+  }
+
+  if (entity && nameConfig !== undefined && nameConfig !== null && typeof nameConfig !== 'string') {
+    if (typeof hass?.formatEntityName === 'function') {
+      try {
+        const formatted = hass.formatEntityName(entity, nameConfig);
+        if (formatted && formatted.trim()) return formatted.trim();
+      } catch {
+        // Fall through to manual resolution
+      }
+    }
+
+    const parts = Array.isArray(nameConfig) ? nameConfig : [nameConfig];
+    const resolved: string[] = [];
+    const regEntry = hass?.entities?.[entity.entity_id];
+    const device = regEntry?.device_id ? hass?.devices?.[regEntry.device_id] : undefined;
+
+    for (const part of parts) {
+      if (!part || typeof part !== 'object') continue;
+      if (part.type === 'text' && 'text' in part && part.text) {
+        resolved.push(part.text);
+      } else if (part.type === 'device') {
+        const dn = device?.name_by_user || device?.name;
+        if (dn) resolved.push(dn);
+      } else if (part.type === 'entity') {
+        const fn = entity.attributes.friendly_name;
+        if (fn) resolved.push(fn);
+      } else if (part.type === 'area') {
+        const areaId = regEntry?.area_id || device?.area_id;
+        const areaName = areaId ? hass?.areas?.[areaId]?.name : undefined;
+        if (areaName) resolved.push(areaName);
+      } else if (part.type === 'floor') {
+        const areaId = regEntry?.area_id || device?.area_id;
+        const floorId = areaId ? hass?.areas?.[areaId]?.floor_id : undefined;
+        const floorName = floorId ? hass?.floors?.[floorId]?.name : undefined;
+        if (floorName) resolved.push(floorName);
+      }
+    }
+    if (resolved.length > 0) return resolved.join(' ');
+  }
+
+  if (entity?.attributes.friendly_name) {
+    return entity.attributes.friendly_name;
+  }
+  return fallbackId || entity?.entity_id || '';
+}
+
+/**
+ * Resolves Home Assistant's native `state_content` (`string | string[]`, e.g.
+ * `['media_album_name', 'state']` or `'last_changed'`) into a clean display string.
+ * Returns `null` if `state_content` is empty/unset or yields no values.
+ */
+export function resolveStateContent(
+  hass: HomeAssistant | undefined,
+  entity: HassEntity | undefined,
+  stateContent: StateContentConfig | undefined,
+  defaultStateFallback?: string,
+): string | null {
+  if (!entity || !stateContent) return null;
+  const items = (Array.isArray(stateContent) ? stateContent : [stateContent])
+    .map((s) => String(s ?? '').trim())
+    .filter(Boolean);
+
+  if (items.length === 0) return null;
+
+  const parts: string[] = [];
+  for (const key of items) {
+    if (key === 'state') {
+      const uptimeVal = isUptimeEntity(entity)
+        ? formatElapsedDuration(String(entity.state ?? ''), hass)
+        : null;
+      const relTs = formatRelativeTimestamp(String(entity.state ?? ''), hass);
+      const val =
+        uptimeVal ??
+        relTs ??
+        (typeof hass?.formatEntityState === 'function'
+          ? hass.formatEntityState(entity)
+          : defaultStateFallback ?? entity.state);
+      if (val && String(val).trim()) parts.push(String(val).trim());
+    } else if (key === 'last_changed' || key === 'last-changed') {
+      const rel = formatLastChanged(entity.last_changed);
+      if (rel) parts.push(rel);
+    } else if (key === 'last_updated' || key === 'last-updated') {
+      const rel = formatLastChanged(entity.last_updated);
+      if (rel) parts.push(rel);
+    } else {
+      const rawAttr = entity.attributes[key];
+      if (rawAttr === undefined || rawAttr === null || rawAttr === '') continue;
+      let formatted: string | undefined;
+      if (typeof hass?.formatEntityAttributeValue === 'function') {
+        try {
+          formatted = hass.formatEntityAttributeValue(entity, key);
+        } catch {
+          formatted = undefined;
+        }
+      }
+      const text = (formatted ?? String(rawAttr)).trim();
+      if (text) parts.push(text);
+    }
+  }
+
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
+
+===== src/utils/gtfs-transit.ts =====
+import type { HassEntity, HomeAssistant, M3ETransitTripConfig } from '../types/home-assistant';
+
+export interface GtfsParsedStop {
+  id: string;
+  name: string;
+  seq?: number;
+  lat: number;
+  lon: number;
+  timeSec: number | null;
+  noBoard: boolean;
+  noAlight: boolean;
+}
+
+export interface GtfsParsedRoute {
+  key: string;
+  url: string;
+  line: string;
+  coords: Array<[number, number]>; // [lat, lon]
+  stops: GtfsParsedStop[];
+}
+
+export interface GtfsParsedVehicle {
+  id: string;
+  label: string;
+  line: string;
+  tripId?: string;
+  lat: number;
+  lon: number;
+  bearing?: number;
+  speed?: number;
+  timestamp?: string;
+}
+
+export interface GtfsLegStopTiming {
+  scheduled?: string;
+  expected?: string;
+  skipped?: boolean;
+  pickup_type?: number;
+  drop_off_type?: number;
+  sequence?: number;
+}
+
+export interface GtfsParsedLeg {
+  trips: Record<string, { stops?: Record<string, GtfsLegStopTiming> }>;
+  names: Map<string, string>;
+}
+
+export interface GtfsSensorUrls {
+  routeUrl: string | null;
+  positionsUrl: string | null;
+  legUrl: string | null;
+  routeKey: string;
+  lineHint: string;
+}
+
+export interface TripRideStop {
+  name: string;
+  key: string;
+  board: boolean;
+  alight: boolean;
+}
+
+export interface TripRide {
+  entity: string;
+  stops: TripRideStop[];
+}
+
+export interface PlannedLeg {
+  entity: string;
+  getOn: string | null;
+  getOff: string | null;
+}
+
+export interface PlannedWay {
+  name: string | null;
+  legs: PlannedLeg[];
+  destColor: string | null;
+  planned: true;
+}
+
+const EMPTY_STRINGS = new Set(['none', 'null', 'unknown', 'no info', '-', '—', 'n/a']);
+
+/** Clean an attribute string, treating HA/GTFS sentinel placeholders as empty. */
+export function cleanGtfsStr(raw: unknown): string {
+  if (raw === undefined || raw === null) return '';
+  const s = String(raw).trim();
+  if (!s || EMPTY_STRINGS.has(s.toLowerCase())) return '';
+  return s;
+}
+
+/** Exact gtfs2-live-card filename sanitization for `/local/gtfs2/<route>_<dir>.json`. */
+export function safeFilePart(v: unknown): string {
+  return String(v ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, '_')
+    .replace(/\.\.+/g, '_');
+}
+
+export function isGtfsTripSensor(id: string, ent?: HassEntity): boolean {
+  const attrs = ent?.attributes;
+  if (!id.startsWith('sensor.') || !attrs) return false;
+  return (
+    ('origin_station_stop_id' in attrs || 'next_departures' in attrs) &&
+    !('device_tracker_id' in attrs)
+  );
+}
+
+export function isGtfsLocalStopSensor(id: string, ent?: HassEntity): boolean {
+  const attrs = ent?.attributes;
+  if (!id.startsWith('sensor.') || !attrs) return false;
+  return 'device_tracker_id' in attrs && Array.isArray(attrs.next_departures_lines);
+}
+
+export function isAnyGtfsSensor(id: string, ent?: HassEntity): boolean {
+  return (
+    isGtfsTripSensor(id, ent) ||
+    isGtfsLocalStopSensor(id, ent) ||
+    (id.startsWith('sensor.') && id.toLowerCase().includes('gtfs'))
+  );
+}
+
+/**
+ * Derive `/local/gtfs2/` GeoJSON URLs directly from `vingerha/gtfs2` sensor attributes,
+ * matching `gtfs2-live-card` conventions with support for `local_stop` multi-route sensors.
+ */
+export function resolveGtfsSensorUrls(
+  hass: HomeAssistant | undefined,
+  entityId: string,
+  override?: { positions_url?: string; route_url?: string },
+): GtfsSensorUrls[] {
+  const at = (hass?.states?.[entityId]?.attributes ?? {}) as Record<string, unknown>;
+  const ovPos = cleanGtfsStr(override?.positions_url);
+  const ovRoute = cleanGtfsStr(override?.route_url);
+
+  if (isGtfsLocalStopSensor(entityId, hass?.states?.[entityId])) {
+    const out: GtfsSensorUrls[] = [];
+    const seen = new Set<string>();
+    if (ovPos || ovRoute) {
+      out.push({
+        routeUrl: ovRoute || (ovPos ? ovPos.replace(/\.json$/, '_route.json') : null),
+        positionsUrl: ovPos || null,
+        legUrl: null,
+        routeKey: entityId,
+        lineHint: '',
+      });
+    }
+    const rows = Array.isArray(at.next_departures_lines) ? at.next_departures_lines : [];
+    for (const row of rows) {
+      if (!row || typeof row !== 'object') continue;
+      const r = row as Record<string, unknown>;
+      const route = cleanGtfsStr(r.route_short_name ?? r.route ?? r.route_id);
+      const dir = r.direction_id !== undefined && r.direction_id !== null ? cleanGtfsStr(r.direction_id) : '';
+      if (!route || dir === '') continue;
+      const routeKey = `${route}:${dir}`;
+      if (seen.has(routeKey)) continue;
+      seen.add(routeKey);
+      out.push({
+        routeUrl: `/local/gtfs2/${safeFilePart(route)}_${safeFilePart(dir)}_route.json`,
+        positionsUrl: `/local/gtfs2/${safeFilePart(route)}_${safeFilePart(dir)}.json`,
+        legUrl: null,
+        routeKey,
+        lineHint: route,
+      });
+    }
+    return out;
+  }
+
+  const rfile = cleanGtfsStr(at.route_geojson_file);
+  const pfile = cleanGtfsStr(at.vehicle_positions_file);
+  const lfile = cleanGtfsStr(at.leg_geojson_file);
+  const rid = cleanGtfsStr(at.route_route_id ?? at.route_id);
+  const dir = cleanGtfsStr(at.trip_direction_id ?? at.direction_id);
+  const lineHint = cleanGtfsStr(at.route_route_short_name ?? at.route_short_name ?? rid);
+
+  let positionsUrl: string | null = ovPos || null;
+  if (!positionsUrl) {
+    if (pfile) positionsUrl = `/local/gtfs2/${pfile}`;
+    else if (!rfile && rid && dir !== '') {
+      positionsUrl = `/local/gtfs2/${safeFilePart(rid)}_${safeFilePart(dir)}.json`;
+    }
+  }
+
+  let routeUrl: string | null = ovRoute || null;
+  if (!routeUrl) {
+    if (rfile) routeUrl = `/local/gtfs2/${rfile}`;
+    else if (pfile) routeUrl = `/local/gtfs2/${pfile.replace(/\.json$/, '_route.json')}`;
+    else if (rid && dir !== '') {
+      routeUrl = `/local/gtfs2/${safeFilePart(rid)}_${safeFilePart(dir)}_route.json`;
+    } else if (ovPos) {
+      routeUrl = ovPos.replace(/\.json$/, '_route.json');
+    }
+  }
+
+  const legUrl = lfile ? `/local/gtfs2/${lfile}` : null;
+  const routeKey = lineHint && dir !== '' ? `${lineHint}:${dir}` : entityId;
+
+  if (!routeUrl && !positionsUrl && !legUrl) return [];
+  return [{ routeUrl, positionsUrl, legUrl, routeKey, lineHint }];
+}
+
+interface SharedJsonCacheEntry {
+  at: number;
+  ok: boolean;
+  data: unknown | null;
+  pending?: Promise<unknown | null>;
+}
+
+const SHARED_JSON_CACHE = new Map<string, SharedJsonCacheEntry>();
+
+/** Shared JSON fetch cache across card & editor; returns null cleanly on 404/network errors. */
+export async function fetchGtfsJsonShared<T = unknown>(
+  url: string,
+  maxAgeMs = 60000,
+): Promise<T | null> {
+  if (!url) return null;
+  const now = Date.now();
+  const hit = SHARED_JSON_CACHE.get(url);
+  if (hit?.pending) {
+    return (await hit.pending) as T | null;
+  }
+  const ttl = hit?.ok ? maxAgeMs : Math.min(maxAgeMs, 60000);
+  if (hit && now - hit.at < ttl) {
+    return hit.data as T | null;
+  }
+
+  const pending = (async () => {
+    try {
+      const sep = url.includes('?') ? '&' : '?';
+      const fetchUrl = maxAgeMs <= 30000 ? `${url}${sep}_t=${now}` : url;
+      const res = await fetch(fetchUrl, maxAgeMs <= 30000 ? { cache: 'no-store' } : undefined);
+      if (!res.ok) {
+        SHARED_JSON_CACHE.set(url, { at: Date.now(), ok: false, data: null });
+        return null;
+      }
+      const data = await res.json();
+      SHARED_JSON_CACHE.set(url, { at: Date.now(), ok: true, data });
+      return data;
+    } catch {
+      SHARED_JSON_CACHE.set(url, { at: Date.now(), ok: false, data: null });
+      return null;
+    }
+  })();
+
+  SHARED_JSON_CACHE.set(url, {
+    at: hit?.at ?? now,
+    ok: hit?.ok ?? false,
+    data: hit?.data ?? null,
+    pending,
+  });
+
+  return (await pending) as T | null;
+}
+
+/** Parse GTFS clock `"HH:MM:SS"` (including `>= 24:00` after midnight) to seconds since midnight. */
+export function gtfsSecs(v: unknown): number | null {
+  if (v === undefined || v === null) return null;
+  const m = String(v).trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3] || 0) : null;
+}
+
+export function parseRouteGeoJson(
+  gj: unknown,
+  key: string,
+  url: string,
+  lineHint: string,
+): GtfsParsedRoute | null {
+  if (!gj || typeof gj !== 'object') return null;
+  const features = (gj as { features?: Array<Record<string, unknown>> }).features;
+  if (!Array.isArray(features)) return null;
+
+  let detectedLine = lineHint;
+  const lineFeatures = features.filter(
+    (f) => (f.geometry as { type?: string } | undefined)?.type === 'LineString',
+  );
+  const pointFeatures = features.filter(
+    (f) => (f.geometry as { type?: string } | undefined)?.type === 'Point',
+  );
+
+  const stops: GtfsParsedStop[] = pointFeatures
+    .slice()
+    .sort((a, b) => {
+      const pa = (a.properties as Record<string, unknown> | undefined) ?? {};
+      const pb = (b.properties as Record<string, unknown> | undefined) ?? {};
+      return Number(pa.stop_sequence ?? 0) - Number(pb.stop_sequence ?? 0);
+    })
+    .map((f): GtfsParsedStop | null => {
+      const p = (f.properties as Record<string, unknown> | undefined) ?? {};
+      if (!detectedLine) {
+        detectedLine = cleanGtfsStr(p.route_short_name ?? p.route_id ?? p.line);
+      }
+      const coords = (f.geometry as { coordinates?: unknown } | undefined)?.coordinates;
+      if (!Array.isArray(coords) || coords.length < 2) return null;
+      const lon = Number(coords[0]);
+      const lat = Number(coords[1]);
+      const name = cleanGtfsStr(p.stop_name ?? p.name ?? p.title);
+      if (!name || !Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+      const seqNum = Number(p.stop_sequence);
+      return {
+        id: cleanGtfsStr(p.stop_id),
+        name,
+        seq: Number.isFinite(seqNum) ? seqNum : undefined,
+        lat,
+        lon,
+        timeSec: gtfsSecs(p.departure_time),
+        noBoard: p.boards === false,
+        noAlight: p.alights === false,
+      };
+    })
+    .filter((s): s is GtfsParsedStop => s !== null);
+
+  let coords: Array<[number, number]> = [];
+  const primaryLine = lineFeatures[0];
+  const rawCoords = (primaryLine?.geometry as { coordinates?: unknown } | undefined)?.coordinates;
+  if (Array.isArray(rawCoords) && rawCoords.length >= 2) {
+    const lp = (primaryLine?.properties as Record<string, unknown> | undefined) ?? {};
+    if (!detectedLine) {
+      detectedLine = cleanGtfsStr(lp.route_short_name ?? lp.route_id ?? lp.line);
+    }
+    coords = rawCoords
+      .filter((pt): pt is number[] => Array.isArray(pt) && pt.length >= 2)
+      .map((pt) => [Number(pt[1]), Number(pt[0])] as [number, number])
+      .filter(([lat, lon]) => Number.isFinite(lat) && Number.isFinite(lon));
+  } else if (stops.length >= 2) {
+    // Newer gtfs2 exports may omit LineString; rebuild polyline from ordered stops
+    coords = stops.map((s) => [s.lat, s.lon]);
+  }
+
+  if (coords.length === 0 && stops.length === 0) return null;
+  return { key, url, line: detectedLine, coords, stops };
+}
+
+export function parsePositionsGeoJson(gj: unknown, lineHint = ''): GtfsParsedVehicle[] {
+  if (!gj || typeof gj !== 'object') return [];
+  const features = (gj as { features?: Array<Record<string, unknown>> }).features;
+  if (!Array.isArray(features)) return [];
+
+  const out: GtfsParsedVehicle[] = [];
+  for (const f of features) {
+    const geom = f.geometry as { type?: string; coordinates?: unknown } | undefined;
+    if (geom?.type !== 'Point' || !Array.isArray(geom.coordinates) || geom.coordinates.length < 2) {
+      continue;
+    }
+    const lon = Number(geom.coordinates[0]);
+    const lat = Number(geom.coordinates[1]);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+    const p = (f.properties as Record<string, unknown> | undefined) ?? {};
+    const label =
+      cleanGtfsStr(p.vehicle_label ?? p.label ?? p.vehicle_id ?? p.matricola ?? p.id) || 'Bus';
+    const id = cleanGtfsStr(p.vehicle_id ?? p.id ?? label) || `${lat},${lon}`;
+    const line =
+      cleanGtfsStr(p.route_short_name ?? p.route_id ?? p.route ?? p.line) || lineHint;
+    const bearing = typeof p.bearing === 'number' && Number.isFinite(p.bearing) ? p.bearing : undefined;
+    const speed = typeof p.speed === 'number' && Number.isFinite(p.speed) ? p.speed : undefined;
+    out.push({
+      id,
+      label,
+      line,
+      tripId: cleanGtfsStr(p.trip_id) || undefined,
+      lat,
+      lon,
+      bearing,
+      speed,
+      timestamp: cleanGtfsStr(p.timestamp) || undefined,
+    });
+  }
+  return out;
+}
+
+export function parseLegGeoJson(gj: unknown): GtfsParsedLeg | null {
+  if (!gj || typeof gj !== 'object') return null;
+  const doc = gj as {
+    trips?: Record<string, { stops?: Record<string, GtfsLegStopTiming> }>;
+    features?: Array<{ properties?: Record<string, unknown> }>;
+    stops?: Record<string, { name?: string }>;
+  };
+  const trips = doc.trips && typeof doc.trips === 'object' ? doc.trips : {};
+  const names = new Map<string, string>();
+  for (const f of doc.features ?? []) {
+    const p = f?.properties;
+    if (!p?.stop_id) continue;
+    names.set(String(p.stop_id), cleanGtfsStr(p.stop_name).toLowerCase());
+  }
+  for (const [id, v] of Object.entries(doc.stops ?? {})) {
+    names.set(String(id), cleanGtfsStr(v?.name ?? id).toLowerCase());
+  }
+  if (!Object.keys(trips).length && !names.size) return null;
+  return { trips, names };
+}
+
+export function placeKey(v: unknown): string {
+  return String(v ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+export function findStopIdx(
+  stops: GtfsParsedStop[],
+  seq?: unknown,
+  id?: string,
+  name?: string,
+  from = 0,
+): number {
+  const sid = id ? String(id).trim() : '';
+  const lname = name ? String(name).trim().toLowerCase() : '';
+  const nm = (s: GtfsParsedStop) => (s.name || '').trim().toLowerCase();
+  const tests: Array<((s: GtfsParsedStop) => boolean) | null> = [
+    seq !== undefined && seq !== null && seq !== '' && Number.isFinite(Number(seq))
+      ? (s) => s.seq !== undefined && Number(s.seq) === Number(seq)
+      : null,
+    sid ? (s) => s.id === sid : null,
+    sid ? (s) => Boolean(s.id && (s.id.includes(sid) || sid.includes(s.id))) : null,
+    lname ? (s) => nm(s) === lname : null,
+    lname ? (s) => Boolean(nm(s).includes(lname) || (nm(s) && lname.includes(nm(s)))) : null,
+  ];
+  for (const test of tests) {
+    if (!test) continue;
+    for (let i = Math.max(0, from); i < stops.length; i++) {
+      if (test(stops[i])) return i;
+    }
+  }
+  return -1;
+}
+
+/**
+ * Slice a parsed route's stops between a sensor's origin and destination,
+ * handling circular/loop lines (`origin === destination`) via `from = oi + 1`.
+ */
+export function sliceRouteStops(
+  route: GtfsParsedRoute | undefined,
+  attrs: Record<string, unknown>,
+): GtfsParsedStop[] {
+  if (!route?.stops?.length) return [];
+  const stops = route.stops;
+  const oid = cleanGtfsStr(attrs.origin_station_stop_id).split(': ')[0];
+  const oname = cleanGtfsStr(
+    attrs.origin_station_stop_name ?? attrs.origin_stop_name ?? attrs.stop_name,
+  );
+  const oseq = attrs.origin_stop_sequence ?? attrs.origin_station_stop_sequence;
+
+  const did = cleanGtfsStr(attrs.destination_station_stop_id).split(': ')[0];
+  const dname = cleanGtfsStr(attrs.destination_station_stop_name ?? attrs.destination_stop_name);
+  const dseq = attrs.destination_stop_sequence ?? attrs.destination_station_stop_sequence;
+
+  // For local_stop sensors without destination, start from the local stop to the end
+  if (!did && !dname && (oid || oname)) {
+    const oi = findStopIdx(stops, undefined, oid, oname, 0);
+    return oi >= 0 ? stops.slice(oi) : stops;
+  }
+
+  let oi = findStopIdx(stops, oseq, oid, oname, 0);
+  if (oi < 0) oi = 0;
+
+  let di = findStopIdx(stops, dseq, did, dname, oi + 1);
+  if (di < 0) di = stops.length - 1;
+
+  if (di <= oi) return stops;
+  return stops.slice(oi, di + 1);
+}
+
+export function placeResolver(
+  places?: Record<string, string[]>,
+): (name: string) => { key: string; name: string } {
+  const pmap = new Map<string, { key: string; name: string }>();
+  if (places && typeof places === 'object' && !Array.isArray(places)) {
+    for (const [name, stops] of Object.entries(places)) {
+      const at = { key: `p:${placeKey(name)}`, name: String(name) };
+      for (const st of [name, ...(Array.isArray(stops) ? stops : [stops])]) {
+        const k = placeKey(st);
+        if (k && !pmap.has(k)) pmap.set(k, at);
+      }
+    }
+  }

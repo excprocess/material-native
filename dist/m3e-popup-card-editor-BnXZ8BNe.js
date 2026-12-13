@@ -1,12 +1,12 @@
-import { i as l, c as p, u, A as f, b as _, a as g, n as d, r as m, t as b } from "./index-8ItjXPFf.js";
-import "./m3e-popup-header-editor-CFK6IOOH.js";
+import { i as l, n as d, r as p, a as u, c as f, u as _, A as g, b as m, t as b } from "./index-BvQQHrcN.js";
+import "./m3e-popup-header-editor-0YmiHV1W.js";
 import { o as h, e as C } from "./ha-native-card-dialog-CiXa1yNT.js";
 var v = Object.defineProperty, y = Object.getOwnPropertyDescriptor, s = (e, t, a, n) => {
   for (var i = n > 1 ? void 0 : n ? y(t, a) : t, r = e.length - 1, c; r >= 0; r--)
     (c = e[r]) && (i = (n ? c(t, a, i) : c(i)) || i);
   return n && i && v(t, a, i), i;
 };
-let o = class extends l {
+let o = class extends u {
   constructor() {
     super(...arguments), this._bridgeHandle = {
       getConfig: () => this._config,
@@ -56,10 +56,10 @@ let o = class extends l {
     };
   }
   connectedCallback() {
-    super.connectedCallback(), p(this._bridgeHandle), requestAnimationFrame(() => C());
+    super.connectedCallback(), f(this._bridgeHandle), requestAnimationFrame(() => C());
   }
   disconnectedCallback() {
-    super.disconnectedCallback(), u(this._bridgeHandle);
+    super.disconnectedCallback(), _(this._bridgeHandle);
   }
   _emitConfig(e) {
     this._config = e, this.dispatchEvent(
@@ -71,7 +71,7 @@ let o = class extends l {
     );
   }
   render() {
-    if (!this.hass || !this._config) return f;
+    if (!this.hass || !this._config) return g;
     const e = [
       {
         name: "hash",
@@ -124,7 +124,7 @@ let o = class extends l {
         tap_action: { action: "card-action", card_action: "header_action" }
       }
     ] : [];
-    return _`
+    return m`
       <div class="editor-stack">
         <ha-form
           .hass=${this.hass}
@@ -135,6 +135,7 @@ let o = class extends l {
         ></ha-form>
         <m3e-popup-header-editor
           .hass=${this.hass}
+          .entityId=${this._config.entity}
           .value=${this._config.header}
           .fullscreen=${!!this._config.fullscreen}
           .defaultActions=${t}
@@ -149,7 +150,7 @@ let o = class extends l {
     `;
   }
 };
-o.styles = g`.editor-stack{display:flex;flex-direction:column;gap:14px;min-height:min(480px,58dvh)}`;
+o.styles = l`.editor-stack{display:flex;flex-direction:column;gap:14px;min-height:min(480px,58dvh)}`;
 s([
   d({ attribute: !1 })
 ], o.prototype, "hass", 2);
@@ -157,7 +158,7 @@ s([
   d({ attribute: !1 })
 ], o.prototype, "lovelace", 2);
 s([
-  m()
+  p()
 ], o.prototype, "_config", 2);
 o = s([
   b("m3e-popup-card-editor")

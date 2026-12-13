@@ -59,8 +59,8 @@ export class M3EToggleCard extends LitElement {
     };
   }
 
-  public static getConfigElement(): HTMLElement {
-    void import('../editors/m3e-toggle-card-editor');
+  public static async getConfigElement(): Promise<HTMLElement> {
+    await import('../editors/m3e-toggle-card-editor');
     return document.createElement('m3e-toggle-card-editor');
   }
 

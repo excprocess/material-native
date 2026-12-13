@@ -117,8 +117,8 @@ export class M3EGalleryCard extends LitElement {
   // Popup swipe-between-images state
   private _swipeStartX: number | null = null;
 
-  public static getConfigElement(): HTMLElement {
-    void import('../editors/m3e-gallery-card-editor');
+  public static async getConfigElement(): Promise<HTMLElement> {
+    await import('../editors/m3e-gallery-card-editor');
     return document.createElement('m3e-gallery-card-editor');
   }
 

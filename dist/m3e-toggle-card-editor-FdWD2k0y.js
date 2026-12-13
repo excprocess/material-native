@@ -1,11 +1,11 @@
-import { i as p, e as f, A as d, b as l, a as m, n as u, r as h, t as _ } from "./index-8ItjXPFf.js";
-import "./m3e-feature-sub-editor-BosAHBHX.js";
+import { i as p, n as u, r as h, a as f, e as m, A as d, b as l, t as _ } from "./index-BvQQHrcN.js";
+import "./m3e-feature-sub-editor-C5HXmWSI.js";
 var g = Object.defineProperty, b = Object.getOwnPropertyDescriptor, s = (e, o, t, i) => {
   for (var a = i > 1 ? void 0 : i ? b(o, t) : o, r = e.length - 1, c; r >= 0; r--)
     (c = e[r]) && (a = (i ? c(o, t, a) : c(a)) || a);
   return i && a && g(o, t, a), a;
 };
-let n = class extends p {
+let n = class extends f {
   constructor() {
     super(...arguments), this._featuresEditorReady = !1, this._computeLabel = (e) => ({
       entity: "Entità (switch, presa, input_boolean…)",
@@ -50,7 +50,7 @@ let n = class extends p {
     };
   }
   connectedCallback() {
-    super.connectedCallback(), f().then((e) => {
+    super.connectedCallback(), m().then((e) => {
       e && (this._featuresEditorReady = !0);
     });
   }
@@ -273,7 +273,7 @@ let n = class extends p {
     `;
   }
 };
-n.styles = m`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}ha-expansion-panel{display:block;--expansion-panel-content-padding:0}.panel-body{padding:12px 16px 16px}.features-panel{display:flex;flex-direction:column;gap:16px}.features-pos-wrap{padding-top:4px}.loading-hint{font-size:13px;color:var(--secondary-text-color);padding:8px 0}`;
+n.styles = p`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}ha-expansion-panel{display:block;--expansion-panel-content-padding:0}.panel-body{padding:12px 16px 16px}.features-panel{display:flex;flex-direction:column;gap:16px}.features-pos-wrap{padding-top:4px}.loading-hint{font-size:13px;color:var(--secondary-text-color);padding:8px 0}`;
 s([
   u({ attribute: !1 })
 ], n.prototype, "hass", 2);

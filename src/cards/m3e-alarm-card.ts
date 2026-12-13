@@ -245,8 +245,8 @@ export class M3EAlarmCard extends LitElement {
     };
   }
 
-  public static getConfigElement(): HTMLElement {
-    void import('../editors/m3e-alarm-card-editor');
+  public static async getConfigElement(): Promise<HTMLElement> {
+    await import('../editors/m3e-alarm-card-editor');
     return document.createElement('m3e-alarm-card-editor');
   }
 

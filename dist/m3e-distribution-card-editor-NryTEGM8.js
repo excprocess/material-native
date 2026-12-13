@@ -1,4 +1,4 @@
-import { i as m, g, A as d, b as c, a as _, n as b, r as f, t as y } from "./index-8ItjXPFf.js";
+import { i as m, n as g, r as _, a as b, g as f, A as d, b as c, t as y } from "./index-BvQQHrcN.js";
 var v = Object.defineProperty, x = Object.getOwnPropertyDescriptor, p = (e, t, a, o) => {
   for (var i = o > 1 ? void 0 : o ? x(t, a) : t, n = e.length - 1, s; n >= 0; n--)
     (s = e[n]) && (i = (o ? s(t, a, i) : s(i)) || i);
@@ -7,7 +7,7 @@ var v = Object.defineProperty, x = Object.getOwnPropertyDescriptor, p = (e, t, a
 function l(e) {
   return Array.isArray(e) ? e.map((t) => typeof t == "string" ? { entity: t } : { ...t }) : [];
 }
-let r = class extends m {
+let r = class extends b {
   constructor() {
     super(...arguments), this._onGeneralChanged = (e) => {
       if (!this._config) return;
@@ -78,7 +78,7 @@ let r = class extends m {
     };
   }
   get _isIt() {
-    return g(this.hass) === "it";
+    return f(this.hass) === "it";
   }
   _emit(e) {
     this._config = e, this.dispatchEvent(
@@ -270,12 +270,12 @@ let r = class extends m {
     `;
   }
 };
-r.styles = _`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}ha-expansion-panel{display:block;--expansion-panel-content-padding:0}.panel-body{padding:12px 16px 16px}.items-body{display:flex;flex-direction:column;gap:12px}.item-card{padding:12px;border-radius:var(--ha-border-radius-lg,16px);border:1px solid var(--divider-color,var(--outline-color));display:flex;flex-direction:column;gap:10px}.item-card-head{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600;color:var(--secondary-text-color)}.del-btn{color:var(--error-color,#ba1a1a)}`;
+r.styles = m`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}ha-expansion-panel{display:block;--expansion-panel-content-padding:0}.panel-body{padding:12px 16px 16px}.items-body{display:flex;flex-direction:column;gap:12px}.item-card{padding:12px;border-radius:var(--ha-border-radius-lg,16px);border:1px solid var(--divider-color,var(--outline-color));display:flex;flex-direction:column;gap:10px}.item-card-head{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600;color:var(--secondary-text-color)}.del-btn{color:var(--error-color,#ba1a1a)}`;
 p([
-  b({ attribute: !1 })
+  g({ attribute: !1 })
 ], r.prototype, "hass", 2);
 p([
-  f()
+  _()
 ], r.prototype, "_config", 2);
 r = p([
   y("m3e-distribution-card-editor")

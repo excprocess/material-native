@@ -1,10 +1,10 @@
-import { i as r, g as m, A as _, b as d, a as u, n as p, r as h, t as g } from "./index-8ItjXPFf.js";
+import { i as r, n as m, r as _, a as d, g as u, A as p, b as h, t as g } from "./index-BvQQHrcN.js";
 var v = Object.defineProperty, f = Object.getOwnPropertyDescriptor, l = (e, t, a, n) => {
   for (var i = n > 1 ? void 0 : n ? f(t, a) : t, o = e.length - 1, c; o >= 0; o--)
     (c = e[o]) && (i = (n ? c(t, a, i) : c(i)) || i);
   return n && i && v(t, a, i), i;
 };
-let s = class extends r {
+let s = class extends d {
   constructor() {
     super(...arguments), this._onChanged = (e) => {
       if (!this._config) return;
@@ -66,7 +66,7 @@ let s = class extends r {
     };
   }
   get _isIt() {
-    return m(this.hass) === "it";
+    return u(this.hass) === "it";
   }
   _emit(e) {
     this._config = e, this.dispatchEvent(
@@ -78,7 +78,7 @@ let s = class extends r {
     );
   }
   render() {
-    if (!this.hass || !this._config) return _;
+    if (!this.hass || !this._config) return p;
     const e = this._isIt, t = this._config.auto_detect === !0, a = [
       { name: "auto_detect", selector: { boolean: {} } }
     ];
@@ -197,7 +197,7 @@ let s = class extends r {
       tap_action: this._config.tap_action ?? "more-info",
       wide: this._config.wide === !0
     };
-    return d`
+    return h`
       <div class="editor-root">
         <ha-expansion-panel outlined expanded>
           <ha-icon slot="leading-icon" icon="mdi:timer-outline"></ha-icon>
@@ -251,12 +251,12 @@ let s = class extends r {
     `;
   }
 };
-s.styles = u`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}ha-expansion-panel{display:block;--expansion-panel-summary-padding:0 16px;--expansion-panel-content-padding:0}.panel-body{padding:12px 16px 16px;display:flex;flex-direction:column;gap:10px}.hint{font-size:12.5px;line-height:1.4;color:var(--secondary-text-color)}`;
+s.styles = r`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}ha-expansion-panel{display:block;--expansion-panel-summary-padding:0 16px;--expansion-panel-content-padding:0}.panel-body{padding:12px 16px 16px;display:flex;flex-direction:column;gap:10px}.hint{font-size:12.5px;line-height:1.4;color:var(--secondary-text-color)}`;
 l([
-  p({ attribute: !1 })
+  m({ attribute: !1 })
 ], s.prototype, "hass", 2);
 l([
-  h()
+  _()
 ], s.prototype, "_config", 2);
 s = l([
   g("m3e-timer-card-editor")

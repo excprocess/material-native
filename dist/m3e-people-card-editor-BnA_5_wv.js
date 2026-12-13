@@ -1,10 +1,10 @@
-import { i as _, g as m, A as d, b as s, a as g, n as v, r as h, t as f } from "./index-8ItjXPFf.js";
+import { i as _, n as m, r as h, a as g, g as v, A as d, b as s, t as f } from "./index-BvQQHrcN.js";
 var x = Object.defineProperty, b = Object.getOwnPropertyDescriptor, l = (e, t, a, i) => {
   for (var o = i > 1 ? void 0 : i ? b(t, a) : t, p = e.length - 1, r; p >= 0; p--)
     (r = e[p]) && (o = (i ? r(t, a, o) : r(o)) || o);
   return i && o && x(t, a, o), o;
 };
-let c = class extends _ {
+let c = class extends g {
   constructor() {
     super(...arguments), this._expandedIndex = 0, this._onItemMoved = (e) => {
       if (e.stopPropagation(), !this._config) return;
@@ -57,7 +57,7 @@ let c = class extends _ {
     }, this._expandedIndex >= t.length && (this._expandedIndex = t.length > 0 ? t.length - 1 : -1);
   }
   get _isIt() {
-    return m(this.hass) === "it";
+    return v(this.hass) === "it";
   }
   _emitConfig(e) {
     this._config = e, this.dispatchEvent(
@@ -355,9 +355,9 @@ let c = class extends _ {
     `;
   }
 };
-c.styles = g`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}ha-expansion-panel{display:block;--expansion-panel-summary-padding:0 16px;--expansion-panel-content-padding:0}.panel-body{padding:12px 16px 16px;display:flex;flex-direction:column;gap:12px}.empty-hint{font-size:13px;color:var(--secondary-text-color);padding:4px 2px}.items-list{display:flex;flex-direction:column;gap:8px}.item-row{border-radius:var(--ha-card-border-radius,12px);border:1px solid var(--outline-color,var(--divider-color,rgba(128,128,128,0.25)));background:var(--card-background-color,transparent);overflow:hidden;transition:border-color 160ms ease}.item-row.is-expanded{border-color:var(--primary-color)}.item-header{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 8px;min-height:52px;cursor:pointer;user-select:none}.item-header:hover{background:rgba(var(--rgb-primary-text-color,128,128,128),0.04)}.drag-handle{display:inline-flex;align-items:center;justify-content:center;width:28px;height:36px;color:var(--secondary-text-color);cursor:grab;flex-shrink:0}.drag-handle:active{cursor:grabbing}.item-avatar{width:34px;height:34px;border-radius:50%;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;background:var(--secondary-background-color,rgba(128,128,128,0.14));color:var(--secondary-text-color);flex-shrink:0}.item-avatar img{width:100%;height:100%;object-fit:cover;display:block}.item-avatar ha-icon,.item-avatar ha-state-icon{--mdc-icon-size:20px}.item-summary{display:flex;flex-direction:column;min-width:0;flex:1 1 auto}.item-title{font-size:14px;font-weight:500;color:var(--primary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.item-sub{font-size:12px;color:var(--secondary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.item-actions{display:inline-flex;align-items:center;flex-shrink:0}.row-action{--mdc-icon-button-size:36px;--mdc-icon-size:20px;color:var(--secondary-text-color)}.row-action.danger:hover{color:var(--error-color,#db4437)}.item-body{padding:12px 14px 16px;border-top:1px solid var(--divider-color,rgba(128,128,128,0.18))}.add-row{display:flex;justify-content:flex-start;padding-top:2px}`;
+c.styles = _`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}ha-expansion-panel{display:block;--expansion-panel-summary-padding:0 16px;--expansion-panel-content-padding:0}.panel-body{padding:12px 16px 16px;display:flex;flex-direction:column;gap:12px}.empty-hint{font-size:13px;color:var(--secondary-text-color);padding:4px 2px}.items-list{display:flex;flex-direction:column;gap:8px}.item-row{border-radius:var(--ha-card-border-radius,12px);border:1px solid var(--outline-color,var(--divider-color,rgba(128,128,128,0.25)));background:var(--card-background-color,transparent);overflow:hidden;transition:border-color 160ms ease}.item-row.is-expanded{border-color:var(--primary-color)}.item-header{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 8px;min-height:52px;cursor:pointer;user-select:none}.item-header:hover{background:rgba(var(--rgb-primary-text-color,128,128,128),0.04)}.drag-handle{display:inline-flex;align-items:center;justify-content:center;width:28px;height:36px;color:var(--secondary-text-color);cursor:grab;flex-shrink:0}.drag-handle:active{cursor:grabbing}.item-avatar{width:34px;height:34px;border-radius:50%;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;background:var(--secondary-background-color,rgba(128,128,128,0.14));color:var(--secondary-text-color);flex-shrink:0}.item-avatar img{width:100%;height:100%;object-fit:cover;display:block}.item-avatar ha-icon,.item-avatar ha-state-icon{--mdc-icon-size:20px}.item-summary{display:flex;flex-direction:column;min-width:0;flex:1 1 auto}.item-title{font-size:14px;font-weight:500;color:var(--primary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.item-sub{font-size:12px;color:var(--secondary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.item-actions{display:inline-flex;align-items:center;flex-shrink:0}.row-action{--mdc-icon-button-size:36px;--mdc-icon-size:20px;color:var(--secondary-text-color)}.row-action.danger:hover{color:var(--error-color,#db4437)}.item-body{padding:12px 14px 16px;border-top:1px solid var(--divider-color,rgba(128,128,128,0.18))}.add-row{display:flex;justify-content:flex-start;padding-top:2px}`;
 l([
-  v({ attribute: !1 })
+  m({ attribute: !1 })
 ], c.prototype, "hass", 2);
 l([
   h()

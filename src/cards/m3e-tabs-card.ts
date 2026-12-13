@@ -144,8 +144,8 @@ export class M3ETabsCard extends LitElement {
     };
   }
 
-  public static getConfigElement(): HTMLElement {
-    void import('../editors/m3e-tabs-card-editor');
+  public static async getConfigElement(): Promise<HTMLElement> {
+    await import('../editors/m3e-tabs-card-editor');
     return document.createElement('m3e-tabs-card-editor');
   }
 

@@ -1,4 +1,14 @@
+import type { EntityNameConfig, StateContentConfig } from '../utils/entity-display';
+
 export type M3EHeaderFormat = 'small' | 'large' | 'fullscreen_tonal';
+
+export type M3EHeaderTitleMode = 'auto' | 'entity_name' | 'attribute' | 'template';
+export type M3EHeaderSubtitleMode =
+  | 'auto'
+  | 'state_content'
+  | 'attribute'
+  | 'text'
+  | 'template';
 
 export type M3EHeaderActionShape =
   | 'icon_transparent'
@@ -31,8 +41,17 @@ export interface M3EHeaderActionConfig {
 
 export interface M3EPopupHeaderConfig {
   format?: M3EHeaderFormat;
-  title?: string;
+  title_mode?: M3EHeaderTitleMode;
+  title?: EntityNameConfig;
+  title_entity?: string;
+  title_attribute?: string;
+  title_template?: string;
+  subtitle_mode?: M3EHeaderSubtitleMode;
   subtitle?: string;
+  subtitle_entity?: string;
+  subtitle_state_content?: StateContentConfig;
+  subtitle_attribute?: string;
+  subtitle_template?: string;
   hide_subtitle?: boolean;
   /** undefined = use card defaultActions; [] = no buttons */
   actions?: M3EHeaderActionConfig[];

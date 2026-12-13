@@ -40,8 +40,8 @@ export class M3EPlantCard extends LitElement {
 
   private _prevStates: Record<string, HassEntity | undefined> = {};
 
-  public static getConfigElement(): HTMLElement {
-    void import('../editors/m3e-plant-card-editor');
+  public static async getConfigElement(): Promise<HTMLElement> {
+    await import('../editors/m3e-plant-card-editor');
     return document.createElement('m3e-plant-card-editor');
   }
 

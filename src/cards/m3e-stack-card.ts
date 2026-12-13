@@ -43,8 +43,8 @@ export class M3EStackCard extends LitElement {
     };
   }
 
-  public static getConfigElement(): HTMLElement {
-    void import('../editors/m3e-stack-card-editor');
+  public static async getConfigElement(): Promise<HTMLElement> {
+    await import('../editors/m3e-stack-card-editor');
     return document.createElement('m3e-stack-card-editor');
   }
 

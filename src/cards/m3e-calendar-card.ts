@@ -135,8 +135,8 @@ export class M3ECalendarCard extends LitElement {
   private _fetchPromise: Promise<void> | null = null;
   private readonly _swipe = new SwipeRowController(this);
 
-  public static getConfigElement(): HTMLElement {
-    void import('../editors/m3e-calendar-card-editor');
+  public static async getConfigElement(): Promise<HTMLElement> {
+    await import('../editors/m3e-calendar-card-editor');
     return document.createElement('m3e-calendar-card-editor');
   }
 

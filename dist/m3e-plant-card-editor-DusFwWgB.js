@@ -1,10 +1,10 @@
-import { i as p, g as c, A as m, b as d, a as y, n as h, r as u, t as _ } from "./index-8ItjXPFf.js";
+import { i as p, n as c, r as m, a as d, g as y, A as h, b as u, t as _ } from "./index-BvQQHrcN.js";
 var g = Object.defineProperty, f = Object.getOwnPropertyDescriptor, l = (e, t, o, n) => {
   for (var i = n > 1 ? void 0 : n ? f(t, o) : t, s = e.length - 1, r; s >= 0; s--)
     (r = e[s]) && (i = (n ? r(t, o, i) : r(i)) || i);
   return n && i && g(t, o, i), i;
 };
-let a = class extends p {
+let a = class extends d {
   constructor() {
     super(...arguments), this._onChanged = (e) => {
       if (!this._config) return;
@@ -82,10 +82,10 @@ let a = class extends p {
     };
   }
   get _isIt() {
-    return c(this.hass) === "it";
+    return y(this.hass) === "it";
   }
   render() {
-    if (!this.hass || !this._config) return m;
+    if (!this.hass || !this._config) return h;
     const e = this._isIt, t = !!this._config.entity?.startsWith("plant."), o = [
       {
         name: "entity",
@@ -192,7 +192,7 @@ let a = class extends p {
       },
       { name: "next_watering_entity", selector: { entity: { domain: "sensor" } } }
     ];
-    return d`
+    return u`
       <div class="editor-root">
         <ha-form
           .hass=${this.hass}
@@ -235,12 +235,12 @@ let a = class extends p {
     `;
   }
 };
-a.styles = y`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}ha-expansion-panel{display:block;--expansion-panel-content-padding:0}.panel-body{padding:12px 16px 16px}`;
+a.styles = p`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}ha-expansion-panel{display:block;--expansion-panel-content-padding:0}.panel-body{padding:12px 16px 16px}`;
 l([
-  h({ attribute: !1 })
+  c({ attribute: !1 })
 ], a.prototype, "hass", 2);
 l([
-  u()
+  m()
 ], a.prototype, "_config", 2);
 a = l([
   _("m3e-plant-card-editor")

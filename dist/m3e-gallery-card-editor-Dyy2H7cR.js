@@ -1,10 +1,10 @@
-import { i as c, g as u, A as m, b as p, a as d, n as _, r as h, t as f } from "./index-8ItjXPFf.js";
+import { i as c, n as u, r as m, a as p, g as d, A as _, b as h, t as f } from "./index-BvQQHrcN.js";
 var g = Object.defineProperty, b = Object.getOwnPropertyDescriptor, s = (e, a, o, n) => {
   for (var t = n > 1 ? void 0 : n ? b(a, o) : a, l = e.length - 1, i; l >= 0; l--)
     (i = e[l]) && (t = (n ? i(a, o, t) : i(t)) || t);
   return n && t && g(a, o, t), t;
 };
-let r = class extends c {
+let r = class extends p {
   constructor() {
     super(...arguments), this._onChanged = (e) => {
       this._config && this._emit({
@@ -51,7 +51,7 @@ let r = class extends c {
     this._config = { ...e };
   }
   get _isIt() {
-    return u(this.hass) === "it";
+    return d(this.hass) === "it";
   }
   _emit(e) {
     const a = { ...e };
@@ -74,7 +74,7 @@ let r = class extends c {
     );
   }
   render() {
-    if (!this.hass || !this._config) return m;
+    if (!this.hass || !this._config) return _;
     const e = this._isIt, a = {
       title: this._config.title ?? "",
       folder_sensor: this._config.folder_sensor ?? this._config.sensor ?? "",
@@ -185,7 +185,7 @@ let r = class extends c {
       },
       { name: "transparent", selector: { boolean: {} } }
     ];
-    return p`
+    return h`
       <div class="editor-root">
         <ha-expansion-panel outlined expanded>
           <ha-icon slot="leading-icon" icon="mdi:image-multiple-outline"></ha-icon>
@@ -232,12 +232,12 @@ let r = class extends c {
     `;
   }
 };
-r.styles = d`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}ha-expansion-panel{display:block;--expansion-panel-summary-padding:0 16px;--expansion-panel-content-padding:0}.panel-body{padding:12px 16px 16px}`;
+r.styles = c`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}ha-expansion-panel{display:block;--expansion-panel-summary-padding:0 16px;--expansion-panel-content-padding:0}.panel-body{padding:12px 16px 16px}`;
 s([
-  _({ attribute: !1 })
+  u({ attribute: !1 })
 ], r.prototype, "hass", 2);
 s([
-  h()
+  m()
 ], r.prototype, "_config", 2);
 r = s([
   f("m3e-gallery-card-editor")

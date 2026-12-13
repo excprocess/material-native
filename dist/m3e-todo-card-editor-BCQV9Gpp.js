@@ -1,10 +1,10 @@
-import { i as d, g as c, A as u, b as h, a as p, n as f, r as m, t as _ } from "./index-8ItjXPFf.js";
+import { i as d, n as c, r as u, a as h, g as p, A as f, b as m, t as _ } from "./index-BvQQHrcN.js";
 var g = Object.defineProperty, b = Object.getOwnPropertyDescriptor, l = (e, t, s, a) => {
   for (var o = a > 1 ? void 0 : a ? b(t, s) : t, n = e.length - 1, r; n >= 0; n--)
     (r = e[n]) && (o = (a ? r(t, s, o) : r(o)) || o);
   return a && o && g(t, s, o), o;
 };
-let i = class extends d {
+let i = class extends h {
   constructor() {
     super(...arguments), this._onChanged = (e) => {
       if (!this._config) return;
@@ -38,10 +38,10 @@ let i = class extends d {
     };
   }
   get _isIt() {
-    return c(this.hass) === "it";
+    return p(this.hass) === "it";
   }
   render() {
-    if (!this.hass || !this._config) return u;
+    if (!this.hass || !this._config) return f;
     const e = [
       {
         name: "title",
@@ -56,7 +56,7 @@ let i = class extends d {
         selector: { boolean: {} }
       }
     ];
-    return h`
+    return m`
       <div class="editor-root">
         <ha-form
           .hass=${this.hass}
@@ -69,12 +69,12 @@ let i = class extends d {
     `;
   }
 };
-i.styles = p`.editor-root{display:flex;flex-direction:column;gap:12px}`;
+i.styles = d`.editor-root{display:flex;flex-direction:column;gap:12px}`;
 l([
-  f({ attribute: !1 })
+  c({ attribute: !1 })
 ], i.prototype, "hass", 2);
 l([
-  m()
+  u()
 ], i.prototype, "_config", 2);
 i = l([
   _("m3e-todo-card-editor")

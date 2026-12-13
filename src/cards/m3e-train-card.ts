@@ -300,8 +300,8 @@ export class M3eTrainCard extends LitElement {
     };
   }
 
-  public static getConfigElement(): HTMLElement {
-    void import('../editors/m3e-train-card-editor');
+  public static async getConfigElement(): Promise<HTMLElement> {
+    await import('../editors/m3e-train-card-editor');
     return document.createElement('m3e-train-card-editor');
   }
 

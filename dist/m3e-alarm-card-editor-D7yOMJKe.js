@@ -1,10 +1,10 @@
-import { i as p, g as c, A as d, b as h, a as m, n as u, r as _, t as g } from "./index-8ItjXPFf.js";
+import { i as p, n as c, r as d, a as h, g as m, A as u, b as _, t as g } from "./index-BvQQHrcN.js";
 var f = Object.defineProperty, b = Object.getOwnPropertyDescriptor, r = (e, t, n, a) => {
   for (var i = a > 1 ? void 0 : a ? b(t, n) : t, s = e.length - 1, l; s >= 0; s--)
     (l = e[s]) && (i = (a ? l(t, n, i) : l(i)) || i);
   return a && i && f(t, n, i), i;
 };
-let o = class extends p {
+let o = class extends h {
   constructor() {
     super(...arguments), this._onChanged = (e) => {
       if (!this._config) return;
@@ -45,10 +45,10 @@ let o = class extends p {
     };
   }
   get _isIt() {
-    return c(this.hass) === "it";
+    return m(this.hass) === "it";
   }
   render() {
-    if (!this.hass || !this._config) return d;
+    if (!this.hass || !this._config) return u;
     const e = this._isIt, t = [
       { name: "auto_detect", selector: { boolean: {} } },
       { name: "show_disabled", selector: { boolean: {} } },
@@ -80,7 +80,7 @@ let o = class extends p {
       name: this._config.name ?? "",
       tap_action: this._config.tap_action ?? "popup"
     };
-    return h`
+    return _`
       <div class="editor-root">
         <ha-expansion-panel outlined expanded>
           <ha-icon slot="leading-icon" icon="mdi:alarm"></ha-icon>
@@ -115,12 +115,12 @@ let o = class extends p {
     `;
   }
 };
-o.styles = m`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}ha-expansion-panel{display:block;--expansion-panel-summary-padding:0 16px;--expansion-panel-content-padding:0}.panel-body{padding:12px 16px 16px}`;
+o.styles = p`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}ha-expansion-panel{display:block;--expansion-panel-summary-padding:0 16px;--expansion-panel-content-padding:0}.panel-body{padding:12px 16px 16px}`;
 r([
-  u({ attribute: !1 })
+  c({ attribute: !1 })
 ], o.prototype, "hass", 2);
 r([
-  _()
+  d()
 ], o.prototype, "_config", 2);
 o = r([
   g("m3e-alarm-card-editor")

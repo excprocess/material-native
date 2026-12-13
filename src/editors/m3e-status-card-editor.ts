@@ -983,25 +983,23 @@ export class M3EStatusCardEditor extends LitElement {
           </div>
         </ha-expansion-panel>
 
-        <div class="opt-icons-section" style="margin-top: 8px;">
-          <label style="display:flex;align-items:center;justify-content:space-between;font-size:13px;">
-            <span>Apri popup a schermo intero</span>
-            <input
-              type="checkbox"
-              .checked=${Boolean(this._config.popup_fullscreen)}
-              @change=${(e: Event) => {
-                if (!this._config) return;
-                this._emitConfig({
-                  ...this._config,
-                  popup_fullscreen: (e.target as HTMLInputElement).checked || undefined,
-                });
-              }}
-            />
-          </label>
-        </div>
+        <ha-form
+          .hass=${this.hass}
+          .data=${{ popup_fullscreen: Boolean(this._config.popup_fullscreen) }}
+          .schema=${[{ name: 'popup_fullscreen', selector: { boolean: {} } }]}
+          .computeLabel=${() => 'Apri popup a schermo intero'}
+          @value-changed=${(e: CustomEvent<{ value: { popup_fullscreen?: boolean } }>) => {
+            if (!this._config) return;
+            this._emitConfig({
+              ...this._config,
+              popup_fullscreen: e.detail.value.popup_fullscreen || undefined,
+            });
+          }}
+        ></ha-form>
 
         <m3e-popup-header-editor
           .hass=${this.hass}
+          .entityId=${this._config.entity}
           .value=${this._config.header}
           .fullscreen=${Boolean(this._config.popup_fullscreen)}
           .cardActionOptions=${[

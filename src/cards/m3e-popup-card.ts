@@ -137,8 +137,8 @@ export class M3EPopupCard extends LitElement {
     };
   }
 
-  public static getConfigElement(): HTMLElement {
-    void import('../editors/m3e-popup-card-editor');
+  public static async getConfigElement(): Promise<HTMLElement> {
+    await import('../editors/m3e-popup-card-editor');
     return document.createElement('m3e-popup-card-editor');
   }
 

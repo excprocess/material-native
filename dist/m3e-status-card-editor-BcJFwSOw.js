@@ -1,8 +1,8 @@
-import { a as x, n as v, i as $, A as d, b as m, t as S, e as C, f as E, r as y } from "./index-8ItjXPFf.js";
-import "./m3e-feature-sub-editor-BosAHBHX.js";
-import "./m3e-remote-card-editor-rSO1loF0.js";
-import "./m3e-popup-header-editor-CFK6IOOH.js";
-var I = Object.defineProperty, P = Object.getOwnPropertyDescriptor, b = (e, t, o, i) => {
+import { i as x, n as v, a as $, A as d, b as m, t as S, r as b, e as C, f as E } from "./index-BvQQHrcN.js";
+import "./m3e-feature-sub-editor-C5HXmWSI.js";
+import "./m3e-remote-card-editor-yRAAIRmv.js";
+import "./m3e-popup-header-editor-0YmiHV1W.js";
+var I = Object.defineProperty, P = Object.getOwnPropertyDescriptor, y = (e, t, o, i) => {
   for (var a = i > 1 ? void 0 : i ? P(t, o) : t, r = e.length - 1, s; r >= 0; r--)
     (s = e[r]) && (a = (i ? s(t, o, a) : s(a)) || a);
   return i && a && I(t, o, a), a;
@@ -561,13 +561,13 @@ let f = class extends $ {
   }
 };
 f.styles = x`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}.panel-body{padding:12px;display:flex;flex-direction:column;gap:10px}.list-header{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:500;color:var(--secondary-text-color)}.add-btn{border:0;border-radius:9999px;padding:6px 12px;background:var(--primary-color);color:var(--text-primary-color,#fff);font:inherit;font-size:12px;font-weight:500;cursor:pointer}.list-row{display:flex;align-items:flex-start;gap:8px}.list-row ha-form{flex:1 1 auto;min-width:0}.del-btn{flex:0 0 32px;height:32px;margin-top:8px;border:0;border-radius:9999px;background:var(--secondary-background-color,rgba(127,127,127,0.14));color:var(--primary-text-color);cursor:pointer}`;
-b([
+y([
   v({ attribute: !1 })
 ], f.prototype, "hass", 2);
-b([
+y([
   v({ attribute: !1 })
 ], f.prototype, "config", 2);
-f = b([
+f = y([
   S("m3e-custom-popup-editor")
 ], f);
 var z = Object.defineProperty, O = Object.getOwnPropertyDescriptor, _ = (e, t, o, i) => {
@@ -1327,24 +1327,22 @@ let u = class extends $ {
           </div>
         </ha-expansion-panel>
 
-        <div class="opt-icons-section" style="margin-top: 8px;">
-          <label style="display:flex;align-items:center;justify-content:space-between;font-size:13px;">
-            <span>Apri popup a schermo intero</span>
-            <input
-              type="checkbox"
-              .checked=${!!this._config.popup_fullscreen}
-              @change=${(n) => {
+        <ha-form
+          .hass=${this.hass}
+          .data=${{ popup_fullscreen: !!this._config.popup_fullscreen }}
+          .schema=${[{ name: "popup_fullscreen", selector: { boolean: {} } }]}
+          .computeLabel=${() => "Apri popup a schermo intero"}
+          @value-changed=${(n) => {
       this._config && this._emitConfig({
         ...this._config,
-        popup_fullscreen: n.target.checked || void 0
+        popup_fullscreen: n.detail.value.popup_fullscreen || void 0
       });
     }}
-            />
-          </label>
-        </div>
+        ></ha-form>
 
         <m3e-popup-header-editor
           .hass=${this.hass}
+          .entityId=${this._config.entity}
           .value=${this._config.header}
           .fullscreen=${!!this._config.popup_fullscreen}
           .cardActionOptions=${[
@@ -1367,13 +1365,13 @@ _([
   v({ attribute: !1 })
 ], u.prototype, "lovelace", 2);
 _([
-  y()
+  b()
 ], u.prototype, "_config", 2);
 _([
-  y()
+  b()
 ], u.prototype, "_featuresEditorReady", 2);
 _([
-  y()
+  b()
 ], u.prototype, "_subElementEditorConfig", 2);
 u = _([
   S("m3e-status-card-editor")

@@ -1,5 +1,5 @@
 import { LitElement, css, html, nothing, type PropertyValues } from 'lit';
-import { customElement, property, query } from 'lit/decorators.js';
+import { customElement, property, query, state } from 'lit/decorators.js';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
 import type { HomeAssistant } from '../types/home-assistant';
 import type {
@@ -10,6 +10,7 @@ import type {
 } from '../types/popup-header';
 import { m3ePress } from '../utils/m3e-press';
 import { executeHeaderAction, isHeaderActionActive } from '../utils/ha-action';
+import { resolveEntityName, resolveStateContent } from '../utils/entity-display';
 
 const COLLAPSE_DISTANCE = 88;
 const HOLD_DELAY_MS = 500;
@@ -26,6 +27,9 @@ export class M3EPopupHeader extends LitElement {
   @property({ type: Boolean }) public preview = false;
   @property({ type: Boolean }) public hideClose = false;
 
+  @state() private _renderedTitleTemplate = '';
+  @state() private _renderedSubtitleTemplate = '';
+
   @query('.m3e-ph-sticky-bar') private _stickyBarEl?: HTMLElement;
   @query('.m3e-ph-compact-title') private _compactTitleEl?: HTMLElement;
   @query('.m3e-ph-large-block') private _largeBlockEl?: HTMLElement;
@@ -34,6 +38,10 @@ export class M3EPopupHeader extends LitElement {
   private _scrollRaf: number | null = null;
   private _holdTimer: number | null = null;
   private _holdFired = false;
+  private _unsubTitleTpl: (() => void) | null = null;
+  private _unsubSubtitleTpl: (() => void) | null = null;
+  private _subTitleTplStr = '';
+  private _subSubtitleTplStr = '';
 
   private get _effectiveFormat(): M3EHeaderFormat {
     if (!this.fullscreen) return 'small';
@@ -42,13 +50,159 @@ export class M3EPopupHeader extends LitElement {
     return 'small';
   }
 
+  private get _resolvedTitleMode() {
+    const cfg = this.config;
+    if (cfg?.title_mode) return cfg.title_mode;
+    if (cfg?.title_template?.trim()) return 'template';
+    if (cfg?.title_attribute?.trim()) return 'attribute';
+    if (cfg?.title !== undefined) return 'entity_name';
+    return 'auto';
+  }
+
+  private get _resolvedSubtitleMode() {
+    const cfg = this.config;
+    if (cfg?.subtitle_mode) return cfg.subtitle_mode;
+    if (cfg?.subtitle_template?.trim()) return 'template';
+    if (cfg?.subtitle_attribute?.trim()) return 'attribute';
+    if (cfg?.subtitle_state_content) return 'state_content';
+    if (cfg?.subtitle?.trim()) return 'text';
+    return 'auto';
+  }
+
+  private _readAttribute(targetEntityId: string | undefined, attr: string | undefined): string {
+    if (!targetEntityId || !attr || !this.hass) return '';
+    const entity = this.hass.states[targetEntityId];
+    if (!entity) return '';
+    const raw = entity.attributes[attr];
+    if (raw === undefined || raw === null || raw === '') return '';
+    if (typeof this.hass.formatEntityAttributeValue === 'function') {
+      try {
+        const formatted = this.hass.formatEntityAttributeValue(entity, attr);
+        if (formatted && formatted.trim()) return formatted.trim();
+      } catch {
+        // Fallback to raw string
+      }
+    }
+    return String(raw).trim();
+  }
+
   private get _resolvedTitle(): string {
-    return this.config?.title?.trim() || this.defaultTitle || '';
+    const cfg = this.config;
+    const mode = this._resolvedTitleMode;
+    if (mode === 'template') {
+      return this._renderedTitleTemplate || this.defaultTitle || '';
+    }
+    if (mode === 'attribute') {
+      const targetId = cfg?.title_entity || this.entityId;
+      return this._readAttribute(targetId, cfg?.title_attribute?.trim()) || this.defaultTitle || '';
+    }
+    if (mode === 'entity_name') {
+      const targetId = cfg?.title_entity || this.entityId;
+      const entity = targetId ? this.hass?.states[targetId] : undefined;
+      return resolveEntityName(this.hass, entity, cfg?.title, this.defaultTitle || '');
+    }
+    return this.defaultTitle || '';
   }
 
   private get _resolvedSubtitle(): string {
-    if (this.config?.hide_subtitle) return '';
-    return this.config?.subtitle?.trim() || this.defaultSubtitle || '';
+    const cfg = this.config;
+    if (cfg?.hide_subtitle) return '';
+    const mode = this._resolvedSubtitleMode;
+    if (mode === 'template') {
+      return this._renderedSubtitleTemplate || this.defaultSubtitle || '';
+    }
+    if (mode === 'attribute') {
+      const targetId = cfg?.subtitle_entity || this.entityId;
+      return (
+        this._readAttribute(targetId, cfg?.subtitle_attribute?.trim()) || this.defaultSubtitle || ''
+      );
+    }
+    if (mode === 'state_content') {
+      const targetId = cfg?.subtitle_entity || this.entityId;
+      const entity = targetId ? this.hass?.states[targetId] : undefined;
+      return (
+        resolveStateContent(this.hass, entity, cfg?.subtitle_state_content) ||
+        this.defaultSubtitle ||
+        ''
+      );
+    }
+    if (mode === 'text') {
+      return cfg?.subtitle?.trim() || this.defaultSubtitle || '';
+    }
+    return this.defaultSubtitle || '';
+  }
+
+  private _syncTemplateSubscriptions(): void {
+    const sub = this.hass?.connection?.subscribeMessage;
+    const wantTitle =
+      this._resolvedTitleMode === 'template' ? this.config?.title_template?.trim() ?? '' : '';
+    const wantSubtitle =
+      !this.config?.hide_subtitle && this._resolvedSubtitleMode === 'template'
+        ? this.config?.subtitle_template?.trim() ?? ''
+        : '';
+
+    if (wantTitle !== this._subTitleTplStr) {
+      this._unsubTitleTpl?.();
+      this._unsubTitleTpl = null;
+      this._subTitleTplStr = wantTitle;
+      this._renderedTitleTemplate = '';
+      if (wantTitle && typeof sub === 'function') {
+        void sub(
+          (msg: { result?: unknown }) => {
+            if (this._subTitleTplStr !== wantTitle) return;
+            this._renderedTitleTemplate =
+              msg?.result !== undefined && msg?.result !== null ? String(msg.result).trim() : '';
+          },
+          { type: 'render_template', template: wantTitle },
+        )
+          .then((unsub) => {
+            if (this._subTitleTplStr !== wantTitle) {
+              unsub();
+            } else {
+              this._unsubTitleTpl = unsub;
+            }
+          })
+          .catch(() => {
+            if (this._subTitleTplStr === wantTitle) this._renderedTitleTemplate = '';
+          });
+      }
+    }
+
+    if (wantSubtitle !== this._subSubtitleTplStr) {
+      this._unsubSubtitleTpl?.();
+      this._unsubSubtitleTpl = null;
+      this._subSubtitleTplStr = wantSubtitle;
+      this._renderedSubtitleTemplate = '';
+      if (wantSubtitle && typeof sub === 'function') {
+        void sub(
+          (msg: { result?: unknown }) => {
+            if (this._subSubtitleTplStr !== wantSubtitle) return;
+            this._renderedSubtitleTemplate =
+              msg?.result !== undefined && msg?.result !== null ? String(msg.result).trim() : '';
+          },
+          { type: 'render_template', template: wantSubtitle },
+        )
+          .then((unsub) => {
+            if (this._subSubtitleTplStr !== wantSubtitle) {
+              unsub();
+            } else {
+              this._unsubSubtitleTpl = unsub;
+            }
+          })
+          .catch(() => {
+            if (this._subSubtitleTplStr === wantSubtitle) this._renderedSubtitleTemplate = '';
+          });
+      }
+    }
+  }
+
+  private _detachTemplateSubscriptions(): void {
+    this._unsubTitleTpl?.();
+    this._unsubTitleTpl = null;
+    this._subTitleTplStr = '';
+    this._unsubSubtitleTpl?.();
+    this._unsubSubtitleTpl = null;
+    this._subSubtitleTplStr = '';
   }
 
   private get _resolvedActions(): M3EHeaderActionConfig[] {
@@ -63,11 +217,13 @@ export class M3EPopupHeader extends LitElement {
   public override connectedCallback(): void {
     super.connectedCallback();
     this._syncScrollListener();
+    this._syncTemplateSubscriptions();
   }
 
   public override disconnectedCallback(): void {
     super.disconnectedCallback();
     this._detachScrollListener();
+    this._detachTemplateSubscriptions();
     this._clearHoldTimer();
   }
 
@@ -75,6 +231,9 @@ export class M3EPopupHeader extends LitElement {
     super.updated(changed);
     if (changed.has('config') || changed.has('fullscreen') || changed.has('preview')) {
       this._syncScrollListener();
+    }
+    if (changed.has('config') || changed.has('hass')) {
+      this._syncTemplateSubscriptions();
     }
   }
 

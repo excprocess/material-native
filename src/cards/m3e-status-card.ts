@@ -321,8 +321,8 @@ export class M3EStatusCard extends LitElement {
     };
   }
 
-  public static getConfigElement(): HTMLElement {
-    void import('../editors/m3e-status-card-editor');
+  public static async getConfigElement(): Promise<HTMLElement> {
+    await import('../editors/m3e-status-card-editor');
     return document.createElement('m3e-status-card-editor');
   }
 

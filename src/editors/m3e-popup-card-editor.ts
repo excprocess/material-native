@@ -171,6 +171,7 @@ export class M3EPopupCardEditor extends LitElement {
         ></ha-form>
         <m3e-popup-header-editor
           .hass=${this.hass}
+          .entityId=${this._config.entity}
           .value=${this._config.header}
           .fullscreen=${Boolean(this._config.fullscreen)}
           .defaultActions=${defaultActions}

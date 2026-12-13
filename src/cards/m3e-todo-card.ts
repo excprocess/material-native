@@ -86,8 +86,8 @@ export class M3ETodoCard extends LitElement {
   private _completeTimer: number | null = null;
   private readonly _swipe = new SwipeRowController(this);
 
-  public static getConfigElement(): HTMLElement {
-    void import('../editors/m3e-todo-card-editor');
+  public static async getConfigElement(): Promise<HTMLElement> {
+    await import('../editors/m3e-todo-card-editor');
     return document.createElement('m3e-todo-card-editor');
   }
 

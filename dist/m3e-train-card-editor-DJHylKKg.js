@@ -1,10 +1,10 @@
-import { i as d, g as m, A as p, b as c, a as h, n as _, r as u, t as f } from "./index-8ItjXPFf.js";
+import { i as d, n as m, r as p, a as c, g as h, A as _, b as u, t as f } from "./index-BvQQHrcN.js";
 var g = Object.defineProperty, b = Object.getOwnPropertyDescriptor, l = (e, t, n, i) => {
   for (var a = i > 1 ? void 0 : i ? b(t, n) : t, r = e.length - 1, o; r >= 0; r--)
     (o = e[r]) && (a = (i ? o(t, n, a) : o(a)) || a);
   return i && a && g(t, n, a), a;
 };
-let s = class extends d {
+let s = class extends c {
   constructor() {
     super(...arguments), this._onChanged = (e) => {
       if (!this._config) return;
@@ -58,10 +58,10 @@ let s = class extends d {
     };
   }
   get _isIt() {
-    return m(this.hass) === "it";
+    return h(this.hass) === "it";
   }
   render() {
-    if (!this.hass || !this._config) return p;
+    if (!this.hass || !this._config) return _;
     const e = this._isIt, t = [
       {
         name: "entity",
@@ -119,7 +119,7 @@ let s = class extends d {
       transparent: this._config.transparent === !0,
       wide: this._config.wide !== !1
     };
-    return c`
+    return u`
       <div class="editor-root">
         <ha-expansion-panel outlined expanded>
           <ha-icon slot="leading-icon" icon="mdi:train"></ha-icon>
@@ -156,12 +156,12 @@ let s = class extends d {
     `;
   }
 };
-s.styles = h`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}ha-expansion-panel{display:block;--expansion-panel-content-padding:0}.panel-body{padding:12px 16px 16px}`;
+s.styles = d`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}ha-expansion-panel{display:block;--expansion-panel-content-padding:0}.panel-body{padding:12px 16px 16px}`;
 l([
-  _({ attribute: !1 })
+  m({ attribute: !1 })
 ], s.prototype, "hass", 2);
 l([
-  u()
+  p()
 ], s.prototype, "_config", 2);
 s = l([
   f("m3e-train-card-editor")

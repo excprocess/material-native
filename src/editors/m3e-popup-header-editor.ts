@@ -9,6 +9,8 @@ import {
   type M3EHeaderActionShape,
   type M3EHeaderCardActionOption,
   type M3EHeaderFormat,
+  type M3EHeaderSubtitleMode,
+  type M3EHeaderTitleMode,
   type M3EPopupHeaderConfig,
 } from '../types/popup-header';
 
@@ -34,15 +36,37 @@ const ACTION_TYPES = [
   { value: 'none', labelIt: 'Nessuna', labelEn: 'None' },
 ];
 
+type ActionFormRow = {
+  shape: M3EHeaderActionShape;
+  icon: string;
+  label: string;
+  aria_label: string;
+  state_entity: string;
+  tap_action_type: string;
+  tap_entity: string;
+  tap_navigation_path: string;
+  tap_url_path: string;
+  tap_service: string;
+  tap_service_entity: string;
+  tap_card_action: string;
+  hold_action_type: string;
+  hold_entity: string;
+  hold_navigation_path: string;
+  hold_url_path: string;
+  hold_service: string;
+  hold_service_entity: string;
+  hold_card_action: string;
+};
+
 @customElement('m3e-popup-header-editor')
 export class M3EPopupHeaderEditor extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
   @property({ attribute: false }) public value?: M3EPopupHeaderConfig;
   @property({ type: Boolean }) public fullscreen = false;
+  @property({ type: String }) public entityId?: string;
   @property({ attribute: false }) public defaultActions: M3EHeaderActionConfig[] = [];
   @property({ attribute: false }) public cardActionOptions: M3EHeaderCardActionOption[] = [];
 
-  @state() private _open = false;
   @state() private _expandedIdx: number | null = null;
 
   private get _isIt(): boolean {
@@ -54,10 +78,33 @@ export class M3EPopupHeaderEditor extends LitElement {
     return this.defaultActions ?? [];
   }
 
+  private _effectiveTitleMode(cfg: M3EPopupHeaderConfig): M3EHeaderTitleMode {
+    if (cfg.title_mode) return cfg.title_mode;
+    if (cfg.title_template?.trim()) return 'template';
+    if (cfg.title_attribute?.trim()) return 'attribute';
+    if (cfg.title !== undefined) return 'entity_name';
+    return 'auto';
+  }
+
+  private _effectiveSubtitleMode(cfg: M3EPopupHeaderConfig): M3EHeaderSubtitleMode {
+    if (cfg.subtitle_mode) return cfg.subtitle_mode;
+    if (cfg.subtitle_template?.trim()) return 'template';
+    if (cfg.subtitle_attribute?.trim()) return 'attribute';
+    if (cfg.subtitle_state_content) return 'state_content';
+    if (cfg.subtitle?.trim()) return 'text';
+    return 'auto';
+  }
+
   private _emit(next: M3EPopupHeaderConfig): void {
     const clean: M3EPopupHeaderConfig = { ...next };
     if (clean.title === '') delete clean.title;
     if (clean.subtitle === '') delete clean.subtitle;
+    if (clean.title_attribute === '') delete clean.title_attribute;
+    if (clean.subtitle_attribute === '') delete clean.subtitle_attribute;
+    if (clean.title_template === '') delete clean.title_template;
+    if (clean.subtitle_template === '') delete clean.subtitle_template;
+    if (!clean.title_entity) delete clean.title_entity;
+    if (!clean.subtitle_entity) delete clean.subtitle_entity;
     if (!clean.hide_subtitle) delete clean.hide_subtitle;
     this.dispatchEvent(
       new CustomEvent<{ value: M3EPopupHeaderConfig }>('value-changed', {
@@ -66,13 +113,6 @@ export class M3EPopupHeaderEditor extends LitElement {
         composed: true,
       }),
     );
-  }
-
-  private _updateField<K extends keyof M3EPopupHeaderConfig>(
-    key: K,
-    val: M3EPopupHeaderConfig[K],
-  ): void {
-    this._emit({ ...(this.value ?? {}), [key]: val });
   }
 
   private _updateActions(next: M3EHeaderActionConfig[]): void {
@@ -122,556 +162,607 @@ export class M3EPopupHeaderEditor extends LitElement {
     this._emit(next);
   }
 
-  private _patchAction(idx: number, patch: Partial<M3EHeaderActionConfig>): void {
+  private _onHeaderFormChanged = (e: CustomEvent<{ value: Record<string, unknown> }>): void => {
+    const cur = this.value ?? {};
+    const v = e.detail.value ?? {};
+    const fallbackId = this.entityId || '';
+
+    const titleEntityRaw = typeof v.title_entity === 'string' ? v.title_entity.trim() : '';
+    const subtitleEntityRaw = typeof v.subtitle_entity === 'string' ? v.subtitle_entity.trim() : '';
+
+    const next: M3EPopupHeaderConfig = {
+      ...cur,
+      format: (v.format as M3EHeaderFormat | undefined) ?? cur.format,
+      title_mode: (v.title_mode as M3EHeaderTitleMode | undefined) ?? cur.title_mode,
+      title: v.title as M3EPopupHeaderConfig['title'],
+      title_entity:
+        titleEntityRaw && titleEntityRaw !== fallbackId ? titleEntityRaw : undefined,
+      title_attribute:
+        typeof v.title_attribute === 'string' ? v.title_attribute : cur.title_attribute,
+      title_template:
+        typeof v.title_template === 'string' ? v.title_template : cur.title_template,
+      hide_subtitle: Boolean(v.hide_subtitle),
+      subtitle_mode: (v.subtitle_mode as M3EHeaderSubtitleMode | undefined) ?? cur.subtitle_mode,
+      subtitle: typeof v.subtitle === 'string' ? v.subtitle : cur.subtitle,
+      subtitle_entity:
+        subtitleEntityRaw && subtitleEntityRaw !== fallbackId ? subtitleEntityRaw : undefined,
+      subtitle_state_content:
+        v.subtitle_state_content as M3EPopupHeaderConfig['subtitle_state_content'],
+      subtitle_attribute:
+        typeof v.subtitle_attribute === 'string' ? v.subtitle_attribute : cur.subtitle_attribute,
+      subtitle_template:
+        typeof v.subtitle_template === 'string' ? v.subtitle_template : cur.subtitle_template,
+    };
+
+    if (next.title_mode !== 'entity_name') delete next.title;
+    if (next.title_mode !== 'attribute') delete next.title_attribute;
+    if (next.title_mode !== 'template') delete next.title_template;
+    if (next.title_mode !== 'entity_name' && next.title_mode !== 'attribute') {
+      delete next.title_entity;
+    }
+
+    if (next.hide_subtitle) {
+      delete next.subtitle_mode;
+      delete next.subtitle;
+      delete next.subtitle_entity;
+      delete next.subtitle_state_content;
+      delete next.subtitle_attribute;
+      delete next.subtitle_template;
+    } else {
+      if (next.subtitle_mode !== 'text') delete next.subtitle;
+      if (next.subtitle_mode !== 'state_content') delete next.subtitle_state_content;
+      if (next.subtitle_mode !== 'attribute') delete next.subtitle_attribute;
+      if (next.subtitle_mode !== 'template') delete next.subtitle_template;
+      if (next.subtitle_mode !== 'state_content' && next.subtitle_mode !== 'attribute') {
+        delete next.subtitle_entity;
+      }
+    }
+
+    this._emit(next);
+  };
+
+  private _computeHeaderLabel = (schema: { name: string }): string => {
+    const it = this._isIt;
+    const labels: Record<string, string> = {
+      format: it ? 'Formato header' : 'Header format',
+      title_mode: it ? 'Origine titolo' : 'Title source',
+      title_entity: it ? 'Entità titolo (opzionale)' : 'Title entity (optional)',
+      title: it ? 'Titolo / Nome entità' : 'Title / Entity name',
+      title_attribute: it ? 'Attributo titolo' : 'Title attribute',
+      title_template: it ? 'Template titolo (Jinja2)' : 'Title template (Jinja2)',
+      hide_subtitle: it ? 'Nascondi sottotitolo' : 'Hide subtitle',
+      subtitle_mode: it ? 'Origine sottotitolo' : 'Subtitle source',
+      subtitle_entity: it ? 'Entità sottotitolo (opzionale)' : 'Subtitle entity (optional)',
+      subtitle_state_content: it ? 'Contenuto stato / attributi' : 'State / attribute content',
+      subtitle_attribute: it ? 'Attributo sottotitolo' : 'Subtitle attribute',
+      subtitle: it ? 'Testo sottotitolo' : 'Subtitle text',
+      subtitle_template: it ? 'Template sottotitolo (Jinja2)' : 'Subtitle template (Jinja2)',
+    };
+    return labels[schema.name] ?? schema.name;
+  };
+
+  private _computeActionLabel = (schema: { name: string }): string => {
+    const it = this._isIt;
+    const labels: Record<string, string> = {
+      shape: it ? 'Forma pulsante' : 'Button shape',
+      icon: it ? 'Icona' : 'Icon',
+      label: it ? 'Etichetta' : 'Label',
+      aria_label: it ? 'Etichetta accessibilità' : 'ARIA label',
+      state_entity: it ? 'Entità stato (on/off)' : 'State entity (on/off)',
+      tap_action_type: it ? 'Azione tocco (tap)' : 'Tap action',
+      tap_entity: it ? 'Entità azione' : 'Action entity',
+      tap_navigation_path: it ? 'Percorso / #hash' : 'Path / #hash',
+      tap_url_path: 'URL',
+      tap_service: it ? 'Servizio (dominio.azione)' : 'Service (domain.action)',
+      tap_service_entity: it ? 'Entità target (opzionale)' : 'Target entity (optional)',
+      tap_card_action: it ? 'Azione interna card' : 'Card action',
+      hold_action_type: it ? 'Azione pressione lunga (hold)' : 'Hold action',
+      hold_entity: it ? 'Entità azione (hold)' : 'Action entity (hold)',
+      hold_navigation_path: it ? 'Percorso / #hash (hold)' : 'Path / #hash (hold)',
+      hold_url_path: 'URL (hold)',
+      hold_service: it ? 'Servizio hold (dominio.azione)' : 'Hold service (domain.action)',
+      hold_service_entity: it ? 'Entità target hold (opzionale)' : 'Hold target entity (optional)',
+      hold_card_action: it ? 'Azione interna card (hold)' : 'Card action (hold)',
+    };
+    return labels[schema.name] ?? schema.name;
+  };
+
+  private _actionToFormRow(action: M3EHeaderActionConfig): ActionFormRow {
+    const tap = (action.tap_action ?? { action: 'none' }) as Record<string, unknown>;
+    const hold = (action.hold_action ?? { action: 'none' }) as Record<string, unknown>;
+    const tapTarget = (tap.target as Record<string, unknown> | undefined) ?? {};
+    const holdTarget = (hold.target as Record<string, unknown> | undefined) ?? {};
+    const normType = (raw: unknown) => {
+      const s = String(raw ?? 'none');
+      return s === 'call-service' ? 'perform-action' : s;
+    };
+    return {
+      shape: action.shape,
+      icon: action.icon ?? '',
+      label: action.label ?? '',
+      aria_label: action.aria_label ?? '',
+      state_entity: action.state_entity ?? '',
+      tap_action_type: normType(tap.action),
+      tap_entity: String(tap.entity ?? ''),
+      tap_navigation_path: String(tap.navigation_path ?? ''),
+      tap_url_path: String(tap.url_path ?? ''),
+      tap_service: String(tap.perform_action ?? tap.service ?? ''),
+      tap_service_entity: typeof tapTarget.entity_id === 'string' ? tapTarget.entity_id : '',
+      tap_card_action: String(tap.card_action ?? ''),
+      hold_action_type: normType(hold.action),
+      hold_entity: String(hold.entity ?? ''),
+      hold_navigation_path: String(hold.navigation_path ?? ''),
+      hold_url_path: String(hold.url_path ?? ''),
+      hold_service: String(hold.perform_action ?? hold.service ?? ''),
+      hold_service_entity: typeof holdTarget.entity_id === 'string' ? holdTarget.entity_id : '',
+      hold_card_action: String(hold.card_action ?? ''),
+    };
+  }
+
+  private _buildActionObject(
+    type: string,
+    entity: string,
+    navPath: string,
+    urlPath: string,
+    service: string,
+    serviceEntity: string,
+    cardAction: string,
+    prev?: Record<string, unknown>,
+  ): Record<string, unknown> | M3ECardInternalAction {
+    if (type === 'card-action') {
+      return { action: 'card-action', card_action: cardAction };
+    }
+    if (type === 'none' || type === 'assist') {
+      return { action: type };
+    }
+    if (type === 'navigate') {
+      return { action: 'navigate', navigation_path: navPath };
+    }
+    if (type === 'url') {
+      return { action: 'url', url_path: urlPath };
+    }
+    if (type === 'perform-action') {
+      const obj: Record<string, unknown> = {
+        ...(prev?.action === 'perform-action' || prev?.action === 'call-service' ? prev : {}),
+        action: 'perform-action',
+        perform_action: service,
+      };
+      delete obj.service;
+      if (serviceEntity) {
+        obj.target = { ...(obj.target as Record<string, unknown> | undefined), entity_id: serviceEntity };
+      } else {
+        delete obj.target;
+      }
+      return obj;
+    }
+    return entity ? { action: type, entity } : { action: type };
+  }
+
+  private _onActionFormChanged(idx: number, row: ActionFormRow): void {
     const list = this._cloneActions();
-    list[idx] = { ...list[idx], ...patch };
+    const prev = list[idx];
+    if (!prev) return;
+    const holdObj =
+      row.hold_action_type && row.hold_action_type !== 'none'
+        ? this._buildActionObject(
+            row.hold_action_type,
+            row.hold_entity,
+            row.hold_navigation_path,
+            row.hold_url_path,
+            row.hold_service,
+            row.hold_service_entity,
+            row.hold_card_action,
+            prev.hold_action as Record<string, unknown> | undefined,
+          )
+        : undefined;
+
+    list[idx] = {
+      ...prev,
+      shape: row.shape,
+      icon: row.icon || undefined,
+      label: row.label || undefined,
+      aria_label: row.aria_label || undefined,
+      state_entity: row.state_entity || undefined,
+      tap_action: this._buildActionObject(
+        row.tap_action_type,
+        row.tap_entity,
+        row.tap_navigation_path,
+        row.tap_url_path,
+        row.tap_service,
+        row.tap_service_entity,
+        row.tap_card_action,
+        prev.tap_action as Record<string, unknown> | undefined,
+      ),
+      hold_action: holdObj,
+    };
     this._updateActions(list);
   }
 
-  private _renderActionTargetFields(
-    actionObj: Record<string, unknown>,
-    onChange: (next: Record<string, unknown>) => void,
-    isIt: boolean,
-  ) {
-    const type = String(actionObj.action ?? 'none');
-    if (type === 'none' || type === 'assist') return nothing;
+  private _buildActionSchema(row: ActionFormRow): unknown[] {
+    const it = this._isIt;
+    const isWide = row.shape === 'pill_text' || row.shape === 'extended_pill';
+    const isStateful = STATEFUL_HEADER_ACTION_SHAPES.has(row.shape);
 
-    if (type === 'card-action') {
-      const current = String(actionObj.card_action ?? '');
-      if (this.cardActionOptions.length > 0) {
-        return html`
-          <label class="field">
-            <span>${isIt ? 'Azione interna' : 'Card action'}</span>
-            <select
-              .value=${current}
-              @change=${(e: Event) =>
-                onChange({ action: 'card-action', card_action: (e.target as HTMLSelectElement).value })}
-            >
-              <option value="">${isIt ? 'Seleziona…' : 'Select…'}</option>
-              ${this.cardActionOptions.map(
-                (opt) => html`<option value=${opt.value} ?selected=${current === opt.value}>${opt.label}</option>`,
-              )}
-            </select>
-          </label>
-        `;
+    const schema: unknown[] = [
+      {
+        name: 'shape',
+        selector: {
+          select: {
+            mode: 'dropdown',
+            options: SHAPE_OPTIONS.map((o) => ({
+              value: o.value,
+              label: it ? o.labelIt : o.labelEn,
+            })),
+          },
+        },
+      },
+      {
+        name: 'icon',
+        selector: { icon: {} },
+      },
+    ];
+
+    if (isWide) {
+      schema.push({ name: 'label', selector: { text: {} } });
+    }
+    if (isStateful) {
+      schema.push({ name: 'state_entity', selector: { entity: {} } });
+    }
+
+    const pushTargetFields = (prefix: 'tap' | 'hold', actionType: string) => {
+      if (actionType === 'card-action') {
+        if (this.cardActionOptions.length > 0) {
+          schema.push({
+            name: `${prefix}_card_action`,
+            selector: {
+              select: {
+                mode: 'dropdown',
+                options: this.cardActionOptions.map((o) => ({ value: o.value, label: o.label })),
+              },
+            },
+          });
+        } else {
+          schema.push({ name: `${prefix}_card_action`, selector: { text: {} } });
+        }
+      } else if (actionType === 'navigate') {
+        schema.push({ name: `${prefix}_navigation_path`, selector: { navigation: {} } });
+      } else if (actionType === 'url') {
+        schema.push({ name: `${prefix}_url_path`, selector: { text: { type: 'url' } } });
+      } else if (actionType === 'perform-action') {
+        schema.push(
+          { name: `${prefix}_service`, selector: { text: {} } },
+          { name: `${prefix}_service_entity`, selector: { entity: {} } },
+        );
+      } else if (actionType === 'toggle' || actionType === 'more-info') {
+        schema.push({ name: `${prefix}_entity`, selector: { entity: {} } });
       }
-      return html`
-        <label class="field">
-          <span>${isIt ? 'ID azione card' : 'Card action ID'}</span>
-          <input
-            type="text"
-            .value=${current}
-            @change=${(e: Event) =>
-              onChange({ action: 'card-action', card_action: (e.target as HTMLInputElement).value })}
-          />
-        </label>
-      `;
-    }
+    };
 
-    if (type === 'navigate') {
-      return html`
-        <label class="field">
-          <span>${isIt ? 'Percorso / #hash' : 'Path / #hash'}</span>
-          <input
-            type="text"
-            placeholder="/lovelace/home"
-            .value=${String(actionObj.navigation_path ?? '')}
-            @change=${(e: Event) =>
-              onChange({ ...actionObj, navigation_path: (e.target as HTMLInputElement).value })}
-          />
-        </label>
-      `;
-    }
+    schema.push({
+      name: 'tap_action_type',
+      selector: {
+        select: {
+          mode: 'dropdown',
+          options: ACTION_TYPES.map((o) => ({
+            value: o.value,
+            label: it ? o.labelIt : o.labelEn,
+          })),
+        },
+      },
+    });
+    pushTargetFields('tap', row.tap_action_type);
 
-    if (type === 'url') {
-      return html`
-        <label class="field">
-          <span>URL</span>
-          <input
-            type="url"
-            placeholder="https://..."
-            .value=${String(actionObj.url_path ?? '')}
-            @change=${(e: Event) =>
-              onChange({ ...actionObj, url_path: (e.target as HTMLInputElement).value })}
-          />
-        </label>
-      `;
-    }
+    schema.push({
+      name: 'hold_action_type',
+      selector: {
+        select: {
+          mode: 'dropdown',
+          options: ACTION_TYPES.map((o) => ({
+            value: o.value,
+            label: it ? o.labelIt : o.labelEn,
+          })),
+        },
+      },
+    });
+    pushTargetFields('hold', row.hold_action_type);
 
-    if (type === 'perform-action' || type === 'call-service') {
-      const target = (actionObj.target as Record<string, unknown> | undefined) ?? {};
-      return html`
-        <label class="field">
-          <span>${isIt ? 'Servizio (dominio.azione)' : 'Service (domain.action)'}</span>
-          <input
-            type="text"
-            placeholder="light.toggle"
-            .value=${String(actionObj.perform_action ?? actionObj.service ?? '')}
-            @change=${(e: Event) =>
-              onChange({
-                ...actionObj,
-                action: 'perform-action',
-                perform_action: (e.target as HTMLInputElement).value,
-              })}
-          />
-        </label>
-        <div class="field">
-          <span>${isIt ? 'Entità target (opzionale)' : 'Target entity (optional)'}</span>
-          <ha-entity-picker
-            .hass=${this.hass}
-            .value=${typeof target.entity_id === 'string' ? target.entity_id : ''}
-            allow-custom-entity
-            @value-changed=${(e: CustomEvent<{ value?: string }>) =>
-              onChange({
-                ...actionObj,
-                target: e.detail.value ? { ...target, entity_id: e.detail.value } : undefined,
-              })}
-          ></ha-entity-picker>
-        </div>
-      `;
-    }
-
-    // toggle / more-info
-    return html`
-      <div class="field">
-        <span>${isIt ? 'Entità (opzionale, default card)' : 'Entity (optional, defaults to card)'}</span>
-        <ha-entity-picker
-          .hass=${this.hass}
-          .value=${String(actionObj.entity ?? '')}
-          allow-custom-entity
-          @value-changed=${(e: CustomEvent<{ value?: string }>) =>
-            onChange({ ...actionObj, entity: e.detail.value || undefined })}
-        ></ha-entity-picker>
-      </div>
-    `;
+    return schema;
   }
 
-  private _renderActionEditor(action: M3EHeaderActionConfig, idx: number) {
+  private _buildHeaderSchema(cfg: M3EPopupHeaderConfig): {
+    schema: unknown[];
+    data: Record<string, unknown>;
+  } {
     const it = this._isIt;
-    const expanded = this._expandedIdx === idx;
-    const isStateful = STATEFUL_HEADER_ACTION_SHAPES.has(action.shape);
-    const shapeLabel =
-      SHAPE_OPTIONS.find((s) => s.value === action.shape)?.[it ? 'labelIt' : 'labelEn'] ??
-      action.shape;
-    const tapObj = (action.tap_action ?? { action: 'none' }) as Record<string, unknown>;
-    const holdObj = (action.hold_action ?? { action: 'none' }) as Record<string, unknown>;
+    const titleMode = this._effectiveTitleMode(cfg);
+    const subtitleMode = this._effectiveSubtitleMode(cfg);
+    const effectiveTitleEntity = cfg.title_entity || this.entityId || '';
+    const effectiveSubtitleEntity = cfg.subtitle_entity || this.entityId || '';
 
-    return html`
-      <div class="action-item">
-        <div class="action-summary" @click=${() => (this._expandedIdx = expanded ? null : idx)}>
-          <ha-icon class="sum-icon" .icon=${action.icon || 'mdi:circle-outline'}></ha-icon>
-          <div class="sum-text">
-            <span class="sum-title">${action.label || shapeLabel}</span>
-            <span class="sum-sub">${shapeLabel} · ${String(tapObj.action ?? 'none')}</span>
-          </div>
-          <button
-            type="button"
-            class="mini-btn"
-            aria-label="Up"
-            ?disabled=${idx === 0}
-            @click=${(e: Event) => {
-              e.stopPropagation();
-              this._moveAction(idx, -1);
-            }}
-          >
-            <ha-icon icon="mdi:chevron-up"></ha-icon>
-          </button>
-          <button
-            type="button"
-            class="mini-btn"
-            aria-label="Down"
-            ?disabled=${idx === this._actions.length - 1}
-            @click=${(e: Event) => {
-              e.stopPropagation();
-              this._moveAction(idx, 1);
-            }}
-          >
-            <ha-icon icon="mdi:chevron-down"></ha-icon>
-          </button>
-          <button
-            type="button"
-            class="mini-btn danger"
-            aria-label="Delete"
-            @click=${(e: Event) => {
-              e.stopPropagation();
-              this._removeAction(idx);
-            }}
-          >
-            <ha-icon icon="mdi:delete-outline"></ha-icon>
-          </button>
-        </div>
+    const schema: unknown[] = [
+      {
+        name: 'format',
+        selector: {
+          select: {
+            mode: 'dropdown',
+            options: [
+              { value: 'small', label: it ? 'Small (64px — × a sinistra)' : 'Small (64px — × left)' },
+              {
+                value: 'large',
+                label: it
+                  ? 'Large (152px — richiede fullscreen)'
+                  : 'Large (152px — requires fullscreen)',
+              },
+              {
+                value: 'fullscreen_tonal',
+                label: it
+                  ? 'Fullscreen Tonale (152px — freccia ←)'
+                  : 'Fullscreen Tonal (152px — arrow ←)',
+              },
+            ],
+          },
+        },
+      },
+      {
+        name: 'title_mode',
+        selector: {
+          select: {
+            mode: 'dropdown',
+            options: [
+              { value: 'auto', label: it ? 'Automatico (card)' : 'Automatic (card)' },
+              { value: 'entity_name', label: it ? 'Nome entità / testo' : 'Entity name / text' },
+              { value: 'attribute', label: it ? 'Attributo entità' : 'Entity attribute' },
+              { value: 'template', label: it ? 'Template (Jinja2)' : 'Template (Jinja2)' },
+            ],
+          },
+        },
+      },
+    ];
 
-        ${expanded
-          ? html`
-              <div class="action-body">
-                <label class="field">
-                  <span>${it ? 'Forma pulsante' : 'Button shape'}</span>
-                  <select
-                    .value=${action.shape}
-                    @change=${(e: Event) =>
-                      this._patchAction(idx, {
-                        shape: (e.target as HTMLSelectElement).value as M3EHeaderActionShape,
-                      })}
-                  >
-                    ${SHAPE_OPTIONS.map(
-                      (s) =>
-                        html`<option value=${s.value} ?selected=${action.shape === s.value}>
-                          ${it ? s.labelIt : s.labelEn}
-                        </option>`,
-                    )}
-                  </select>
-                </label>
+    if (titleMode === 'entity_name') {
+      schema.push(
+        { name: 'title_entity', selector: { entity: {} } },
+        {
+          name: 'title',
+          selector: { entity_name: {} },
+          context: { entity: 'title_entity' },
+        },
+      );
+    } else if (titleMode === 'attribute') {
+      schema.push(
+        { name: 'title_entity', selector: { entity: {} } },
+        {
+          name: 'title_attribute',
+          selector: { attribute: { entity_id: effectiveTitleEntity } },
+        },
+      );
+    } else if (titleMode === 'template') {
+      schema.push({ name: 'title_template', selector: { template: {} } });
+    }
 
-                <div class="row-2">
-                  <div class="field">
-                    <span>${it ? 'Icona' : 'Icon'}</span>
-                    <ha-icon-picker
-                      .hass=${this.hass}
-                      .value=${action.icon ?? ''}
-                      @value-changed=${(e: CustomEvent<{ value?: string }>) =>
-                        this._patchAction(idx, { icon: e.detail.value || undefined })}
-                    ></ha-icon-picker>
-                  </div>
-                  <label class="field">
-                    <span>${it ? 'Etichetta' : 'Label'}</span>
-                    <input
-                      type="text"
-                      .value=${action.label ?? ''}
-                      @change=${(e: Event) =>
-                        this._patchAction(idx, {
-                          label: (e.target as HTMLInputElement).value || undefined,
-                        })}
-                    />
-                  </label>
-                </div>
+    schema.push({ name: 'hide_subtitle', selector: { boolean: {} } });
 
-                ${isStateful
-                  ? html`
-                      <div class="field">
-                        <span>${it ? 'Entità stato (opzionale)' : 'State entity (optional)'}</span>
-                        <ha-entity-picker
-                          .hass=${this.hass}
-                          .value=${action.state_entity ?? ''}
-                          allow-custom-entity
-                          @value-changed=${(e: CustomEvent<{ value?: string }>) =>
-                            this._patchAction(idx, { state_entity: e.detail.value || undefined })}
-                        ></ha-entity-picker>
-                      </div>
-                    `
-                  : nothing}
+    if (!cfg.hide_subtitle) {
+      schema.push({
+        name: 'subtitle_mode',
+        selector: {
+          select: {
+            mode: 'dropdown',
+            options: [
+              { value: 'auto', label: it ? 'Automatico (card)' : 'Automatic (card)' },
+              {
+                value: 'state_content',
+                label: it ? 'Contenuto stato / attributi' : 'State / attribute content',
+              },
+              { value: 'attribute', label: it ? 'Attributo entità' : 'Entity attribute' },
+              { value: 'text', label: it ? 'Testo libero' : 'Custom text' },
+              { value: 'template', label: it ? 'Template (Jinja2)' : 'Template (Jinja2)' },
+            ],
+          },
+        },
+      });
 
-                <label class="field">
-                  <span>${it ? 'Azione al tocco' : 'Tap action'}</span>
-                  <select
-                    .value=${String(tapObj.action ?? 'none')}
-                    @change=${(e: Event) => {
-                      const nextType = (e.target as HTMLSelectElement).value;
-                      this._patchAction(idx, {
-                        tap_action:
-                          nextType === 'card-action'
-                            ? ({ action: 'card-action', card_action: '' } as M3ECardInternalAction)
-                            : { action: nextType },
-                      });
-                    }}
-                  >
-                    ${ACTION_TYPES.map(
-                      (a) =>
-                        html`<option
-                          value=${a.value}
-                          ?selected=${String(tapObj.action ?? 'none') === a.value}
-                        >
-                          ${it ? a.labelIt : a.labelEn}
-                        </option>`,
-                    )}
-                  </select>
-                </label>
-                ${this._renderActionTargetFields(
-                  tapObj,
-                  (next) => this._patchAction(idx, { tap_action: next }),
-                  it,
-                )}
+      if (subtitleMode === 'state_content') {
+        schema.push(
+          { name: 'subtitle_entity', selector: { entity: {} } },
+          {
+            name: 'subtitle_state_content',
+            selector: { ui_state_content: { allow_name: false } },
+            context: { filter_entity: 'subtitle_entity' },
+          },
+        );
+      } else if (subtitleMode === 'attribute') {
+        schema.push(
+          { name: 'subtitle_entity', selector: { entity: {} } },
+          {
+            name: 'subtitle_attribute',
+            selector: { attribute: { entity_id: effectiveSubtitleEntity } },
+          },
+        );
+      } else if (subtitleMode === 'text') {
+        schema.push({ name: 'subtitle', selector: { text: {} } });
+      } else if (subtitleMode === 'template') {
+        schema.push({ name: 'subtitle_template', selector: { template: {} } });
+      }
+    }
 
-                <label class="field">
-                  <span>${it ? 'Azione pressione lunga' : 'Hold action'}</span>
-                  <select
-                    .value=${String(holdObj.action ?? 'none')}
-                    @change=${(e: Event) => {
-                      const nextType = (e.target as HTMLSelectElement).value;
-                      this._patchAction(idx, {
-                        hold_action:
-                          nextType === 'none'
-                            ? undefined
-                            : nextType === 'card-action'
-                              ? ({ action: 'card-action', card_action: '' } as M3ECardInternalAction)
-                              : { action: nextType },
-                      });
-                    }}
-                  >
-                    ${ACTION_TYPES.map(
-                      (a) =>
-                        html`<option
-                          value=${a.value}
-                          ?selected=${String(holdObj.action ?? 'none') === a.value}
-                        >
-                          ${it ? a.labelIt : a.labelEn}
-                        </option>`,
-                    )}
-                  </select>
-                </label>
-                ${this._renderActionTargetFields(
-                  holdObj,
-                  (next) => this._patchAction(idx, { hold_action: next }),
-                  it,
-                )}
-              </div>
-            `
-          : nothing}
-      </div>
-    `;
+    const data: Record<string, unknown> = {
+      format: cfg.format ?? 'small',
+      title_mode: titleMode,
+      title_entity: effectiveTitleEntity,
+      title: cfg.title,
+      title_attribute: cfg.title_attribute ?? '',
+      title_template: cfg.title_template ?? '',
+      hide_subtitle: Boolean(cfg.hide_subtitle),
+      subtitle_mode: subtitleMode,
+      subtitle_entity: effectiveSubtitleEntity,
+      subtitle_state_content: cfg.subtitle_state_content,
+      subtitle_attribute: cfg.subtitle_attribute ?? '',
+      subtitle: cfg.subtitle ?? '',
+      subtitle_template: cfg.subtitle_template ?? '',
+    };
+
+    return { schema, data };
   }
 
   protected override render() {
     const it = this._isIt;
-    const savedFormat: M3EHeaderFormat = this.value?.format ?? 'small';
-    const effectiveFormat: M3EHeaderFormat = this.fullscreen ? savedFormat : 'small';
-    const isCustomActions = this.value?.actions !== undefined;
+    const cfg = this.value ?? {};
+    const fmt = cfg.format ?? 'small';
     const actions = this._actions;
     const wideCount = actions.filter((a) => WIDE_HEADER_ACTION_SHAPES.has(a.shape)).length;
-    const budgetWarning =
-      effectiveFormat === 'small'
-        ? actions.length > 3 || wideCount > 2 || (wideCount > 0 && actions.length > 2)
-        : actions.length > 3;
+    const showSpaceWarning =
+      (!this.fullscreen || fmt === 'small') &&
+      (actions.length > 3 || (wideCount > 0 && actions.length > 2));
+    const { schema, data } = this._buildHeaderSchema(cfg);
 
     return html`
-      <div class="section">
-        <button type="button" class="section-toggle" @click=${() => (this._open = !this._open)}>
-          <ha-icon icon="mdi:page-layout-header"></ha-icon>
-          <span class="section-title">${it ? 'Header popup' : 'Popup header'}</span>
-          <ha-icon .icon=${this._open ? 'mdi:chevron-up' : 'mdi:chevron-down'}></ha-icon>
-        </button>
+      <ha-expansion-panel outlined .header=${it ? 'Header Pop-up' : 'Popup Header'}>
+        <ha-icon slot="leading-icon" icon="mdi:page-layout-header"></ha-icon>
+        <div class="panel-body">
+          <ha-form
+            .hass=${this.hass}
+            .data=${data}
+            .schema=${schema}
+            .computeLabel=${this._computeHeaderLabel}
+            @value-changed=${this._onHeaderFormChanged}
+          ></ha-form>
 
-        ${this._open
-          ? html`
-              <div class="section-body">
-                <label class="field">
-                  <span>${it ? 'Formato header' : 'Header format'}</span>
-                  <select
-                    .value=${savedFormat}
-                    @change=${(e: Event) =>
-                      this._updateField(
-                        'format',
-                        (e.target as HTMLSelectElement).value as M3EHeaderFormat,
-                      )}
-                  >
-                    <option value="small" ?selected=${savedFormat === 'small'}>
-                      Small (64px)
-                    </option>
-                    <option value="large" ?selected=${savedFormat === 'large'}>
-                      Large (152px · Fullscreen)
-                    </option>
-                    <option value="fullscreen_tonal" ?selected=${savedFormat === 'fullscreen_tonal'}>
-                      Fullscreen Tonal (← + Collapse)
-                    </option>
-                  </select>
-                </label>
+          ${!this.fullscreen && fmt !== 'small'
+            ? html`<p class="hint">
+                ${it
+                  ? 'Attiva "Apri popup a schermo intero" per usare questo formato. In modale/sheet viene usato "small".'
+                  : 'Enable "Open popup fullscreen" to use this format. Falls back to "small" otherwise.'}
+              </p>`
+            : nothing}
 
-                ${!this.fullscreen && savedFormat !== 'small'
-                  ? html`
-                      <div class="banner info">
-                        ${it
-                          ? 'Fullscreen disattivo: verrà mostrato temporaneamente Small (× a sinistra). Il valore salvato resta conservato.'
-                          : 'Fullscreen is off: visually falling back to Small (× left). Your saved format is preserved.'}
-                      </div>
-                    `
-                  : nothing}
+          <div class="actions-header">
+            <span class="section-label">
+              ${it ? `Pulsanti header (${actions.length})` : `Header buttons (${actions.length})`}
+            </span>
+            <div class="actions-toolbar">
+              ${this.value?.actions !== undefined && this.defaultActions.length > 0
+                ? html`
+                    <ha-button @click=${() => this._resetDefaults()}>
+                      ${it ? 'Ripristina predefiniti' : 'Reset defaults'}
+                    </ha-button>
+                  `
+                : nothing}
+              <ha-button @click=${() => this._addAction()}>
+                <ha-icon slot="icon" icon="mdi:plus"></ha-icon>
+                ${it ? 'Aggiungi' : 'Add'}
+              </ha-button>
+            </div>
+          </div>
 
-                <div class="row-2">
-                  <label class="field">
-                    <span>${it ? 'Titolo personalizzato' : 'Custom title'}</span>
-                    <input
-                      type="text"
-                      placeholder=${it ? 'Automatico' : 'Auto'}
-                      .value=${this.value?.title ?? ''}
-                      @change=${(e: Event) =>
-                        this._updateField('title', (e.target as HTMLInputElement).value)}
-                    />
-                  </label>
-                  <label class="field">
-                    <span>${it ? 'Sottotitolo personalizzato' : 'Custom subtitle'}</span>
-                    <input
-                      type="text"
-                      placeholder=${it ? 'Automatico' : 'Auto'}
-                      .value=${this.value?.subtitle ?? ''}
-                      @change=${(e: Event) =>
-                        this._updateField('subtitle', (e.target as HTMLInputElement).value)}
-                    />
-                  </label>
-                </div>
+          ${showSpaceWarning
+            ? html`<p class="hint">
+                ${it
+                  ? 'Su header "small" si consigliano max 3 pulsanti compatti o 2 larghi (switch/pillola).'
+                  : 'On "small" header, use max 3 compact icons or 2 wide buttons (switch/pill).'}
+              </p>`
+            : nothing}
 
-                <label class="toggle-row">
-                  <span>${it ? 'Nascondi sottotitolo' : 'Hide subtitle'}</span>
-                  <input
-                    type="checkbox"
-                    .checked=${Boolean(this.value?.hide_subtitle)}
-                    @change=${(e: Event) =>
-                      this._updateField('hide_subtitle', (e.target as HTMLInputElement).checked)}
-                  />
-                </label>
-
-                <div class="actions-header">
-                  <span>
-                    ${it ? 'Pulsanti header' : 'Header buttons'}
-                    ${!isCustomActions
-                      ? html`<em class="default-tag">${it ? '(predefiniti)' : '(defaults)'}</em>`
-                      : nothing}
-                  </span>
-                  ${isCustomActions
-                    ? html`
-                        <button type="button" class="link-btn" @click=${() => this._resetDefaults()}>
-                          ${it ? 'Ripristina' : 'Reset'}
-                        </button>
-                      `
-                    : nothing}
-                </div>
-
-                ${budgetWarning
-                  ? html`
-                      <div class="banner warn">
-                        ${effectiveFormat === 'small'
-                          ? it
-                            ? 'Spazio ridotto su Small: consigliati max 3 pulsanti compatti o max 2 pulsanti larghi.'
-                            : 'Tight space on Small: recommend max 3 compact buttons or max 2 wide buttons.'
-                          : it
-                            ? 'Consigliati max 3 pulsanti nell’header.'
-                            : 'Recommend max 3 buttons in the header.'}
-                      </div>
-                    `
-                  : nothing}
-
+          ${actions.length === 0
+            ? html`<p class="hint">
+                ${it ? 'Nessun pulsante configurato.' : 'No buttons configured.'}
+              </p>`
+            : html`
                 <div class="actions-list">
-                  ${actions.map((a, i) => this._renderActionEditor(a, i))}
+                  ${actions.map((action, idx) => {
+                    const row = this._actionToFormRow(action);
+                    const shapeLabel =
+                      SHAPE_OPTIONS.find((s) => s.value === action.shape)?.[
+                        it ? 'labelIt' : 'labelEn'
+                      ] ?? action.shape;
+                    const summary = action.label || shapeLabel;
+                    return html`
+                      <ha-expansion-panel
+                        outlined
+                        .expanded=${this._expandedIdx === idx}
+                        .header=${summary}
+                        @expanded-changed=${(e: CustomEvent<{ value: boolean }>) => {
+                          this._expandedIdx = e.detail.value ? idx : this._expandedIdx === idx ? null : this._expandedIdx;
+                        }}
+                      >
+                        <ha-icon
+                          slot="leading-icon"
+                          icon=${action.icon || 'mdi:gesture-tap-button'}
+                        ></ha-icon>
+                        <div slot="icons" class="row-controls" @click=${(e: Event) => e.stopPropagation()}>
+                          <ha-icon-button
+                            .disabled=${idx === 0}
+                            .label=${it ? 'Sposta su' : 'Move up'}
+                            @click=${() => this._moveAction(idx, -1)}
+                          >
+                            <ha-icon icon="mdi:chevron-up"></ha-icon>
+                          </ha-icon-button>
+                          <ha-icon-button
+                            .disabled=${idx === actions.length - 1}
+                            .label=${it ? 'Sposta giù' : 'Move down'}
+                            @click=${() => this._moveAction(idx, 1)}
+                          >
+                            <ha-icon icon="mdi:chevron-down"></ha-icon>
+                          </ha-icon-button>
+                          <ha-icon-button
+                            .label=${it ? 'Rimuovi' : 'Remove'}
+                            @click=${() => this._removeAction(idx)}
+                          >
+                            <ha-icon icon="mdi:delete-outline"></ha-icon>
+                          </ha-icon-button>
+                        </div>
+                        <div class="action-body">
+                          <ha-form
+                            .hass=${this.hass}
+                            .data=${row}
+                            .schema=${this._buildActionSchema(row)}
+                            .computeLabel=${this._computeActionLabel}
+                            @value-changed=${(e: CustomEvent<{ value: ActionFormRow }>) =>
+                              this._onActionFormChanged(idx, e.detail.value)}
+                          ></ha-form>
+                        </div>
+                      </ha-expansion-panel>
+                    `;
+                  })}
                 </div>
-
-                <button type="button" class="add-btn" @click=${() => this._addAction()}>
-                  <ha-icon icon="mdi:plus"></ha-icon>
-                  <span>${it ? 'Aggiungi pulsante' : 'Add button'}</span>
-                </button>
-              </div>
-            `
-          : nothing}
-      </div>
+              `}
+        </div>
+      </ha-expansion-panel>
     `;
   }
 
   static override styles = css`
     :host {
       display: block;
-      margin-top: 12px;
     }
 
-    .section {
-      border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.14));
-      border-radius: 16px;
-      overflow: hidden;
-      background: var(--card-background-color, transparent);
-    }
-
-    .section-toggle {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 12px 14px;
-      border: 0;
-      background: transparent;
-      color: var(--primary-text-color, #e3e2e6);
-      font-size: 14px;
-      font-weight: 500;
-      cursor: pointer;
-      text-align: left;
-    }
-
-    .section-title {
-      flex: 1 1 auto;
-    }
-
-    .section-body {
-      padding: 0 14px 14px;
+    .panel-body {
+      padding: 12px 16px 16px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
-    }
-
-    .row-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      font-size: 12px;
-      color: var(--secondary-text-color, #b0b3be);
-    }
-
-    .field input,
-    .field select {
-      padding: 8px 10px;
-      border-radius: 10px;
-      border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.18));
-      background: var(--input-fill-color, rgba(255, 255, 255, 0.05));
-      color: var(--primary-text-color, #e3e2e6);
-      font-size: 13px;
-      font-family: inherit;
-    }
-
-    .toggle-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 13px;
-      color: var(--primary-text-color, #e3e2e6);
-    }
-
-    .banner {
-      padding: 8px 10px;
-      border-radius: 10px;
-      font-size: 12px;
-      line-height: 16px;
-    }
-    .banner.info {
-      background: color-mix(in srgb, var(--primary-color, #6b8cff) 14%, transparent);
-      color: var(--primary-text-color, #e3e2e6);
-    }
-    .banner.warn {
-      background: color-mix(in srgb, var(--warning-color, #ffb300) 18%, transparent);
-      color: var(--primary-text-color, #e3e2e6);
+      gap: 14px;
     }
 
     .actions-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: 12.5px;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-top: 4px;
+      border-top: 1px solid var(--divider-color, rgba(255, 255, 255, 0.12));
+    }
+
+    .section-label {
+      font-size: 13px;
       font-weight: 500;
-      color: var(--primary-text-color, #e3e2e6);
+      color: var(--secondary-text-color);
     }
 
-    .default-tag {
-      font-style: normal;
-      font-weight: 400;
-      color: var(--secondary-text-color, #b0b3be);
-      margin-left: 4px;
-    }
-
-    .link-btn {
-      border: 0;
-      background: transparent;
-      color: var(--primary-color, #6b8cff);
-      font-size: 12px;
-      cursor: pointer;
+    .actions-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
     }
 
     .actions-list {
@@ -680,88 +771,20 @@ export class M3EPopupHeaderEditor extends LitElement {
       gap: 8px;
     }
 
-    .action-item {
-      border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.12));
-      border-radius: 12px;
-      overflow: hidden;
-    }
-
-    .action-summary {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 8px 10px;
-      cursor: pointer;
-    }
-
-    .sum-icon {
-      --mdc-icon-size: 20px;
-      color: var(--secondary-text-color, #b0b3be);
-    }
-
-    .sum-text {
-      flex: 1 1 auto;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-    }
-
-    .sum-title {
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--primary-text-color, #e3e2e6);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .sum-sub {
-      font-size: 11px;
-      color: var(--secondary-text-color, #b0b3be);
-    }
-
-    .mini-btn {
-      width: 28px;
-      height: 28px;
-      border: 0;
-      border-radius: 50%;
-      background: transparent;
-      color: var(--secondary-text-color, #b0b3be);
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-    }
-    .mini-btn:disabled {
-      opacity: 0.35;
-      cursor: default;
-    }
-    .mini-btn.danger {
-      color: var(--error-color, #ff6b6b);
-    }
-    .mini-btn ha-icon {
-      --mdc-icon-size: 18px;
-    }
-
     .action-body {
-      padding: 10px;
-      border-top: 1px solid var(--divider-color, rgba(255, 255, 255, 0.1));
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
+      padding: 8px 16px 16px;
     }
 
-    .add-btn {
-      display: inline-flex;
+    .row-controls {
+      display: flex;
       align-items: center;
-      justify-content: center;
-      gap: 6px;
-      padding: 8px 14px;
-      border-radius: 9999px;
-      border: 1px dashed var(--divider-color, rgba(255, 255, 255, 0.28));
-      background: transparent;
-      color: var(--primary-text-color, #e3e2e6);
-      font-size: 13px;
-      cursor: pointer;
+    }
+
+    .hint {
+      margin: 0;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--secondary-text-color);
     }
   `;
 }

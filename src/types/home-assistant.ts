@@ -65,6 +65,12 @@ export interface HomeAssistant {
   ): Promise<void> | void;
   callWS?<T = unknown>(msg: Record<string, unknown>): Promise<T>;
   callApi?<T = unknown>(method: string, path: string): Promise<T>;
+  connection?: {
+    subscribeMessage?<T = unknown>(
+      callback: (event: T) => void,
+      subscribeMessage: Record<string, unknown>,
+    ): Promise<() => void>;
+  };
   themes?: {
     darkMode?: boolean;
     theme?: string;

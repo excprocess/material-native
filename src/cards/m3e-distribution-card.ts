@@ -141,8 +141,8 @@ export class M3EDistributionCard extends LitElement {
 
   private _prevStates: Record<string, HassEntity | undefined> = {};
 
-  public static getConfigElement(): HTMLElement {
-    void import('../editors/m3e-distribution-card-editor');
+  public static async getConfigElement(): Promise<HTMLElement> {
+    await import('../editors/m3e-distribution-card-editor');
     return document.createElement('m3e-distribution-card-editor');
   }
 

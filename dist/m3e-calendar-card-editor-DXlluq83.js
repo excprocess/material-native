@@ -1,10 +1,10 @@
-import { i as c, g as d, A as u, b as h, a as _, n as m, r as f, t as p } from "./index-8ItjXPFf.js";
+import { i as c, n as d, r as u, a as h, g as _, A as m, b as f, t as p } from "./index-BvQQHrcN.js";
 var v = Object.defineProperty, g = Object.getOwnPropertyDescriptor, l = (t, e, o, n) => {
   for (var a = n > 1 ? void 0 : n ? g(e, o) : e, s = t.length - 1, r; s >= 0; s--)
     (r = t[s]) && (a = (n ? r(e, o, a) : r(a)) || a);
   return n && a && v(e, o, a), a;
 };
-let i = class extends c {
+let i = class extends h {
   constructor() {
     super(...arguments), this._onChanged = (t) => {
       if (!this._config) return;
@@ -42,10 +42,10 @@ let i = class extends c {
     };
   }
   get _isIt() {
-    return d(this.hass) === "it";
+    return _(this.hass) === "it";
   }
   render() {
-    if (!this.hass || !this._config) return u;
+    if (!this.hass || !this._config) return m;
     const t = this._isIt, e = [
       {
         name: "entities",
@@ -72,7 +72,7 @@ let i = class extends c {
         selector: { boolean: {} }
       }
     ];
-    return h`
+    return f`
       <div class="editor-root">
         <ha-form
           .hass=${this.hass}
@@ -85,12 +85,12 @@ let i = class extends c {
     `;
   }
 };
-i.styles = _`.editor-root{display:flex;flex-direction:column;gap:12px}`;
+i.styles = c`.editor-root{display:flex;flex-direction:column;gap:12px}`;
 l([
-  m({ attribute: !1 })
+  d({ attribute: !1 })
 ], i.prototype, "hass", 2);
 l([
-  f()
+  u()
 ], i.prototype, "_config", 2);
 i = l([
   p("m3e-calendar-card-editor")

@@ -1,0 +1,4770 @@
+      moisture_entity: 'Sensore umidità terreno',
+      illuminance_entity: 'Sensore illuminazione',
+      temperature_entity: 'Sensore temperatura',
+      humidity_entity: 'Sensore umidità aria',
+      conductivity_entity: 'Sensore conduttività',
+      dli_entity: 'Sensore DLI',
+      vpd_entity: 'Sensore VPD',
+      battery_entity: 'Sensore batteria',
+      tap_action: 'Azione al tocco (Tap)',
+      hold_action: 'Azione pressione prolungata (Hold)',
+      navigation_path: 'Percorso dashboard o #hash Pop-up',
+      secondary_entity: 'Entità secondaria (auto-rilevata dal device se vuota)',
+      extra_entities:
+        this._resolvedType() === 'power_strip'
+          ? 'Prese della multipresa (vuoto = auto-rileva dallo stesso dispositivo)'
+          : 'Pillole entità aggiuntive nel popup (max 10)',
+      outdoor_entity: 'Temperatura esterna',
+      door_sensor_entity: 'Sensore porta/finestra collegato (opzionale)',
+      timeline_hours: 'History window (ore)',
+      timeline_track_height: 'Track thickness (px)',
+      timeline_show_time_axis: 'Show labels (etichette orarie)',
+      media_controls_action: 'Azione pulsante "Media & Controls"',
+      features_position: 'Posizione Features',
+      remote_entity: 'Entità Remote / Trasmettitore (opzionale)',
+      remote_device: 'Device ID trasmettitore (multi-dispositivo)',
+      remote_show_nav: 'Mostra Touchpad e tasti navigazione (Indietro · Home · Assist)',
+      dpad_up: 'Pad Su (es. DPAD_UP)',
+      dpad_down: 'Pad Giù (es. DPAD_DOWN)',
+      dpad_left: 'Pad Sinistra (es. DPAD_LEFT)',
+      dpad_right: 'Pad Destra (es. DPAD_RIGHT)',
+      dpad_center: 'Pad Selezione / OK (es. DPAD_CENTER)',
+      back: 'Indietro (Back)',
+      home: 'Home',
+      assist: 'Assistente / Ricerca (Assist)',
+      volume_up: 'Volume + (es. button.tv_vol_up o VolumeUp)',
+      volume_down: 'Volume − (es. button.tv_vol_down o VolumeDown)',
+      mute: 'Mute',
+      unmute: 'Unmute',
+      power_on: 'Accensione (On)',
+      power_off: 'Spegnimento (Off)',
+      play: 'Play',
+      pause: 'Pause',
+      prev: 'Precedente',
+      next: 'Successivo',
+      ch_up: 'Canale +',
+      ch_down: 'Canale −',
+    };
+    return labels[schema.name] ?? schema.name;
+  };
+
+  private _emitConfig(next: M3EStatusCardConfig): void {
+    this._config = next;
+    this.dispatchEvent(
+      new CustomEvent('config-changed', {
+        bubbles: true,
+        composed: true,
+        detail: { config: next },
+      }),
+    );
+  }
+
+  private _onValueChanged = (e: CustomEvent<{ value: Partial<M3EStatusCardConfig> }>): void => {
+    if (!this._config) return;
+    const next: M3EStatusCardConfig = { ...this._config, ...e.detail.value };
+    if (Array.isArray(next.extra_entities)) {
+      next.extra_entities = next.extra_entities.slice(0, 10);
+      if (next.extra_entities.length === 0) {
+        delete next.extra_entities;
+      }
+    }
+    this._emitConfig(next);
+  };
+
+  private _onFeaturesChanged = (
+    e: CustomEvent<{ features: LovelaceCardFeatureConfig[] }>,
+  ): void => {
+    e.stopPropagation();
+    if (!this._config) return;
+    const features = e.detail.features ?? [];
+    const next: M3EStatusCardConfig = { ...this._config };
+    if (features.length > 0) {
+      next.features = features;
+      if (!next.features_position) {
+        next.features_position = 'bottom';
+      }
+    } else {
+      delete next.features;
+      delete next.features_position;
+    }
+    this._emitConfig(next);
+  };
+
+  private _onFeaturesPositionChanged = (
+    e: CustomEvent<{ value: { features_position?: M3EFeaturesPosition } }>,
+  ): void => {
+    e.stopPropagation();
+    if (!this._config) return;
+    this._emitConfig({
+      ...this._config,
+      features_position: e.detail.value.features_position ?? 'bottom',
+    });
+  };
+
+  private _onEditDetailElement = (
+    e: CustomEvent<{ subElementConfig: SubElementEditorConfig }>,
+  ): void => {
+    e.stopPropagation();
+    this._subElementEditorConfig = e.detail.subElementConfig;
+  };
+
+  private _onSubElementConfigChanged = (
+    e: CustomEvent<{ config?: LovelaceCardFeatureConfig }>,
+  ): void => {
+    e.stopPropagation();
+    if (!this._config || !this._subElementEditorConfig) return;
+    const idx = this._subElementEditorConfig.index;
+    if (typeof idx !== 'number') return;
+
+    const features = [...(this._config.features ?? [])];
+    const updated = e.detail.config;
+    if (!updated) {
+      features.splice(idx, 1);
+      this._subElementEditorConfig = undefined;
+    } else {
+      features[idx] = updated;
+      this._subElementEditorConfig = {
+        ...this._subElementEditorConfig,
+        elementConfig: updated,
+      };
+    }
+
+    const next: M3EStatusCardConfig = { ...this._config };
+    if (features.length > 0) {
+      next.features = features;
+    } else {
+      delete next.features;
+      delete next.features_position;
+    }
+    this._emitConfig(next);
+  };
+
+  private _onGoBack = (): void => {
+    this._subElementEditorConfig = undefined;
+  };
+
+  protected render() {
+    if (!this.hass || !this._config) return nothing;
+
+    const entityId = this._config.entity;
+    const stateObj = entityId ? this.hass.states[entityId] : undefined;
+    const featureContext = { entity_id: entityId };
+
+    if (this._subElementEditorConfig) {
+      return html`
+        <m3e-feature-sub-editor
+          .hass=${this.hass}
+          .lovelace=${this.lovelace}
+          .config=${this._subElementEditorConfig}
+          .context=${featureContext}
+          @go-back=${this._onGoBack}
+          @config-changed=${this._onSubElementConfigChanged}
+        ></m3e-feature-sub-editor>
+      `;
+    }
+
+    const features = this._config.features ?? [];
+
+    const hasMediaPlayer = Boolean(
+      entityId && findSiblingEntityId(this.hass, entityId, 'media_player'),
+    );
+    const interactionsData =
+      this._resolvedType() === 'remote'
+        ? {
+            ...this._config,
+            remote_show_nav: this._config.remote_show_nav ?? hasMediaPlayer,
+          }
+        : this._config;
+
+    const contentData =
+      this._resolvedType() === 'sensor'
+        ? {
+            ...this._config,
+            timeline_hours: this._config.timeline_hours ?? 24,
+            timeline_track_height: this._config.timeline_track_height ?? 14,
+            timeline_show_time_axis: this._config.timeline_show_time_axis !== false,
+          }
+        : this._config;
+
+    return html`
+      <div class="editor-root">
+        <ha-form
+          .hass=${this.hass}
+          .data=${this._config}
+          .schema=${this._buildEntitySchema()}
+          .computeLabel=${this._computeLabel}
+          @value-changed=${this._onValueChanged}
+        ></ha-form>
+
+        <ha-expansion-panel outlined>
+          <ha-icon slot="leading-icon" icon="mdi:text-short"></ha-icon>
+          <span slot="header">Content</span>
+          <div class="panel-body">
+            <ha-form
+              .hass=${this.hass}
+              .data=${contentData}
+              .schema=${this._buildContentSchema()}
+              .computeLabel=${this._computeLabel}
+              @value-changed=${this._onValueChanged}
+            ></ha-form>
+          </div>
+        </ha-expansion-panel>
+
+        <ha-expansion-panel outlined>
+          <ha-icon slot="leading-icon" icon="mdi:gesture-tap"></ha-icon>
+          <span slot="header">Interactions</span>
+          <div class="panel-body">
+            <ha-form
+              .hass=${this.hass}
+              .data=${interactionsData}
+              .schema=${this._buildInteractionsSchema()}
+              .computeLabel=${this._computeLabel}
+              @value-changed=${this._onValueChanged}
+            ></ha-form>
+          </div>
+        </ha-expansion-panel>
+
+        ${this._resolvedType() === 'selector'
+          ? (() => {
+              const isIt = (this.hass?.language ?? 'it').toLowerCase().startsWith('it');
+              return html`
+                <ha-expansion-panel outlined>
+                  <ha-icon slot="leading-icon" icon="mdi:format-list-bulleted"></ha-icon>
+                  <span slot="header">
+                    ${isIt ? 'Icone per opzioni' : 'Option icons'}
+                  </span>
+                  <div class="panel-body">
+                    <div class="opt-icons-section">
+                      <div class="opt-icons-head">
+                        <span>
+                          ${isIt ? 'Assegna un’icona a un’opzione' : 'Assign icon to option'}
+                        </span>
+                        <button
+                          type="button"
+                          class="opt-add-btn"
+                          @click=${() => {
+                            const list = [...(this._config?.option_icons ?? []), { option: '', icon: '' }];
+                            this._emitConfig({ ...this._config!, option_icons: list });
+                          }}
+                        >
+                          + ${isIt ? 'Aggiungi' : 'Add'}
+                        </button>
+                      </div>
+                      ${(this._config.option_icons ?? []).map(
+                        (item, idx) => html`
+                          <div class="opt-icon-row">
+                            <ha-form
+                              .hass=${this.hass}
+                              .data=${{
+                                option: item.option ?? '',
+                                icon: item.icon ?? '',
+                              }}
+                              .schema=${[
+                                {
+                                  type: 'grid',
+                                  name: '',
+                                  schema: [
+                                    { name: 'option', selector: { text: {} } },
+                                    { name: 'icon', selector: { icon: {} } },
+                                  ],
+                                },
+                              ]}
+                              .computeLabel=${(s: { name: string }) =>
+                                s.name === 'option'
+                                  ? isIt
+                                    ? 'Opzione'
+                                    : 'Option'
+                                  : isIt
+                                    ? 'Icona'
+                                    : 'Icon'}
+                              @value-changed=${(e: CustomEvent<{ value: Record<string, unknown> }>) => {
+                                const list = [...(this._config?.option_icons ?? [])];
+                                const cur = list[idx] ?? { option: '', icon: '' };
+                                list[idx] = {
+                                  option: String(e.detail.value.option ?? cur.option ?? ''),
+                                  icon: String(e.detail.value.icon ?? cur.icon ?? ''),
+                                };
+                                this._emitConfig({ ...this._config!, option_icons: list });
+                              }}
+                            ></ha-form>
+                            <button
+                              type="button"
+                              class="opt-del-btn"
+                              aria-label=${isIt ? 'Rimuovi' : 'Remove'}
+                              @click=${() => {
+                                const list = [...(this._config?.option_icons ?? [])];
+                                list.splice(idx, 1);
+                                const next = { ...this._config!, option_icons: list };
+                                if (list.length === 0) delete (next as { option_icons?: unknown }).option_icons;
+                                this._emitConfig(next);
+                              }}
+                            >
+                              ×
+                            </button>
+                          </div>
+                        `,
+                      )}
+                    </div>
+                  </div>
+                </ha-expansion-panel>
+              `;
+            })()
+          : nothing}
+
+        ${this._resolvedType() === 'remote'
+          ? (() => {
+              const isIt = (this.hass?.language ?? 'it').toLowerCase().startsWith('it');
+              const remoteCfg: M3ERemoteCardConfig = {
+                type: 'custom:m3e-remote-card',
+                entity: this._config.entity,
+                ...(this._config.remote_entity ? { remote_entity: this._config.remote_entity } : {}),
+                ...(this._config.remote_device ? { remote_device: this._config.remote_device } : {}),
+                ...((this._config.remote_config ?? {}) as Partial<M3ERemoteCardConfig>),
+              };
+              return html`
+                <ha-expansion-panel outlined>
+                  <ha-icon slot="leading-icon" icon="mdi:remote"></ha-icon>
+                  <span slot="header">
+                    ${isIt ? 'Configurazione Telecomando / TV' : 'Remote / TV configuration'}
+                  </span>
+                  <div class="panel-body">
+                    <m3e-remote-card-editor
+                      .embedded=${true}
+                      .hass=${this.hass}
+                      .remoteConfig=${remoteCfg}
+                      @config-changed=${(e: CustomEvent<{ config: M3ERemoteCardConfig }>) => {
+                        e.stopPropagation();
+                        if (!this._config) return;
+                        const {
+                          type: _t,
+                          entity: _e,
+                          name: _n,
+                          icon: _i,
+                          transparent: _tr,
+                          ...rest
+                        } = e.detail.config;
+                        this._emitConfig({
+                          ...this._config,
+                          remote_config: rest as Record<string, unknown>,
+                        });
+                      }}
+                    ></m3e-remote-card-editor>
+                  </div>
+                </ha-expansion-panel>
+              `;
+            })()
+          : nothing}
+
+        ${this._resolvedType() === 'custom'
+          ? (() => {
+              const isIt = (this.hass?.language ?? 'it').toLowerCase().startsWith('it');
+              return html`
+                <ha-expansion-panel outlined>
+                  <ha-icon slot="leading-icon" icon="mdi:widgets-outline"></ha-icon>
+                  <span slot="header">
+                    ${isIt ? 'Moduli Popup Personalizzato (Google Home)' : 'Modular Custom Popup'}
+                  </span>
+                  <div class="panel-body">
+                    <m3e-custom-popup-editor
+                      .hass=${this.hass}
+                      .config=${this._config.custom_popup ?? {}}
+                      @config-changed=${(e: CustomEvent<{ config: Record<string, unknown> }>) => {
+                        e.stopPropagation();
+                        if (!this._config) return;
+                        this._emitConfig({
+                          ...this._config,
+                          custom_popup: e.detail.config,
+                        });
+                      }}
+                    ></m3e-custom-popup-editor>
+                  </div>
+                </ha-expansion-panel>
+              `;
+            })()
+          : nothing}
+
+        <ha-expansion-panel outlined>
+          <ha-icon slot="leading-icon" icon="mdi:list-box"></ha-icon>
+          <span slot="header">Features</span>
+          <div class="panel-body features-panel">
+            ${this._featuresEditorReady
+              ? html`
+                  <hui-card-features-editor
+                    .hass=${this.hass}
+                    .lovelace=${this.lovelace}
+                    .context=${featureContext}
+                    .stateObj=${stateObj}
+                    .features=${features}
+                    @features-changed=${this._onFeaturesChanged}
+                    @edit-detail-element=${this._onEditDetailElement}
+                  ></hui-card-features-editor>
+                  ${features.length > 0
+                    ? html`
+                        <div class="features-pos-wrap">
+                          <ha-form
+                            .hass=${this.hass}
+                            .data=${{
+                              features_position: this._config.features_position ?? 'bottom',
+                            }}
+                            .schema=${this._buildFeaturesPositionSchema()}
+                            .computeLabel=${this._computeLabel}
+                            @value-changed=${this._onFeaturesPositionChanged}
+                          ></ha-form>
+                        </div>
+                      `
+                    : nothing}
+                `
+              : html`<div class="loading-hint">Caricamento editor Features…</div>`}
+          </div>
+        </ha-expansion-panel>
+
+        <div class="opt-icons-section" style="margin-top: 8px;">
+          <label style="display:flex;align-items:center;justify-content:space-between;font-size:13px;">
+            <span>Apri popup a schermo intero</span>
+            <input
+              type="checkbox"
+              .checked=${Boolean(this._config.popup_fullscreen)}
+              @change=${(e: Event) => {
+                if (!this._config) return;
+                this._emitConfig({
+                  ...this._config,
+                  popup_fullscreen: (e.target as HTMLInputElement).checked || undefined,
+                });
+              }}
+            />
+          </label>
+        </div>
+
+        <m3e-popup-header-editor
+          .hass=${this.hass}
+          .value=${this._config.header}
+          .fullscreen=${Boolean(this._config.popup_fullscreen)}
+          .cardActionOptions=${[
+            { value: 'toggle_power', label: 'Accendi / Spegni entità', icon: 'mdi:power' },
+            { value: 'history', label: 'Cronologia', icon: 'mdi:history' },
+          ]}
+          @value-changed=${(e: CustomEvent<{ value: M3EStatusCardConfig['header'] }>) => {
+            if (!this._config) return;
+            this._emitConfig({ ...this._config, header: e.detail.value });
+          }}
+        ></m3e-popup-header-editor>
+      </div>
+    `;
+  }
+
+  static styles = css`
+    :host {
+      display: block;
+    }
+
+    .opt-icons-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .opt-icons-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--secondary-text-color);
+    }
+
+    .opt-add-btn {
+      border: 0;
+      border-radius: 9999px;
+      padding: 6px 12px;
+      background: var(--primary-color);
+      color: var(--text-primary-color, #fff);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .opt-icon-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 36px;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .opt-del-btn {
+      width: 36px;
+      height: 36px;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--secondary-text-color);
+      font-size: 20px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+
+    .opt-del-btn:hover {
+      background: color-mix(in srgb, currentColor 10%, transparent);
+    }
+
+    .editor-root {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    ha-expansion-panel {
+      display: block;
+      --expansion-panel-content-padding: 0;
+    }
+
+    .panel-body {
+      padding: 12px 16px 16px;
+    }
+
+    .features-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .features-pos-wrap {
+      padding-top: 4px;
+    }
+
+    .loading-hint {
+      font-size: 13px;
+      color: var(--secondary-text-color);
+      padding: 8px 0;
+    }
+  `;
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'm3e-status-card-editor': M3EStatusCardEditor;
+  }
+}
+
+
+===== src/editors/m3e-tabs-card-editor.ts =====
+import { LitElement, css, html, nothing } from 'lit';
+import { customElement, property, state } from 'lit/decorators.js';
+import type {
+  HomeAssistant,
+  LovelaceCardConfig,
+  M3ETabItemConfig,
+  M3ETabsCardConfig,
+} from '../types/home-assistant';
+import {
+  expandEditDialogPreviewPane,
+  openOfficialHAContainerCardDialog,
+} from '../utils/ha-native-card-dialog';
+import {
+  registerTabsEditor,
+  unregisterTabsEditor,
+  type M3ETabsEditorHandle,
+} from '../utils/popup-editor-bridge';
+
+const MAX_TABS = 4;
+const DEFAULT_TAB_ICONS = [
+  'mdi:heart-outline',
+  'mdi:view-grid-outline',
+  'mdi:lightbulb-outline',
+  'mdi:thermometer',
+];
+
+@customElement('m3e-tabs-card-editor')
+export class M3ETabsCardEditor extends LitElement {
+  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() private _config?: M3ETabsCardConfig;
+  @state() private _activeTab = 0;
+
+  private _bridgeHandle: M3ETabsEditorHandle = {
+    getConfig: () => this._config,
+    getActiveTab: () => this._activeTab,
+    setActiveTab: (idx) => {
+      const maxIdx = Math.max(0, (this._config?.tabs?.length ?? 1) - 1);
+      this._activeTab = Math.max(0, Math.min(maxIdx, idx));
+    },
+    updateTabCards: (tabIdx, cards) => this._updateTabCards(tabIdx, cards),
+    openAddCard: (tabIdx) => {
+      void this._openAddCard(tabIdx);
+    },
+    openEditCard: (tabIdx, cardIdx) => {
+      void this._openEditCard(tabIdx, cardIdx);
+    },
+  };
+
+  public connectedCallback(): void {
+    super.connectedCallback();
+    registerTabsEditor(this._bridgeHandle);
+    requestAnimationFrame(() => expandEditDialogPreviewPane());
+  }
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    unregisterTabsEditor(this._bridgeHandle);
+  }
+
+  public setConfig(config: M3ETabsCardConfig): void {
+    const rawTabs = Array.isArray(config.tabs) ? config.tabs.slice(0, MAX_TABS) : [];
+    const tabs: M3ETabItemConfig[] =
+      rawTabs.length > 0
+        ? rawTabs.map((t, i) => ({
+            title: t.title ?? `Tab ${i + 1}`,
+            icon: t.icon || DEFAULT_TAB_ICONS[i % DEFAULT_TAB_ICONS.length],
+            cards: Array.isArray(t.cards) ? t.cards : [],
+          }))
+        : [{ title: 'Tab 1', icon: DEFAULT_TAB_ICONS[0], cards: [] }];
+
+    this._config = {
+      tabs_alignment: 'center',
+      default_tab: 0,
+      remember_tab: false,
+      ...config,
+      tabs,
+    };
+
+    if (this._activeTab >= tabs.length) {
+      this._activeTab = Math.max(0, tabs.length - 1);
+    }
+  }
+
+  private _emit(next: M3ETabsCardConfig): void {
+    this._config = next;
+    this.dispatchEvent(
+      new CustomEvent('config-changed', {
+        bubbles: true,
+        composed: true,
+        detail: { config: next },
+      }),
+    );
+  }
+
+  private _updateTabCards(tabIdx: number, cards: LovelaceCardConfig[]): void {
+    if (!this._config) return;
+    const tabs = this._config.tabs.map((tab, i) => (i === tabIdx ? { ...tab, cards } : tab));
+    this._emit({ ...this._config, tabs });
+  }
+
+  private async _openAddCard(tabIdx: number): Promise<void> {
+    if (!this.hass || !this._config) return;
+    this._activeTab = tabIdx;
+    await openOfficialHAContainerCardDialog({
+      hass: this.hass,
+      parentConfig: this._config,
+      cards: this._config.tabs[tabIdx]?.cards ?? [],
+      applyCards: (parent, nextCards) => ({
+        ...parent,
+        tabs: parent.tabs.map((t, i) => (i === tabIdx ? { ...t, cards: nextCards } : t)),
+      }),
+      mode: 'add',
+      onCardsUpdated: (cards) => this._updateTabCards(tabIdx, cards),
+    });
+  }
+
+  private async _openEditCard(tabIdx: number, cardIdx: number): Promise<void> {
+    if (!this.hass || !this._config) return;
+    this._activeTab = tabIdx;
+    await openOfficialHAContainerCardDialog({
+      hass: this.hass,
+      parentConfig: this._config,
+      cards: this._config.tabs[tabIdx]?.cards ?? [],
+      applyCards: (parent, nextCards) => ({
+        ...parent,
+        tabs: parent.tabs.map((t, i) => (i === tabIdx ? { ...t, cards: nextCards } : t)),
+      }),
+      mode: 'edit',
+      index: cardIdx,
+      onCardsUpdated: (cards) => this._updateTabCards(tabIdx, cards),
+    });
+  }
+
+  private _addTab(): void {
+    if (!this._config || this._config.tabs.length >= MAX_TABS) return;
+    const idx = this._config.tabs.length;
+    const tabs: M3ETabItemConfig[] = [
+      ...this._config.tabs,
+      {
+        title: `Tab ${idx + 1}`,
+        icon: DEFAULT_TAB_ICONS[idx % DEFAULT_TAB_ICONS.length],
+        cards: [],
+      },
+    ];
+    this._activeTab = idx;
+    this._emit({ ...this._config, tabs });
+  }
+
+  private _removeTab(idx: number, ev: Event): void {
+    ev.stopPropagation();
+    if (!this._config || this._config.tabs.length <= 1) return;
+    const tabs = this._config.tabs.filter((_, i) => i !== idx);
+    if (this._activeTab >= tabs.length) {
+      this._activeTab = tabs.length - 1;
+    }
+    const defaultTab = Math.min(this._config.default_tab ?? 0, tabs.length - 1);
+    this._emit({ ...this._config, tabs, default_tab: defaultTab });
+  }
+
+  private _onTabMoved = (ev: CustomEvent<{ oldIndex: number; newIndex: number }>): void => {
+    ev.stopPropagation();
+    if (!this._config) return;
+    const { oldIndex, newIndex } = ev.detail;
+    const tabs = [...this._config.tabs];
+    if (
+      oldIndex === newIndex ||
+      oldIndex < 0 ||
+      newIndex < 0 ||
+      oldIndex >= tabs.length ||
+      newIndex >= tabs.length
+    ) {
+      return;
+    }
+    const [moved] = tabs.splice(oldIndex, 1);
+    tabs.splice(newIndex, 0, moved);
+    if (this._activeTab === oldIndex) {
+      this._activeTab = newIndex;
+    } else if (this._activeTab > oldIndex && this._activeTab <= newIndex) {
+      this._activeTab -= 1;
+    } else if (this._activeTab < oldIndex && this._activeTab >= newIndex) {
+      this._activeTab += 1;
+    }
+    this._emit({ ...this._config, tabs });
+  };
+
+  private _onTabFieldChanged(
+    idx: number,
+    ev: CustomEvent<{ value: { title?: string; icon?: string } }>,
+  ): void {
+    ev.stopPropagation();
+    if (!this._config) return;
+    const val = ev.detail.value;
+    const tabs = this._config.tabs.map((tab, i) =>
+      i === idx
+        ? {
+            ...tab,
+            title: val.title ?? tab.title,
+            icon: val.icon ?? tab.icon,
+          }
+        : tab,
+    );
+    this._emit({ ...this._config, tabs });
+  }
+
+  private _onOptionsChanged = (
+    ev: CustomEvent<{ value: Partial<M3ETabsCardConfig> }>,
+  ): void => {
+    ev.stopPropagation();
+    if (!this._config) return;
+    const val = ev.detail.value;
+    const nextDefault =
+      val.default_tab !== undefined ? Number(val.default_tab) : this._config.default_tab;
+    this._emit({
+      ...this._config,
+      ...val,
+      default_tab: Number.isFinite(nextDefault) ? nextDefault : 0,
+    });
+  };
+
+  private _computeTabLabel = (schema: { name: string }): string => {
+    const labels: Record<string, string> = {
+      title: 'Titolo tab',
+      icon: 'Icona',
+    };
+    return labels[schema.name] ?? schema.name;
+  };
+
+  private _computeOptionLabel = (schema: { name: string }): string => {
+    const labels: Record<string, string> = {
+      tabs_alignment: 'Allineamento tab',
+      default_tab: 'Tab predefinita all’apertura',
+      remember_tab: 'Ricorda l’ultima tab selezionata',
+    };
+    return labels[schema.name] ?? schema.name;
+  };
+
+  protected render() {
+    if (!this.hass || !this._config) return nothing;
+    const tabs = this._config.tabs;
+
+    const optionsSchema = [
+      {
+        name: 'tabs_alignment',
+        selector: {
+          select: {
+            mode: 'dropdown',
+            options: [
+              { value: 'center', label: 'Centrato (stile Google Home)' },
+              { value: 'start', label: 'Sinistra' },
+              { value: 'end', label: 'Destra' },
+            ],
+          },
+        },
+      },
+      {
+        name: 'default_tab',
+        selector: {
+          select: {
+            mode: 'dropdown',
+            options: tabs.map((t, i) => ({
+              value: String(i),
+              label: `${i + 1}. ${t.title || `Tab ${i + 1}`}`,
+            })),
+          },
+        },
+      },
+      { name: 'remember_tab', selector: { boolean: {} } },
+    ];
+
+    return html`
+      <div class="editor-root">
+        <ha-expansion-panel outlined expanded>
+          <ha-icon slot="leading-icon" icon="mdi:tab"></ha-icon>
+          <span slot="header">Tab (${tabs.length} / ${MAX_TABS})</span>
+          <div class="panel-body">
+            <ha-sortable handle-selector=".drag-handle" @item-moved=${this._onTabMoved}>
+              <div class="tabs-list">
+                ${tabs.map((tab, idx) => {
+                  const active = idx === this._activeTab;
+                  const cardCount = tab.cards?.length ?? 0;
+                  const icon = tab.icon || DEFAULT_TAB_ICONS[idx % DEFAULT_TAB_ICONS.length];
+
+                  return html`
+                    <div class="tab-row ${active ? 'is-active' : ''}">
+                      <div
+                        class="tab-row-header"
+                        role="button"
+                        tabindex="0"
+                        @click=${() => {
+                          this._activeTab = idx;
+                          this._emit({ ...this._config! });
+                        }}
+                      >
+                        <div class="drag-handle" @click=${(e: Event) => e.stopPropagation()}>
+                          <ha-icon icon="mdi:drag"></ha-icon>
+                        </div>
+
+                        <div class="tab-row-icon" aria-hidden="true">
+                          <ha-icon .icon=${icon}></ha-icon>
+                        </div>
+
+                        <div class="tab-row-summary">
+                          <span class="tab-row-title">${tab.title || `Tab ${idx + 1}`}</span>
+                          <span class="tab-row-sub">
+                            ${cardCount === 1 ? '1 card' : `${cardCount} card`}
+                            ${active ? ' · In anteprima' : ''}
+                          </span>
+                        </div>
+
+                        <div class="tab-row-actions">
+                          ${tabs.length > 1
+                            ? html`
+                                <ha-icon-button
+                                  class="row-action danger"
+                                  .label=${'Elimina tab'}
+                                  @click=${(e: Event) => this._removeTab(idx, e)}
+                                >
+                                  <ha-icon icon="mdi:delete-outline"></ha-icon>
+                                </ha-icon-button>
+                              `
+                            : nothing}
+                        </div>
+                      </div>
+
+                      ${active
+                        ? html`
+                            <div class="tab-row-body">
+                              <ha-form
+                                .hass=${this.hass}
+                                .data=${{
+                                  title: tab.title ?? '',
+                                  icon: tab.icon ?? '',
+                                }}
+                                .schema=${[
+                                  {
+                                    type: 'grid',
+                                    name: '',
+                                    schema: [
+                                      { name: 'title', selector: { text: {} } },
+                                      { name: 'icon', selector: { icon: {} } },
+                                    ],
+                                  },
+                                ]}
+                                .computeLabel=${this._computeTabLabel}
+                                @value-changed=${(
+                                  e: CustomEvent<{ value: { title?: string; icon?: string } }>,
+                                ) => this._onTabFieldChanged(idx, e)}
+                              ></ha-form>
+                            </div>
+                          `
+                        : nothing}
+                    </div>
+                  `;
+                })}
+              </div>
+            </ha-sortable>
+
+            ${tabs.length < MAX_TABS
+              ? html`
+                  <div class="add-row">
+                    <ha-button appearance="filled" size="small" @click=${this._addTab}>
+                      <ha-icon slot="start" icon="mdi:plus"></ha-icon>
+                      Aggiungi tab
+                    </ha-button>
+                  </div>
+                `
+              : nothing}
+
+            <div class="preview-hint">
+              Seleziona una tab qui o nell’anteprima a destra per aggiungere, trascinare,
+              ridimensionare o modificare le card al suo interno.
+            </div>
+          </div>
+        </ha-expansion-panel>
+
+        <ha-expansion-panel outlined>
+          <ha-icon slot="leading-icon" icon="mdi:tune"></ha-icon>
+          <span slot="header">Aspetto e Comportamento</span>
+          <div class="panel-body">
+            <ha-form
+              .hass=${this.hass}
+              .data=${{
+                tabs_alignment: this._config.tabs_alignment ?? 'center',
+                default_tab: String(this._config.default_tab ?? 0),
+                remember_tab: Boolean(this._config.remember_tab),
+              }}
+              .schema=${optionsSchema}
+              .computeLabel=${this._computeOptionLabel}
+              @value-changed=${this._onOptionsChanged}
+            ></ha-form>
+          </div>
+        </ha-expansion-panel>
+      </div>
+    `;
+  }
+
+  static styles = css`
+    :host {
+      display: block;
+    }
+
+    .editor-root {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    ha-expansion-panel {
+      display: block;
+      --expansion-panel-summary-padding: 0 16px;
+      --expansion-panel-content-padding: 0;
+    }
+
+    .panel-body {
+      padding: 12px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .tabs-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .tab-row {
+      border-radius: var(--ha-border-radius-lg, 12px);
+      border: 1px solid var(--outline-color, var(--divider-color));
+      background: var(--card-background-color, transparent);
+      overflow: hidden;
+      transition: border-color 150ms ease;
+    }
+
+    .tab-row.is-active {
+      border-color: var(--primary-color);
+    }
+
+    .tab-row-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 52px;
+      padding: 4px 6px 4px 8px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .tab-row-header:hover {
+      background: var(--secondary-background-color, rgba(128, 128, 128, 0.06));
+    }
+
+    .drag-handle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 36px;
+      color: var(--secondary-text-color);
+      cursor: grab;
+      flex-shrink: 0;
+      --mdc-icon-size: 20px;
+    }
+
+    .drag-handle:active {
+      cursor: grabbing;
+    }
+
+    .tab-row-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--secondary-background-color, rgba(128, 128, 128, 0.12));
+      color: var(--secondary-text-color);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      --mdc-icon-size: 19px;
+      transition:
+        background-color 150ms ease,
+        color 150ms ease,
+        border-radius 220ms ease;
+    }
+
+    .tab-row.is-active .tab-row-icon {
+      border-radius: 10px;
+      background: var(--md-sys-color-secondary-container, var(--primary-color));
+      color: var(--md-sys-color-on-secondary-container, #ffffff);
+    }
+
+    .tab-row-summary {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .tab-row-title {
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 1.3;
+      color: var(--primary-text-color);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tab-row-sub {
+      font-size: 12px;
+      line-height: 1.3;
+      color: var(--secondary-text-color);
+    }
+
+    .tab-row-actions {
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .row-action {
+      color: var(--secondary-text-color);
+      --mdc-icon-button-size: 36px;
+      --mdc-icon-size: 20px;
+    }
+
+    .row-action.danger:hover {
+      color: var(--error-color);
+    }
+
+    .tab-row-body {
+      padding: 12px 14px 14px;
+      border-top: 1px solid var(--divider-color);
+    }
+
+    .add-row {
+      display: flex;
+      justify-content: flex-start;
+      padding-top: 2px;
+    }
+
+    .preview-hint {
+      font-size: 12.5px;
+      line-height: 1.4;
+      color: var(--secondary-text-color);
+    }
+  `;
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'm3e-tabs-card-editor': M3ETabsCardEditor;
+  }
+}
+
+
+===== src/editors/m3e-timeline-card-editor.ts =====
+import { LitElement, css, html, nothing } from 'lit';
+import { customElement, property, state } from 'lit/decorators.js';
+import type { HomeAssistant, M3ETimelineCardConfig } from '../types/home-assistant';
+import { getLocale } from '../utils/i18n';
+
+@customElement('m3e-timeline-card-editor')
+export class M3ETimelineCardEditor extends LitElement {
+  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() private _config?: M3ETimelineCardConfig;
+
+  public setConfig(config: M3ETimelineCardConfig): void {
+    this._config = {
+      hours_to_show: 24,
+      compact: false,
+      track_height: 14,
+      show_time_axis: true,
+      show_legend: true,
+      tap_action: 'more-info',
+      transparent: false,
+      ...config,
+    };
+  }
+
+  private get _isIt(): boolean {
+    return getLocale(this.hass) === 'it';
+  }
+
+  private _emit(next: M3ETimelineCardConfig): void {
+    this._config = next;
+    this.dispatchEvent(
+      new CustomEvent('config-changed', {
+        detail: { config: next },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
+  private _onChanged = (e: CustomEvent<{ value: Record<string, unknown> }>): void => {
+    if (!this._config) return;
+    const next: M3ETimelineCardConfig = {
+      ...this._config,
+      ...(e.detail.value as Partial<M3ETimelineCardConfig>),
+    };
+    if (!next.icon) delete next.icon;
+    if (!next.active_states) delete next.active_states;
+    this._emit(next);
+  };
+
+  private _computeLabel = (schema: { name: string }): string => {
+    const isIt = this._isIt;
+    const labels: Record<string, string> = isIt
+      ? {
+          entity: 'Entità',
+          name: 'Nome personalizzato',
+          icon: 'Icona personalizzata',
+          hours_to_show: 'Intervallo storico (ore)',
+          compact: 'Modalità compatta',
+          track_height: 'Spessore barra (px)',
+          show_time_axis: 'Mostra etichette orarie',
+          show_legend: 'Mostra legenda On / Off',
+          active_states: 'Stati attivi personalizzati (separati da virgola)',
+          tap_action: 'Azione al tap sull’intestazione',
+          transparent: 'Sfondo trasparente (bypassa Material You Utilities)',
+        }
+      : {
+          entity: 'Entity',
+          name: 'Custom name',
+          icon: 'Custom icon',
+          hours_to_show: 'History window (hours)',
+          compact: 'Compact mode',
+          track_height: 'Track thickness (px)',
+          show_time_axis: 'Show time labels',
+          show_legend: 'Show On / Off legend',
+          active_states: 'Custom active states (comma-separated)',
+          tap_action: 'Header tap action',
+          transparent: 'Transparent background (bypasses Material You Utilities)',
+        };
+    return labels[schema.name] ?? schema.name;
+  };
+
+  protected render() {
+    if (!this.hass || !this._config) return nothing;
+    const isIt = this._isIt;
+
+    const mainSchema = [
+      {
+        name: 'entity',
+        required: true,
+        selector: { entity: {} },
+      },
+      {
+        type: 'grid',
+        name: '',
+        schema: [
+          { name: 'name', selector: { text: {} } },
+          { name: 'icon', selector: { icon: {} } },
+        ],
+      },
+    ];
+
+    const timelineSchema = [
+      {
+        type: 'grid',
+        name: '',
+        schema: [
+          {
+            name: 'hours_to_show',
+            selector: {
+              number: { min: 1, max: 168, step: 1, mode: 'box', unit_of_measurement: 'h' },
+            },
+          },
+          {
+            name: 'track_height',
+            selector: {
+              number: { min: 8, max: 24, step: 1, mode: 'slider', unit_of_measurement: 'px' },
+            },
+          },
+        ],
+      },
+      { name: 'compact', selector: { boolean: {} } },
+      { name: 'show_time_axis', selector: { boolean: {} } },
+      { name: 'show_legend', selector: { boolean: {} } },
+      { name: 'active_states', selector: { text: {} } },
+    ];
+
+    const behaviorSchema = [
+      {
+        name: 'tap_action',
+        selector: {
+          select: {
+            mode: 'dropdown',
+            options: [
+              { value: 'more-info', label: isIt ? 'Dettagli (More-info)' : 'More info' },
+              { value: 'toggle', label: isIt ? 'Toggle (se supportato)' : 'Toggle (if supported)' },
+              { value: 'none', label: isIt ? 'Nessuna azione' : 'None' },
+            ],
+          },
+        },
+      },
+      { name: 'transparent', selector: { boolean: {} } },
+    ];
+
+    const data = {
+      entity: this._config.entity ?? '',
+      name: typeof this._config.name === 'string' ? this._config.name : '',
+      icon: this._config.icon ?? '',
+      hours_to_show: this._config.hours_to_show ?? 24,
+      compact: this._config.compact === true,
+      track_height: this._config.track_height ?? 14,
+      show_time_axis: this._config.show_time_axis !== false,
+      show_legend: this._config.show_legend !== false,
+      active_states: Array.isArray(this._config.active_states)
+        ? this._config.active_states.join(', ')
+        : (this._config.active_states ?? ''),
+      tap_action: this._config.tap_action ?? 'more-info',
+      transparent: this._config.transparent === true,
+    };
+
+    return html`
+      <div class="editor-root">
+        <ha-expansion-panel outlined expanded>
+          <ha-icon slot="leading-icon" icon="mdi:timeline-clock-outline"></ha-icon>
+          <span slot="header">${isIt ? 'Entità' : 'Entity'}</span>
+          <div class="panel-body">
+            <ha-form
+              .hass=${this.hass}
+              .data=${data}
+              .schema=${mainSchema}
+              .computeLabel=${this._computeLabel}
+              @value-changed=${this._onChanged}
+            ></ha-form>
+          </div>
+        </ha-expansion-panel>
+
+        <ha-expansion-panel outlined expanded>
+          <ha-icon slot="leading-icon" icon="mdi:tune-variant"></ha-icon>
+          <span slot="header">${isIt ? 'Barra Timeline' : 'Timeline Track'}</span>
+          <div class="panel-body">
+            <ha-form
+              .hass=${this.hass}
+              .data=${data}
+              .schema=${timelineSchema}
+              .computeLabel=${this._computeLabel}
+              @value-changed=${this._onChanged}
+            ></ha-form>
+          </div>
+        </ha-expansion-panel>
+
+        <ha-expansion-panel outlined>
+          <ha-icon slot="leading-icon" icon="mdi:palette-outline"></ha-icon>
+          <span slot="header">${isIt ? 'Aspetto e Interazione' : 'Appearance & Behavior'}</span>
+          <div class="panel-body">
+            <ha-form
+              .hass=${this.hass}
+              .data=${data}
+              .schema=${behaviorSchema}
+              .computeLabel=${this._computeLabel}
+              @value-changed=${this._onChanged}
+            ></ha-form>
+          </div>
+        </ha-expansion-panel>
+      </div>
+    `;
+  }
+
+  static styles = css`
+    :host {
+      display: block;
+    }
+
+    .editor-root {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    ha-expansion-panel {
+      display: block;
+      --expansion-panel-summary-padding: 0 16px;
+      --expansion-panel-content-padding: 0;
+    }
+
+    .panel-body {
+      padding: 12px 16px 16px;
+    }
+  `;
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'm3e-timeline-card-editor': M3ETimelineCardEditor;
+  }
+}
+
+
+===== src/editors/m3e-timer-card-editor.ts =====
+import { LitElement, css, html, nothing } from 'lit';
+import { customElement, property, state } from 'lit/decorators.js';
+import type { HomeAssistant, M3ETimerCardConfig } from '../types/home-assistant';
+import { getLocale } from '../utils/i18n';
+
+@customElement('m3e-timer-card-editor')
+export class M3ETimerCardEditor extends LitElement {
+  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() private _config?: M3ETimerCardConfig;
+
+  public setConfig(config: M3ETimerCardConfig): void {
+    const hasExplicit = Boolean(
+      config.entity?.trim() || (Array.isArray(config.entities) && config.entities.length > 0),
+    );
+    this._config = {
+      tap_action: 'popup',
+      auto_detect: config.auto_detect ?? !hasExplicit,
+      include_ha_timers: config.include_ha_timers !== false,
+      include_voice_assist: config.include_voice_assist !== false,
+      include_alexa: config.include_alexa !== false,
+      include_google_home: config.include_google_home !== false,
+      progress_style: config.progress_style ?? 'wavy',
+      size: config.size ?? 'medium',
+      ...config,
+    };
+  }
+
+  private get _isIt(): boolean {
+    return getLocale(this.hass) === 'it';
+  }
+
+  private _emit(next: M3ETimerCardConfig): void {
+    this._config = next;
+    this.dispatchEvent(
+      new CustomEvent('config-changed', {
+        detail: { config: next },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
+  private _onChanged = (e: CustomEvent<{ value: Record<string, unknown> }>): void => {
+    if (!this._config) return;
+    const next: M3ETimerCardConfig = {
+      ...this._config,
+      ...(e.detail.value as Partial<M3ETimerCardConfig>),
+    };
+    if (!next.entity) delete next.entity;
+    if (!next.entities || next.entities.length === 0) delete next.entities;
+    if (!next.name) delete next.name;
+    if (!next.icon) delete next.icon;
+    if (!next.custom_action_label) delete next.custom_action_label;
+    if (!next.custom_action_icon) delete next.custom_action_icon;
+    if (!next.custom_action_entity) delete next.custom_action_entity;
+    if (!next.custom_action_service) delete next.custom_action_service;
+    this._emit(next);
+  };
+
+  private _computeLabel = (schema: { name: string }): string => {
+    const isIt = this._isIt;
+    const labels: Record<string, string> = isIt
+      ? {
+          auto_detect: 'Rilevamento automatico timer attivi',
+          include_ha_timers: 'Timer nativi Home Assistant (timer.*)',
+          include_voice_assist: 'Timer Voice Assistant / Assist Satellite',
+          include_alexa: 'Timer Alexa Media Player (*_next_timer)',
+          include_google_home: 'Timer Google Home (*_timers)',
+          entity: 'Entità timer principale (opzionale con autodetect)',
+          entities: 'Entità timer aggiuntive (opzionale)',
+          custom_action_label: 'Nome pulsante azione',
+          custom_action_icon: 'Icona pulsante azione',
+          custom_action_entity: 'Entità azione (script, button, automation, switch...)',
+          custom_action_service: 'Servizio personalizzato (es. script.ferma_timer)',
+          name: 'Nome personalizzato (usato se il timer non ha etichetta)',
+          icon: 'Icona personalizzata',
+          progress_style: 'Stile indicatore di progresso',
+          size: 'Dimensione card',
+          tap_action: 'Azione al tap sulla card',
+          wide: 'Scala pressione card larga (wide)',
+        }
+      : {
+          auto_detect: 'Auto-detect active timers',
+          include_ha_timers: 'Native Home Assistant timers (timer.*)',
+          include_voice_assist: 'Voice Assistant / Assist Satellite timers',
+          include_alexa: 'Alexa Media Player timers (*_next_timer)',
+          include_google_home: 'Google Home timers (*_timers)',
+          entity: 'Primary timer entity (optional with auto-detect)',
+          entities: 'Additional timer entities (optional)',
+          custom_action_label: 'Action button label',
+          custom_action_icon: 'Action button icon',
+          custom_action_entity: 'Action entity (script, button, automation, switch...)',
+          custom_action_service: 'Custom service (e.g. script.stop_timer)',
+          name: 'Custom name (fallback when timer has no label)',
+          icon: 'Custom icon',
+          progress_style: 'Progress indicator style',
+          size: 'Card size',
+          tap_action: 'Card tap action',
+          wide: 'Wide card press scale',
+        };
+    return labels[schema.name] ?? schema.name;
+  };
+
+  protected render() {
+    if (!this.hass || !this._config) return nothing;
+    const isIt = this._isIt;
+    const autoDetect = this._config.auto_detect === true;
+
+    const sourcesSchema: unknown[] = [
+      { name: 'auto_detect', selector: { boolean: {} } },
+    ];
+
+    if (autoDetect) {
+      sourcesSchema.push({
+        type: 'grid',
+        name: '',
+        schema: [
+          { name: 'include_ha_timers', selector: { boolean: {} } },
+          { name: 'include_voice_assist', selector: { boolean: {} } },
+          { name: 'include_alexa', selector: { boolean: {} } },
+          { name: 'include_google_home', selector: { boolean: {} } },
+        ],
+      });
+    }
+
+    sourcesSchema.push(
+      {
+        name: 'entity',
+        selector: { entity: { domain: ['timer', 'sensor', 'assist_satellite'] } },
+      },
+      {
+        name: 'entities',
+        selector: { entity: { domain: ['timer', 'sensor', 'assist_satellite'], multiple: true } },
+      },
+    );
+
+    const customActionSchema = [
+      {
+        type: 'grid',
+        name: '',
+        schema: [
+          { name: 'custom_action_label', selector: { text: {} } },
+          { name: 'custom_action_icon', selector: { icon: {} } },
+        ],
+      },
+      {
+        name: 'custom_action_entity',
+        selector: {
+          entity: { domain: ['script', 'button', 'input_button', 'automation', 'scene', 'switch'] },
+        },
+      },
+      { name: 'custom_action_service', selector: { text: {} } },
+    ];
+
+    const appearanceSchema = [
+      {
+        type: 'grid',
+        name: '',
+        schema: [
+          { name: 'name', selector: { text: {} } },
+          { name: 'icon', selector: { icon: {} } },
+        ],
+      },
+      {
+        type: 'grid',
+        name: '',
+        schema: [
+          {
+            name: 'progress_style',
+            selector: {
+              select: {
+                mode: 'dropdown',
+                options: [
+                  {
+                    value: 'wavy',
+                    label: isIt ? 'Ondulato (M3 Expressive)' : 'Wavy (M3 Expressive)',
+                  },
+                  {
+                    value: 'flat',
+                    label: isIt ? 'Piatto (M3 Standard)' : 'Flat (M3 Standard)',
+                  },
+                ],
+              },
+            },
+          },
+          {
+            name: 'size',
+            selector: {
+              select: {
+                mode: 'dropdown',
+                options: [
+                  { value: 'small', label: isIt ? 'Piccola' : 'Small' },
+                  { value: 'medium', label: isIt ? 'Media' : 'Medium' },
+                  { value: 'large', label: isIt ? 'Grande' : 'Large' },
+                ],
+              },
+            },
+          },
+        ],
+      },
+      {
+        name: 'tap_action',
+        selector: {
+          select: {
+            mode: 'dropdown',
+            options: [
+              { value: 'popup', label: isIt ? 'Popup Timer M3E (crea / modifica)' : 'M3E Timer Popup (create / edit)' },
+              { value: 'more-info', label: isIt ? 'Dettagli (More-info)' : 'More info' },
+              { value: 'toggle', label: isIt ? 'Avvia / Annulla' : 'Start / Cancel' },
+              { value: 'none', label: isIt ? 'Nessuna azione' : 'None' },
+            ],
+          },
+        },
+      },
+      { name: 'wide', selector: { boolean: {} } },
+    ];
+
+    const data = {
+      auto_detect: autoDetect,
+      include_ha_timers: this._config.include_ha_timers !== false,
+      include_voice_assist: this._config.include_voice_assist !== false,
+      include_alexa: this._config.include_alexa !== false,
+      include_google_home: this._config.include_google_home !== false,
+      entity: this._config.entity ?? '',
+      entities: this._config.entities ?? [],
+      custom_action_label: this._config.custom_action_label ?? '',
+      custom_action_icon: this._config.custom_action_icon ?? '',
+      custom_action_entity: this._config.custom_action_entity ?? '',
+      custom_action_service: this._config.custom_action_service ?? '',
+      name: this._config.name ?? '',
+      icon: this._config.icon ?? '',
+      progress_style: this._config.progress_style ?? 'wavy',
+      size: this._config.size ?? 'medium',
+      tap_action: this._config.tap_action ?? 'more-info',
+      wide: this._config.wide === true,
+    };
+
+    return html`
+      <div class="editor-root">
+        <ha-expansion-panel outlined expanded>
+          <ha-icon slot="leading-icon" icon="mdi:timer-outline"></ha-icon>
+          <span slot="header">
+            ${isIt ? 'Sorgenti Timer & Autodetect' : 'Timer Sources & Auto-detect'}
+          </span>
+          <div class="panel-body">
+            <ha-form
+              .hass=${this.hass}
+              .data=${data}
+              .schema=${sourcesSchema}
+              .computeLabel=${this._computeLabel}
+              @value-changed=${this._onChanged}
+            ></ha-form>
+          </div>
+        </ha-expansion-panel>
+
+        <ha-expansion-panel outlined>
+          <ha-icon slot="leading-icon" icon="mdi:gesture-tap-button"></ha-icon>
+          <span slot="header">
+            ${isIt
+              ? 'Azione personalizzata (Alexa / Google Home / Assist)'
+              : 'Custom Stop / Cancel Action (Alexa / Google Home / Assist)'}
+          </span>
+          <div class="panel-body">
+            <div class="hint">
+              ${isIt
+                ? 'Google Home usa automaticamente google_home.delete_timer con il timer_id. Alexa Media Player invece non espone un arresto nativo: configura qui uno script o servizio personalizzato.'
+                : 'Google Home automatically uses google_home.delete_timer with timer_id. Alexa Media Player has no native cancel: configure a custom script or service here.'}
+            </div>
+            <ha-form
+              .hass=${this.hass}
+              .data=${data}
+              .schema=${customActionSchema}
+              .computeLabel=${this._computeLabel}
+              @value-changed=${this._onChanged}
+            ></ha-form>
+          </div>
+        </ha-expansion-panel>
+
+        <ha-expansion-panel outlined>
+          <ha-icon slot="leading-icon" icon="mdi:palette-outline"></ha-icon>
+          <span slot="header">${isIt ? 'Aspetto e Interazioni' : 'Appearance & Interactions'}</span>
+          <div class="panel-body">
+            <ha-form
+              .hass=${this.hass}
+              .data=${data}
+              .schema=${appearanceSchema}
+              .computeLabel=${this._computeLabel}
+              @value-changed=${this._onChanged}
+            ></ha-form>
+          </div>
+        </ha-expansion-panel>
+      </div>
+    `;
+  }
+
+  static styles = css`
+    :host {
+      display: block;
+    }
+
+    .editor-root {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    ha-expansion-panel {
+      display: block;
+      --expansion-panel-summary-padding: 0 16px;
+      --expansion-panel-content-padding: 0;
+    }
+
+    .panel-body {
+      padding: 12px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .hint {
+      font-size: 12.5px;
+      line-height: 1.4;
+      color: var(--secondary-text-color);
+    }
+  `;
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'm3e-timer-card-editor': M3ETimerCardEditor;
+  }
+}
+
+
+===== src/editors/m3e-todo-card-editor.ts =====
+import { LitElement, css, html, nothing } from 'lit';
+import { customElement, property, state } from 'lit/decorators.js';
+import type { HomeAssistant, M3ETodoCardConfig } from '../types/home-assistant';
+import { getLocale } from '../utils/i18n';
+
+@customElement('m3e-todo-card-editor')
+export class M3ETodoCardEditor extends LitElement {
+  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() private _config?: M3ETodoCardConfig;
+
+  public setConfig(config: M3ETodoCardConfig): void {
+    this._config = {
+      show_add_button: true,
+      ...config,
+      type: 'custom:m3e-todo-card',
+    };
+  }
+
+  private get _isIt(): boolean {
+    return getLocale(this.hass) === 'it';
+  }
+
+  private _onChanged = (e: CustomEvent<{ value: Record<string, unknown> }>): void => {
+    if (!this._config) return;
+    const next: M3ETodoCardConfig = {
+      ...this._config,
+      ...(e.detail.value as Partial<M3ETodoCardConfig>),
+      type: 'custom:m3e-todo-card',
+    };
+    if (!next.title) delete next.title;
+    if (!next.entities || next.entities.length === 0) delete next.entities;
+    if (!next.entity) delete next.entity;
+    this._config = next;
+    this.dispatchEvent(
+      new CustomEvent('config-changed', {
+        detail: { config: next },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  };
+
+  private _computeLabel = (schema: { name: string }): string => {
+    const isIt = this._isIt;
+    const labels: Record<string, string> = isIt
+      ? {
+          title: 'Titolo card (opzionale)',
+          entities: 'Liste To-do (lascia vuoto per rilevamento automatico)',
+          show_add_button: 'Mostra pulsante "+" per nuova attività',
+        }
+      : {
+          title: 'Card title (optional)',
+          entities: 'To-do lists (leave empty for auto-detection)',
+          show_add_button: 'Show "+" button to add task',
+        };
+    return labels[schema.name] ?? schema.name;
+  };
+
+  protected render() {
+    if (!this.hass || !this._config) return nothing;
+
+    const schema = [
+      {
+        name: 'title',
+        selector: { text: {} },
+      },
+      {
+        name: 'entities',
+        selector: { entity: { domain: ['todo'], multiple: true } },
+      },
+      {
+        name: 'show_add_button',
+        selector: { boolean: {} },
+      },
+    ];
+
+    return html`
+      <div class="editor-root">
+        <ha-form
+          .hass=${this.hass}
+          .data=${this._config}
+          .schema=${schema}
+          .computeLabel=${this._computeLabel}
+          @value-changed=${this._onChanged}
+        ></ha-form>
+      </div>
+    `;
+  }
+
+  static styles = css`
+    .editor-root {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+  `;
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'm3e-todo-card-editor': M3ETodoCardEditor;
+  }
+}
+
+
+===== src/editors/m3e-toggle-card-editor.ts =====
+import { LitElement, css, html, nothing } from 'lit';
+import { customElement, property, state } from 'lit/decorators.js';
+import type { HomeAssistant, M3EToggleCardConfig } from '../types/home-assistant';
+import {
+  ensureCardFeaturesEditorLoaded,
+  type LovelaceCardFeatureConfig,
+  type M3EFeaturesPosition,
+  type SubElementEditorConfig,
+} from '../utils/ha-card-features';
+import '../utils/m3e-feature-sub-editor';
+
+@customElement('m3e-toggle-card-editor')
+export class M3EToggleCardEditor extends LitElement {
+  @property({ attribute: false }) public hass?: HomeAssistant;
+  @property({ attribute: false }) public lovelace?: unknown;
+  @state() private _config?: M3EToggleCardConfig;
+  @state() private _featuresEditorReady = false;
+  @state() private _subElementEditorConfig?: SubElementEditorConfig;
+
+  public connectedCallback(): void {
+    super.connectedCallback();
+    void ensureCardFeaturesEditorLoaded().then((ok) => {
+      if (ok) this._featuresEditorReady = true;
+    });
+  }
+
+  public setConfig(config: M3EToggleCardConfig): void {
+    this._config = { ...config };
+  }
+
+  private _buildEntitySchema(): unknown[] {
+    return [
+      {
+        name: 'entity',
+        required: true,
+        selector: {
+          entity: {
+            domain: [
+              'switch',
+              'input_boolean',
+              'fan',
+              'light',
+              'automation',
+              'humidifier',
+              'lock',
+              'cover',
+            ],
+          },
+        },
+      },
+    ];
+  }
+
+  private _buildContentSchema(): unknown[] {
+    const schema: unknown[] = [
+      {
+        name: 'name',
+        selector: { entity_name: {} },
+        context: { entity: 'entity' },
+      },
+      {
+        name: 'card_style',
+        selector: {
+          select: {
+            mode: 'dropdown',
+            options: [
+              { value: 'default', label: 'Google Home (Default 28px)' },
+              { value: 'morph', label: 'Google Home Morph (28px ↔ Pillola)' },
+              { value: 'pill', label: 'Pillola piena (M3 Stadium)' },
+              { value: 'expressive', label: 'M3 Expressive Morph (20px ↔ Pillola)' },
+              { value: 'compact', label: 'Compatta (56px / 18px)' },
+            ],
+          },
+        },
+      },
+      {
+        type: 'grid',
+        name: '',
+        schema: [
+          { name: 'icon_on', selector: { icon: {} } },
+          { name: 'icon_off', selector: { icon: {} } },
+        ],
+      },
+      {
+        type: 'grid',
+        name: '',
+        schema: [
+          { name: 'use_entity_icon', selector: { boolean: {} } },
+          { name: 'hide_state', selector: { boolean: {} } },
+        ],
+      },
+    ];
+
+    if (!this._config?.hide_state) {
+      schema.push(
+        {
+          name: 'state_content',
+          selector: { ui_state_content: { allow_name: false } },
+          context: { filter_entity: 'entity' },
+        },
+        {
+          type: 'grid',
+          name: '',
+          schema: [
+            { name: 'label_on', selector: { text: {} } },
+            { name: 'label_off', selector: { text: {} } },
+          ],
+        },
+      );
+    }
+
+    return schema;
+  }
+
+  private _buildInteractionsSchema(): unknown[] {
+    const schema: unknown[] = [
+      {
+        name: 'hold_action',
+        selector: {
+          select: {
+            mode: 'dropdown',
+            options: [
+              { value: 'popup', label: 'Apri popup Material 3 Expressive' },
+              { value: 'more-info', label: 'Schermata nativa Home Assistant' },
+              { value: 'navigate', label: 'Naviga / Apri Pop-up (#hash)' },
+              { value: 'none', label: 'Nessuna azione' },
+            ],
+          },
+        },
+      },
+    ];
+
+    if (this._config?.hold_action === 'navigate') {
+      schema.push({ name: 'navigation_path', selector: { navigation: {} } });
+    }
+
+    return schema;
+  }
+
+  private _buildFeaturesPositionSchema(): unknown[] {
+    return [
+      {
+        name: 'features_position',
+        selector: {
+          select: {
+            mode: 'box',
+            options: [
+              {
+                value: 'bottom',
+                label: 'Bottom',
+                description: 'Mostra tutte le feature impilate sotto la tile',
+              },
+              {
+                value: 'inline',
+                label: 'Inline',
+                description: 'Mostra le feature affiancate a destra del titolo',
+              },
+            ],
+          },
+        },
+      },
+    ];
+  }
+
+  private _computeLabel = (schema: { name: string }): string => {
+    const labels: Record<string, string> = {
+      entity: 'Entità (switch, presa, input_boolean…)',
+      name: 'Nome',
+      card_style: 'Design della pillola (Material 3)',
+      icon_on: 'Icona acceso (vuoto = standard Google Home)',
+      icon_off: 'Icona spento (vuoto = standard Google Home)',
+      use_entity_icon: 'Usa icona entità HA (al posto di Google Home)',
+      hide_state: 'Nascondi stato',
+      state_content: 'Contenuto stato (stato / attributi)',
+      label_on: 'Testo acceso (default: On)',
+      label_off: 'Testo spento (default: Off)',
+      hold_action: 'Azione pressione prolungata (Hold)',
+      navigation_path: 'Percorso dashboard o #hash Pop-up',
+      features_position: 'Posizione Features',
+    };
+    return labels[schema.name] ?? schema.name;
+  };
+
+  private _emitConfig(next: M3EToggleCardConfig): void {
+    this._config = next;
+    this.dispatchEvent(
+      new CustomEvent('config-changed', {
+        bubbles: true,
+        composed: true,
+        detail: { config: next },
+      }),
+    );
+  }
+
+  private _onValueChanged = (e: CustomEvent<{ value: Partial<M3EToggleCardConfig> }>): void => {
+    if (!this._config) return;
+    this._emitConfig({ ...this._config, ...e.detail.value });
+  };
+
+  private _onFeaturesChanged = (
+    e: CustomEvent<{ features: LovelaceCardFeatureConfig[] }>,
+  ): void => {
+    e.stopPropagation();
+    if (!this._config) return;
+    const features = e.detail.features ?? [];
+    const next: M3EToggleCardConfig = { ...this._config };
+    if (features.length > 0) {
+      next.features = features;
+      if (!next.features_position) {
+        next.features_position = 'bottom';
+      }
+    } else {
+      delete next.features;
+      delete next.features_position;
+    }
+    this._emitConfig(next);
+  };
+
+  private _onFeaturesPositionChanged = (
+    e: CustomEvent<{ value: { features_position?: M3EFeaturesPosition } }>,
+  ): void => {
+    e.stopPropagation();
+    if (!this._config) return;
+    this._emitConfig({
+      ...this._config,
+      features_position: e.detail.value.features_position ?? 'bottom',
+    });
+  };
+
+  private _onEditDetailElement = (
+    e: CustomEvent<{ subElementConfig: SubElementEditorConfig }>,
+  ): void => {
+    e.stopPropagation();
+    this._subElementEditorConfig = e.detail.subElementConfig;
+  };
+
+  private _onSubElementConfigChanged = (
+    e: CustomEvent<{ config?: LovelaceCardFeatureConfig }>,
+  ): void => {
+    e.stopPropagation();
+    if (!this._config || !this._subElementEditorConfig) return;
+    const idx = this._subElementEditorConfig.index;
+    if (typeof idx !== 'number') return;
+
+    const features = [...(this._config.features ?? [])];
+    const updated = e.detail.config;
+    if (!updated) {
+      features.splice(idx, 1);
+      this._subElementEditorConfig = undefined;
+    } else {
+      features[idx] = updated;
+      this._subElementEditorConfig = {
+        ...this._subElementEditorConfig,
+        elementConfig: updated,
+      };
+    }
+
+    const next: M3EToggleCardConfig = { ...this._config };
+    if (features.length > 0) {
+      next.features = features;
+    } else {
+      delete next.features;
+      delete next.features_position;
+    }
+    this._emitConfig(next);
+  };
+
+  private _onGoBack = (): void => {
+    this._subElementEditorConfig = undefined;
+  };
+
+  protected render() {
+    if (!this.hass || !this._config) return nothing;
+
+    const entityId = this._config.entity;
+    const stateObj = entityId ? this.hass.states[entityId] : undefined;
+    const featureContext = { entity_id: entityId };
+
+    if (this._subElementEditorConfig) {
+      return html`
+        <m3e-feature-sub-editor
+          .hass=${this.hass}
+          .lovelace=${this.lovelace}
+          .config=${this._subElementEditorConfig}
+          .context=${featureContext}
+          @go-back=${this._onGoBack}
+          @config-changed=${this._onSubElementConfigChanged}
+        ></m3e-feature-sub-editor>
+      `;
+    }
+
+    const features = this._config.features ?? [];
+
+    return html`
+      <div class="editor-root">
+        <ha-form
+          .hass=${this.hass}
+          .data=${this._config}
+          .schema=${this._buildEntitySchema()}
+          .computeLabel=${this._computeLabel}
+          @value-changed=${this._onValueChanged}
+        ></ha-form>
+
+        <ha-expansion-panel outlined>
+          <ha-icon slot="leading-icon" icon="mdi:text-short"></ha-icon>
+          <span slot="header">Content</span>
+          <div class="panel-body">
+            <ha-form
+              .hass=${this.hass}
+              .data=${this._config}
+              .schema=${this._buildContentSchema()}
+              .computeLabel=${this._computeLabel}
+              @value-changed=${this._onValueChanged}
+            ></ha-form>
+          </div>
+        </ha-expansion-panel>
+
+        <ha-expansion-panel outlined>
+          <ha-icon slot="leading-icon" icon="mdi:gesture-tap"></ha-icon>
+          <span slot="header">Interactions</span>
+          <div class="panel-body">
+            <ha-form
+              .hass=${this.hass}
+              .data=${this._config}
+              .schema=${this._buildInteractionsSchema()}
+              .computeLabel=${this._computeLabel}
+              @value-changed=${this._onValueChanged}
+            ></ha-form>
+          </div>
+        </ha-expansion-panel>
+
+        <ha-expansion-panel outlined>
+          <ha-icon slot="leading-icon" icon="mdi:list-box"></ha-icon>
+          <span slot="header">Features</span>
+          <div class="panel-body features-panel">
+            ${this._featuresEditorReady
+              ? html`
+                  <hui-card-features-editor
+                    .hass=${this.hass}
+                    .lovelace=${this.lovelace}
+                    .context=${featureContext}
+                    .stateObj=${stateObj}
+                    .features=${features}
+                    @features-changed=${this._onFeaturesChanged}
+                    @edit-detail-element=${this._onEditDetailElement}
+                  ></hui-card-features-editor>
+                  ${features.length > 0
+                    ? html`
+                        <div class="features-pos-wrap">
+                          <ha-form
+                            .hass=${this.hass}
+                            .data=${{
+                              features_position: this._config.features_position ?? 'bottom',
+                            }}
+                            .schema=${this._buildFeaturesPositionSchema()}
+                            .computeLabel=${this._computeLabel}
+                            @value-changed=${this._onFeaturesPositionChanged}
+                          ></ha-form>
+                        </div>
+                      `
+                    : nothing}
+                `
+              : html`<div class="loading-hint">Caricamento editor Features…</div>`}
+          </div>
+        </ha-expansion-panel>
+      </div>
+    `;
+  }
+
+  static styles = css`
+    :host {
+      display: block;
+    }
+
+    .editor-root {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    ha-expansion-panel {
+      display: block;
+      --expansion-panel-content-padding: 0;
+    }
+
+    .panel-body {
+      padding: 12px 16px 16px;
+    }
+
+    .features-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .features-pos-wrap {
+      padding-top: 4px;
+    }
+
+    .loading-hint {
+      font-size: 13px;
+      color: var(--secondary-text-color);
+      padding: 8px 0;
+    }
+  `;
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'm3e-toggle-card-editor': M3EToggleCardEditor;
+  }
+}
+
+
+===== src/editors/m3e-train-card-editor.ts =====
+import { LitElement, css, html, nothing } from 'lit';
+import { customElement, property, state } from 'lit/decorators.js';
+import type { HomeAssistant, M3ETrainCardConfig } from '../types/home-assistant';
+import { getLocale } from '../utils/i18n';
+
+@customElement('m3e-train-card-editor')
+export class M3ETrainCardEditor extends LitElement {
+  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() private _config?: M3ETrainCardConfig;
+
+  public setConfig(config: M3ETrainCardConfig): void {
+    this._config = {
+      max_trains: config.max_trains ?? 6,
+      show_filters: config.show_filters !== false,
+      show_departed: config.show_departed === true,
+      imminent_minutes: config.imminent_minutes ?? 5,
+      wide: config.wide !== false,
+      transparent: config.transparent === true,
+      ...config,
+      entity: config.entity || config.sensor || '',
+    };
+  }
+
+  private get _isIt(): boolean {
+    return getLocale(this.hass) === 'it';
+  }
+
+  private _onChanged = (e: CustomEvent<{ value: Record<string, unknown> }>): void => {
+    if (!this._config) return;
+    const next: M3ETrainCardConfig = {
+      ...this._config,
+      ...(e.detail.value as Partial<M3ETrainCardConfig>),
+    };
+    delete next.sensor;
+    if (!next.arrivals_entity) delete next.arrivals_entity;
+    if (!next.name) delete next.name;
+    if (!next.subtitle) delete next.subtitle;
+    if (!next.icon) delete next.icon;
+    this._config = next;
+    this.dispatchEvent(
+      new CustomEvent('config-changed', {
+        detail: { config: next },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  };
+
+  private _computeLabel = (schema: { name: string }): string => {
+    const isIt = this._isIt;
+    const labels: Record<string, string> = isIt
+      ? {
+          entity: 'Sensore stazione / partenze (MyTreno / ViaggiaTreno)',
+          arrivals_entity: 'Sensore arrivi separato (opzionale)',
+          name: 'Nome stazione personalizzato',
+          subtitle: 'Sottotitolo / Linea',
+          icon: 'Icona intestazione',
+          max_trains: 'Numero massimo di treni',
+          show_filters: 'Mostra chip filtro destinazione / origine',
+          show_departed: 'Mostra treni già partiti/arrivati di default',
+          imminent_minutes: 'Soglia indicatore lampeggiante partenza/arrivo (min, 0 = disattivo)',
+          wide: 'Scala pressione card larga (wide)',
+          transparent: 'Sfondo trasparente (bypassa Material You Utilities)',
+        }
+      : {
+          entity: 'Station / departures sensor (MyTreno / ViaggiaTreno)',
+          arrivals_entity: 'Separate arrivals sensor (optional)',
+          name: 'Custom station title',
+          subtitle: 'Subtitle / Line name',
+          icon: 'Header icon',
+          max_trains: 'Maximum trains',
+          show_filters: 'Show destination / origin filter chips',
+          show_departed: 'Show departed/arrived trains by default',
+          imminent_minutes: 'Imminent departure/arrival blinker threshold (min, 0 = off)',
+          wide: 'Wide card press scale',
+          transparent: 'Transparent background (bypasses Material You Utilities)',
+        };
+    return labels[schema.name] ?? schema.name;
+  };
+
+  protected render() {
+    if (!this.hass || !this._config) return nothing;
+    const isIt = this._isIt;
+
+    const sourceSchema = [
+      {
+        name: 'entity',
+        required: true,
+        selector: { entity: { domain: 'sensor' } },
+      },
+      {
+        name: 'arrivals_entity',
+        selector: { entity: { domain: 'sensor' } },
+      },
+    ];
+
+    const displaySchema = [
+      {
+        type: 'grid',
+        name: '',
+        schema: [
+          { name: 'name', selector: { text: {} } },
+          { name: 'subtitle', selector: { text: {} } },
+        ],
+      },
+      { name: 'icon', selector: { icon: {} } },
+      {
+        name: 'max_trains',
+        selector: { number: { min: 2, max: 15, step: 1, mode: 'slider' } },
+      },
+      {
+        name: 'imminent_minutes',
+        selector: { number: { min: 0, max: 30, step: 1, mode: 'slider', unit_of_measurement: 'min' } },
+      },
+      {
+        type: 'grid',
+        name: '',
+        schema: [
+          { name: 'show_filters', selector: { boolean: {} } },
+          { name: 'show_departed', selector: { boolean: {} } },
+        ],
+      },
+      {
+        type: 'grid',
+        name: '',
+        schema: [
+          { name: 'transparent', selector: { boolean: {} } },
+          { name: 'wide', selector: { boolean: {} } },
+        ],
+      },
+    ];
+
+    const data = {
+      entity: this._config.entity ?? this._config.sensor ?? '',
+      arrivals_entity: this._config.arrivals_entity ?? '',
+      name: this._config.name ?? '',
+      subtitle: this._config.subtitle ?? '',
+      icon: this._config.icon ?? '',
+      max_trains: this._config.max_trains ?? 6,
+      imminent_minutes: this._config.imminent_minutes ?? 5,
+      show_filters: this._config.show_filters !== false,
+      show_departed: this._config.show_departed === true,
+      transparent: this._config.transparent === true,
+      wide: this._config.wide !== false,
+    };
+
+    return html`
+      <div class="editor-root">
+        <ha-expansion-panel outlined expanded>
+          <ha-icon slot="leading-icon" icon="mdi:train"></ha-icon>
+          <span slot="header">
+            ${isIt ? 'Stazione (MyTreno / ViaggiaTreno)' : 'Station (MyTreno / ViaggiaTreno)'}
+          </span>
+          <div class="panel-body">
+            <ha-form
+              .hass=${this.hass}
+              .data=${data}
+              .schema=${sourceSchema}
+              .computeLabel=${this._computeLabel}
+              @value-changed=${this._onChanged}
+            ></ha-form>
+          </div>
+        </ha-expansion-panel>
+
+        <ha-expansion-panel outlined>
+          <ha-icon slot="leading-icon" icon="mdi:tune"></ha-icon>
+          <span slot="header">
+            ${isIt ? 'Aspetto e visualizzazione' : 'Appearance & Display'}
+          </span>
+          <div class="panel-body">
+            <ha-form
+              .hass=${this.hass}
+              .data=${data}
+              .schema=${displaySchema}
+              .computeLabel=${this._computeLabel}
+              @value-changed=${this._onChanged}
+            ></ha-form>
+          </div>
+        </ha-expansion-panel>
+      </div>
+    `;
+  }
+
+  static styles = css`
+    :host {
+      display: block;
+    }
+
+    .editor-root {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    ha-expansion-panel {
+      display: block;
+      --expansion-panel-content-padding: 0;
+    }
+
+    .panel-body {
+      padding: 12px 16px 16px;
+    }
+  `;
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'm3e-train-card-editor': M3ETrainCardEditor;
+  }
+}
+
+
+===== src/editors/m3e-transit-card-editor.ts =====
+import { LitElement, css, html, nothing, PropertyValues } from 'lit';
+import { customElement, property, state } from 'lit/decorators.js';
+import type {
+  HomeAssistant,
+  M3ETransitCardConfig,
+  M3ETransitTripConfig,
+} from '../types/home-assistant';
+import { getLocale } from '../utils/i18n';
+import {
+  cleanGtfsStr,
+  fetchGtfsJsonShared,
+  isAnyGtfsSensor,
+  isGtfsLocalStopSensor,
+  parseRouteGeoJson,
+  placeResolver,
+  planTrips,
+  resolveGtfsSensorUrls,
+  sliceRouteStops,
+  type GtfsParsedStop,
+  type TripRide,
+} from '../utils/gtfs-transit';
+import { buildM3BadgeTonalPalette } from '../utils/m3-color-harmony';
+
+interface PlaceRow {
+  name: string;
+  stops: string[];
+}
+
+function normalizeTrips(
+  raw?: Array<[string, string] | M3ETransitTripConfig>,
+): M3ETransitTripConfig[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((t) =>
+    Array.isArray(t) ? { from: t[0] ?? '', to: t[1] ?? '' } : { ...t },
+  );
+}
+
+@customElement('m3e-transit-card-editor')
+export class M3ETransitCardEditor extends LitElement {
+  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() private _config?: M3ETransitCardConfig;
+  @state() private _stopsByEntity: Record<string, GtfsParsedStop[]> = {};
+  @state() private _loadingStops = false;
+
+  private _lastLoadSig = '';
+
+  public setConfig(config: M3ETransitCardConfig): void {
+    const list = Array.isArray(config.entities)
+      ? config.entities.filter(Boolean)
+      : Array.isArray(config.lines)
+        ? config.lines
+            .map((l) => (typeof l === 'string' ? l : l.entity))
+            .filter(Boolean)
+        : config.entity
+          ? [config.entity]
+          : [];
+
+    this._config = {
+      max_departures: config.max_departures ?? 4,
+      max_transfer_wait: config.max_transfer_wait ?? 120,
+      max_changes: config.max_changes ?? 3,
+      show_duration: config.show_duration !== false,
+      show_previous: config.show_previous === true,
+      show_map: config.show_map !== false,
+      mode_icons: config.mode_icons !== false,
+      wide: config.wide !== false,
+      transparent: config.transparent === true,
+      ...config,
+      entities: list,
+      title: config.title ?? config.name,
+    };
+  }
+
+  protected updated(changedProps: PropertyValues): void {
+    super.updated(changedProps);
+    if ((changedProps.has('hass') || changedProps.has('_config')) && this.hass && this._config) {
+      const entities = this._config.entities ?? [];
+      const sig = `${entities.join(',')}|${this._config.route_url ?? ''}|${this._config.positions_url ?? ''}`;
+      if (sig !== this._lastLoadSig) {
+        this._lastLoadSig = sig;
+        void this._loadEditorRoutes();
+      }
+    }
+  }
+
+  private get _isIt(): boolean {
+    return getLocale(this.hass).toLowerCase().startsWith('it');
+  }
+
+  private _emit(next: M3ETransitCardConfig): void {
+    this._config = next;
+    this.dispatchEvent(
+      new CustomEvent('config-changed', {
+        detail: { config: next },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
+  private async _loadEditorRoutes(): Promise<void> {
+    if (!this.hass || !this._config) return;
+    const entities = this._config.entities ?? [];
+    if (!entities.length) {
+      this._stopsByEntity = {};
+      return;
+    }
+
+    this._loadingStops = true;
+    const nextStops: Record<string, GtfsParsedStop[]> = {};
+
+    await Promise.all(
+      entities.map(async (entityId) => {
+        const urls = resolveGtfsSensorUrls(this.hass, entityId, {
+          positions_url: this._config?.positions_url,
+          route_url: this._config?.route_url,
+        });
+        const attrs = (this.hass?.states[entityId]?.attributes ?? {}) as Record<string, unknown>;
+        const collected: GtfsParsedStop[] = [];
+        const seenNames = new Set<string>();
+
+        for (const item of urls) {
+          if (!item.routeUrl) continue;
+          const gj = await fetchGtfsJsonShared(item.routeUrl, 5 * 60000);
+          if (!gj) continue;
+          const parsed = parseRouteGeoJson(gj, item.routeKey, item.routeUrl, item.lineHint);
+          if (!parsed) continue;
+          const sliced = sliceRouteStops(parsed, attrs);
+          for (const st of sliced) {
+            const key = st.name.toLowerCase();
+            if (seenNames.has(key)) continue;
+            seenNames.add(key);
+            collected.push(st);
+          }
+        }
+        nextStops[entityId] = collected;
+      }),
+    );
+
+    this._stopsByEntity = nextStops;
+    this._loadingStops = false;
+  }
+
+  private _gtfsCandidateEntities(): string[] | undefined {
+    if (!this.hass) return undefined;
+    const selected = this._config?.entities ?? [];
+    const found = Object.keys(this.hass.states).filter((id) =>
+      isAnyGtfsSensor(id, this.hass!.states[id]),
+    );
+    const merged = Array.from(new Set([...found, ...selected]));
+    return merged.length > 0 ? merged.sort((a, b) => a.localeCompare(b)) : undefined;
+  }
+
+  private _discoverLines(): string[] {
+    const set = new Set<string>();
+    const ids = this._config?.entities ?? [];
+    for (const id of ids) {
+      const attrs = (this.hass?.states[id]?.attributes ?? {}) as Record<string, unknown>;
+      const routeShort = cleanGtfsStr(
+        attrs.route_route_short_name ?? attrs.route_short_name ?? attrs.route_route_id,
+      );
+      if (routeShort) set.add(routeShort);
+      if (Array.isArray(attrs.next_departures_lines)) {
+        for (const item of attrs.next_departures_lines) {
+          if (item && typeof item === 'object') {
+            const r = cleanGtfsStr(
+              (item as Record<string, unknown>).route_short_name ??
+                (item as Record<string, unknown>).route,
+            );
+            if (r) set.add(r);
+          } else if (typeof item === 'string') {
+            const m = item.match(/\(([^/()]+)(?:\/[^)]*)?\)\s*$/);
+            if (m && m[1] && m[1].trim().toLowerCase() !== 'none') {
+              set.add(m[1].trim());
+            }
+          }
+        }
+      }
+    }
+    for (const k of Object.keys(this._config?.line_colors ?? {})) {
+      if (k) set.add(k);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  }
+
+  private _editorRides(): TripRide[] {
+    const placeOf = placeResolver(this._config?.places);
+    const out: TripRide[] = [];
+    for (const entityId of this._config?.entities ?? []) {
+      const attrs = (this.hass?.states[entityId]?.attributes ?? {}) as Record<string, unknown>;
+      const stops = this._stopsByEntity[entityId] ?? [];
+      if (stops.length >= 2) {
+        out.push({
+          entity: entityId,
+          stops: stops.map((s) => ({
+            name: s.name,
+            key: placeOf(s.name).key,
+            board: !s.noBoard,
+            alight: !s.noAlight,
+          })),
+        });
+      } else {
+        const o = cleanGtfsStr(attrs.origin_station_stop_name ?? attrs.stop_name);
+        const d = cleanGtfsStr(attrs.destination_station_stop_name);
+        if (o && d && o.toLowerCase() !== d.toLowerCase()) {
+          out.push({
+            entity: entityId,
+            stops: [
+              { name: o, key: placeOf(o).key, board: true, alight: true },
+              { name: d, key: placeOf(d).key, board: true, alight: true },
+            ],
+          });
+        }
+      }
+    }
+    return out;
+  }
+
+  private _allStopOptions(): Array<{ value: string; label: string }> {
+    const set = new Set<string>();
+    const add = (v: unknown) => {
+      const s = cleanGtfsStr(v);
+      if (s) set.add(s);
+    };
+
+    for (const placeName of Object.keys(this._config?.places ?? {})) {
+      add(placeName);
+    }
+    for (const stops of Object.values(this._stopsByEntity)) {
+      for (const s of stops) add(s.name);
+    }
+    for (const id of this._config?.entities ?? []) {
+      const attrs = (this.hass?.states[id]?.attributes ?? {}) as Record<string, unknown>;
+      add(attrs.origin_station_stop_name ?? attrs.stop_name);
+      add(attrs.destination_station_stop_name);
+      if (Array.isArray(attrs.next_departures_lines)) {
+        for (const row of attrs.next_departures_lines) {
+          if (row && typeof row === 'object') {
+            add((row as Record<string, unknown>).stop_name);
+            add((row as Record<string, unknown>).headsign);
+          }
+        }
+      }
+    }
+    for (const t of normalizeTrips(this._config?.trips)) {
+      add(t.from);
+      add(t.to);
+    }
+
+    return Array.from(set)
+      .sort((a, b) => a.localeCompare(b))
+      .map((s) => ({ value: s, label: s }));
+  }
+
+  private _onFormChanged = (e: CustomEvent<{ value: Record<string, unknown> }>): void => {
+    e.stopPropagation();
+    if (!this._config) return;
+    const next: M3ETransitCardConfig = {
+      ...this._config,
+      ...(e.detail.value as Partial<M3ETransitCardConfig>),
+    };
+    if (!next.title) delete next.title;
+    delete next.name;
+    if (!next.icon) delete next.icon;
+    if (!next.positions_url) delete next.positions_url;
+    if (!next.route_url) delete next.route_url;
+    if (Array.isArray(next.entities) && Array.isArray(next.lines)) {
+      const hasComplexLine = next.lines.some((l) => typeof l !== 'string');
+      if (!hasComplexLine) delete next.lines;
+    }
+    this._emit(next);
+  };
+
+  private _onColorsChanged = (e: CustomEvent<{ value: Record<string, unknown> }>): void => {
+    e.stopPropagation();
+    if (!this._config) return;
+    const raw = e.detail.value ?? {};
+    const nextColors: Record<string, string> = {};
+    for (const [k, val] of Object.entries(raw)) {
+      if (!k.startsWith('line_')) continue;
+      const lineName = k.slice(5);
+      if (typeof val === 'string' && val.trim() && val.trim().toLowerCase() !== 'none') {
+        nextColors[lineName] = val.trim();
+      }
+    }
+    const next: M3ETransitCardConfig = { ...this._config };
+    if (Object.keys(nextColors).length > 0) {
+      next.line_colors = nextColors;
+    } else {
+      delete next.line_colors;
+    }
+    this._emit(next);
+  };
+
+  private _addTrip(): void {
+    if (!this._config) return;
+    const trips = normalizeTrips(this._config.trips);
+    trips.push({ from: '', to: '', name: '' });
+    this._emit({ ...this._config, trips });
+  }
+
+  private _onTripChanged(idx: number, e: CustomEvent<{ value: Record<string, unknown> }>): void {
+    e.stopPropagation();
+    if (!this._config) return;
+    const trips = normalizeTrips(this._config.trips);
+    if (!trips[idx]) return;
+    const v = e.detail.value ?? {};
+    const updated: M3ETransitTripConfig = {
+      from: cleanGtfsStr(v.from),
+      to: cleanGtfsStr(v.to),
+      ...(cleanGtfsStr(v.name) ? { name: cleanGtfsStr(v.name) } : {}),
+    };
+    trips[idx] = updated;
+    this._emit({ ...this._config, trips });
+  }
+
+  private _removeTrip(idx: number, ev: Event): void {
+    ev.stopPropagation();
+    if (!this._config) return;
+    const trips = normalizeTrips(this._config.trips);
+    trips.splice(idx, 1);
+    const next: M3ETransitCardConfig = { ...this._config };
+    if (trips.length > 0) next.trips = trips;
+    else delete next.trips;
+    this._emit(next);
+  }
+
+  private _placeRows(): PlaceRow[] {
+    const pl = this._config?.places;
+    if (!pl || typeof pl !== 'object' || Array.isArray(pl)) return [];
+    return Object.entries(pl).map(([name, stops]) => ({
+      name,
+      stops: Array.isArray(stops) ? stops.map(String) : [String(stops)],
+    }));
+  }
+
+  private _emitPlaces(rows: PlaceRow[]): void {
+    if (!this._config) return;
+    const out: Record<string, string[]> = {};
+    for (const r of rows) {
+      if (r.name.trim() && r.stops.length > 0) {
+        out[r.name.trim()] = r.stops;
+      }
+    }
+    const next: M3ETransitCardConfig = { ...this._config };
+    if (Object.keys(out).length > 0) next.places = out;
+    else delete next.places;
+    this._emit(next);
+  }
+
+  private _addPlace(): void {
+    const rows = this._placeRows();
+    const label = this._isIt ? `Interscambio ${rows.length + 1}` : `Place ${rows.length + 1}`;
+    rows.push({ name: label, stops: [] });
+    if (!this._config) return;
+    const out: Record<string, string[]> = { ...(this._config.places ?? {}), [label]: [] };
+    this._emit({ ...this._config, places: out });
+  }
+
+  private _onPlaceChanged(idx: number, e: CustomEvent<{ value: Record<string, unknown> }>): void {
+    e.stopPropagation();
+    const rows = this._placeRows();
+    if (!rows[idx]) return;
+    const v = e.detail.value ?? {};
+    rows[idx] = {
+      name: String(v.name ?? '').trim(),
+      stops: Array.isArray(v.stops) ? v.stops.map(String).filter(Boolean) : [],
+    };
+    this._emitPlaces(rows);
+  }
+
+  private _removePlace(idx: number, ev: Event): void {
+    ev.stopPropagation();
+    const rows = this._placeRows();
+    rows.splice(idx, 1);
+    this._emitPlaces(rows);
+  }
+
+  private _computeLabel = (schema: { name: string }): string => {
+    const isIt = this._isIt;
+    if (schema.name.startsWith('line_')) {
+      const lineName = schema.name.slice(5);
+      return isIt ? `Linea ${lineName}` : `Line ${lineName}`;
+    }
+    const labels: Record<string, string> = isIt
+      ? {
+          entities: 'Sensori GTFS2 (linee o fermate)',
+          positions_url: 'Override URL GeoJSON posizioni live (opzionale)',
+          route_url: 'Override URL GeoJSON percorso e fermate (opzionale)',
+          title: 'Titolo fermata / card',
+          icon: 'Icona intestazione',
+          max_departures: 'Numero massimo di partenze',
+          max_transfer_wait: 'Attesa massima cambio (minuti)',
+          max_changes: 'Numero massimo di cambi',
+          show_duration: 'Mostra orario di arrivo e durata',
+          show_previous: 'Mostra corse precedenti di default',
+          show_map: 'Mostra pulsante Mappa live',
+          mode_icons: 'Mostra icone mezzo sui chip filtro',
+          wide: 'Scala pressione card larga (wide)',
+          transparent: 'Sfondo trasparente (bypassa Material You Utilities)',
+          from: 'Fermata di partenza',
+          to: 'Fermata di arrivo',
+          name: 'Nome personalizzato',
+          stops: 'Fermate raggruppate',
+        }
+      : {
+          entities: 'GTFS2 sensors (routes or local stops)',
+          positions_url: 'Override live vehicle positions GeoJSON URL (optional)',
+          route_url: 'Override route & stops GeoJSON URL (optional)',
+          title: 'Stop / card title',
+          icon: 'Header icon',
+          max_departures: 'Maximum departures',
+          max_transfer_wait: 'Max transfer wait (minutes)',
+          max_changes: 'Max transfers',
+          show_duration: 'Show arrival time & duration',
+          show_previous: 'Show previous departures by default',
+          show_map: 'Show Live Map button',
+          mode_icons: 'Show transport mode icons on filter chips',
+          wide: 'Wide card press scale',
+          transparent: 'Transparent background (bypasses Material You Utilities)',
+          from: 'From stop',
+          to: 'To stop',
+          name: 'Custom name',
+          stops: 'Grouped stops',
+        };
+    return labels[schema.name] ?? schema.name;
+  };
+
+  protected render() {
+    if (!this.hass || !this._config) return nothing;
+    const isIt = this._isIt;
+    const entities = this._config.entities ?? [];
+    const gtfsCandidates = this._gtfsCandidateEntities();
+    const hasLocalStop = entities.some((id) =>
+      isGtfsLocalStopSensor(id, this.hass?.states[id]),
+    );
+    const detectedLines = this._discoverLines();
+    const stopOptions = this._allStopOptions();
+    const rides = this._editorRides();
+    const placeOf = placeResolver(this._config.places);
+    const trips = normalizeTrips(this._config.trips);
+    const places = this._placeRows();
+
+    const sourceSchema = [
+      {
+        name: 'entities',
+        required: true,
+        selector: {
+          entity: {
+            domain: 'sensor',
+            multiple: true,
+            ...(gtfsCandidates ? { include_entities: gtfsCandidates } : {}),
+          },
+        },
+      },
+    ];
+
+    const colorsSchema =
+      detectedLines.length > 1
+        ? [
+            {
+              type: 'grid',
+              name: '',
+              schema: detectedLines.map((line) => ({
+                name: `line_${line}`,
+                selector: { ui_color: { include_none: true } },
+              })),
+            },
+          ]
+        : detectedLines.map((line) => ({
+            name: `line_${line}`,
+            selector: { ui_color: { include_none: true } },
+          }));
+
+    const colorsData: Record<string, string> = {};
+    for (const line of detectedLines) {
+      const saved = this._config.line_colors?.[line];
+      colorsData[`line_${line}`] = saved || 'none';
+    }
+
+    const tripSchema = [
+      {
+        name: 'from',
+        selector: { select: { mode: 'dropdown', custom_value: true, options: stopOptions } },
+      },
+      {
+        name: 'to',
+        selector: { select: { mode: 'dropdown', custom_value: true, options: stopOptions } },
+      },
+      { name: 'name', selector: { text: {} } },
+    ];
+
+    const placeSchema = [
+      { name: 'name', selector: { text: {} } },
+      {
+        name: 'stops',
+        selector: {
+          select: { mode: 'dropdown', multiple: true, custom_value: true, options: stopOptions },
+        },
+      },
+    ];
+
+    const displaySchema = [
+      {
+        type: 'grid',
+        name: '',
+        schema: [
+          { name: 'title', selector: { text: {} } },
+          { name: 'icon', selector: { icon: {} } },
+        ],
+      },
+      {
+        name: 'max_departures',
+        selector: { number: { min: 2, max: 12, step: 1, mode: 'slider' } },
+      },
+      {
+        type: 'grid',
+        name: '',
+        schema: [
+          {
+            name: 'max_transfer_wait',
+            selector: { number: { min: 5, max: 240, step: 5, mode: 'box' } },
+          },
+          ...(trips.length > 0
+            ? [
+                {
+                  name: 'max_changes',
+                  selector: { number: { min: 0, max: 5, step: 1, mode: 'box' } },
+                },
+              ]
+            : []),
+        ],
+      },
+      {
+        type: 'grid',
+        name: '',
+        schema: [
+          { name: 'show_duration', selector: { boolean: {} } },
+          { name: 'show_map', selector: { boolean: {} } },
+        ],
+      },
+      {
+        type: 'grid',
+        name: '',
+        schema: [
+          { name: 'mode_icons', selector: { boolean: {} } },
+          { name: 'show_previous', selector: { boolean: {} } },
+        ],
+      },
+      {
+        type: 'grid',
+        name: '',
+        schema: [
+          { name: 'transparent', selector: { boolean: {} } },
+          { name: 'wide', selector: { boolean: {} } },
+        ],
+      },
+    ];
+
+    const advancedSchema = [
+      { name: 'positions_url', selector: { text: {} } },
+      { name: 'route_url', selector: { text: {} } },
+    ];
+
+    const formData = {
+      entities,
+      positions_url: this._config.positions_url ?? '',
+      route_url: this._config.route_url ?? '',
+      title: this._config.title ?? this._config.name ?? '',
+      icon: this._config.icon ?? '',
+      max_departures: this._config.max_departures ?? 4,
+      max_transfer_wait: this._config.max_transfer_wait ?? 120,
+      max_changes: this._config.max_changes ?? 3,
+      show_duration: this._config.show_duration !== false,
+      show_previous: this._config.show_previous === true,
+      show_map: this._config.show_map !== false,
+      mode_icons: this._config.mode_icons !== false,
+      transparent: this._config.transparent === true,
+      wide: this._config.wide !== false,
+    };
+
+    return html`
+      <div class="editor-root">
+        <!-- 1. GTFS2 Sensors -->
+        <ha-expansion-panel outlined expanded>
+          <ha-icon slot="leading-icon" icon="mdi:bus-clock"></ha-icon>
+          <span slot="header">${isIt ? 'Sensori GTFS2' : 'GTFS2 Sensors'}</span>
+          <div class="panel-body">
+            <ha-form
+              .hass=${this.hass}
+              .data=${formData}
+              .schema=${sourceSchema}
+              .computeLabel=${this._computeLabel}
+              @value-changed=${this._onFormChanged}
+            ></ha-form>
+
+            ${hasLocalStop
+              ? html`
+                  <ha-alert alert-type="info">
+                    ${isIt
+                      ? 'I sensori Local Stop mostrano le partenze alla fermata; i sensori Linea (Origine → Destinazione) abilitano il tracciato completo, le fermate su mappa e la pianificazione dei viaggi.'
+                      : 'Local Stop sensors show stop departures; Route sensors (Origin → Destination) provide full shapes, map stops, and trip planning.'}
+                  </ha-alert>
+                `
+              : nothing}
+
+            ${entities.length > 0
+              ? html`
+                  <div class="sensor-summary-list">
+                    ${entities.map((id) => {
+                      const attrs = (this.hass?.states[id]?.attributes ?? {}) as Record<
+                        string,
+                        unknown
+                      >;
+                      const line = cleanGtfsStr(
+                        attrs.route_route_short_name ?? attrs.route_short_name,
+                      );
+                      const orig = cleanGtfsStr(
+                        attrs.origin_station_stop_name ?? attrs.stop_name,
+                      );
+                      const dest = cleanGtfsStr(attrs.destination_station_stop_name);
+                      const stopsCount = this._stopsByEntity[id]?.length ?? 0;
+                      return html`
+                        <div class="sensor-summary-row">
+                          <span class="summary-badge">${line || 'GTFS'}</span>
+                          <div class="summary-text">
+                            <span class="summary-title">
+                              ${orig && dest ? `${orig} → ${dest}` : orig || id}
+                            </span>
+                            <span class="summary-sub">
+                              ${this._loadingStops
+                                ? isIt
+                                  ? 'Caricamento fermate…'
+                                  : 'Loading stops…'
+                                : stopsCount > 0
+                                  ? `${stopsCount} ${isIt ? 'fermate GeoJSON' : 'GeoJSON stops'}`
+                                  : isIt
+                                    ? 'Nessun file _route.json rilevato in /local/gtfs2/'
+                                    : 'No _route.json found in /local/gtfs2/'}
+                            </span>
+                          </div>
+                        </div>
+                      `;
+                    })}
+                  </div>
+                `
+              : nothing}
+          </div>
+        </ha-expansion-panel>
+
+        <!-- 2. Per-Line Native HA Color Pickers -->
+        <ha-expansion-panel outlined>
+          <ha-icon slot="leading-icon" icon="mdi:palette-outline"></ha-icon>
+          <span slot="header">
+            ${isIt ? 'Colori per linea' : 'Line colors'}
+          </span>
+          <div class="panel-body">
+            ${detectedLines.length === 0
+              ? html`
+                  <ha-alert alert-type="info">
+                    ${isIt
+                      ? 'Seleziona prima i sensori GTFS2 per rilevare le linee.'
+                      : 'Select GTFS2 sensors first to detect lines.'}
+                  </ha-alert>
+                `
+              : html`
+                  <div class="helper-note">
+                    ${isIt
+                      ? 'Il colore scelto si applica solo al numero linea, al percorso/pallini sulla mappa e alla timeline fermate.'
+                      : 'Applied only to the line badge, map path/stop dots, and stop timeline.'}
+                  </div>
+                  <div class="color-preview-strip">
+                    ${detectedLines.map((line) => {
+                      const pal = buildM3BadgeTonalPalette(
+                        this._config?.line_colors?.[line],
+                        this.hass?.themes?.darkMode !== false,
+                      );
+                      return html`
+                        <span
+                          class="preview-pill"
+                          style=${pal ? `background:${pal.accent};color:${pal.onAccent};` : ''}
+                        >
+                          ${line}
+                        </span>
+                      `;
+                    })}
+                  </div>
+                  <ha-form
+                    .hass=${this.hass}
+                    .data=${colorsData}
+                    .schema=${colorsSchema}
+                    .computeLabel=${this._computeLabel}
+                    @value-changed=${this._onColorsChanged}
+                  ></ha-form>
+                `}
+          </div>
+        </ha-expansion-panel>
+
+        <!-- 3. Custom Trips Builder (Native Dropdown Stop Selectors) -->
+        <ha-expansion-panel outlined>
+          <ha-icon slot="leading-icon" icon="mdi:map-marker-path"></ha-icon>
+          <span slot="header">
+            ${isIt ? `Viaggi personalizzati (${trips.length})` : `Custom trips (${trips.length})`}
+          </span>
+          <div class="panel-body">
+            <div class="helper-note">
+              ${isIt
+                ? 'Scegli partenza e arrivo dalle fermate rilevate: la card trova automaticamente i percorsi diretti o con cambio.'
+                : 'Pick origin and destination stops: the card automatically finds direct or transfer routes.'}
+            </div>
+
+            <div class="nested-panels">
+              ${trips.map((trip, idx) => {
+                const waysCount =
+                  trip.from && trip.to
+                    ? planTrips(
+                        [trip],
+                        rides,
+                        placeOf,
+                        this._config?.max_changes ?? 3,
+                      ).length
+                    : -1;
+                const matchLabel =
+                  waysCount < 0
+                    ? isIt
+                      ? 'Seleziona partenza e arrivo'
+                      : 'Select origin & destination'
+                    : waysCount === 0
+                      ? isIt
+                        ? 'Nessun percorso trovato con le linee attuali'
+                        : 'No route found with current lines'
+                      : waysCount === 1
+                        ? isIt
+                          ? '1 percorso trovato'
+                          : '1 route found'
+                        : isIt
+                          ? `${waysCount} percorsi trovati`
+                          : `${waysCount} routes found`;
+
+                return html`
+                  <ha-expansion-panel outlined expanded>
+                    <span slot="header" class="nested-header">
+                      <span>
+                        ${trip.name ||
+                        (trip.from && trip.to
+                          ? `${trip.from} → ${trip.to}`
+                          : isIt
+                            ? `Viaggio #${idx + 1}`
+                            : `Trip #${idx + 1}`)}
+                      </span>
+                      <span class="nested-sub ${waysCount === 0 ? 'is-error' : ''}">
+                        ${matchLabel}
+                      </span>
+                    </span>
+                    <ha-icon-button
+                      slot="icons"
+                      .label=${isIt ? 'Rimuovi' : 'Remove'}
+                      @click=${(ev: Event) => this._removeTrip(idx, ev)}
+                    >
+                      <ha-icon icon="mdi:delete-outline"></ha-icon>
+                    </ha-icon-button>
+                    <div class="panel-body">
+                      <ha-form
+                        .hass=${this.hass}
+                        .data=${{
+                          from: trip.from ?? '',
+                          to: trip.to ?? '',
+                          name: trip.name ?? '',
+                        }}
+                        .schema=${tripSchema}
+                        .computeLabel=${this._computeLabel}
+                        @value-changed=${(e: CustomEvent<{ value: Record<string, unknown> }>) =>
+                          this._onTripChanged(idx, e)}
+                      ></ha-form>
+                    </div>
+                  </ha-expansion-panel>
+                `;
+              })}
+            </div>
+
+            <div class="action-row">
+              <ha-button @click=${() => this._addTrip()}>
+                <ha-icon slot="start" icon="mdi:plus"></ha-icon>
+                ${isIt ? 'Aggiungi viaggio' : 'Add trip'}
+              </ha-button>
+            </div>
+          </div>
+        </ha-expansion-panel>
+
+        <!-- 4. Places / Stop Aliases -->
+        <ha-expansion-panel outlined>
+          <ha-icon slot="leading-icon" icon="mdi:swap-horizontal"></ha-icon>
+          <span slot="header">
+            ${isIt
+              ? `Nodi di interscambio / Alias fermate (${places.length})`
+              : `Places / Stop aliases (${places.length})`}
+          </span>
+          <div class="panel-body">
+            <div class="helper-note">
+              ${isIt
+                ? 'Raggruppa fermate con nomi diversi che appartengono allo stesso nodo di cambio.'
+                : 'Group differently named stops that represent the same interchange station.'}
+            </div>
+
+            <div class="nested-panels">
+              ${places.map(
+                (place, idx) => html`
+                  <ha-expansion-panel outlined>
+                    <span slot="header" class="nested-header">
+                      <span>${place.name}</span>
+                      <span class="nested-sub">${place.stops.join(', ')}</span>
+                    </span>
+                    <ha-icon-button
+                      slot="icons"
+                      .label=${isIt ? 'Rimuovi' : 'Remove'}
+                      @click=${(ev: Event) => this._removePlace(idx, ev)}
+                    >
+                      <ha-icon icon="mdi:delete-outline"></ha-icon>
+                    </ha-icon-button>
+                    <div class="panel-body">
+                      <ha-form
+                        .hass=${this.hass}
+                        .data=${{ name: place.name, stops: place.stops }}
+                        .schema=${placeSchema}
+                        .computeLabel=${this._computeLabel}
+                        @value-changed=${(e: CustomEvent<{ value: Record<string, unknown> }>) =>
+                          this._onPlaceChanged(idx, e)}
+                      ></ha-form>
+                    </div>
+                  </ha-expansion-panel>
+                `,
+              )}
+            </div>
+
+            <div class="action-row">
+              <ha-button @click=${() => this._addPlace()}>
+                <ha-icon slot="start" icon="mdi:plus"></ha-icon>
+                ${isIt ? 'Aggiungi nodo' : 'Add place'}
+              </ha-button>
+            </div>
+          </div>
+        </ha-expansion-panel>
+
+        <!-- 5. Appearance & Display -->
+        <ha-expansion-panel outlined>
+          <ha-icon slot="leading-icon" icon="mdi:tune"></ha-icon>
+          <span slot="header">
+            ${isIt ? 'Aspetto e visualizzazione' : 'Appearance & Display'}
+          </span>
+          <div class="panel-body">
+            <ha-form
+              .hass=${this.hass}
+              .data=${formData}
+              .schema=${displaySchema}
+              .computeLabel=${this._computeLabel}
+              @value-changed=${this._onFormChanged}
+            ></ha-form>
+          </div>
+        </ha-expansion-panel>
+
+        <!-- 6. Advanced GeoJSON Override (collapsed by default) -->
+        <ha-expansion-panel outlined>
+          <ha-icon slot="leading-icon" icon="mdi:code-json"></ha-icon>
+          <span slot="header">
+            ${isIt ? 'Avanzate: Override GeoJSON' : 'Advanced: GeoJSON Overrides'}
+          </span>
+          <div class="panel-body">
+            <ha-alert alert-type="info">
+              ${isIt
+                ? 'I file /local/gtfs2/*.json vengono rilevati automaticamente dai sensori GTFS2. Compila questi campi solo per configurazioni personalizzate.'
+                : 'GTFS2 /local/gtfs2/*.json feeds are auto-discovered from sensors. Fill these only for custom setups.'}
+            </ha-alert>
+            <ha-form
+              .hass=${this.hass}
+              .data=${formData}
+              .schema=${advancedSchema}
+              .computeLabel=${this._computeLabel}
+              @value-changed=${this._onFormChanged}
+            ></ha-form>
+          </div>
+        </ha-expansion-panel>
+      </div>
+    `;
+  }
+
+  static styles = css`
+    :host {
+      display: block;
+    }
+
+    .editor-root {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    ha-expansion-panel {
+      display: block;
+      --expansion-panel-content-padding: 0;
+    }
+
+    .panel-body {
+      padding: 12px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .helper-note {
+      font-size: 12.5px;
+      color: var(--secondary-text-color);
+      line-height: 1.4;
+    }
+
+    .sensor-summary-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sensor-summary-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--secondary-background-color);
+    }
+
+    .summary-badge {
+      min-width: 36px;
+      height: 26px;
+      padding: 0 8px;
+      border-radius: 13px;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--primary-color);
+      color: var(--text-primary-color, #fff);
+      flex-shrink: 0;
+    }
+
+    .summary-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .summary-title {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--primary-text-color);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .summary-sub {
+      font-size: 11.5px;
+      color: var(--secondary-text-color);
+    }
+
+    .color-preview-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .preview-pill {
+      min-width: 34px;
+      height: 26px;
+      padding: 0 10px;
+      border-radius: 13px;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--secondary-background-color);
+      color: var(--primary-text-color);
+    }
+
+    .nested-panels {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .nested-header {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .nested-sub {
+      font-size: 11.5px;
+      font-weight: 400;
+      color: var(--secondary-text-color);
+    }
+
+    .nested-sub.is-error {
+      color: var(--error-color, #b3261e);
+    }
+
+    .action-row {
+      display: flex;
+      justify-content: flex-start;
+    }
+  `;
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'm3e-transit-card-editor': M3ETransitCardEditor;
+  }
+}
+
+
+===== src/features/m3e-selector-feature.ts =====
+import { LitElement, css, html, nothing } from 'lit';
+import { customElement, property, query, state } from 'lit/decorators.js';
+import { m3eBaseStyles, m3eDialogStyles } from '../styles/m3e-tokens';
+import type {
+  HassEntity,
+  HomeAssistant,
+  M3EOptionIconConfig,
+  M3ESelectorFeatureConfig,
+} from '../types/home-assistant';
+import {
+  closeModalDialog,
+  forceCloseDialog,
+  openModalDialog,
+} from '../utils/dialog-motion';
+import { guardDialogTouchMove } from '../utils/scroll-lock';
+import { getLocale } from '../utils/i18n';
+import '../components/m3e-option-selector';
+
+export interface LovelaceCardFeatureContext {
+  entity_id?: string;
+  area_id?: string;
+}
+
+interface ResolvedSelectorSource {
+  options: string[];
+  current: string;
+  serviceDomain: string;
+  serviceName: string;
+  payloadKey: string;
+}
+
+export function resolveOptionIcon(
+  optionIcons: M3EOptionIconConfig[] | undefined,
+  option: string,
+): string | undefined {
+  if (!Array.isArray(optionIcons) || optionIcons.length === 0) return undefined;
+  const norm = option.trim().toLowerCase();
+  const hit = optionIcons.find((item) => item.option?.trim().toLowerCase() === norm);
+  return hit?.icon?.trim() || undefined;
+}
+
+function resolveSelectorSource(entity: HassEntity | undefined): ResolvedSelectorSource | null {
+  if (!entity) return null;
+  const eid = entity.entity_id;
+  const domain = eid.split('.')[0] ?? '';
+  const attrs = entity.attributes as Record<string, unknown>;
+
+  if (domain === 'select' || domain === 'input_select') {
+    const opts = Array.isArray(attrs.options) ? attrs.options.map(String) : [];
+    return {
+      options: opts,
+      current: String(entity.state ?? ''),
+      serviceDomain: domain,
+      serviceName: 'select_option',
+      payloadKey: 'option',
+    };
+  }
+  if (domain === 'climate') {
+    if (Array.isArray(attrs.hvac_modes)) {
+      return {
+        options: attrs.hvac_modes.map(String),
+        current: String(entity.state ?? ''),
+        serviceDomain: 'climate',
+        serviceName: 'set_hvac_mode',
+        payloadKey: 'hvac_mode',
+      };
+    }
+    if (Array.isArray(attrs.preset_modes)) {
+      return {
+        options: attrs.preset_modes.map(String),
+        current: String(attrs.preset_mode ?? ''),
+        serviceDomain: 'climate',
+        serviceName: 'set_preset_mode',
+        payloadKey: 'preset_mode',
+      };
+    }
+  }
+  if (domain === 'media_player' && Array.isArray(attrs.source_list)) {
+    return {
+      options: attrs.source_list.map(String),
+      current: String(attrs.source ?? ''),
+      serviceDomain: 'media_player',
+      serviceName: 'select_source',
+      payloadKey: 'source',
+    };
+  }
+  if (domain === 'fan' && Array.isArray(attrs.preset_modes)) {
+    return {
+      options: attrs.preset_modes.map(String),
+      current: String(attrs.preset_mode ?? ''),
+      serviceDomain: 'fan',
+      serviceName: 'set_preset_mode',
+      payloadKey: 'preset_mode',
+    };
+  }
+  if (domain === 'light' && Array.isArray(attrs.effect_list)) {
+    return {
+      options: attrs.effect_list.map(String),
+      current: String(attrs.effect ?? ''),
+      serviceDomain: 'light',
+      serviceName: 'turn_on',
+      payloadKey: 'effect',
+    };
+  }
+  if (domain === 'humidifier' && Array.isArray(attrs.available_modes)) {
+    return {
+      options: attrs.available_modes.map(String),
+      current: String(attrs.mode ?? ''),
+      serviceDomain: 'humidifier',
+      serviceName: 'set_mode',
+      payloadKey: 'mode',
+    };
+  }
+  if (domain === 'water_heater' && Array.isArray(attrs.operation_list)) {
+    return {
+      options: attrs.operation_list.map(String),
+      current: String(attrs.operation_mode ?? ''),
+      serviceDomain: 'water_heater',
+      serviceName: 'set_operation_mode',
+      payloadKey: 'operation_mode',
+    };
+  }
+  if (Array.isArray(attrs.options)) {
+    return {
+      options: attrs.options.map(String),
+      current: String(entity.state ?? ''),
+      serviceDomain: domain,
+      serviceName: 'select_option',
+      payloadKey: 'option',
+    };
+  }
+  return null;
+}
+
+@customElement('m3e-selector-feature-editor')
+export class M3ESelectorFeatureEditor extends LitElement {
+  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() private _config?: M3ESelectorFeatureConfig;
+
+  public setConfig(config: M3ESelectorFeatureConfig): void {
+    this._config = {
+      ...config,
+      type: 'custom:m3e-selector-feature',
+    };
+  }
+
+  private get _isIt(): boolean {
+    return getLocale(this.hass) === 'it';
+  }
+
+  private _emit(next: M3ESelectorFeatureConfig): void {
+    const cleaned: M3ESelectorFeatureConfig = {
+      ...next,
+      type: 'custom:m3e-selector-feature',
+    };
+    if (!cleaned.entity) delete cleaned.entity;
+    if (!cleaned.name) delete cleaned.name;
+    if (!cleaned.icon) delete cleaned.icon;
+    if (Array.isArray(cleaned.option_icons)) {
+      const valid = cleaned.option_icons.filter(
+        (item) => item && (item.option?.trim() || item.icon?.trim()),
+      );
+      if (valid.length > 0) cleaned.option_icons = valid;
+      else delete cleaned.option_icons;
+    }
+    this._config = cleaned;
+    this.dispatchEvent(
+      new CustomEvent('config-changed', {
+        detail: { config: cleaned },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
+  private _onFormChanged = (e: CustomEvent<{ value: Record<string, unknown> }>): void => {
+    if (!this._config) return;
+    this._emit({
+      ...this._config,
+      ...(e.detail.value as Partial<M3ESelectorFeatureConfig>),
+    });
+  };
+
+  private _computeLabel = (schema: { name: string }): string => {
+    const isIt = this._isIt;
+    const labels: Record<string, string> = isIt
+      ? {
+          entity: 'Entità alternativa (opzionale, default = card)',
+          name: 'Etichetta personalizzata (opzionale)',
+          icon: 'Icona predefinita (opzionale)',
+        }
+      : {
+          entity: 'Override entity (optional, defaults to card entity)',
+          name: 'Custom label (optional)',
+          icon: 'Default icon (optional)',
+        };
+    return labels[schema.name] ?? schema.name;
+  };
+
+  private _addOptionIcon(): void {
+    if (!this._config) return;
+    const list = [...(this._config.option_icons ?? []), { option: '', icon: '' }];
+    this._emit({ ...this._config, option_icons: list });
+  }
+
+  private _removeOptionIcon(idx: number): void {
+    if (!this._config) return;
+    const list = [...(this._config.option_icons ?? [])];
+    list.splice(idx, 1);
+    this._emit({ ...this._config, option_icons: list });
+  }
+
+  protected render() {
+    if (!this.hass || !this._config) return nothing;
+    const isIt = this._isIt;
+    const schema = [
+      { name: 'entity', selector: { entity: {} } },
+      {
+        type: 'grid',
+        name: '',
+        schema: [
+          { name: 'name', selector: { text: {} } },
+          { name: 'icon', selector: { icon: {} } },
+        ],
+      },
+    ];
+    const data = {
+      entity: this._config.entity ?? '',
+      name: this._config.name ?? '',
+      icon: this._config.icon ?? '',
+    };
+    const optionIcons = this._config.option_icons ?? [];
+
+    return html`
+      <div class="editor-root">
+        <ha-form
+          .hass=${this.hass}
+          .data=${data}
+          .schema=${schema}
+          .computeLabel=${this._computeLabel}
+          @value-changed=${this._onFormChanged}
+        ></ha-form>
+
+        <div class="opt-icons-section">
+          <div class="opt-icons-head">
+            <span>${isIt ? 'Icone per opzioni specifiche' : 'Custom option icons'}</span>
+            <button type="button" class="add-btn" @click=${() => this._addOptionIcon()}>
+              + ${isIt ? 'Aggiungi' : 'Add'}
+            </button>
+          </div>
+          ${optionIcons.map(
+            (item, idx) => html`
+              <div class="opt-icon-row">
+                <ha-form
+                  .hass=${this.hass}
+                  .data=${{
+                    option: item.option ?? '',
+                    icon: item.icon ?? '',
+                  }}
+                  .schema=${[
+                    {
+                      type: 'grid',
+                      name: '',
+                      schema: [
+                        { name: 'option', selector: { text: {} } },
+                        { name: 'icon', selector: { icon: {} } },
+                      ],
+                    },
+                  ]}
+                  .computeLabel=${(s: { name: string }) =>
+                    s.name === 'option'
+                      ? isIt
+                        ? 'Opzione'
+                        : 'Option'
+                      : isIt
+                        ? 'Icona'
+                        : 'Icon'}
+                  @value-changed=${(e: CustomEvent<{ value: Record<string, unknown> }>) => {
+                    if (!this._config) return;
+                    const list = [...(this._config.option_icons ?? [])];
+                    const cur = list[idx] ?? { option: '', icon: '' };
+                    list[idx] = {
+                      option: String(e.detail.value.option ?? cur.option ?? ''),
+                      icon: String(e.detail.value.icon ?? cur.icon ?? ''),
+                    };
+                    this._emit({ ...this._config, option_icons: list });
+                  }}
+                ></ha-form>
+                <button
+                  type="button"
+                  class="del-btn"
+                  aria-label=${isIt ? 'Rimuovi' : 'Remove'}
+                  @click=${() => this._removeOptionIcon(idx)}
+                >
+                  ×
+                </button>
+              </div>
+            `,
+          )}
+        </div>
+      </div>
+    `;
+  }
+
+  static styles = css`
+    .editor-root {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .opt-icons-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 4px;
+    }
+
+    .opt-icons-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--secondary-text-color);
+    }
+
+    .add-btn {
+      border: 0;
+      border-radius: 9999px;
+      padding: 6px 12px;
+      background: var(--primary-color);
+      color: var(--text-primary-color, #fff);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .opt-icon-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 36px;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .del-btn {
+      width: 36px;
+      height: 36px;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--secondary-text-color);
+      font-size: 20px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+
+    .del-btn:hover {
+      background: color-mix(in srgb, currentColor 10%, transparent);
+    }
+  `;
+}
+
+@customElement('m3e-selector-feature')
+export class M3ESelectorFeature extends LitElement {
+  @property({ attribute: false }) public hass?: HomeAssistant;
+  @property({ attribute: false }) public context?: LovelaceCardFeatureContext;
+  @property({ attribute: false }) public stateObj?: HassEntity;
+  @state() private _config?: M3ESelectorFeatureConfig;
+  @state() private _popupOpen = false;
+  @state() private _pendingValue = '';
+
+  @query('dialog.selector-dialog') private _dialogEl?: HTMLDialogElement;
+  @query('.selector-dialog-surface') private _surfaceEl?: HTMLElement;
+  @query('.selector-pill') private _pillEl?: HTMLElement;
+
+  public static getStubConfig(): M3ESelectorFeatureConfig {
+    return {
+      type: 'custom:m3e-selector-feature',
+    };
+  }
+
+  public static getConfigElement(): HTMLElement {
+    return document.createElement('m3e-selector-feature-editor');
+  }
+
+  public setConfig(config: M3ESelectorFeatureConfig): void {
+    this._config = {
+      ...config,
+      type: 'custom:m3e-selector-feature',
+    };
+  }
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    forceCloseDialog(this._dialogEl, this._surfaceEl, () => {
+      this._popupOpen = false;
+      this._pendingValue = '';
+    });
+  }
+
+  private async _openPopup(): Promise<void> {
+    if (this._popupOpen && this._dialogEl?.open) return;
+    this._popupOpen = true;
+    await this.updateComplete;
+    if (!this._dialogEl) {
+      this._popupOpen = false;
+      return;
+    }
+    openModalDialog(this._dialogEl, this._surfaceEl, {
+      originRect: this._pillEl?.getBoundingClientRect() ?? null,
+      onRequestClose: () => this._closePopup(),
+      onForceReset: () => {
+        this._popupOpen = false;
+        this._pendingValue = '';
+      },
+    });
+  }
+
+  private _closePopup(): void {
+    closeModalDialog(this._dialogEl, this._surfaceEl, () => {
+      this._popupOpen = false;
+      this._pendingValue = '';
+    });
+  }
+
+  private async _selectOption(
+    entityId: string,
+    src: ResolvedSelectorSource,
+    value: string,
+  ): Promise<void> {
+    if (!this.hass) return;
+    this._pendingValue = value;
+    try {
+      await this.hass.callService(src.serviceDomain, src.serviceName, {
+        entity_id: entityId,
+        [src.payloadKey]: value,
+      });
+    } finally {
+      this._pendingValue = '';
+      this._closePopup();
+    }
+  }
+
+  protected render() {
+    if (!this.hass || !this._config) return nothing;
+    const entityId =
+      this._config.entity?.trim() || this.context?.entity_id || this.stateObj?.entity_id || '';
+    if (!entityId) return nothing;
+    const ent = this.hass.states[entityId] ?? this.stateObj;
+    const src = resolveSelectorSource(ent);
+    if (!src || src.options.length === 0) return nothing;
+
+    const isIt = getLocale(this.hass) === 'it';
+    const current = src.current || src.options[0] || '';
+    const activeIcon =
+      resolveOptionIcon(this._config.option_icons, current) || this._config.icon?.trim();
+    const title =
+      this._config.name?.trim() ||
+      String(ent?.attributes.friendly_name || (isIt ? 'Seleziona' : 'Select'));
+
+    return html`
+      <div class="feature-shell">
+        <button
+          type="button"
+          class="selector-pill"
+          aria-haspopup="dialog"
+          @click=${(e: Event) => {
+            e.stopPropagation();
+            void this._openPopup();
+          }}
+        >
+          <span class="pill-icon">
+            ${activeIcon
+              ? html`<ha-icon .icon=${activeIcon}></ha-icon>`
+              : ent
+                ? html`<ha-state-icon .hass=${this.hass} .stateObj=${ent}></ha-state-icon>`
+                : html`<ha-icon icon="mdi:format-list-bulleted"></ha-icon>`}
+          </span>
+          <span class="pill-label">
+            ${this._config.name?.trim()
+              ? html`<span class="pill-prefix">${this._config.name.trim()} · </span>`
+              : nothing}
+            <span class="pill-value">${current}</span>
+          </span>
+          <svg viewBox="0 0 24 24" class="pill-chev" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41Z"
+            />
+          </svg>
+        </button>
+      </div>
+
+      <dialog
+        class="m3e-dialog selector-dialog"
+        @click=${(e: MouseEvent) => {
+          if (e.target === this._dialogEl) this._closePopup();
+        }}
+        @cancel=${(e: Event) => {
+          e.preventDefault();
+          this._closePopup();
+        }}
+        @touchmove=${(e: TouchEvent) => guardDialogTouchMove(e, this._dialogEl)}
+      >
+        ${this._popupOpen
+          ? html`
+              <div class="m3e-dialog-surface selector-dialog-surface">
+                <m3e-option-selector
+                  variant="standard"
+                  .sheetTitle=${title}
+                  .caseInsensitive=${false}
+                  .options=${src.options.map((opt) => {
+                    const optIcon = resolveOptionIcon(this._config?.option_icons, opt);
+                    return {
+                      value: opt,
+                      label: opt,
+                      icon: optIcon ? html`<ha-icon .icon=${optIcon}></ha-icon>` : nothing,
+                    };
+                  })}
+                  .selectedValue=${current}
+                  .pendingValue=${this._pendingValue}
+                  @m3e-select=${(e: CustomEvent<{ value: string }>) =>
+                    void this._selectOption(entityId, src, e.detail.value)}
+                  @m3e-close=${() => this._closePopup()}
+                ></m3e-option-selector>
+              </div>
+            `
+          : nothing}
+      </dialog>
+    `;
+  }
+
+  static styles = [
+    m3eBaseStyles,
+    m3eDialogStyles,
+    css`
+      :host {
+        display: block;
+        width: 100%;
+      }
+
+      .feature-shell {
+        display: flex;
+        align-items: center;
+        min-height: var(--feature-height, 44px);
+        padding: 2px 0;
+        box-sizing: border-box;
+      }
+
+      .selector-pill {
+        width: 100%;
+        height: 44px;
+        padding: 0 14px;
+        border: 0;
+        border-radius: 9999px;
+        background: var(--md-sys-color-surface-container-high, #282930);
+        color: var(--md-sys-color-on-surface, #e3e2e6);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 500;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+        transition:
+          transform var(--m3e-spring-spatial-fast),
+          background-color var(--m3e-spring-effects-fast);
+      }
+
+      .selector-pill:hover {
+        background: color-mix(
+          in srgb,
+          var(--md-sys-color-on-surface, #e3e2e6) 8%,
+          var(--md-sys-color-surface-container-high, #282930)
+        );
+      }
+
+      .selector-pill:active {
+        transform: scale(0.98);
+      }
+
+      .pill-icon {
+        width: 20px;
+        height: 20px;
+        display: grid;
+        place-items: center;
+        color: var(--md-sys-color-primary, #a8c7fa);
+        flex-shrink: 0;
+      }
+
+      .pill-icon ha-icon,
+      .pill-icon ha-state-icon {
+        --mdc-icon-size: 20px;
+        width: 20px;
+        height: 20px;
+      }
+
+      .pill-label {
+        flex: 1 1 auto;
+        min-width: 0;
+        text-align: left;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .pill-prefix {
+        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
+        font-weight: 400;
+      }
+
+      .pill-chev {
+        width: 20px;
+        height: 20px;
+        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
+        flex-shrink: 0;
+      }
+
+      .selector-dialog-surface {
+        max-height: 85dvh;
+        overflow: hidden;
+        padding: 14px 18px calc(22px + env(safe-area-inset-bottom, 0px));
+        display: flex;
+        flex-direction: column;
+      }
+
+      .selector-dialog-surface m3e-option-selector {
+        flex: 1 1 auto;
+        min-height: 0;
+        max-height: 100%;
+      }
+    `,
+  ];
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'm3e-selector-feature': M3ESelectorFeature;
+    'm3e-selector-feature-editor': M3ESelectorFeatureEditor;
+  }
+}
+
+
+===== src/features/m3e-timeline-feature.ts =====
+import { LitElement, css, html, nothing } from 'lit';
+import { customElement, property, state } from 'lit/decorators.js';
+import type {
+  HassEntity,
+  HomeAssistant,
+  M3ETimelineFeatureConfig,
+} from '../types/home-assistant';
+import { getLocale } from '../utils/i18n';
+import '../components/m3e-timeline-track';
+
+export interface LovelaceCardFeatureContext {
+  entity_id?: string;
+  area_id?: string;
+}
+
+@customElement('m3e-timeline-feature-editor')
+export class M3ETimelineFeatureEditor extends LitElement {
+  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() private _config?: M3ETimelineFeatureConfig;
+
+  public setConfig(config: M3ETimelineFeatureConfig): void {
+    this._config = {
+      hours_to_show: 24,
+      track_height: 12,
+      show_time_axis: false,
+      ...config,
+      type: 'custom:m3e-timeline-feature',
+    };
+  }
+
+  private get _isIt(): boolean {
+    return getLocale(this.hass) === 'it';
+  }
+
+  private _onChanged = (e: CustomEvent<{ value: Record<string, unknown> }>): void => {
+    if (!this._config) return;
+    const next: M3ETimelineFeatureConfig = {
+      ...this._config,
+      ...(e.detail.value as Partial<M3ETimelineFeatureConfig>),
+      type: 'custom:m3e-timeline-feature',
+    };
+    if (!next.entity) delete next.entity;
+    if (!next.active_states) delete next.active_states;
+    this._config = next;
+    this.dispatchEvent(
+      new CustomEvent('config-changed', {
+        detail: { config: next },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  };
+
+  private _computeLabel = (schema: { name: string }): string => {
+    const isIt = this._isIt;
+    const labels: Record<string, string> = isIt
+      ? {
+          hours_to_show: 'Intervallo storico (ore)',
+          track_height: 'Spessore barra (px)',
+          show_time_axis: 'Mostra etichette orarie',
+          entity: 'Entità alternativa (opzionale, default = card)',
+          active_states: 'Stati attivi personalizzati (separati da virgola)',
+        }
+      : {
+          hours_to_show: 'History window (hours)',
+          track_height: 'Track thickness (px)',
+          show_time_axis: 'Show time labels',
+          entity: 'Override entity (optional, defaults to card entity)',
+          active_states: 'Custom active states (comma-separated)',
+        };
+    return labels[schema.name] ?? schema.name;
+  };
+
+  protected render() {
+    if (!this.hass || !this._config) return nothing;
+
+    const schema = [
+      {
+        type: 'grid',
+        name: '',
+        schema: [
+          {
+            name: 'hours_to_show',
+            selector: {
+              number: { min: 1, max: 168, step: 1, mode: 'box', unit_of_measurement: 'h' },
+            },
+          },
+          {
+            name: 'track_height',
+            selector: {
+              number: { min: 8, max: 20, step: 1, mode: 'slider', unit_of_measurement: 'px' },
+            },
+          },
+        ],
+      },
+      { name: 'show_time_axis', selector: { boolean: {} } },
+      { name: 'entity', selector: { entity: {} } },
+      { name: 'active_states', selector: { text: {} } },
+    ];
+
+    const data = {
+      hours_to_show: this._config.hours_to_show ?? 24,
+      track_height: this._config.track_height ?? 12,
+      show_time_axis: this._config.show_time_axis === true,
+      entity: this._config.entity ?? '',
+      active_states: Array.isArray(this._config.active_states)
+        ? this._config.active_states.join(', ')
+        : (this._config.active_states ?? ''),
+    };
+
+    return html`
+      <ha-form
+        .hass=${this.hass}
+        .data=${data}
+        .schema=${schema}
+        .computeLabel=${this._computeLabel}
+        @value-changed=${this._onChanged}
+      ></ha-form>
+    `;
+  }
+}
+
+@customElement('m3e-timeline-feature')
+export class M3ETimelineFeature extends LitElement {
+  @property({ attribute: false }) public hass?: HomeAssistant;
+  @property({ attribute: false }) public context?: LovelaceCardFeatureContext;
+  @property({ attribute: false }) public stateObj?: HassEntity;
+  @state() private _config?: M3ETimelineFeatureConfig;
+
+  public static getStubConfig(): M3ETimelineFeatureConfig {
+    return {
+      type: 'custom:m3e-timeline-feature',
+      hours_to_show: 24,
+      track_height: 12,
+      show_time_axis: false,
+    };
+  }
+
+  public static getConfigElement(): HTMLElement {
+    return document.createElement('m3e-timeline-feature-editor');
+  }
+
+  public setConfig(config: M3ETimelineFeatureConfig): void {
+    this._config = {
+      hours_to_show: 24,
+      track_height: 12,
+      show_time_axis: false,
+      ...config,
+      type: 'custom:m3e-timeline-feature',
+    };
+  }
+
+  private _parseActiveStates(): string[] | undefined {
+    const raw = this._config?.active_states;
+    if (Array.isArray(raw)) {
+      const clean = raw.map((s) => String(s).trim()).filter(Boolean);
+      return clean.length > 0 ? clean : undefined;
+    }
+    if (typeof raw === 'string' && raw.trim()) {
+      const clean = raw
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      return clean.length > 0 ? clean : undefined;
+    }
+    return undefined;
+  }
+
+  protected render() {
+    if (!this.hass || !this._config) return nothing;
+    const entityId =
+      this._config.entity?.trim() || this.context?.entity_id || this.stateObj?.entity_id || '';
+    if (!entityId) return nothing;
+
+    return html`
+      <div class="feature-shell">
+        <m3e-timeline-track
+          .hass=${this.hass}
+          .entityId=${entityId}
+          .hoursToShow=${Number(this._config.hours_to_show) || 24}
+          .orientation=${'horizontal'}
+          .trackHeight=${Number(this._config.track_height) || 12}
+          .showTimeAxis=${this._config.show_time_axis === true}
+          .compact=${true}
+          .activeStates=${this._parseActiveStates()}
+        ></m3e-timeline-track>
+      </div>
+    `;
+  }
+
+  static styles = css`
+    :host {
+      display: block;
+      width: 100%;
+    }
+
+    .feature-shell {
+      display: flex;
+      align-items: center;
+      min-height: var(--feature-height, 42px);
+      padding: 4px 2px;
+      box-sizing: border-box;
+    }
+  `;
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'm3e-timeline-feature': M3ETimelineFeature;
+    'm3e-timeline-feature-editor': M3ETimelineFeatureEditor;
+  }
+}
+
+
+===== src/index.ts =====
+import './cards/m3e-alarm-card';
+import './cards/m3e-assist-card';
+import './cards/m3e-calendar-card';
+import './cards/m3e-calendar-card';
+import './cards/m3e-distribution-card';
+import './cards/m3e-glance-card';
+import './cards/m3e-history-card';
+import './cards/m3e-light-card';
+import './cards/m3e-light-control-card';
+import './cards/m3e-light-group-card';
+import './cards/m3e-media-bar-card';
+import './cards/m3e-media-player-card';
+import './cards/m3e-people-card';
+import { M3EPlantCard } from './cards/m3e-plant-card';
+import './cards/m3e-popup-card';
+import './cards/m3e-remote-card';
+import './cards/m3e-scene-card';
+import './cards/m3e-stack-card';
+import './cards/m3e-status-badge';
+import './cards/m3e-gallery-card';
+import './cards/m3e-status-card';
+import './cards/m3e-tabs-card';
+import './cards/m3e-thermostat-card';
+import './cards/m3e-timeline-card';
+import './cards/m3e-timer-card';
+import './cards/m3e-todo-card';
+import './cards/m3e-toggle-card';
+import './cards/m3e-train-card';
+import './cards/m3e-transit-card';
+import './features/m3e-timeline-feature';
+import './features/m3e-selector-feature';
+import { initM3ENavigationPickerBridge } from './utils/navigation-picker-bridge';
+
+initM3ENavigationPickerBridge();
+
+export { M3EAlarmCard } from './cards/m3e-alarm-card';
+export { M3EAssistCard } from './cards/m3e-assist-card';
+export { M3ECalendarCard } from './cards/m3e-calendar-card';
+export { M3EDistributionCard } from './cards/m3e-distribution-card';
+export type {
+  M3EDistributionCardConfig,
+  M3EDistributionEntityConfig,
+} from './cards/m3e-distribution-card';
+export { M3EGalleryCard } from './cards/m3e-gallery-card';
+export { M3EGlanceCard } from './cards/m3e-glance-card';
+export { M3EHistoryCard } from './cards/m3e-history-card';
+export { M3ELightCard, M3ESliderCard } from './cards/m3e-light-card';
+export { M3ELightControlCard } from './cards/m3e-light-control-card';
+export { M3ELightGroupCard } from './cards/m3e-light-group-card';
+export { M3EMediaBarCard } from './cards/m3e-media-bar-card';
+export { M3EMediaPlayerCard } from './cards/m3e-media-player-card';
+export { M3EPeopleCard } from './cards/m3e-people-card';
+export { M3EPlantCard } from './cards/m3e-plant-card';
+export type { M3EPlantCardConfig } from './cards/m3e-plant-card';
+export { M3EPopupCard } from './cards/m3e-popup-card';
+export { M3ERemoteCard } from './cards/m3e-remote-card';
+export { M3ESceneCard } from './cards/m3e-scene-card';
+export { M3EStackCard } from './cards/m3e-stack-card';
+export { M3EStatusBadge } from './cards/m3e-status-badge';
+export { M3EStatusCard } from './cards/m3e-status-card';
+export { M3ETabsCard } from './cards/m3e-tabs-card';
+export { M3EThermostatCard } from './cards/m3e-thermostat-card';
+export { M3ETimelineCard } from './cards/m3e-timeline-card';
+export { M3eTimerCard } from './cards/m3e-timer-card';
+export { M3ETodoCard } from './cards/m3e-todo-card';
+export { M3EToggleCard } from './cards/m3e-toggle-card';
+export { M3eTrainCard } from './cards/m3e-train-card';
+export { M3eTransitCard } from './cards/m3e-transit-card';
+export { M3ETimelineFeature } from './features/m3e-timeline-feature';
+export { M3ESelectorFeature } from './features/m3e-selector-feature';
+export type {
+  HomeAssistant,
+  HassEntity,
+  M3EAlarmCardConfig,
+  M3EAssistCardConfig,
+  M3ECalendarCardConfig,
+  M3EGlanceCardConfig,
+  M3EGlanceItemConfig,
+  M3EHistoryCardConfig,
+  M3ELightCardConfig,
+  M3ESliderCardConfig,
+  M3ELightControlCardConfig,
+  M3ELightGroupCardConfig,
+  M3EMediaBarCardConfig,
+  M3EMediaPlayerCardConfig,
+  M3EPeopleCardConfig,
+  M3EPeopleItemConfig,
+  M3EPopupCardConfig,
+  M3ERemoteCardConfig,
+  M3ERemoteCustomControl,
+  M3ERemoteCustomSegment,
+  M3ESceneCardConfig,
+  M3EStackCardConfig,
+  M3EStackItemConfig,
+  M3EStatusCardConfig,
+  M3EStatusPopupType,
+  M3ETabItemConfig,
+  M3ETabsCardConfig,
+  M3EThermostatCardConfig,
+  M3ETimelineCardConfig,
+  M3ETimelineFeatureConfig,
+  M3ETimerCardConfig,
+  M3ETodoCardConfig,
+  M3EToggleCardConfig,
+  M3ETrainCardConfig,
+  M3ETransitCardConfig,
+} from './types/home-assistant';
+
+import type { HomeAssistant, LovelaceCardConfig } from './types/home-assistant';
+
+export interface CustomCardEntitySuggestion {
+  config: LovelaceCardConfig;
+  label?: string;
+}
+
+interface CustomCardEntry {
+  type: string;
+  name: string;
+  description: string;
+  preview?: boolean;
+  documentationURL?: string;
+  getEntitySuggestion?: (
+    hass: HomeAssistant,
+    entityId: string,
+  ) => CustomCardEntitySuggestion | CustomCardEntitySuggestion[] | null;
+}
+
+interface CustomCardFeatureEntry {
+  type: string;
+  name: string;
+  configurable?: boolean;
+  isSupported?: (arg1: unknown, arg2?: unknown) => boolean;
+}
+
+declare global {
+  interface Window {
+    customCards?: CustomCardEntry[];
+    customBadges?: CustomCardEntry[];
+    customCardFeatures?: CustomCardFeatureEntry[];
+  }
+}
+
+function getDomain(entityId: string): string {
+  return entityId.split('.')[0] ?? '';
+}
+
+function isLightGroupEntity(hass: HomeAssistant, entityId: string): boolean {
+  if (getDomain(entityId) !== 'light') return false;
+  const members = hass?.states?.[entityId]?.attributes?.entity_id;
+  return Array.isArray(members) && members.length > 0;
+}
+
+function isNumericSensor(hass: HomeAssistant, entityId: string): boolean {
+  if (getDomain(entityId) !== 'sensor') return false;
+  const st = hass?.states?.[entityId];
+  if (!st) return false;
+  if (typeof st.attributes?.unit_of_measurement === 'string' && st.attributes.unit_of_measurement) {
+    return true;
+  }
+  const n = Number(st.state);
+  return st.state !== '' && !Number.isNaN(n) && Number.isFinite(n);
+}
+
+const TOGGLE_DOMAINS = new Set([
+  'switch',
+  'input_boolean',
+  'fan',
+  'humidifier',
+  'lock',
+  'valve',
+  'siren',
+]);
+
+const SCENE_DOMAINS = new Set(['scene', 'script', 'button', 'input_button', 'automation']);
+
+const STATUS_CARD_DOMAINS = new Set([
+  'sensor',
+  'binary_sensor',
+  'climate',
+  'media_player',
+  'remote',
+  'select',
+  'input_select',
+  'switch',
+  'cover',
+  'lock',
+  'fan',
+  'vacuum',
+  'weather',
+  'alarm_control_panel',
+  'timer',
+  'counter',
+  'number',
+  'input_number',
+  'calendar',
+  'water_heater',
+  'humidifier',
+  'device_tracker',
+  'person',
+]);
+
+const GLANCE_DOMAINS = new Set([
+  'sensor',
+  'binary_sensor',
+  'weather',
+  'climate',
+  'lock',
+  'cover',
+  'alarm_control_panel',
+  'person',
+]);
+
+const BADGE_DOMAINS = new Set([
+  'sensor',
+  'binary_sensor',
+  'person',
+  'device_tracker',
+  'climate',
+  'weather',
+  'lock',
+  'cover',
+  'alarm_control_panel',
+  'timer',
+  'counter',
+  'number',
+  'input_number',
+  'switch',
+  'light',
+  'fan',
+  'media_player',
+  'vacuum',
+]);
+
+function registerCard(entry: CustomCardEntry): void {
+  window.customCards = window.customCards || [];
+  if (!window.customCards.some((c) => c.type === entry.type)) {
+    window.customCards.push(entry);
+  }
+}
+
+function registerBadge(entry: CustomCardEntry): void {
+  window.customBadges = window.customBadges || [];
+  if (!window.customBadges.some((c) => c.type === entry.type)) {
+    window.customBadges.push(entry);
+  }
+}
+
+const SLIDER_DOMAINS = new Set([
+  'light',
+  'cover',
+  'fan',
+  'valve',
+  'humidifier',
+  'number',
+  'input_number',
+]);
+
+registerCard({
+  type: 'm3e-todo-card',
+  name: 'M3E To-do Card',
+  description:
+    'Material 3 Expressive to-do card with expandable source groups, swipe quick actions, M3 completion checkboxes, and task editor popup.',
+  preview: true,
+  getEntitySuggestion: (_hass, entityId) => {
+    if (getDomain(entityId) !== 'todo') return null;
+    return { config: { type: 'custom:m3e-todo-card', entities: [entityId] } };
+  },
+});
+
+registerCard({
+  type: 'm3e-calendar-card',
+  name: 'M3E Calendar Card',
+  description:
+    'Material 3 Expressive calendar card with date range picker, expandable calendar groups, swipe quick actions, and native event editor popup.',
+  preview: true,
+  getEntitySuggestion: (_hass, entityId) => {
+    if (getDomain(entityId) !== 'calendar') return null;
+    return { config: { type: 'custom:m3e-calendar-card', entities: [entityId] } };
+  },
+});
+
+registerCard({
+  type: 'm3e-slider-card',
+  name: 'Slider Card',
+  description:
+    'Google Home–style horizontal slider tile for lights, covers (curtains, blinds, garage doors), fans, and numbers with vertical capsule popup.',
+  preview: true,
+  getEntitySuggestion: (_hass, entityId) => {
+    if (!SLIDER_DOMAINS.has(getDomain(entityId))) return null;
+    return { config: { type: 'custom:m3e-slider-card', entity: entityId } };
+  },
+});
+
+registerCard({
+  type: 'm3e-status-card',
+  name: 'Status Card',
+  description:
+    'Google Home–style status tile with dual state icons, device sibling auto-discovery, and modular popups (Sensor, Selector, Climate, Remote, Media).',
+  preview: true,
+  getEntitySuggestion: (_hass, entityId) => {
+    const domain = getDomain(entityId);
+    if (!STATUS_CARD_DOMAINS.has(domain)) return null;
+    const popup_type =
+      domain === 'sensor' || domain === 'binary_sensor'
+        ? 'sensor'
+        : domain === 'counter'
+          ? 'counter'
+          : domain === 'input_number' || domain === 'number'
+            ? 'input_number'
+            : domain === 'climate'
+              ? 'climate'
+              : domain === 'media_player'
+                ? 'media'
+                : domain === 'remote'
+                  ? 'remote'
+                  : domain === 'select' || domain === 'input_select'
+                    ? 'selector'
+                    : 'custom';
+    return {
+      config: { type: 'custom:m3e-status-card', entity: entityId, popup_type },
+    };
+  },
+});
+
+registerCard({
+  type: 'm3e-toggle-card',
+  name: 'Toggle Card',
+  description:
+    'Google Home–style switch/outlet toggle tile with morphing vertical switch popup.',
+  preview: true,
+  getEntitySuggestion: (_hass, entityId) => {
+    if (!TOGGLE_DOMAINS.has(getDomain(entityId))) return null;
+    return { config: { type: 'custom:m3e-toggle-card', entity: entityId } };
+  },
+});
+
+registerCard({
+  type: 'm3e-scene-card',
+  name: 'Scene / Button Card',
+  description:
+    'Google Home–style one-tap scene, script, or button tile with animated activation feedback.',
+  preview: true,
+  getEntitySuggestion: (_hass, entityId) => {
+    if (!SCENE_DOMAINS.has(getDomain(entityId))) return null;
+    return { config: { type: 'custom:m3e-scene-card', entity: entityId } };
+  },
+});
+
+registerCard({
+  type: 'm3e-light-control-card',
+  name: 'Light Control (All on / All off)',
+  description:
+    'Google Home–style dual-choice pill switch with sliding indicator to turn on/off lights or all home lights.',
+  preview: true,
+  getEntitySuggestion: (hass, entityId) => {
+    if (!isLightGroupEntity(hass, entityId)) return null;
+    return {
+      config: { type: 'custom:m3e-light-control-card', entities: [entityId] },
+    };
+  },
+});
+
+registerCard({
+  type: 'm3e-light-group-card',
+  name: 'Light Group Card',
+  description:
+    'Google Home–style expandable light group bar with aggregate brightness slider and 2-column child light grid.',
+  preview: true,
+  getEntitySuggestion: (hass, entityId) => {
+    if (!isLightGroupEntity(hass, entityId)) return null;
+    return { config: { type: 'custom:m3e-light-group-card', entity: entityId } };
+  },
+});
+
+const assistCardEntry: CustomCardEntry = {
+  type: 'm3e-assist-card',
+  name: 'Assist & Mode Bar',
+  description:
+    'Google Home–style "Ask Home" Assist bar with a left Home/Away input_select mode selector.',
+  preview: true,
+  getEntitySuggestion: (_hass, entityId) => {
+    const domain = getDomain(entityId);
+    if (domain !== 'input_select' && domain !== 'select') return null;
+    return { config: { type: 'custom:m3e-assist-card', entity: entityId } };
+  },
+};
+registerCard(assistCardEntry);
+registerBadge(assistCardEntry);
+
+registerCard({
+  type: 'm3e-glance-card',
+  name: 'At a Glance Strip',
+  description:
+    'Google Home–style horizontally scrollable At a Glance bar with circular tonal icon badges and per-entity state/attribute customization.',
+  preview: true,
+  getEntitySuggestion: (_hass, entityId) => {
+    if (!GLANCE_DOMAINS.has(getDomain(entityId))) return null;
+    return {
+      config: { type: 'custom:m3e-glance-card', items: [{ entity: entityId }] },
+    };
+  },
+});
+
+registerCard({
+  type: 'm3e-people-card',
+  name: 'People Glance',
+  description:
+    'At a Glance card dedicated to people (avatar, name, location) with scrollable, full-row, vertical list, and compact layout modes.',
+  preview: true,
+  getEntitySuggestion: (_hass, entityId) => {
+    const domain = getDomain(entityId);
+    if (domain !== 'person' && domain !== 'device_tracker') return null;
+    return {
+      config: { type: 'custom:m3e-people-card', items: [{ entity: entityId }] },
+    };
+  },
+});
+
+registerCard({
+  type: 'm3e-distribution-card',
+  name: 'Distribution Card',
+  description:
+    'Material 3 Expressive segmented distribution & capacity card with grouped segments, warning threshold, and interactive breakdown popup.',
+  preview: true,
+});
+
+registerCard({
+  type: 'm3e-plant-card',
+  name: 'Plant Card',
+  description:
+    'Coplanar Material 3 Expressive plant monitor card supporting Olen/homeassistant-plant (optimal ranges & thresholds) and standalone individual sensors.',
+  preview: true,
+  getEntitySuggestion: M3EPlantCard.getEntitySuggestion,
+});
+
+registerCard({
+  type: 'm3e-thermostat-card',
+  name: 'Thermostat Card',
+  description:
+    'Full-width Google Home–style thermostat card with +/- pill steppers, heat/cool semantic colors, offline state, and full climate dial popup.',
+  preview: true,
+  getEntitySuggestion: (_hass, entityId) => {
+    if (getDomain(entityId) !== 'climate') return null;
+    return { config: { type: 'custom:m3e-thermostat-card', entity: entityId } };
+  },
+});
+
+registerCard({
+  type: 'm3e-stack-card',
+  name: 'Stack',
+  description:
+    'Google Home–style comparison card to list and compare multiple sensors side-by-side with customizable header icon and title.',
+  preview: true,
+  getEntitySuggestion: (hass, entityId) => {
+    if (!isNumericSensor(hass, entityId)) return null;
+    const friendly = String(hass?.states?.[entityId]?.attributes?.friendly_name ?? '').trim();
+    return {
+      config: {
+        type: 'custom:m3e-stack-card',
+        ...(friendly ? { title: friendly } : {}),
+        items: [{ entity: entityId }],
+      },
+    };
+  },
+});
+
+registerCard({
+  type: 'm3e-media-bar-card',
+  name: 'Media Bar',
+  description:
+    'Footer-ready Google Home–style media player bar with squircle artwork, auto-scrolling marquee metadata, Cast/Source selector, and Play/Pause button.',
+  preview: true,
+  getEntitySuggestion: (_hass, entityId) => {
+    if (getDomain(entityId) !== 'media_player') return null;
