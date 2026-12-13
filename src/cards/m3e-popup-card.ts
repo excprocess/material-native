@@ -92,12 +92,88 @@ function resolveCardGridSpan(
   return { cols, rows };
 }
 
+function isHeadingCardConfig(cfg: LovelaceCardConfig): boolean {
+  return String(cfg?.type ?? '').toLowerCase().includes('heading');
+}
+
+function isMediaCappedCardConfig(cfg: LovelaceCardConfig): boolean {
+  const t = String(cfg?.type ?? '').toLowerCase();
+  if (t.includes('map') || t.includes('camera') || t === 'picture-elements') return false;
+  return (
+    t === 'picture' ||
+    t === 'picture-entity' ||
+    t === 'picture-glance' ||
+    t === 'image' ||
+    t.includes('qr')
+  );
+}
+
+function partitionCardItems<T>(
+  items: T[],
+  getMeta: (item: T) => { isHeading: boolean; cols: number },
+): { isTwoPane: boolean; left: T[]; right: T[] } {
+  if (items.length === 0) return { isTwoPane: false, left: [], right: [] };
+
+  const sections: T[][] = [];
+  let currentSection: T[] = [];
+  for (const item of items) {
+    if (getMeta(item).isHeading && currentSection.length > 0) {
+      sections.push(currentSection);
+      currentSection = [item];
+    } else {
+      currentSection.push(item);
+    }
+  }
+  if (currentSection.length > 0) sections.push(currentSection);
+
+  // Case A: explicit sections separated by heading cards
+  if (sections.length >= 2) {
+    const left: T[] = [...sections[0]];
+    const right: T[] = [];
+    for (let i = 1; i < sections.length; i++) {
+      if (right.length === 0 || left.length > right.length) {
+        right.push(...sections[i]);
+      } else {
+        left.push(...sections[i]);
+      }
+    }
+    return { isTwoPane: true, left, right };
+  }
+
+  // Case B: flat list with >= 5 cards — preserve 6-col pairs inside visual rows
+  if (items.length >= 5) {
+    const rows: T[][] = [];
+    let row: T[] = [];
+    let rowCols = 0;
+    for (const item of items) {
+      const cols = Math.max(1, Math.min(12, getMeta(item).cols || 12));
+      if (row.length > 0 && rowCols + cols > 12) {
+        rows.push(row);
+        row = [item];
+        rowCols = cols;
+      } else {
+        row.push(item);
+        rowCols += cols;
+      }
+    }
+    if (row.length > 0) rows.push(row);
+
+    const split = Math.ceil(rows.length / 2);
+    const left = rows.slice(0, split).flat();
+    const right = rows.slice(split).flat();
+    return { isTwoPane: right.length > 0, left, right };
+  }
+
+  // Case C: small popup (<= 4 cards, no explicit multi-section layout)
+  return { isTwoPane: false, left: items, right: [] };
+}
+
 @customElement('m3e-popup-card')
 export class M3EPopupCard extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
   @state() private _config?: M3EPopupCardConfig;
   @state() private _isOpen = false;
-  @state() private _isDenseTwoPane = false;
+  @state() private _portalIsTwoPane = false;
   @state() private _isEditMode = false;
   @state() private _isDialogPreview = false;
   @state() private _isSectionGrid = false;
@@ -117,6 +193,8 @@ export class M3EPopupCard extends LitElement {
   private _lastCardsJson = '';
   private _lastBuildWasPreview = false;
   private _prewarmHandle: number | null = null;
+  private _isOpening = false;
+  private _openGateTimer: number | null = null;
 
   private _adoptedSiblings: Array<{
     el: HTMLElement;
@@ -190,6 +268,7 @@ export class M3EPopupCard extends LitElement {
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
+    this._clearOpenGate();
     forceCloseDialog(this._dialogEl, this._surfaceEl, () => {
       this._isClosing = false;
       this._isOpen = false;
@@ -224,6 +303,7 @@ export class M3EPopupCard extends LitElement {
     if (
       changedProps.has('_config') ||
       changedProps.has('_isOpen') ||
+      changedProps.has('_portalIsTwoPane') ||
       changedProps.has('_isEditMode') ||
       changedProps.has('_isDialogPreview') ||
       changedProps.has('_isSectionGrid')
@@ -232,10 +312,9 @@ export class M3EPopupCard extends LitElement {
     }
 
     if (changedProps.has('hass') && this.hass) {
-      if (this._isClosing) return false;
+      if (this._isClosing || this._isOpening) return false;
       if (this._isOpen || this._isDialogPreview) {
-        for (const el of this._cardElements) el.hass = this.hass;
-        for (const em of this._editModeElements) em.hass = this.hass;
+        this._flushHassToChildren();
       }
 
       const nextHeaderEnt = this._config?.entity
@@ -403,6 +482,29 @@ export class M3EPopupCard extends LitElement {
     }
   }
 
+  private _clearOpenGate(): void {
+    if (this._openGateTimer !== null) {
+      window.clearTimeout(this._openGateTimer);
+      this._openGateTimer = null;
+    }
+    this._isOpening = false;
+  }
+
+  private _flushHassToChildren(): void {
+    if (!this.hass || (!this._isOpen && !this._isDialogPreview)) return;
+    for (const el of this._cardElements) el.hass = this.hass;
+    for (const em of this._editModeElements) em.hass = this.hass;
+  }
+
+  private get _isConfigTwoPane(): boolean {
+    const cardsCfg = this._config?.cards ?? [];
+    if (cardsCfg.length === 0) return false;
+    return partitionCardItems(cardsCfg, (cfg) => ({
+      isHeading: isHeadingCardConfig(cfg),
+      cols: resolveCardGridSpan(cfg).cols,
+    })).isTwoPane;
+  }
+
   private _adoptContainerSiblings(): void {
     if (this._adoptedSiblings.length > 0 || !this._stackPortalEl) return;
     const enc = this._findEnclosingContainer();
@@ -413,7 +515,20 @@ export class M3EPopupCard extends LitElement {
       (el) => el !== enc.cardWrapper,
     ) as HTMLElement[];
 
-    for (const el of siblings) {
+    const getSiblingMeta = (el: HTMLElement) => {
+      const tag = el.tagName.toLowerCase();
+      const isHeading =
+        tag.includes('heading') || Boolean(el.querySelector?.('hui-heading-card, .heading'));
+      const colSpanRaw = getComputedStyle(el).getPropertyValue('--column-size').trim();
+      const parsed = colSpanRaw ? Number(colSpanRaw) : NaN;
+      const cols = Number.isFinite(parsed) && parsed > 0 ? Math.min(12, Math.round(parsed)) : 12;
+      return { isHeading, cols };
+    };
+
+    const partition = partitionCardItems(siblings, getSiblingMeta);
+    this._portalIsTwoPane = partition.isTwoPane;
+
+    const adoptInto = (el: HTMLElement, target: HTMLElement) => {
       const prevGridColumn = el.style.gridColumn;
       this._adoptedSiblings.push({
         el,
@@ -428,12 +543,33 @@ export class M3EPopupCard extends LitElement {
           el.style.gridColumn = `span ${colSpan}`;
         }
       }
-      this._stackPortalEl.appendChild(el);
+      target.appendChild(el);
+    };
+
+    if (partition.isTwoPane) {
+      const panes = document.createElement('div');
+      panes.className = 'm3e-adaptive-panes popup-panes';
+      const paneClass =
+        enc.kind === 'section' ? 'm3e-pane popup-pane is-section-grid' : 'm3e-pane popup-pane';
+      const leftPane = document.createElement('div');
+      leftPane.className = paneClass;
+      const rightPane = document.createElement('div');
+      rightPane.className = paneClass;
+      for (const el of partition.left) adoptInto(el, leftPane);
+      for (const el of partition.right) adoptInto(el, rightPane);
+      panes.appendChild(leftPane);
+      panes.appendChild(rightPane);
+      this._stackPortalEl.replaceChildren(panes);
+    } else {
+      for (const el of siblings) adoptInto(el, this._stackPortalEl);
     }
   }
 
   private _restoreAdoptedSiblings(): void {
-    if (this._adoptedSiblings.length === 0) return;
+    if (this._adoptedSiblings.length === 0) {
+      this._portalIsTwoPane = false;
+      return;
+    }
     for (const rec of this._adoptedSiblings) {
       rec.el.style.gridColumn = rec.prevGridColumn;
       if (rec.nextSibling && rec.nextSibling.parentNode === rec.parent) {
@@ -443,6 +579,8 @@ export class M3EPopupCard extends LitElement {
       }
     }
     this._adoptedSiblings = [];
+    this._stackPortalEl?.replaceChildren();
+    this._portalIsTwoPane = false;
   }
 
   private _onLocationChange = (): void => {
@@ -492,6 +630,32 @@ export class M3EPopupCard extends LitElement {
       this._isOpen = false;
       this._isClosing = false;
     }
+    const enc = this._findEnclosingContainer();
+    if (enc) {
+      const siblings = Array.from(enc.container.children).filter(
+        (el) => el !== enc.cardWrapper,
+      ) as HTMLElement[];
+      this._portalIsTwoPane = partitionCardItems(siblings, (el) => {
+        const tag = el.tagName.toLowerCase();
+        const isHeading =
+          tag.includes('heading') || Boolean(el.querySelector?.('hui-heading-card, .heading'));
+        const colSpanRaw = getComputedStyle(el).getPropertyValue('--column-size').trim();
+        const parsed = colSpanRaw ? Number(colSpanRaw) : NaN;
+        const cols = Number.isFinite(parsed) && parsed > 0 ? Math.min(12, Math.round(parsed)) : 12;
+        return { isHeading, cols };
+      }).isTwoPane;
+    } else {
+      this._portalIsTwoPane = false;
+    }
+
+    this._clearOpenGate();
+    this._isOpening = true;
+    this._openGateTimer = window.setTimeout(() => {
+      this._openGateTimer = null;
+      this._isOpening = false;
+      this._flushHassToChildren();
+    }, 320);
+
     this._isOpen = true;
     await this.updateComplete;
 
@@ -505,6 +669,7 @@ export class M3EPopupCard extends LitElement {
         pushHistory: !hasOwnHashEntry,
         onRequestClose: () => this.closePopup(true),
         onForceReset: () => {
+          this._clearOpenGate();
           this._isClosing = false;
           this._restoreAdoptedSiblings();
           this._isOpen = false;
@@ -514,28 +679,13 @@ export class M3EPopupCard extends LitElement {
     }
 
     this._adoptContainerSiblings();
-    void this._syncEmbeddedCards();
-    this._evaluateDenseTwoPane();
-  }
-
-  private _evaluateDenseTwoPane(): void {
-    window.requestAnimationFrame(() => {
-      const cfgCards = this._config?.cards ?? [];
-      const portalChildren = this._stackPortalEl ? this._stackPortalEl.children.length : 0;
-      const totalCards = cfgCards.length + portalChildren;
-      let sectionCount = cfgCards.filter((c) => String(c?.type ?? '').includes('heading')).length;
-      if (this._stackPortalEl) {
-        sectionCount += this._stackPortalEl.querySelectorAll('hui-heading-card, .heading').length;
-      }
-      const tall = this._surfaceEl ? this._surfaceEl.scrollHeight > 680 && totalCards >= 3 : false;
-      this._isDenseTwoPane = sectionCount >= 2 || totalCards >= 5 || tall;
-    });
   }
 
   private _isClosing = false;
 
   public closePopup(clearUrlHash = true): void {
     if (!this._isOpen || this._isClosing) return;
+    this._clearOpenGate();
     this._isClosing = true;
     const finish = () => {
       this._isClosing = false;
@@ -802,7 +952,7 @@ export class M3EPopupCard extends LitElement {
           el.setConfig?.(cfg);
         }
         if (el) {
-          if (this.hass) el.hass = this.hass;
+          if (this.hass && !el.hass) el.hass = this.hass;
           nextEls.push(el);
         }
       } catch {
@@ -811,6 +961,16 @@ export class M3EPopupCard extends LitElement {
     }
     this._cardElements = nextEls;
     return nextEls;
+  }
+
+  private _buildCardCell(cfg: LovelaceCardConfig, el: HACardElement): HTMLElement {
+    const { cols, rows } = resolveCardGridSpan(cfg, el);
+    const cell = document.createElement('div');
+    cell.className = isMediaCappedCardConfig(cfg) ? 'card is-media-capped' : 'card';
+    cell.style.gridColumn = `span ${cols}`;
+    if (rows) cell.style.gridRow = `span ${rows}`;
+    cell.appendChild(el);
+    return cell;
   }
 
   private async _syncEmbeddedCards(forceRebuild = false): Promise<void> {
@@ -834,24 +994,45 @@ export class M3EPopupCard extends LitElement {
       } else {
         this._editModeElements = [];
         this._cardWrappers = [];
-        const grid = document.createElement('div');
-        grid.className = 'popup-cards-grid';
-        for (let i = 0; i < nextEls.length; i++) {
-          const { cols, rows } = resolveCardGridSpan(cardsCfg[i], nextEls[i]);
-          const cell = document.createElement('div');
-          cell.className = 'card';
-          cell.style.gridColumn = `span ${cols}`;
-          if (rows) cell.style.gridRow = `span ${rows}`;
-          cell.appendChild(nextEls[i]);
-          grid.appendChild(cell);
+        const pairs = cardsCfg
+          .map((cfg, i) => ({ cfg, el: nextEls[i] }))
+          .filter((pair): pair is { cfg: LovelaceCardConfig; el: HACardElement } =>
+            Boolean(pair.el),
+          );
+        const partition = partitionCardItems(pairs, (pair) => ({
+          isHeading: isHeadingCardConfig(pair.cfg),
+          cols: resolveCardGridSpan(pair.cfg, pair.el).cols,
+        }));
+
+        if (partition.isTwoPane) {
+          const panes = document.createElement('div');
+          panes.className = 'm3e-adaptive-panes popup-panes';
+          const leftPane = document.createElement('div');
+          leftPane.className = 'm3e-pane popup-pane popup-cards-grid';
+          const rightPane = document.createElement('div');
+          rightPane.className = 'm3e-pane popup-pane popup-cards-grid';
+          for (const pair of partition.left) {
+            leftPane.appendChild(this._buildCardCell(pair.cfg, pair.el));
+          }
+          for (const pair of partition.right) {
+            rightPane.appendChild(this._buildCardCell(pair.cfg, pair.el));
+          }
+          panes.appendChild(leftPane);
+          panes.appendChild(rightPane);
+          targetHost.replaceChildren(panes);
+        } else {
+          const grid = document.createElement('div');
+          grid.className = 'popup-cards-grid';
+          for (const pair of pairs) {
+            grid.appendChild(this._buildCardCell(pair.cfg, pair.el));
+          }
+          targetHost.replaceChildren(grid);
         }
-        targetHost.replaceChildren(grid);
       }
     }
 
-    if (this.hass) {
-      for (const el of this._cardElements) el.hass = this.hass;
-      for (const em of this._editModeElements) em.hass = this.hass;
+    if (!this._isOpening) {
+      this._flushHassToChildren();
     }
   }
 
@@ -983,13 +1164,15 @@ export class M3EPopupCard extends LitElement {
       `;
     }
 
+    const isTwoPane = this._isConfigTwoPane || this._portalIsTwoPane;
+
     return html`
       ${this._isEditMode
         ? html`<div class="edit-header-host">${this._renderHeaderBar(true)}</div>`
         : nothing}
 
       <dialog
-        class="m3e-dialog m3e-popup-dialog ${this._config?.fullscreen ? 'is-fullscreen' : ''} ${(this._config?.cards?.length ?? 0) > 1 || this._isSectionGrid ? 'is-multi-card' : ''} ${this._isDenseTwoPane ? 'is-auto-2pane' : ''}"
+        class="m3e-dialog m3e-popup-dialog ${this._config?.fullscreen ? 'is-fullscreen' : ''} ${isTwoPane ? 'is-wide-2pane' : ''}"
         @click=${(e: MouseEvent) => {
           if (e.target === this._dialogEl) this.closePopup(true);
         }}
@@ -1044,13 +1227,41 @@ export class M3EPopupCard extends LitElement {
       }
 
       dialog.m3e-popup-dialog {
-        --m3e-dialog-max-width: 460px;
         --m3e-dialog-mobile-max-height: 100dvh;
       }
 
+      /* Base (< 900px): single-column flow without DOM re-parenting */
+      .popup-panes {
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        grid-auto-rows: minmax(56px, auto);
+        gap: 10px;
+        align-items: stretch;
+        min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
+      }
+
+      .popup-pane {
+        display: contents;
+      }
+
+      .stack-portal > .popup-panes {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .stack-portal.is-section-grid > .popup-panes {
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        gap: 10px;
+        align-items: stretch;
+      }
+
       @media (min-width: 768px) {
-        dialog.m3e-popup-dialog.is-multi-card:not(.is-fullscreen) {
-          --m3e-dialog-max-width: min(680px, 92vw);
+        dialog.m3e-popup-dialog:not(.is-wide-2pane):not(.is-fullscreen) {
+          --m3e-dialog-max-width: min(520px, 92vw);
         }
 
         .popup-body img,
@@ -1062,32 +1273,72 @@ export class M3EPopupCard extends LitElement {
 
         .popup-body img,
         .popup-body canvas {
-          max-height: min(420px, 55dvh);
+          max-height: 280px;
+          width: auto;
+          max-width: 100%;
           object-fit: contain;
+          margin-inline: auto;
+        }
+      }
+
+      @media (min-width: 768px) and (max-width: 899px) {
+        dialog.m3e-popup-dialog.is-wide-2pane:not(.is-fullscreen) {
+          --m3e-dialog-max-width: min(680px, 92vw);
+          width: min(680px, calc(100vw - 32px));
+          max-width: min(680px, calc(100vw - 32px));
+        }
+
+        dialog.m3e-popup-dialog.is-wide-2pane .popup-panes {
+          display: grid;
+          grid-template-columns: repeat(12, minmax(0, 1fr));
+          gap: 10px;
+        }
+
+        dialog.m3e-popup-dialog.is-wide-2pane .popup-pane {
+          display: contents;
         }
       }
 
       @media (min-width: 900px) {
-        dialog.m3e-popup-dialog.is-auto-2pane:not(.is-fullscreen) {
+        dialog.m3e-popup-dialog.is-wide-2pane:not(.is-fullscreen) {
+          --m3e-dialog-wide-width: min(1040px, 94vw);
           --m3e-dialog-max-width: min(1040px, 94vw);
+          width: min(1040px, 94vw);
+          max-width: min(1040px, 94vw);
         }
 
-        dialog.m3e-popup-dialog.is-auto-2pane.is-fullscreen {
+        dialog.m3e-popup-dialog.is-wide-2pane.is-fullscreen {
           --m3e-fullscreen-content-max-width: 1120px;
         }
 
-        dialog.m3e-popup-dialog.is-auto-2pane .stack-portal:not(.is-section-grid),
-        dialog.m3e-popup-dialog.is-auto-2pane .popup-cards-grid {
-          display: block;
-          column-count: 2;
-          column-gap: 28px;
+        dialog.m3e-popup-dialog.is-wide-2pane .popup-panes {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+          gap: 28px;
+          align-items: start;
+          min-width: 0;
+          max-width: 100%;
         }
 
-        dialog.m3e-popup-dialog.is-auto-2pane .stack-portal:not(.is-section-grid) > *,
-        dialog.m3e-popup-dialog.is-auto-2pane .popup-cards-grid > * {
-          break-inside: avoid;
-          margin-bottom: 12px;
-          width: 100%;
+        dialog.m3e-popup-dialog.is-wide-2pane .popup-pane.popup-cards-grid,
+        dialog.m3e-popup-dialog.is-wide-2pane .popup-pane.is-section-grid {
+          display: grid;
+          grid-template-columns: repeat(12, minmax(0, 1fr));
+          grid-auto-rows: minmax(56px, auto);
+          gap: 10px;
+          align-items: stretch;
+          min-width: 0;
+          max-width: 100%;
+          box-sizing: border-box;
+        }
+
+        dialog.m3e-popup-dialog.is-wide-2pane .stack-portal:not(.is-section-grid) .popup-pane {
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+          min-width: 0;
+          max-width: 100%;
+          box-sizing: border-box;
         }
       }
 
@@ -1190,6 +1441,9 @@ export class M3EPopupCard extends LitElement {
         display: flex;
         flex-direction: column;
         gap: 12px;
+        min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
         --ha-card-background: var(--md-sys-color-surface-container-high, #24252d);
         --ha-card-box-shadow: none;
         --ha-card-border-width: 0px;
@@ -1202,20 +1456,41 @@ export class M3EPopupCard extends LitElement {
         grid-auto-rows: minmax(56px, auto);
         gap: 10px;
         align-items: stretch;
+        min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
       }
 
       .popup-cards-grid > .card {
         position: relative;
         min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
         display: flex;
         flex-direction: column;
       }
 
+      .popup-cards-grid > .card.is-media-capped {
+        max-width: 300px;
+        width: 100%;
+        margin-inline: auto;
+        justify-self: center;
+      }
+
       .popup-cards-grid > .card > *,
-      .popup-cards-grid hui-card-edit-mode {
+      .popup-cards-grid hui-card-edit-mode,
+      .popup-pane > *,
+      .stack-portal > * {
         position: relative;
         display: block;
         width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
+      }
+
+      .popup-cards-grid > .card > *,
+      .popup-cards-grid hui-card-edit-mode {
         height: 100%;
       }
 
