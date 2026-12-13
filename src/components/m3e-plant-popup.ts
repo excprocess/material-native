@@ -1,7 +1,12 @@
 import { LitElement, css, html, nothing } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { m3eBaseStyles, m3eDialogStyles } from '../styles/m3e-tokens';
-import type { HassEntity, HomeAssistant } from '../types/home-assistant';
+import type {
+  HassEntity,
+  HomeAssistant,
+  M3EHeaderActionConfig,
+  M3EPopupHeaderConfig,
+} from '../types/home-assistant';
 import { formatLastChanged } from '../utils/time';
 import { getLocale } from '../utils/i18n';
 import {
@@ -25,6 +30,7 @@ import {
   type PlantSensorOverrides,
 } from '../utils/plant-data';
 import './m3e-history-chart';
+import './m3e-popup-header';
 
 /**
  * Reusable Material 3 Expressive Plant Popup (`<m3e-plant-popup>`).
@@ -38,6 +44,8 @@ export class M3EPlantPopup extends LitElement {
   @property({ attribute: false }) public plantConfig?: PlantSensorOverrides;
   @property({ type: String }) public titleText = '';
   @property({ type: Boolean }) public showHistory = true;
+  @property({ attribute: false }) public headerConfig?: M3EPopupHeaderConfig;
+  @property({ type: Boolean }) public fullscreen = false;
 
   @state() private _open = false;
   @state() private _isClosing = false;
@@ -360,7 +368,7 @@ export class M3EPlantPopup extends LitElement {
 
     return html`
       <dialog
-        class="m3e-dialog"
+        class="m3e-dialog ${this.fullscreen ? 'is-fullscreen' : ''}"
         @click=${(e: MouseEvent) => {
           if (e.target === this._dialogEl) this.close();
         }}
@@ -372,37 +380,31 @@ export class M3EPlantPopup extends LitElement {
         @touchmove=${(e: TouchEvent) => guardDialogTouchMove(e, this._dialogEl)}
       >
         <div class="m3e-dialog-surface plant-sheet">
-          <!-- Unified First-Level Header (NO drag handle, bare transparent X left) -->
-          <header class="dialog-header">
-            <button
-              type="button"
-              class="icon-btn"
-              aria-label=${isIt ? 'Chiudi' : 'Close'}
-              @click=${() => this.close()}
-            >
-              <ha-icon icon="mdi:close"></ha-icon>
-            </button>
-
-            <div class="dialog-title-wrap">
-              <span class="dialog-title">${title}</span>
-              ${subParts.length > 0
-                ? html`<span class="dialog-sub">${subParts.join(' · ')}</span>`
-                : nothing}
-            </div>
-
-            ${plant.primaryEntityId
-              ? html`
-                  <button
-                    type="button"
-                    class="icon-btn"
-                    aria-label="More info"
-                    @click=${() => this._openMoreInfo(plant.primaryEntityId)}
-                  >
-                    <ha-icon icon="mdi:information-outline"></ha-icon>
-                  </button>
-                `
-              : nothing}
-          </header>
+          <m3e-popup-header
+            .hass=${this.hass}
+            .config=${this.headerConfig}
+            .fullscreen=${this.fullscreen}
+            .defaultTitle=${title}
+            .defaultSubtitle=${subParts.join(' · ')}
+            .entityId=${plant.primaryEntityId}
+            .defaultActions=${(plant.primaryEntityId
+              ? [
+                  {
+                    id: 'more_info',
+                    shape: 'icon_transparent',
+                    icon: 'mdi:information-outline',
+                    aria_label: 'More info',
+                    tap_action: { action: 'card-action', card_action: 'more_info' },
+                  },
+                ]
+              : []) as M3EHeaderActionConfig[]}
+            @m3e-close=${() => this.close()}
+            @m3e-header-card-action=${(e: CustomEvent<{ action: string }>) => {
+              if (e.detail.action === 'more_info' && plant.primaryEntityId) {
+                this._openMoreInfo(plant.primaryEntityId);
+              }
+            }}
+          ></m3e-popup-header>
 
           <!-- 1. Botanical Health Banner -->
           <div class="plant-banner ${plant.hasProblem ? 'is-problem' : ''}">

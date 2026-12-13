@@ -1,0 +1,57 @@
+export type M3EHeaderFormat = 'small' | 'large' | 'fullscreen_tonal';
+
+export type M3EHeaderActionShape =
+  | 'icon_transparent'
+  | 'power_circle'
+  | 'morph_toggle'
+  | 'switch'
+  | 'filled_circle'
+  | 'outlined_circle'
+  | 'pill_text'
+  | 'extended_pill';
+
+export interface M3ECardInternalAction {
+  action: 'card-action';
+  card_action: string;
+}
+
+export interface M3EHeaderActionConfig {
+  id?: string;
+  shape: M3EHeaderActionShape;
+  icon?: string;
+  label?: string;
+  aria_label?: string;
+  /** Entity used to determine active state for power_circle / morph_toggle / switch */
+  state_entity?: string;
+  active_states?: string[];
+  /** Standard HA Lovelace action config or internal card action */
+  tap_action: Record<string, unknown> | M3ECardInternalAction;
+  hold_action?: Record<string, unknown> | M3ECardInternalAction;
+}
+
+export interface M3EPopupHeaderConfig {
+  format?: M3EHeaderFormat;
+  title?: string;
+  subtitle?: string;
+  hide_subtitle?: boolean;
+  /** undefined = use card defaultActions; [] = no buttons */
+  actions?: M3EHeaderActionConfig[];
+}
+
+export interface M3EHeaderCardActionOption {
+  value: string;
+  label: string;
+  icon?: string;
+}
+
+export const WIDE_HEADER_ACTION_SHAPES: ReadonlySet<M3EHeaderActionShape> = new Set([
+  'switch',
+  'pill_text',
+  'extended_pill',
+]);
+
+export const STATEFUL_HEADER_ACTION_SHAPES: ReadonlySet<M3EHeaderActionShape> = new Set([
+  'power_circle',
+  'morph_toggle',
+  'switch',
+]);

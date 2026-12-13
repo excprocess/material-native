@@ -126,8 +126,9 @@ function syncStatusBarTheme(): void {
 function updateEntryFullscreenState(entry: ActiveDialogEntry): void {
   if (typeof window === 'undefined' || !entry.surface) return;
   const isMobile = window.matchMedia('(max-width: 600px)').matches;
-  let isFull = false;
-  if (isMobile && entry.dialog.open && entry.dialog.isConnected) {
+  const explicitFull = entry.dialog.classList.contains('is-fullscreen');
+  let isFull = explicitFull;
+  if (!isFull && isMobile && entry.dialog.open && entry.dialog.isConnected) {
     const rect = entry.surface.getBoundingClientRect();
     const vh = Math.min(
       window.innerHeight,

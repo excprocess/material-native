@@ -613,6 +613,8 @@ export class M3EMediaPlayerCard extends LitElement {
         .hass=${this.hass}
         .entityId=${this._currentEntityId}
         .playerIds=${[this._config.entity, ...(this._config.entities ?? [])].filter(Boolean)}
+        .headerConfig=${this._config.header}
+        .fullscreen=${Boolean(this._config.popup_fullscreen)}
         @m3e-player-selected=${(e: CustomEvent<{ entityId: string }>) => {
           this._activeEntityId = e.detail.entityId;
         }}

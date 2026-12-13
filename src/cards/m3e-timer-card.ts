@@ -9,6 +9,7 @@ import { PendingActionController, PENDING_PROP } from '../utils/pending-action';
 import { getLocale } from '../utils/i18n';
 import { triggerM3EPress } from '../utils/m3e-press';
 import '../components/m3e-loading-indicator';
+import '../components/m3e-popup-header';
 
 export type TimerSourceKind = 'ha_timer' | 'voice_assist' | 'alexa' | 'google_home';
 
@@ -1652,7 +1653,7 @@ export class M3eTimerCard extends LitElement {
 
     return html`
       <dialog
-        class="m3e-dialog"
+        class="m3e-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''}"
         @cancel=${(e: Event) => {
           e.preventDefault();
           this._closePopup();
@@ -1665,21 +1666,15 @@ export class M3eTimerCard extends LitElement {
           class="m3e-dialog-surface timer-sheet"
           @touchmove=${(e: TouchEvent) => guardDialogTouchMove(e, this._dialogEl)}
         >
-          <header class="sheet-header">
-            <button
-              type="button"
-              class="m3e-close-btn"
-              aria-label=${it ? 'Chiudi' : 'Close'}
-              @click=${() => this._closePopup()}
-            >
-              <ha-icon icon="mdi:close"></ha-icon>
-            </button>
-
-            <div class="sheet-title-col">
-              <span class="sheet-title">${popupTitle}</span>
-              <span class="sheet-subtitle">${popupSub}</span>
-            </div>
-          </header>
+          <m3e-popup-header
+            .hass=${this.hass}
+            .config=${this._config?.header}
+            .fullscreen=${Boolean(this._config?.popup_fullscreen)}
+            .defaultTitle=${popupTitle}
+            .defaultSubtitle=${popupSub}
+            .entityId=${this._config?.entity}
+            @m3e-close=${() => this._closePopup()}
+          ></m3e-popup-header>
 
           <!-- Live Ring + M3E Shape-Coded Transport (Edit Mode) -->
           ${!isCreate

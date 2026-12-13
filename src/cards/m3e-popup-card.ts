@@ -5,9 +5,10 @@ import type {
   HassEntity,
   HomeAssistant,
   LovelaceCardConfig,
+  M3EHeaderActionConfig,
   M3EPopupCardConfig,
 } from '../types/home-assistant';
-import { renderM3EntityIcon } from '../utils/icons';
+import '../components/m3e-popup-header';
 import { resolveEntityName } from '../utils/entity-display';
 import { closeModalDialog, forceCloseDialog, openModalDialog } from '../utils/dialog-motion';
 import { guardDialogTouchMove } from '../utils/scroll-lock';
@@ -57,21 +58,6 @@ interface EnclosingContainer {
   cardWrapper: HTMLElement;
   outerSection?: HTMLElement;
 }
-
-const ACTIVE_STATES = new Set([
-  'on',
-  'open',
-  'opening',
-  'unlocked',
-  'playing',
-  'heat',
-  'heating',
-  'cool',
-  'cooling',
-  'home',
-  'active',
-  'true',
-]);
 
 let cachedHelpersPromise: Promise<HACardHelpers | undefined> | null = null;
 function getCardHelpersCached(): Promise<HACardHelpers | undefined> {
@@ -872,11 +858,6 @@ export class M3EPopupCard extends LitElement {
     return this.hass.states[this._config.entity];
   }
 
-  private get _isEntityActive(): boolean {
-    const st = String(this._entity?.state ?? '').toLowerCase();
-    return ACTIVE_STATES.has(st);
-  }
-
   private _onHeaderActionClick(): void {
     if (!this.hass || !this._config?.entity) return;
     const eid = this._config.entity;
@@ -922,26 +903,8 @@ export class M3EPopupCard extends LitElement {
     );
   }
 
-  private _renderHeaderIcon() {
-    const ent = this._entity;
-    const customIcon = this._config?.icon?.trim();
-    if (customIcon && typeof customElements !== 'undefined' && customElements.get('ha-icon')) {
-      return html`<ha-icon .icon=${customIcon}></ha-icon>`;
-    }
-    if (this._config?.use_entity_icon && ent && typeof customElements !== 'undefined') {
-      if (customElements.get('ha-state-icon')) {
-        return html`<ha-state-icon .hass=${this.hass} .stateObj=${ent}></ha-state-icon>`;
-      }
-      if (ent.attributes.icon && customElements.get('ha-icon')) {
-        return html`<ha-icon .icon=${ent.attributes.icon}></ha-icon>`;
-      }
-    }
-    return renderM3EntityIcon(ent, this._isEntityActive);
-  }
-
   private _renderHeaderBar(isPreview: boolean) {
     const ent = this._entity;
-    const isActive = this._isEntityActive;
     const title =
       resolveEntityName(this.hass, ent, this._config?.name) ||
       this._config?.hash ||
@@ -955,52 +918,38 @@ export class M3EPopupCard extends LitElement {
           ? this.hass.formatEntityState(ent)
           : String(ent.state ?? '')
         : '';
+    const subtitle =
+      stateLabel && isPreview && !this._isDialogPreview
+        ? `${stateLabel} · ${this._config?.hash || '#popup'}`
+        : stateLabel || (isPreview && !this._isDialogPreview ? this._config?.hash || '#popup' : '');
+    const defaultActions: M3EHeaderActionConfig[] = showHeaderBtn
+      ? [
+          {
+            id: 'header_action',
+            shape: 'power_circle',
+            icon: this._config?.icon || ent?.attributes?.icon || 'mdi:power',
+            aria_label: title,
+            state_entity: this._config?.entity,
+            tap_action: { action: 'card-action', card_action: 'header_action' },
+          },
+        ]
+      : [];
 
     return html`
-      <header class="dialog-header ${isPreview ? 'is-preview' : ''}">
-        <!-- Close (X) ALWAYS on the left per M3E guidelines -->
-        <button
-          type="button"
-          class="close-btn"
-          aria-label="Chiudi"
-          @click=${() => (!isPreview ? this.closePopup(true) : undefined)}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              fill="currentColor"
-              d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41Z"
-            />
-          </svg>
-        </button>
-
-        <div class="dialog-title-wrap">
-          <span class="dialog-title">${title}</span>
-          ${stateLabel || (isPreview && !this._isDialogPreview)
-            ? html`
-                <span class="dialog-sub">
-                  ${stateLabel}${stateLabel && isPreview && !this._isDialogPreview
-                    ? ' · '
-                    : ''}${isPreview && !this._isDialogPreview ? this._config?.hash || '#popup' : ''}
-                </span>
-              `
-            : nothing}
-        </div>
-
-        <!-- Optional Entity Action Button ALWAYS on the right -->
-        ${showHeaderBtn
-          ? html`
-              <button
-                type="button"
-                class="header-action-btn ${isActive ? 'is-active' : ''}"
-                aria-label=${title}
-                aria-pressed=${String(isActive)}
-                @click=${() => this._onHeaderActionClick()}
-              >
-                ${this._renderHeaderIcon()}
-              </button>
-            `
-          : nothing}
-      </header>
+      <m3e-popup-header
+        .hass=${this.hass}
+        .config=${this._config?.header}
+        .fullscreen=${Boolean(this._config?.fullscreen)}
+        .defaultTitle=${title}
+        .defaultSubtitle=${subtitle}
+        .defaultActions=${defaultActions}
+        .entityId=${this._config?.entity}
+        .preview=${isPreview}
+        @m3e-close=${() => (!isPreview ? this.closePopup(true) : undefined)}
+        @m3e-header-card-action=${(e: CustomEvent<{ action: string }>) => {
+          if (e.detail.action === 'header_action') this._onHeaderActionClick();
+        }}
+      ></m3e-popup-header>
     `;
   }
 
@@ -1024,7 +973,7 @@ export class M3EPopupCard extends LitElement {
         : nothing}
 
       <dialog
-        class="m3e-dialog m3e-popup-dialog"
+        class="m3e-dialog m3e-popup-dialog ${this._config?.fullscreen ? 'is-fullscreen' : ''}"
         @click=${(e: MouseEvent) => {
           if (e.target === this._dialogEl) this.closePopup(true);
         }}

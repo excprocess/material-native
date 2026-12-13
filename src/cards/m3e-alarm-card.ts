@@ -17,6 +17,7 @@ import { m3ePress, triggerM3EPress } from '../utils/m3e-press';
 import '../components/m3e-loading-indicator';
 import '../components/m3e-clock-picker';
 import '../components/m3e-option-selector';
+import '../components/m3e-popup-header';
 import type { ClockDialMode, ClockPickerChangeDetail } from '../components/m3e-clock-picker';
 
 interface ResolvedAlarm {
@@ -857,7 +858,7 @@ export class M3EAlarmCard extends LitElement {
 
     return html`
       <dialog
-        class="m3e-dialog"
+        class="m3e-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''}"
         @cancel=${(e: Event) => {
           e.preventDefault();
           this._closePopup();
@@ -870,34 +871,23 @@ export class M3EAlarmCard extends LitElement {
           class="m3e-dialog-surface alarm-sheet"
           @touchmove=${(e: TouchEvent) => guardDialogTouchMove(e, this._dialogEl)}
         >
-          <header class="sheet-header">
-            <button
-              type="button"
-              class="m3e-close-btn"
-              aria-label=${it ? 'Chiudi' : 'Close'}
-              @click=${() => this._closePopup()}
-            >
-              <ha-icon icon="mdi:close"></ha-icon>
-            </button>
-
-            <div class="sheet-title-col">
-              <span class="sheet-title">
-                ${isCreate
-                  ? it
-                    ? 'Nuova sveglia'
-                    : 'New alarm'
-                  : alarm?.label || alarm?.deviceName || (it ? 'Sveglia' : 'Alarm')}
-              </span>
-              ${(() => {
-                const sub = isCreate
-                  ? 'Alexa Media Player'
-                  : alarm?.label && alarm?.deviceName && alarm.label !== alarm.deviceName
-                    ? alarm.deviceName
-                    : '';
-                return sub ? html`<span class="sheet-subtitle">${sub}</span>` : nothing;
-              })()}
-            </div>
-          </header>
+          <m3e-popup-header
+            .hass=${this.hass}
+            .config=${this._config?.header}
+            .fullscreen=${Boolean(this._config?.popup_fullscreen)}
+            .defaultTitle=${isCreate
+              ? it
+                ? 'Nuova sveglia'
+                : 'New alarm'
+              : alarm?.label || alarm?.deviceName || (it ? 'Sveglia' : 'Alarm')}
+            .defaultSubtitle=${isCreate
+              ? 'Alexa Media Player'
+              : alarm?.label && alarm?.deviceName && alarm.label !== alarm.deviceName
+                ? alarm.deviceName
+                : ''}
+            .entityId=${alarm?.sensorEntityId ?? this._config?.entity}
+            @m3e-close=${() => this._closePopup()}
+          ></m3e-popup-header>
 
           ${isCreate
             ? html`

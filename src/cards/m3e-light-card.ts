@@ -1,7 +1,12 @@
 import { LitElement, css, html, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
-import type { HassEntity, HomeAssistant, M3ELightCardConfig } from '../types/home-assistant';
+import type {
+  HassEntity,
+  HomeAssistant,
+  M3EHeaderActionConfig,
+  M3ELightCardConfig,
+} from '../types/home-assistant';
 import { formatLastChanged } from '../utils/time';
 import { guardDialogTouchMove } from '../utils/scroll-lock';
 import {
@@ -19,6 +24,7 @@ import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
 import '../components/m3e-loading-indicator';
 import '../components/m3e-option-selector';
 import '../components/m3e-color-selector';
+import '../components/m3e-popup-header';
 
 const DRAG_THRESHOLD_PX = 8;
 const LONG_PRESS_MS = 420;
@@ -1279,7 +1285,7 @@ export class M3ELightCard extends LitElement {
       </ha-card>
 
       <dialog
-        class="light-dialog"
+        class="m3e-dialog light-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''}"
         style="${colorVars}"
         @click=${this._onDialogBackdropClick}
         @cancel=${this._onDialogCancel}
@@ -1287,123 +1293,73 @@ export class M3ELightCard extends LitElement {
       >
         ${this._popupOpen
           ? html`
-              <div class="dialog-surface ${isOn ? 'is-on' : 'is-off'}">
-                <header class="dialog-header">
-                  <button
-                    type="button"
-                    class="icon-btn"
-                    @click=${() => this.closePopup()}
-                    aria-label="Close"
-                  >
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path
-                        fill="currentColor"
-                        d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41Z"
-                      />
-                    </svg>
-                  </button>
-                  <div class="dialog-title-wrap">
-                    <span class="dialog-title">${name}</span>
-                    ${lastChanged
-                      ? html`<span class="dialog-last-changed">${lastChanged}</span>`
-                      : nothing}
-                  </div>
-                  <div class="header-actions">
-                    ${isLight
-                      ? html`
-                          <button
-                            type="button"
-                            class="icon-btn"
-                            aria-label=${t(this.hass, 'history')}
-                            title=${t(this.hass, 'history_tooltip')}
-                            @click=${() => {
-                              const eid = this._config?.entity;
-                              if (!eid) return;
-                              handoffToNativeDialog(
-                                this._dialogEl,
-                                this._dialogSurfaceEl,
-                                () => {
-                                  this._popupOpen = false;
-                                  this._scenesSheetOpen = false;
-                                },
-                                () => {
-                                  this.dispatchEvent(
-                                    new CustomEvent('hass-more-info', {
-                                      bubbles: true,
-                                      composed: true,
-                                      detail: { entityId: eid, view: 'history' },
-                                    }),
-                                  );
-                                },
-                              );
-                            }}
-                          >
-                            <svg viewBox="0 0 24 24" aria-hidden="true">
-                              <path
-                                fill="currentColor"
-                                d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18Zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12Z"
-                              />
-                            </svg>
-                          </button>
-                        `
-                      : html`
-                          <button
-                            type="button"
-                            class="icon-btn"
-                            aria-label="More info"
-                              @click=${() => {
-                                const eid = this._config?.entity;
-                                if (!eid) return;
-                                handoffToNativeDialog(
-                                  this._dialogEl,
-                                  this._dialogSurfaceEl,
-                                  () => {
-                                    this._popupOpen = false;
-                                    this._scenesSheetOpen = false;
-                                  },
-                                  () => {
-                                    this.dispatchEvent(
-                                      new CustomEvent('hass-more-info', {
-                                        bubbles: true,
-                                        composed: true,
-                                        detail: { entityId: eid },
-                                      }),
-                                    );
-                                  },
-                                );
-                              }}
-                          >
-                            <svg viewBox="0 0 24 24" aria-hidden="true">
-                              <path
-                                fill="currentColor"
-                                d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2Zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2Zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2Z"
-                              />
-                            </svg>
-                          </button>
-                        `}
-                    ${isLight || dom === 'fan' || dom === 'humidifier'
-                      ? html`
-                          <button
-                            type="button"
-                            class="power-btn ${isOn ? 'is-on' : ''}"
-                            @click=${this._toggleEntity}
-                            aria-label="${isOn ? t(this.hass, 'turn_off') : t(this.hass, 'turn_on')} ${name}"
-                          >
-                            ${this._pending.isPending('toggle')
-                              ? html`<m3e-loading-indicator size="20"></m3e-loading-indicator>`
-                              : html`
-                                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                                    <path
-                                      fill="currentColor"
-                                      d="M13 3h-2v10h2V3Zm4.83 2.17-1.42 1.42A6.92 6.92 0 0 1 19 12a7 7 0 1 1-11.41-5.41L6.17 5.17A8.93 8.93 0 0 0 3 12a9 9 0 0 0 18 0c0-2.74-1.23-5.18-3.17-6.83Z"
-                                    />
-                                  </svg>
-                                `}
-                          </button>
-                        `
-                      : nothing}
-                  </div>
-                </header>
+              <div class="m3e-dialog-surface dialog-surface ${isOn ? 'is-on' : 'is-off'}">
+                <m3e-popup-header
+                  .hass=${this.hass}
+                  .config=${this._config?.header}
+                  .fullscreen=${Boolean(this._config?.popup_fullscreen)}
+                  .defaultTitle=${name}
+                  .defaultSubtitle=${lastChanged || ''}
+                  .entityId=${this._config?.entity}
+                  .defaultActions=${([
+                    isLight
+                      ? {
+                          id: 'history',
+                          shape: 'icon_transparent',
+                          icon: 'mdi:history',
+                          aria_label: t(this.hass, 'history'),
+                          tap_action: { action: 'card-action', card_action: 'history' },
+                        }
+                      : {
+                          id: 'more_info',
+                          shape: 'icon_transparent',
+                          icon: 'mdi:dots-vertical',
+                          aria_label: 'More info',
+                          tap_action: { action: 'card-action', card_action: 'more_info' },
+                        },
+                    ...(isLight || dom === 'fan' || dom === 'humidifier'
+                      ? [
+                          {
+                            id: 'toggle',
+                            shape: 'power_circle' as const,
+                            icon: 'mdi:power',
+                            aria_label: `${isOn ? t(this.hass, 'turn_off') : t(this.hass, 'turn_on')} ${name}`,
+                            state_entity: this._config?.entity,
+                            tap_action: { action: 'card-action' as const, card_action: 'toggle' },
+                          },
+                        ]
+                      : []),
+                  ] as M3EHeaderActionConfig[])}
+                  @m3e-close=${() => this.closePopup()}
+                  @m3e-header-card-action=${(e: CustomEvent<{ action: string }>) => {
+                    const act = e.detail.action;
+                    const eid = this._config?.entity;
+                    if (act === 'toggle') {
+                      this._toggleEntity();
+                    } else if ((act === 'history' || act === 'more_info') && eid) {
+                      handoffToNativeDialog(
+                        this._dialogEl,
+                        this._dialogSurfaceEl,
+                        () => {
+                          this._popupOpen = false;
+                          this._scenesSheetOpen = false;
+                        },
+                        () => {
+                          this.dispatchEvent(
+                            new CustomEvent('hass-more-info', {
+                              bubbles: true,
+                              composed: true,
+                              detail:
+                                act === 'history'
+                                  ? { entityId: eid, view: 'history' }
+                                  : { entityId: eid },
+                            }),
+                          );
+                        },
+                      );
+                    }
+                  }}
+                ></m3e-popup-header>
 
                 ${isLight
                   ? html`
@@ -2000,14 +1956,39 @@ export class M3ELightCard extends LitElement {
           clip-path: inset(0 round 28px 28px 0 0);
           max-height: 100dvh;
           box-shadow: none;
+          --m3e-header-bleed-x: 16px;
+          --m3e-header-bleed-top: 18px;
           padding: 18px 16px calc(24px + env(safe-area-inset-bottom, 0px));
         }
 
         dialog.light-dialog.is-fullscreen-sheet .dialog-surface {
           border-radius: 0;
           clip-path: none;
-          padding-top: calc(18px + env(safe-area-inset-top, 0px));
+          --m3e-header-bleed-top: calc(18px + env(safe-area-inset-top, 0px));
+          padding-top: var(--m3e-header-bleed-top);
         }
+      }
+
+      dialog.light-dialog.is-fullscreen {
+        position: fixed;
+        inset: 0;
+        margin: 0;
+        width: 100vw;
+        max-width: 100vw;
+        height: 100dvh;
+        max-height: 100dvh;
+        border-radius: 0;
+      }
+
+      dialog.light-dialog.is-fullscreen .dialog-surface {
+        width: 100%;
+        height: 100%;
+        max-height: 100dvh;
+        border-radius: 0;
+        clip-path: none;
+        box-shadow: none;
+        --m3e-header-bleed-top: calc(18px + env(safe-area-inset-top, 0px));
+        padding-top: var(--m3e-header-bleed-top);
       }
 
       .dialog-header {

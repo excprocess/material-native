@@ -462,6 +462,8 @@ export class M3EMediaBarCard extends LitElement {
         .hass=${this.hass}
         .entityId=${entity?.entity_id ?? this._config.entity}
         .playerIds=${this._allEntityIds}
+        .headerConfig=${this._config.header}
+        .fullscreen=${Boolean(this._config.popup_fullscreen)}
         @m3e-player-selected=${(e: CustomEvent<{ entityId: string }>) => {
           this._selectedEntityId = e.detail.entityId;
         }}

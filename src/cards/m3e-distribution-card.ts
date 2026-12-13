@@ -2,7 +2,13 @@ import { LitElement, css, html, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 import { m3eBaseStyles, m3eDialogStyles } from '../styles/m3e-tokens';
-import type { HassEntity, HomeAssistant, LovelaceCardConfig } from '../types/home-assistant';
+import type {
+  HassEntity,
+  HomeAssistant,
+  LovelaceCardConfig,
+  M3EPopupHeaderConfig,
+} from '../types/home-assistant';
+import '../components/m3e-popup-header';
 import {
   openModalDialog,
   closeModalDialog,
@@ -47,6 +53,8 @@ export interface M3EDistributionCardConfig extends LovelaceCardConfig {
   show_legend?: boolean;
   show_free_segment?: boolean;
   tap_action?: 'popup' | 'more-info' | 'none';
+  popup_fullscreen?: boolean;
+  header?: M3EPopupHeaderConfig;
 }
 
 interface ResolvedMember {
@@ -568,7 +576,7 @@ export class M3EDistributionCard extends LitElement {
 
       <!-- First-Level M3E Modal Popup -->
       <dialog
-        class="m3e-dialog"
+        class="m3e-dialog ${this._config.popup_fullscreen ? 'is-fullscreen' : ''}"
         @click=${(e: MouseEvent) => {
           if (e.target === this._dialogEl) this._closePopup();
         }}
@@ -581,23 +589,14 @@ export class M3EDistributionCard extends LitElement {
         ${this._popupOpen
           ? html`
               <div class="m3e-dialog-surface dist-sheet">
-                <header class="dialog-header">
-                  <button
-                    type="button"
-                    class="icon-btn"
-                    aria-label=${isIt ? 'Chiudi' : 'Close'}
-                    @click=${() => this._closePopup()}
-                  >
-                    <ha-icon icon="mdi:close"></ha-icon>
-                  </button>
-
-                  <div class="dialog-title-wrap">
-                    <span class="dialog-title">${title}</span>
-                    ${this._config.subtitle?.trim()
-                      ? html`<span class="dialog-sub">${this._config.subtitle}</span>`
-                      : nothing}
-                  </div>
-                </header>
+                <m3e-popup-header
+                  .hass=${this.hass}
+                  .config=${this._config.header}
+                  .fullscreen=${Boolean(this._config.popup_fullscreen)}
+                  .defaultTitle=${title}
+                  .defaultSubtitle=${this._config.subtitle?.trim() || ''}
+                  @m3e-close=${() => this._closePopup()}
+                ></m3e-popup-header>
 
                 ${dist.isEnergy
                   ? (() => {

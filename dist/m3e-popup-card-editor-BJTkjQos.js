@@ -1,11 +1,12 @@
-import { i as l, c as p, u, A as f, b as _, a as g, n as d, r as m, t as b } from "./index-a8CnVCab.js";
-import { o as c, e as C } from "./ha-native-card-dialog-CiXa1yNT.js";
-var v = Object.defineProperty, y = Object.getOwnPropertyDescriptor, s = (e, t, n, o) => {
-  for (var i = o > 1 ? void 0 : o ? y(t, n) : t, r = e.length - 1, h; r >= 0; r--)
-    (h = e[r]) && (i = (o ? h(t, n, i) : h(i)) || i);
-  return o && i && v(t, n, i), i;
+import { i as l, c as p, u, A as f, b as _, a as g, n as d, r as m, t as b } from "./index-8ItjXPFf.js";
+import "./m3e-popup-header-editor-CFK6IOOH.js";
+import { o as h, e as C } from "./ha-native-card-dialog-CiXa1yNT.js";
+var v = Object.defineProperty, y = Object.getOwnPropertyDescriptor, s = (e, t, a, n) => {
+  for (var i = n > 1 ? void 0 : n ? y(t, a) : t, r = e.length - 1, c; r >= 0; r--)
+    (c = e[r]) && (i = (n ? c(t, a, i) : c(i)) || i);
+  return n && i && v(t, a, i), i;
 };
-let a = class extends l {
+let o = class extends l {
   constructor() {
     super(...arguments), this._bridgeHandle = {
       getConfig: () => this._config,
@@ -13,7 +14,7 @@ let a = class extends l {
         this._config && this._emitConfig({ ...this._config, cards: e });
       },
       openAddCard: () => {
-        !this.hass || !this._config || c({
+        !this.hass || !this._config || h({
           hass: this.hass,
           popupConfig: this._config,
           mode: "add",
@@ -23,7 +24,7 @@ let a = class extends l {
         });
       },
       openEditCard: (e) => {
-        !this.hass || !this._config || c({
+        !this.hass || !this._config || h({
           hass: this.hass,
           popupConfig: this._config,
           mode: "edit",
@@ -42,7 +43,8 @@ let a = class extends l {
       icon: "Icona personalizzata pulsante header",
       use_entity_icon: "Usa icona nativa entità",
       show_header_button: "Mostra pulsante azione a destra",
-      show_state: "Mostra stato sotto il titolo"
+      show_state: "Mostra stato sotto il titolo",
+      fullscreen: "Apri popup a schermo intero"
     })[e.name] ?? e.name;
   }
   setConfig(e) {
@@ -106,10 +108,22 @@ let a = class extends l {
               { name: "show_header_button", selector: { boolean: {} } },
               { name: "show_state", selector: { boolean: {} } }
             ]
+          },
+          {
+            name: "fullscreen",
+            selector: { boolean: {} }
           }
         ]
       }
-    ];
+    ], t = this._config.entity && this._config.show_header_button !== !1 ? [
+      {
+        id: "header_action",
+        shape: "power_circle",
+        icon: this._config.icon || "mdi:power",
+        state_entity: this._config.entity,
+        tap_action: { action: "card-action", card_action: "header_action" }
+      }
+    ] : [];
     return _`
       <div class="editor-stack">
         <ha-form
@@ -119,23 +133,35 @@ let a = class extends l {
           .computeLabel=${this._computeLabel}
           @value-changed=${this._onValueChanged}
         ></ha-form>
+        <m3e-popup-header-editor
+          .hass=${this.hass}
+          .value=${this._config.header}
+          .fullscreen=${!!this._config.fullscreen}
+          .defaultActions=${t}
+          .cardActionOptions=${[
+      { value: "header_action", label: "Azione entità header", icon: "mdi:power" }
+    ]}
+          @value-changed=${(a) => {
+      this._config && this._emitConfig({ ...this._config, header: a.detail.value });
+    }}
+        ></m3e-popup-header-editor>
       </div>
     `;
   }
 };
-a.styles = g`.editor-stack{display:flex;flex-direction:column;gap:14px;min-height:min(480px,58dvh)}`;
+o.styles = g`.editor-stack{display:flex;flex-direction:column;gap:14px;min-height:min(480px,58dvh)}`;
 s([
   d({ attribute: !1 })
-], a.prototype, "hass", 2);
+], o.prototype, "hass", 2);
 s([
   d({ attribute: !1 })
-], a.prototype, "lovelace", 2);
+], o.prototype, "lovelace", 2);
 s([
   m()
-], a.prototype, "_config", 2);
-a = s([
+], o.prototype, "_config", 2);
+o = s([
   b("m3e-popup-card-editor")
-], a);
+], o);
 export {
-  a as M3EPopupCardEditor
+  o as M3EPopupCardEditor
 };

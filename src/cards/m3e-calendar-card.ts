@@ -6,6 +6,8 @@ import { openModalDialog, closeModalDialog, forceCloseDialog } from '../utils/di
 import { guardDialogTouchMove } from '../utils/scroll-lock';
 import { getLocale } from '../utils/i18n';
 import { m3ePress } from '../utils/m3e-press';
+import { SwipeRowController } from '../utils/swipe-row';
+import '../components/m3e-popup-header';
 
 // HA CalendarEntityFeature bitmask
 const CAL_FEATURE_CREATE = 1;
@@ -115,7 +117,6 @@ export class M3ECalendarCard extends LitElement {
   @state() private _pickingEnd = false;
   @state() private _groupByCalendar = true;
   @state() private _expandedCalendars: Record<string, boolean> = {};
-  @state() private _openSwipeKey: string | null = null;
 
   @state() private _eventsByDate: Record<string, CalendarEventItem[]> = {};
   @state() private _loading = false;
@@ -132,20 +133,7 @@ export class M3ECalendarCard extends LitElement {
 
   private _fetchedWindowKey = '';
   private _fetchPromise: Promise<void> | null = null;
-  private _suppressNextClick = false;
-  private _swipeDrag: {
-    key: string;
-    openX: number;
-    startX: number;
-    baseX: number;
-    currentX: number;
-    moved: boolean;
-    lastX: number;
-    lastTime: number;
-    velocityX: number;
-    rowEl: HTMLElement;
-    liEl: HTMLElement;
-  } | null = null;
+  private readonly _swipe = new SwipeRowController(this);
 
   public static getConfigElement(): HTMLElement {
     void import('../editors/m3e-calendar-card-editor');
@@ -419,7 +407,7 @@ export class M3ECalendarCard extends LitElement {
   }
 
   private _onDayClick(key: string): void {
-    this._openSwipeKey = null;
+    this._swipe.close();
     if (!this._pickingEnd) {
       this._rangeStart = key;
       this._rangeEnd = key;
@@ -456,93 +444,6 @@ export class M3ECalendarCard extends LitElement {
       ...this._expandedCalendars,
       [entityId]: !current,
     };
-  }
-
-  // --- Swipe Quick Actions (60fps direct transform + spring release) ---
-
-  private _onRowPointerDown(e: PointerEvent, rowKey: string, openX: number): void {
-    if (e.button !== 0) return;
-    const rowEl = e.currentTarget as HTMLElement;
-    const liEl = rowEl.parentElement as HTMLElement | null;
-    if (!liEl) return;
-
-    const isOpen = this._openSwipeKey === rowKey;
-    const baseX = isOpen ? openX : 0;
-    rowEl.style.transition = 'none';
-    rowEl.setPointerCapture(e.pointerId);
-
-    this._swipeDrag = {
-      key: rowKey,
-      openX,
-      startX: e.clientX,
-      baseX,
-      currentX: baseX,
-      moved: false,
-      lastX: e.clientX,
-      lastTime: performance.now(),
-      velocityX: 0,
-      rowEl,
-      liEl,
-    };
-  }
-
-  private _onRowPointerMove(e: PointerEvent): void {
-    const drag = this._swipeDrag;
-    if (!drag) return;
-    const dx = e.clientX - drag.startX;
-    if (Math.abs(dx) > 6) drag.moved = true;
-
-    const now = performance.now();
-    const dt = Math.max(1, now - drag.lastTime);
-    drag.velocityX = (e.clientX - drag.lastX) / dt;
-    drag.lastX = e.clientX;
-    drag.lastTime = now;
-
-    let nextX = drag.baseX + dx;
-    if (nextX > 0) {
-      nextX = nextX * 0.15; // slight rubber-band resistance right
-    } else if (nextX < drag.openX) {
-      const overshot = nextX - drag.openX;
-      nextX = drag.openX + overshot * 0.25;
-    }
-
-    drag.currentX = nextX;
-    drag.rowEl.style.transform = `translate3d(${nextX.toFixed(1)}px, 0, 0)`;
-    const progress = Math.max(0, Math.min(1, -nextX / Math.abs(drag.openX)));
-    drag.liEl.style.setProperty('--swipe-progress', progress.toFixed(3));
-  }
-
-  private _onRowPointerUp(_e: PointerEvent): void {
-    const drag = this._swipeDrag;
-    if (!drag) return;
-    this._swipeDrag = null;
-    drag.rowEl.style.transition = '';
-
-    const wasOpen = this._openSwipeKey === drag.key;
-    if (!drag.moved) {
-      if (wasOpen) {
-        this._openSwipeKey = null;
-        this._suppressNextClick = true;
-      }
-      return;
-    }
-
-    this._suppressNextClick = true;
-    const shouldOpen = drag.currentX < drag.openX * 0.45 || drag.velocityX < -0.35;
-    this._openSwipeKey = shouldOpen ? drag.key : null;
-    const targetX = shouldOpen ? drag.openX : 0;
-    drag.rowEl.style.transform = `translate3d(${targetX}px, 0, 0)`;
-    drag.liEl.style.setProperty('--swipe-progress', shouldOpen ? '1' : '0');
-  }
-
-  private _onRowPointerCancel(): void {
-    const drag = this._swipeDrag;
-    if (!drag) return;
-    this._swipeDrag = null;
-    drag.rowEl.style.transition = '';
-    const isOpen = this._openSwipeKey === drag.key;
-    drag.rowEl.style.transform = `translate3d(${isOpen ? drag.openX : 0}px, 0, 0)`;
-    drag.liEl.style.setProperty('--swipe-progress', isOpen ? '1' : '0');
   }
 
   // --- Popup Open / Close ---
@@ -729,7 +630,7 @@ export class M3ECalendarCard extends LitElement {
         uid: ev.uid,
         ...(ev.recurrenceId ? { recurrence_id: ev.recurrenceId } : {}),
       });
-      this._openSwipeKey = null;
+      this._swipe.close();
       await this._ensureEventsFetched(true);
       if (this._popupOpen) this._closePopup();
     } catch (err: unknown) {
@@ -1048,7 +949,7 @@ export class M3ECalendarCard extends LitElement {
   ) {
     const it = this._isIt;
     const rowKey = `${ev.dateKey}::${ev.key}`;
-    const isSwiped = this._openSwipeKey === rowKey;
+    const isSwiped = this._swipe.openKey === rowKey;
     const canDelete = Boolean(meta?.canDelete && ev.uid);
     const openX = canDelete ? SWIPE_OPEN_X : SWIPE_OPEN_SINGLE_X;
     const isMultiDayEvent = ev.startDateKey !== ev.endDateKey;
@@ -1072,7 +973,7 @@ export class M3ECalendarCard extends LitElement {
             aria-label=${it ? `Modifica ${ev.title}` : `Edit ${ev.title}`}
             @click=${(e: MouseEvent) => {
               e.stopPropagation();
-              this._openSwipeKey = null;
+              this._swipe.close();
               this._openEditPopup(ev, (e.currentTarget as HTMLElement).getBoundingClientRect());
             }}
           >
@@ -1098,17 +999,14 @@ export class M3ECalendarCard extends LitElement {
         <div
           class="event-row ${radiusClass}"
           style="transform: translate3d(${isSwiped ? openX : 0}px, 0, 0)"
-          @pointerdown=${(e: PointerEvent) => this._onRowPointerDown(e, rowKey, openX)}
-          @pointermove=${(e: PointerEvent) => this._onRowPointerMove(e)}
-          @pointerup=${(e: PointerEvent) => this._onRowPointerUp(e)}
-          @pointercancel=${() => this._onRowPointerCancel()}
+          @pointerdown=${(e: PointerEvent) => this._swipe.onPointerDown(e, rowKey, openX)}
+          @pointermove=${(e: PointerEvent) => this._swipe.onPointerMove(e)}
+          @pointerup=${() => this._swipe.onPointerUp()}
+          @pointercancel=${() => this._swipe.onPointerCancel()}
           @click=${(e: MouseEvent) => {
-            if (this._suppressNextClick) {
-              this._suppressNextClick = false;
-              return;
-            }
-            if (this._openSwipeKey === rowKey) {
-              this._openSwipeKey = null;
+            if (this._swipe.consumeSuppressedClick()) return;
+            if (this._swipe.openKey === rowKey) {
+              this._swipe.close();
               return;
             }
             this._openEditPopup(ev, (e.currentTarget as HTMLElement).getBoundingClientRect());
@@ -1153,7 +1051,7 @@ export class M3ECalendarCard extends LitElement {
 
     return html`
       <dialog
-        class="m3e-dialog"
+        class="m3e-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''}"
         @cancel=${(e: Event) => {
           e.preventDefault();
           this._closePopup();
@@ -1166,42 +1064,30 @@ export class M3ECalendarCard extends LitElement {
           class="m3e-dialog-surface cal-dialog-surface"
           @touchmove=${(e: TouchEvent) => guardDialogTouchMove(e, this._dialogEl)}
         >
-          <header class="popup-header">
-            <div class="popup-header-left">
-              <button
-                type="button"
-                class="m3e-close-btn popup-close-btn"
-                aria-label=${it ? 'Chiudi' : 'Close'}
-                @click=${() => this._closePopup()}
-              >
-                <ha-icon icon="mdi:close"></ha-icon>
-              </button>
-              <h2 class="popup-title">
-                ${draft.mode === 'create'
-                  ? it
-                    ? 'Nuovo evento'
-                    : 'New event'
-                  : it
-                    ? 'Modifica evento'
-                    : 'Edit event'}
-              </h2>
-            </div>
-
-            <button
-              type="button"
-              class="popup-save-btn"
-              ?disabled=${this._saving}
-              @click=${() => this._saveDraft()}
-            >
-              ${this._saving
-                ? it
-                  ? 'Salvo...'
-                  : 'Saving...'
-                : it
-                  ? 'Salva'
-                  : 'Save'}
-            </button>
-          </header>
+          <m3e-popup-header
+            .hass=${this.hass}
+            .config=${this._config?.header}
+            .fullscreen=${Boolean(this._config?.popup_fullscreen)}
+            .defaultTitle=${draft.mode === 'create'
+              ? it
+                ? 'Nuovo evento'
+                : 'New event'
+              : it
+                ? 'Modifica evento'
+                : 'Edit event'}
+            .defaultActions=${[
+              {
+                id: 'save',
+                shape: 'pill_text',
+                label: this._saving ? (it ? 'Salvo...' : 'Saving...') : it ? 'Salva' : 'Save',
+                tap_action: { action: 'card-action', card_action: 'save' },
+              },
+            ]}
+            @m3e-close=${() => this._closePopup()}
+            @m3e-header-card-action=${(e: CustomEvent<{ action: string }>) => {
+              if (e.detail.action === 'save' && !this._saving) this._saveDraft();
+            }}
+          ></m3e-popup-header>
 
           ${draft.mode === 'create' && writableMetas.length > 1
             ? html`

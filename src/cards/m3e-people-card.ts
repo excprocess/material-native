@@ -3,6 +3,7 @@ import { customElement, property, query, state } from 'lit/decorators.js';
 import type {
   HassEntity,
   HomeAssistant,
+  M3EHeaderActionConfig,
   M3EPeopleCardConfig,
   M3EPeopleItemConfig,
 } from '../types/home-assistant';
@@ -16,6 +17,7 @@ import {
 import { guardDialogTouchMove } from '../utils/scroll-lock';
 import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
 import '../components/m3e-loading-indicator';
+import '../components/m3e-popup-header';
 
 interface ResolvedPersonCoords {
   lat: number;
@@ -662,45 +664,31 @@ export class M3EPeopleCard extends LitElement {
                     : nothing}
                 </div>
 
-                <header class="popup-header">
-                  <button
-                    type="button"
-                    class="icon-btn"
-                    aria-label=${isIt ? 'Chiudi' : 'Close'}
-                    @click=${() => this._closeMapPopup()}
-                  >
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path
-                        fill="currentColor"
-                        d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41Z"
-                      />
-                    </svg>
-                  </button>
-
-                  <div class="popup-title-wrap">
-                    <span class="popup-title">${name}</span>
-                    <span class="popup-sub">${location}</span>
-                  </div>
-
-                  <button
-                    type="button"
-                    class="icon-btn"
-                    aria-label=${isIt ? 'Dettagli' : 'More info'}
-                    title=${isIt ? 'Dettagli' : 'More info'}
-                    @click=${() => {
+                <m3e-popup-header
+                  .hass=${this.hass}
+                  .config=${this._config?.header}
+                  .fullscreen=${false}
+                  .defaultTitle=${name}
+                  .defaultSubtitle=${location}
+                  .entityId=${item.entity}
+                  .defaultActions=${([
+                    {
+                      id: 'more_info',
+                      shape: 'icon_transparent',
+                      icon: 'mdi:information-outline',
+                      aria_label: isIt ? 'Dettagli' : 'More info',
+                      tap_action: { action: 'card-action', card_action: 'more_info' },
+                    },
+                  ] as M3EHeaderActionConfig[])}
+                  @m3e-close=${() => this._closeMapPopup()}
+                  @m3e-header-card-action=${(e: CustomEvent<{ action: string }>) => {
+                    if (e.detail.action === 'more_info') {
                       const id = item.entity;
                       this._closeMapPopup();
                       window.setTimeout(() => this._dispatchMoreInfo(id), 180);
-                    }}
-                  >
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path
-                        fill="currentColor"
-                        d="M11 7h2v2h-2V7Zm0 4h2v6h-2v-6Zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2Zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8Z"
-                      />
-                    </svg>
-                  </button>
-                </header>
+                    }
+                  }}
+                ></m3e-popup-header>
 
                 ${this._toastMsg || hasAction
                   ? html`

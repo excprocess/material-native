@@ -251,6 +251,13 @@ All recurring official M3 / M3E UI components live in **`src/styles/m3e-primitiv
 11. **Checkbox M3 (`.m3e-check-btn`, `.m3e-check-state-layer`, `.m3e-check-box`, `.m3e-check-svg`, `.m3e-check-path`):**
     - `44×44px` touch target, `40px` state layer, `18×18px` box (`2px` radius), SVG stroke-draw + spring bounce on `.is-checked`.
 
+### 4.2 Mandatory Reuse & Guardrail Rules
+
+- **Reuse first:** Always reuse `src/styles/m3e-primitives.ts`, `src/utils/m3e-press.ts`, `src/utils/m3e-dialog-chrome.ts` (`renderSheetHandle`, `renderCloseButton`), and `src/utils/swipe-row.ts` (`SwipeRowController`) before writing new local CSS or controllers.
+- **Lazy-load editors:** Always load card editors via `void import('../editors/...')` inside `getConfigElement()` — never add static top-level editor imports in `src/cards/*.ts`.
+- **Unified font:** Always use `'Google Sans Flex'` (loaded once and inherited from `:host` in `src/styles/m3e-tokens.ts`) — never hardcode `Roboto`, `Arial`, or `Helvetica`.
+- **Verify before finishing:** Run `npm run build` and `npm run audit:m3e` to confirm zero violations and stay within the bundle budget.
+
 ---
 
 ## 5. Typography & Layout Hierarchy
@@ -288,3 +295,20 @@ Use Material 3 Expressive typescale tokens (`--md-sys-typescale-*`) with `Roboto
   - **NEVER** render floating dark/inverse-surface toast pills (e.g. `.popup-toast`, `.scrub-tooltip`) inside cards or popups.
   - **Single-action popup buttons** (e.g. Cast, Display on The Frame, Trigger script/scene, Restart): update **the button itself in-place** (mirroring `m3e-scene-card`): `idle` → `pending` (`<m3e-loading-indicator>`) → `success` (checkmark icon + `"Inviato"` / `"Sent"` in `--md-sys-color-primary-container` / `--md-sys-color-on-primary-container`, morphed radius) or `error` (alert icon + short error label in `--md-sys-color-error-container` / `--md-sys-color-on-error-container`), auto-reverting to `idle` after ~2.4s.
   - **Interactive chart & timeline scrubbing**: show the inspected sample/segment **inline in the contextual header** (keeping the entity/period title visible on history charts while swapping the right-side navigation arrows to a circular `×` button, and replacing the state/subtitle text in-place on timeline cards/popups).
+
+## Unified First-Level Popup Header (`<m3e-popup-header>` & `<m3e-popup-header-editor>`)
+
+Use `<m3e-popup-header>` (`src/components/m3e-popup-header.ts`) for all standard first-level popup headers instead of ad-hoc `<header class="dialog-header">` markup. Keep `<m3e-popup-header-editor>` (`src/editors/m3e-popup-header-editor.ts`) strictly inside `src/editors/*.ts` (never imported from `src/cards/*.ts`).
+
+- **3 Formats (`medium` excluded)**: `small` (`64px`, `×` left + title/subtitle + actions), `large` (`152px`, fullscreen only, `×` left), `fullscreen_tonal` (`152px`, fullscreen only, `40×40px` tonal `←` back circle with `surface-container-highest` + `gap: 12px` + 2-phase scroll collapse).
+- **Non-destructive fullscreen fallback**: when `!fullscreen`, `<m3e-popup-header>` visually renders `small` without mutating the saved `config.header.format`.
+- **2-Phase Scroll Collapse (`large` & `fullscreen_tonal`)**: uses `:host { display: contents; }` so `.m3e-ph-sticky-bar` sticks flush inside `.m3e-dialog-surface` (`--m3e-header-bleed-x`, `--m3e-header-bleed-top`). Over `collapseDistance = 88px` via `requestAnimationFrame`: phase 1 (`0 → 0.55`) fades the large title block; phase 2 (`0.55 → 1`) cross-fades the compact title (`translateY(4px → 0)`) and tints the sticky bar `surface → surface-container` (zero `box-shadow`).
+- **8 Action Shapes (`--md-sys-color-*` + `m3ePress`, zero hardcoded colors, zero `scale()` on close/back)**: `icon_transparent`, `power_circle`, `morph_toggle`, `switch`, `filled_circle`, `outlined_circle`, `pill_text`, `extended_pill`.
+- **Backwards Compatibility**: cards pass `.defaultActions`; `config.header?.actions === undefined` renders `.defaultActions`, while `[]` renders none. Supports all HA actions (`toggle`, `more-info`, `navigate`, `url`, `perform-action`/`call-service`, `assist`, `none`) plus `card-action` emitting `m3e-header-card-action`.
+
+## No Card-in-Card / No Filled Subcards Inside Popups
+
+- **Hard rule**: NEVER nest filled or elevated sub-cards ("card inside a card") inside a first-level popup (`.m3e-dialog-surface`) just to group sections, forms, or controls.
+- **Why**: nested filled containers add redundant padding, reduce contrast/readability, and clutter mobile viewports.
+- **Do instead**: place content directly on the popup surface (`--md-sys-color-surface`). Separate sections with generous spacing (`gap: 16px–24px`), clear typographic hierarchy, and lightweight hairline dividers (`1px solid var(--md-sys-color-outline-variant)`).
+- **Exception**: reserve tonal containers (`surface-container-*`, `primary-container`, `secondary-container`) strictly for individual interactive controls (connected button groups, pills, sliders, chips, switches, list action rows) or compact focal readouts—never as outer wrappers around whole sections.

@@ -2,12 +2,18 @@ import { LitElement, css, html, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { ref } from 'lit/directives/ref.js';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
-import type { HassEntity, HomeAssistant, M3ELightGroupCardConfig } from '../types/home-assistant';
+import type {
+  HassEntity,
+  HomeAssistant,
+  M3EHeaderActionConfig,
+  M3ELightGroupCardConfig,
+} from '../types/home-assistant';
 import { guardDialogTouchMove } from '../utils/scroll-lock';
 import { closeModalDialog, forceCloseDialog, openModalDialog } from '../utils/dialog-motion';
 import { resolveEntityName, resolveStateContent } from '../utils/entity-display';
 import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
 import '../components/m3e-loading-indicator';
+import '../components/m3e-popup-header';
 import './m3e-light-card';
 
 const DRAG_THRESHOLD_PX = 8;
@@ -652,7 +658,7 @@ export class M3ELightGroupCard extends LitElement {
       ${isCompact
         ? html`
             <dialog
-              class="group-dialog"
+              class="m3e-dialog group-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''}"
               style=${accentCss}
               @click=${(e: MouseEvent) => {
                 if (e.target === this._dialogEl) this._closePopup();
@@ -665,38 +671,28 @@ export class M3ELightGroupCard extends LitElement {
             >
               ${this._popupOpen
                 ? html`
-                    <div class="dialog-surface">
-                      <header class="dialog-header">
-                        <button
-                          type="button"
-                          class="icon-btn"
-                          @click=${() => this._closePopup()}
-                          aria-label="Chiudi"
-                        >
-                          <svg viewBox="0 0 24 24">
-                            <path
-                              fill="currentColor"
-                              d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41Z"
-                            />
-                          </svg>
-                        </button>
-
-                        <div class="dialog-title-wrap">
-                          <span class="dialog-title">${name}</span>
-                          <span class="dialog-sub">${subtitle}</span>
-                        </div>
-
-                        <button
-                          type="button"
-                          class="m3-header-switch ${isOn ? 'is-on' : ''}"
-                          role="switch"
-                          aria-checked=${String(isOn)}
-                          aria-label=${isOn ? 'Spegni tutte le luci' : 'Accendi tutte le luci'}
-                          @click=${() => this._toggleGroupMaster(!isOn)}
-                        >
-                          <span class="m3-header-switch-thumb" aria-hidden="true"></span>
-                        </button>
-                      </header>
+                    <div class="m3e-dialog-surface dialog-surface">
+                      <m3e-popup-header
+                        .hass=${this.hass}
+                        .config=${this._config?.header}
+                        .fullscreen=${Boolean(this._config?.popup_fullscreen)}
+                        .defaultTitle=${name}
+                        .defaultSubtitle=${subtitle}
+                        .entityId=${this._config?.entity}
+                        .defaultActions=${([
+                          {
+                            id: 'toggle_group',
+                            shape: 'switch',
+                            aria_label: isOn ? 'Spegni tutte le luci' : 'Accendi tutte le luci',
+                            state_entity: this._config?.entity,
+                            tap_action: { action: 'card-action', card_action: 'toggle_group' },
+                          },
+                        ] as M3EHeaderActionConfig[])}
+                        @m3e-close=${() => this._closePopup()}
+                        @m3e-header-card-action=${(e: CustomEvent<{ action: string }>) => {
+                          if (e.detail.action === 'toggle_group') this._toggleGroupMaster(!isOn);
+                        }}
+                      ></m3e-popup-header>
 
                       <div class="capsule-stage">
                         <div
@@ -1367,14 +1363,39 @@ export class M3ELightGroupCard extends LitElement {
           clip-path: inset(0 round 28px 28px 0 0);
           max-height: 100dvh;
           box-shadow: none;
+          --m3e-header-bleed-x: 16px;
+          --m3e-header-bleed-top: 18px;
           padding: 18px 16px calc(24px + env(safe-area-inset-bottom, 0px));
         }
 
         dialog.group-dialog.is-fullscreen-sheet .dialog-surface {
           border-radius: 0;
           clip-path: none;
-          padding-top: calc(18px + env(safe-area-inset-top, 0px));
+          --m3e-header-bleed-top: calc(18px + env(safe-area-inset-top, 0px));
+          padding-top: var(--m3e-header-bleed-top);
         }
+      }
+
+      dialog.group-dialog.is-fullscreen {
+        position: fixed;
+        inset: 0;
+        margin: 0;
+        width: 100vw;
+        max-width: 100vw;
+        height: 100dvh;
+        max-height: 100dvh;
+        border-radius: 0;
+      }
+
+      dialog.group-dialog.is-fullscreen .dialog-surface {
+        width: 100%;
+        height: 100%;
+        max-height: 100dvh;
+        border-radius: 0;
+        clip-path: none;
+        box-shadow: none;
+        --m3e-header-bleed-top: calc(18px + env(safe-area-inset-top, 0px));
+        padding-top: var(--m3e-header-bleed-top);
       }
     `,
   ];

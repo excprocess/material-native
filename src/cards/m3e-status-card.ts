@@ -4,10 +4,12 @@ import { m3eBaseStyles } from '../styles/m3e-tokens';
 import type {
   HassEntity,
   HomeAssistant,
+  M3EHeaderActionConfig,
   M3EStatusCardConfig,
   M3EStatusPopupType,
   M3ESubtitleFormat,
 } from '../types/home-assistant';
+import '../components/m3e-popup-header';
 import { renderM3EntityIcon } from '../utils/icons';
 import { executeNavigationTarget } from '../utils/navigation';
 import { formatLastChanged } from '../utils/time';
@@ -4562,7 +4564,7 @@ export class M3EStatusCard extends LitElement {
           `}
 
       <dialog
-        class="status-dialog"
+        class="status-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''}"
         @click=${(e: MouseEvent) => {
           if (e.target === this._dialogEl) this.closePopup();
         }}
@@ -4631,59 +4633,54 @@ export class M3EStatusCard extends LitElement {
                         </div>
                       `
                     : nothing}
-                  <header class="dialog-header ${isContainer ? 'is-container-header' : ''}">
-                    ${closeBtn}
-                    ${isContainer
-                      ? nothing
-                      : html`
-                          <div class="dialog-title-wrap">
-                            <span class="dialog-title">${name}</span>
-                            ${lastChanged
-                              ? html`<span class="dialog-last-changed">${lastChanged}</span>`
-                              : nothing}
-                          </div>
-                          ${hasHeaderSwitch
-                            ? html`
-                                <button
-                                  type="button"
-                                  class="m3-header-switch ${powerOn ? 'is-on' : ''}"
-                                  role="switch"
-                                  aria-checked=${String(powerOn)}
-                                  aria-label=${powerOn ? 'Spegni' : 'Accendi'}
-                                  @click=${() =>
-                                    isPowerStrip
-                                      ? this._togglePowerStripAll(!powerOn)
-                                      : powerEnt && this._togglePowerEntity(powerEnt)}
-                                >
-                                  <span class="m3-header-switch-thumb" aria-hidden="true"></span>
-                                </button>
-                              `
+                  ${isContainer
+                    ? html`<header class="dialog-header is-container-header">${closeBtn}</header>`
+                    : html`
+                        <m3e-popup-header
+                          .hass=${this.hass}
+                          .config=${this._config?.header}
+                          .fullscreen=${Boolean(this._config?.popup_fullscreen)}
+                          .defaultTitle=${name}
+                          .defaultSubtitle=${lastChanged || ''}
+                          .entityId=${this._config?.entity}
+                          .defaultActions=${(hasHeaderSwitch
+                            ? [
+                                {
+                                  id: 'toggle_power',
+                                  shape: 'switch',
+                                  aria_label: powerOn ? 'Spegni' : 'Accendi',
+                                  state_entity: isPowerStrip ? undefined : powerEnt?.entity_id,
+                                  tap_action: { action: 'card-action', card_action: 'toggle_power' },
+                                },
+                              ]
                             : popupType === 'climate' || popupType === 'media'
-                              ? html`
-                                  <button
-                                    type="button"
-                                    class="icon-btn"
-                                    aria-label=${t(this.hass, 'history')}
-                                    title=${t(this.hass, 'history_tooltip')}
-                                    @click=${() =>
-                                      this._openMoreInfo(
-                                        popupType === 'media' && this._mediaEntity
-                                          ? this._mediaEntity.entity_id
-                                          : this._config!.entity,
-                                        'history',
-                                      )}
-                                  >
-                                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                                      <path
-                                        fill="currentColor"
-                                        d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18Zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12Z"
-                                      />
-                                    </svg>
-                                  </button>
-                                `
-                              : nothing}
-                        `}
-                  </header>
+                              ? [
+                                  {
+                                    id: 'history',
+                                    shape: 'icon_transparent',
+                                    icon: 'mdi:history',
+                                    aria_label: t(this.hass, 'history'),
+                                    tap_action: { action: 'card-action', card_action: 'history' },
+                                  },
+                                ]
+                              : []) as M3EHeaderActionConfig[]}
+                          @m3e-close=${() => this.closePopup()}
+                          @m3e-header-card-action=${(e: CustomEvent<{ action: string }>) => {
+                            const act = e.detail.action;
+                            if (act === 'toggle_power') {
+                              if (isPowerStrip) this._togglePowerStripAll(!powerOn);
+                              else if (powerEnt) this._togglePowerEntity(powerEnt);
+                            } else if (act === 'history') {
+                              this._openMoreInfo(
+                                popupType === 'media' && this._mediaEntity
+                                  ? this._mediaEntity.entity_id
+                                  : this._config!.entity,
+                                'history',
+                              );
+                            }
+                          }}
+                        ></m3e-popup-header>
+                      `}
 
                   ${popupType === 'power_strip'
                     ? this._renderPowerStripPopup()
@@ -4745,6 +4742,8 @@ export class M3EStatusCard extends LitElement {
             <m3e-media-popup
               .hass=${this.hass}
               .entityId=${this._mediaEntity.entity_id}
+              .headerConfig=${this._config?.header}
+              .fullscreen=${Boolean(this._config?.popup_fullscreen)}
             ></m3e-media-popup>
           `
         : nothing}
@@ -4756,6 +4755,8 @@ export class M3EStatusCard extends LitElement {
               .plantConfig=${this._config}
               .titleText=${name}
               .showHistory=${this._config.show_history !== false}
+              .headerConfig=${this._config.header}
+              .fullscreen=${Boolean(this._config.popup_fullscreen)}
             ></m3e-plant-popup>
           `
         : nothing}
@@ -5171,14 +5172,39 @@ export class M3EStatusCard extends LitElement {
           clip-path: inset(0 round 28px 28px 0 0);
           max-height: 100dvh;
           box-shadow: none;
+          --m3e-header-bleed-x: 16px;
+          --m3e-header-bleed-top: 18px;
           padding: 18px 16px calc(24px + env(safe-area-inset-bottom, 0px));
         }
 
         dialog.status-dialog.is-fullscreen-sheet .dialog-surface {
           border-radius: 0;
           clip-path: none;
-          padding-top: calc(18px + env(safe-area-inset-top, 0px));
+          --m3e-header-bleed-top: calc(18px + env(safe-area-inset-top, 0px));
+          padding-top: var(--m3e-header-bleed-top);
         }
+      }
+
+      dialog.status-dialog.is-fullscreen {
+        position: fixed;
+        inset: 0;
+        margin: 0;
+        width: 100vw;
+        max-width: 100vw;
+        height: 100dvh;
+        max-height: 100dvh;
+        border-radius: 0;
+      }
+
+      dialog.status-dialog.is-fullscreen .dialog-surface {
+        width: 100%;
+        height: 100%;
+        max-height: 100dvh;
+        border-radius: 0;
+        clip-path: none;
+        box-shadow: none;
+        --m3e-header-bleed-top: calc(18px + env(safe-area-inset-top, 0px));
+        padding-top: var(--m3e-header-bleed-top);
       }
 
       .sheet-handle-zone {

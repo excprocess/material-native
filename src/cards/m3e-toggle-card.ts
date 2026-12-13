@@ -1,7 +1,12 @@
 import { LitElement, css, html, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
-import type { HassEntity, HomeAssistant, M3EToggleCardConfig } from '../types/home-assistant';
+import type {
+  HassEntity,
+  HomeAssistant,
+  M3EHeaderActionConfig,
+  M3EToggleCardConfig,
+} from '../types/home-assistant';
 import { renderM3EntityIcon } from '../utils/icons';
 import { executeNavigationTarget } from '../utils/navigation';
 import { formatLastChanged } from '../utils/time';
@@ -20,6 +25,7 @@ import { resolveEntityName, resolveStateContent } from '../utils/entity-display'
 import { t } from '../utils/i18n';
 import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
 import '../components/m3e-loading-indicator';
+import '../components/m3e-popup-header';
 
 const LONG_PRESS_MS = 420;
 
@@ -492,7 +498,7 @@ export class M3EToggleCard extends LitElement {
       </ha-card>
 
       <dialog
-        class="toggle-dialog"
+        class="toggle-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''}"
         @click=${(e: MouseEvent) => {
           if (e.target === this._dialogEl) this.closePopup();
         }}
@@ -505,32 +511,25 @@ export class M3EToggleCard extends LitElement {
         ${this._popupOpen
           ? html`
               <div class="dialog-surface">
-                <header class="dialog-header">
-                  <button
-                    type="button"
-                    class="icon-btn"
-                    @click=${() => this.closePopup()}
-                    aria-label="Close"
-                  >
-                    <svg viewBox="0 0 24 24">
-                      <path
-                        fill="currentColor"
-                        d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41Z"
-                      />
-                    </svg>
-                  </button>
-                  <div class="dialog-title-wrap">
-                    <span class="dialog-title">${name}</span>
-                    ${lastChanged
-                      ? html`<span class="dialog-last-changed">${lastChanged}</span>`
-                      : nothing}
-                  </div>
-                  <button
-                    type="button"
-                    class="icon-btn"
-                    aria-label=${t(this.hass, 'history')}
-                    title=${t(this.hass, 'history_tooltip')}
-                    @click=${() => {
+                <m3e-popup-header
+                  .hass=${this.hass}
+                  .config=${this._config?.header}
+                  .fullscreen=${Boolean(this._config?.popup_fullscreen)}
+                  .defaultTitle=${name}
+                  .defaultSubtitle=${lastChanged || ''}
+                  .entityId=${this._config?.entity}
+                  .defaultActions=${([
+                    {
+                      id: 'history',
+                      shape: 'icon_transparent',
+                      icon: 'mdi:history',
+                      aria_label: t(this.hass, 'history'),
+                      tap_action: { action: 'card-action', card_action: 'history' },
+                    },
+                  ] as M3EHeaderActionConfig[])}
+                  @m3e-close=${() => this.closePopup()}
+                  @m3e-header-card-action=${(e: CustomEvent<{ action: string }>) => {
+                    if (e.detail.action === 'history') {
                       const eid = this._config?.entity;
                       if (!eid) return;
                       handoffToNativeDialog(
@@ -549,16 +548,9 @@ export class M3EToggleCard extends LitElement {
                           );
                         },
                       );
-                    }}
-                  >
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path
-                        fill="currentColor"
-                        d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18Zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12Z"
-                      />
-                    </svg>
-                  </button>
-                </header>
+                    }
+                  }}
+                ></m3e-popup-header>
 
                 <div class="switch-stage">
                   <div
@@ -851,14 +843,39 @@ export class M3EToggleCard extends LitElement {
           clip-path: inset(0 round 28px 28px 0 0);
           max-height: 100dvh;
           box-shadow: none;
+          --m3e-header-bleed-x: 16px;
+          --m3e-header-bleed-top: 18px;
           padding: 18px 16px calc(28px + env(safe-area-inset-bottom, 0px));
         }
 
         dialog.toggle-dialog.is-fullscreen-sheet .dialog-surface {
           border-radius: 0;
           clip-path: none;
-          padding-top: calc(18px + env(safe-area-inset-top, 0px));
+          --m3e-header-bleed-top: calc(18px + env(safe-area-inset-top, 0px));
+          padding-top: var(--m3e-header-bleed-top);
         }
+      }
+
+      dialog.toggle-dialog.is-fullscreen {
+        position: fixed;
+        inset: 0;
+        margin: 0;
+        width: 100vw;
+        max-width: 100vw;
+        height: 100dvh;
+        max-height: 100dvh;
+        border-radius: 0;
+      }
+
+      dialog.toggle-dialog.is-fullscreen .dialog-surface {
+        width: 100%;
+        height: 100%;
+        max-height: 100dvh;
+        border-radius: 0;
+        clip-path: none;
+        box-shadow: none;
+        --m3e-header-bleed-top: calc(18px + env(safe-area-inset-top, 0px));
+        padding-top: var(--m3e-header-bleed-top);
       }
 
       .dialog-header {

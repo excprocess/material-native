@@ -313,6 +313,8 @@ export const m3eDialogStyles = css`
     color: var(--md-sys-color-on-surface, #e3e2e6);
     border-radius: 32px;
     clip-path: inset(0 round 32px);
+    --m3e-header-bleed-x: 20px;
+    --m3e-header-bleed-top: 20px;
     padding: 20px 20px 24px;
     display: flex;
     flex-direction: column;
@@ -323,6 +325,30 @@ export const m3eDialogStyles = css`
     overscroll-behavior: contain;
     touch-action: pan-y;
     box-shadow: 0 24px 48px rgba(0, 0, 0, 0.36);
+  }
+
+  dialog.m3e-dialog.is-fullscreen {
+    position: fixed;
+    inset: 0;
+    margin: 0;
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    overflow: visible;
+  }
+
+  dialog.m3e-dialog.is-fullscreen .m3e-dialog-surface {
+    width: 100%;
+    height: 100%;
+    max-height: 100dvh;
+    border-radius: 0;
+    clip-path: none;
+    box-shadow: none;
+    --m3e-header-bleed-top: calc(18px + env(safe-area-inset-top, 0px));
+    padding-top: var(--m3e-header-bleed-top);
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
   }
 
   @media (max-width: 600px) {
@@ -342,13 +368,16 @@ export const m3eDialogStyles = css`
       clip-path: inset(0 round 28px 28px 0 0);
       max-height: var(--m3e-dialog-mobile-max-height, 100dvh);
       box-shadow: none;
+      --m3e-header-bleed-x: 16px;
+      --m3e-header-bleed-top: 18px;
       padding: 18px 16px calc(24px + env(safe-area-inset-bottom, 0px));
     }
 
     dialog.m3e-dialog.is-fullscreen-sheet .m3e-dialog-surface {
       border-radius: 0;
       clip-path: none;
-      padding-top: calc(18px + env(safe-area-inset-top, 0px));
+      --m3e-header-bleed-top: calc(18px + env(safe-area-inset-top, 0px));
+      padding-top: var(--m3e-header-bleed-top);
     }
   }
 `;

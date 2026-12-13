@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
-import type { HomeAssistant, M3EPopupCardConfig } from '../types/home-assistant';
+import type { HomeAssistant, M3EHeaderActionConfig, M3EPopupCardConfig } from '../types/home-assistant';
+import './m3e-popup-header-editor';
 import {
   registerPopupEditor,
   unregisterPopupEditor,
@@ -93,6 +94,7 @@ export class M3EPopupCardEditor extends LitElement {
       use_entity_icon: 'Usa icona nativa entità',
       show_header_button: 'Mostra pulsante azione a destra',
       show_state: 'Mostra stato sotto il titolo',
+      fullscreen: 'Apri popup a schermo intero',
     };
     return labels[schema.name] ?? schema.name;
   };
@@ -137,9 +139,26 @@ export class M3EPopupCardEditor extends LitElement {
               { name: 'show_state', selector: { boolean: {} } },
             ],
           },
+          {
+            name: 'fullscreen',
+            selector: { boolean: {} },
+          },
         ],
       },
     ];
+
+    const defaultActions: M3EHeaderActionConfig[] =
+      this._config.entity && this._config.show_header_button !== false
+        ? [
+            {
+              id: 'header_action',
+              shape: 'power_circle',
+              icon: this._config.icon || 'mdi:power',
+              state_entity: this._config.entity,
+              tap_action: { action: 'card-action', card_action: 'header_action' },
+            },
+          ]
+        : [];
 
     return html`
       <div class="editor-stack">
@@ -150,6 +169,19 @@ export class M3EPopupCardEditor extends LitElement {
           .computeLabel=${this._computeLabel}
           @value-changed=${this._onValueChanged}
         ></ha-form>
+        <m3e-popup-header-editor
+          .hass=${this.hass}
+          .value=${this._config.header}
+          .fullscreen=${Boolean(this._config.fullscreen)}
+          .defaultActions=${defaultActions}
+          .cardActionOptions=${[
+            { value: 'header_action', label: 'Azione entità header', icon: 'mdi:power' },
+          ]}
+          @value-changed=${(e: CustomEvent<{ value: M3EPopupCardConfig['header'] }>) => {
+            if (!this._config) return;
+            this._emitConfig({ ...this._config, header: e.detail.value });
+          }}
+        ></m3e-popup-header-editor>
       </div>
     `;
   }

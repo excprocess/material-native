@@ -1,0 +1,116 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+
+const ROOT = process.cwd();
+const SRC_DIR = path.join(ROOT, 'src');
+const CARDS_DIR = path.join(SRC_DIR, 'cards');
+const DIST_DIR = path.join(ROOT, 'dist');
+
+function walkTs(dir) {
+  const results = [];
+  if (!fs.existsSync(dir)) return results;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) results.push(...walkTs(full));
+    else if (entry.name.endsWith('.ts')) results.push(full);
+  }
+  return results;
+}
+
+function rel(filePath) {
+  return path.relative(ROOT, filePath).replaceAll('\\', '/');
+}
+
+const violations = [];
+
+// Check 1: Lazy editors (no static editor imports in src/cards/*.ts)
+if (fs.existsSync(CARDS_DIR)) {
+  const staticEditorRe = /^\s*import\s+['"](?:\.\.?\/editors\/)/m;
+  for (const file of fs.readdirSync(CARDS_DIR).filter((f) => f.endsWith('.ts'))) {
+    const full = path.join(CARDS_DIR, file);
+    const content = fs.readFileSync(full, 'utf8');
+    const lines = content.split(/\r?\n/);
+    lines.forEach((line, idx) => {
+      if (staticEditorRe.test(line)) {
+        violations.push(`[lazy-editor] ${rel(full)}:${idx + 1} -> static editor import: ${line.trim()}`);
+      }
+    });
+  }
+}
+
+// Check 2: Static close X (no :active { transform: scale(...) } on close button selectors)
+const closeSelectorRe = /\.(?:m3e-)?(?:popup-|dialog-|sheet-|scrub-)?close-btn[^{]*:active[^{]*\{[^}]*transform\s*:\s*scale\(/g;
+for (const file of walkTs(SRC_DIR)) {
+  const content = fs.readFileSync(file, 'utf8');
+  let m;
+  while ((m = closeSelectorRe.exec(content)) !== null) {
+    const lineNo = content.slice(0, m.index).split(/\r?\n/).length;
+    violations.push(`[static-close-x] ${rel(file)}:${lineNo} -> close button uses transform: scale() on :active`);
+  }
+}
+
+// Check 3: Unified font (no hardcoded Roboto/Arial/Helvetica outside src/styles/m3e-tokens.ts)
+const fontRe = /font-family\s*[:=][^;\n>]*\b(Roboto|Arial|Helvetica)\b/i;
+const tokensFile = path.resolve(SRC_DIR, 'styles', 'm3e-tokens.ts');
+for (const file of walkTs(SRC_DIR)) {
+  if (path.resolve(file) === tokensFile) continue;
+  const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+  lines.forEach((line, idx) => {
+    const m = line.match(fontRe);
+    if (m) {
+      violations.push(`[font-family] ${rel(file)}:${idx + 1} -> hardcoded "${m[1]}": ${line.trim()}`);
+    }
+  });
+}
+
+// Check 4: .m3e-icon-btn must use 50%, never 9999px
+const primitivesFile = path.join(SRC_DIR, 'styles', 'm3e-primitives.ts');
+if (fs.existsSync(primitivesFile)) {
+  const content = fs.readFileSync(primitivesFile, 'utf8');
+  const iconBtnBlock = content.match(/\.m3e-icon-btn\s*\{[^}]*\}/);
+  if (iconBtnBlock && /border-radius\s*:[^;]*9999px/.test(iconBtnBlock[0])) {
+    violations.push(`[icon-btn-radius] src/styles/m3e-primitives.ts -> .m3e-icon-btn must use 50%, not 9999px`);
+  }
+}
+
+// Check 5: Bundle budget summary
+const warnings = [];
+if (fs.existsSync(DIST_DIR)) {
+  const files = fs.readdirSync(DIST_DIR).filter((f) => f.endsWith('.js'));
+  const mainFile =
+    files.find((f) => /^index-.*\.js$/.test(f)) ??
+    files.find((f) => f === 'm3e-cards.js');
+  if (mainFile) {
+    const buf = fs.readFileSync(path.join(DIST_DIR, mainFile));
+    const rawKb = buf.length / 1024;
+    const gzipKb = zlib.gzipSync(buf).length / 1024;
+    console.log(
+      `Bundle: dist/${mainFile} -> ${rawKb.toFixed(2)} kB raw | ${gzipKb.toFixed(2)} kB gzip (${files.length} JS chunks)`,
+    );
+    if (rawKb > 1600) {
+      warnings.push(`[bundle-budget] ${mainFile} raw size ${rawKb.toFixed(2)} kB exceeds 1600 kB budget`);
+    }
+    if (gzipKb > 380) {
+      warnings.push(`[bundle-budget] ${mainFile} gzip size ${gzipKb.toFixed(2)} kB exceeds 380 kB budget`);
+    }
+  } else {
+    warnings.push('[bundle-budget] no main JS chunk found in dist/');
+  }
+} else {
+  warnings.push('[bundle-budget] dist/ not found (run npm run build first)');
+}
+
+for (const w of warnings) {
+  console.warn(`WARN: ${w}`);
+}
+
+if (violations.length > 0) {
+  console.error(`M3E Audit FAILED (${violations.length} violation${violations.length === 1 ? '' : 's'}):`);
+  for (const v of violations) {
+    console.error(`  - ${v}`);
+  }
+  process.exit(1);
+}
+
+console.log('M3E Audit PASSED (0 violations).');

@@ -20,7 +20,6 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - Refactor: refactor: update card imports and enhance CSS minification [src/cards/m3e-tabs-card.ts]
 
 ## Notes
-- Refactor color selector and remote card editor components
 - New feature: feat: update project documentation and add CodeGraph configuration [dist/m3e-cards.js]
 - New feature: feat: update project documentation and adjust layout for plant card
 - New feature: Add M3E Custom Popup Editor component with configuration options [dist/m3e-cards.js]
@@ -30,6 +29,7 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - New feature: feat(calendar): add end time label for multi-day events and improve time display logic [dist/m3e-cards.js]
 - New feature: feat: implement handoff to native dialog for improved user experience [dist/m3e-cards.js]
 - New feature: feat: implement Material 3 expressive button styles and ripple effects [dist/m3e-cards.js]
+- New feature: Add train and transit card editors with configuration options [dist/ha-native-card-dialog-CiXa1yNT.js]
 
 ## Key files
 - `dist/m3e-cards.js`
@@ -42,8 +42,8 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - `src/cards/m3e-light-card.ts`
 - `src/cards/m3e-history-card.ts`
 - `src/cards/m3e-todo-card.ts`
-- `src/cards/m3e-alarm-card.ts`
 - `src/cards/m3e-distribution-card.ts`
+- `src/cards/m3e-alarm-card.ts`
 - `src/index.ts`
 - `src/cards/m3e-timer-card.ts`
 - `.agents/skills/material-3-expressive/SKILL.md`

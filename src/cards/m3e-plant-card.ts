@@ -344,6 +344,8 @@ export class M3EPlantCard extends LitElement {
         .plantConfig=${this._config}
         .titleText=${title}
         .showHistory=${this._config.show_history !== false}
+        .headerConfig=${(this._config as { header?: import('../types/popup-header').M3EPopupHeaderConfig }).header}
+        .fullscreen=${Boolean((this._config as { popup_fullscreen?: boolean }).popup_fullscreen)}
       ></m3e-plant-popup>
     `;
   }

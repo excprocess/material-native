@@ -3,6 +3,8 @@ import type {
   M3EFeaturesPosition,
 } from '../utils/ha-card-features';
 import type { EntityNameConfig, StateContentConfig } from '../utils/entity-display';
+import type { M3EPopupHeaderConfig } from './popup-header';
+export * from './popup-header';
 
 export interface HassEntity {
   entity_id: string;
@@ -101,6 +103,10 @@ export interface M3ELightCardConfig extends LovelaceCardConfig {
   scenes?: string[];
   /** Material 3 Expressive tile shape style: default (28px), pill (full stadium), expressive (morphs 20px <-> pill), compact (56px / 18px) */
   card_style?: M3ECardStyle;
+  /** Open the popup in fullscreen mode (enables large / fullscreen_tonal header formats) */
+  popup_fullscreen?: boolean;
+  /** Unified first-level popup header customization */
+  header?: M3EPopupHeaderConfig;
 }
 
 export type M3ESliderCardConfig = M3ELightCardConfig;
@@ -222,6 +228,8 @@ export interface M3EPeopleCardConfig extends LovelaceCardConfig {
   transparent?: boolean;
   /** Show subtle M3 presence indicator ring/dot when person is Home (default: true) */
   show_presence_indicator?: boolean;
+  popup_fullscreen?: boolean;
+  header?: M3EPopupHeaderConfig;
 }
 
 export interface M3EThermostatCardConfig extends LovelaceCardConfig {
@@ -268,6 +276,8 @@ export interface M3EMediaBarCardConfig extends LovelaceCardConfig {
   hide_when_inactive?: boolean;
   /** Tap action on the bar body: popup (default M3E Now Playing), more-info, or none */
   tap_action?: 'popup' | 'more-info' | 'none';
+  popup_fullscreen?: boolean;
+  header?: M3EPopupHeaderConfig;
 }
 
 export interface M3EMediaPlayerCardConfig extends LovelaceCardConfig {
@@ -283,6 +293,8 @@ export interface M3EMediaPlayerCardConfig extends LovelaceCardConfig {
   show_device_chip?: boolean;
   /** Tap action on the card background: popup (default M3E Now Playing), more-info, or none */
   tap_action?: 'popup' | 'more-info' | 'none';
+  popup_fullscreen?: boolean;
+  header?: M3EPopupHeaderConfig;
 }
 
 export interface M3ELightControlCardConfig extends LovelaceCardConfig {
@@ -313,6 +325,8 @@ export interface M3ELightGroupCardConfig extends LovelaceCardConfig {
   use_light_color?: boolean;
   /** Card shape style for the group header & child tiles */
   card_style?: M3ECardStyle;
+  popup_fullscreen?: boolean;
+  header?: M3EPopupHeaderConfig;
 }
 
 export interface M3ESceneCardConfig extends LovelaceCardConfig {
@@ -357,6 +371,8 @@ export interface M3EToggleCardConfig extends LovelaceCardConfig {
   features?: LovelaceCardFeatureConfig[];
   /** Position of Card Features: bottom (stacked sub-row) or inline */
   features_position?: M3EFeaturesPosition;
+  popup_fullscreen?: boolean;
+  header?: M3EPopupHeaderConfig;
 }
 
 export interface M3ERemoteButtonsConfig {
@@ -439,6 +455,10 @@ export interface M3EPopupCardConfig extends LovelaceCardConfig {
   show_state?: boolean;
   /** Cards rendered inside the popup body (standalone mode; also works as first card of a vertical-stack) */
   cards?: LovelaceCardConfig[];
+  /** Open popup in fullscreen mode (enables large / fullscreen_tonal header formats) */
+  fullscreen?: boolean;
+  /** Unified first-level popup header customization */
+  header?: M3EPopupHeaderConfig;
 }
 
 export interface M3ETabItemConfig {
@@ -749,6 +769,8 @@ export interface M3EStatusCardConfig extends LovelaceCardConfig {
   vpd_entity?: string;
   battery_entity?: string;
   show_history?: boolean;
+  popup_fullscreen?: boolean;
+  header?: M3EPopupHeaderConfig;
 }
 
 export interface M3EHistoryCardConfig extends LovelaceCardConfig {
@@ -819,6 +841,8 @@ export interface M3ETimerCardConfig extends LovelaceCardConfig {
   custom_action_service?: string;
   /** Optional service data payload (supports {{entity_id}}, {{timer_name}}, {{device_name}}) */
   custom_action_data?: Record<string, unknown>;
+  popup_fullscreen?: boolean;
+  header?: M3EPopupHeaderConfig;
 }
 
 export interface M3ETransitLineEntry {
@@ -877,6 +901,8 @@ export interface M3ETransitCardConfig extends LovelaceCardConfig {
   wide?: boolean;
   /** Optional transparent background bypassing Material You Utilities card_type (default: false) */
   transparent?: boolean;
+  popup_fullscreen?: boolean;
+  header?: M3EPopupHeaderConfig;
 }
 
 export interface M3ETrainCardConfig extends LovelaceCardConfig {
@@ -904,6 +930,8 @@ export interface M3ETrainCardConfig extends LovelaceCardConfig {
   wide?: boolean;
   /** Optional transparent background bypassing Material You Utilities card_type (default: false) */
   transparent?: boolean;
+  popup_fullscreen?: boolean;
+  header?: M3EPopupHeaderConfig;
 }
 
 export interface M3EAlarmCardConfig extends LovelaceCardConfig {
@@ -921,6 +949,8 @@ export interface M3EAlarmCardConfig extends LovelaceCardConfig {
   icon?: string;
   /** Tap action on alarm card: 'popup' (default), 'more-info', 'none' */
   tap_action?: 'popup' | 'more-info' | 'none';
+  popup_fullscreen?: boolean;
+  header?: M3EPopupHeaderConfig;
 }
 
 export interface M3ETimelineCardConfig extends LovelaceCardConfig {
@@ -1012,6 +1042,8 @@ export interface M3EGalleryCardConfig extends LovelaceCardConfig {
   show_current_artwork?: boolean;
   /** Optional Frame Art sensor / image entity (auto-detected from target_entity if omitted) */
   current_artwork_entity?: string;
+  popup_fullscreen?: boolean;
+  header?: M3EPopupHeaderConfig;
 }
 
 export interface M3ECalendarCardConfig extends LovelaceCardConfig {
@@ -1026,6 +1058,8 @@ export interface M3ECalendarCardConfig extends LovelaceCardConfig {
   initial_days?: number;
   /** Show '+' create event button in header when at least one calendar supports CREATE_EVENT (default: true) */
   show_create_button?: boolean;
+  popup_fullscreen?: boolean;
+  header?: M3EPopupHeaderConfig;
 }
 
 export interface M3ETodoCardConfig extends LovelaceCardConfig {
@@ -1038,4 +1072,6 @@ export interface M3ETodoCardConfig extends LovelaceCardConfig {
   entity?: string;
   /** Show '+' button in header to add a new task (default: true) */
   show_add_button?: boolean;
+  popup_fullscreen?: boolean;
+  header?: M3EPopupHeaderConfig;
 }

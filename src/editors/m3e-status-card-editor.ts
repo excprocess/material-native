@@ -16,6 +16,7 @@ import { findSiblingEntityId } from '../utils/remote-commands';
 import '../utils/m3e-feature-sub-editor';
 import './m3e-remote-card-editor';
 import './m3e-custom-popup-editor';
+import './m3e-popup-header-editor';
 
 @customElement('m3e-status-card-editor')
 export class M3EStatusCardEditor extends LitElement {
@@ -981,6 +982,37 @@ export class M3EStatusCardEditor extends LitElement {
               : html`<div class="loading-hint">Caricamento editor Features…</div>`}
           </div>
         </ha-expansion-panel>
+
+        <div class="opt-icons-section" style="margin-top: 8px;">
+          <label style="display:flex;align-items:center;justify-content:space-between;font-size:13px;">
+            <span>Apri popup a schermo intero</span>
+            <input
+              type="checkbox"
+              .checked=${Boolean(this._config.popup_fullscreen)}
+              @change=${(e: Event) => {
+                if (!this._config) return;
+                this._emitConfig({
+                  ...this._config,
+                  popup_fullscreen: (e.target as HTMLInputElement).checked || undefined,
+                });
+              }}
+            />
+          </label>
+        </div>
+
+        <m3e-popup-header-editor
+          .hass=${this.hass}
+          .value=${this._config.header}
+          .fullscreen=${Boolean(this._config.popup_fullscreen)}
+          .cardActionOptions=${[
+            { value: 'toggle_power', label: 'Accendi / Spegni entità', icon: 'mdi:power' },
+            { value: 'history', label: 'Cronologia', icon: 'mdi:history' },
+          ]}
+          @value-changed=${(e: CustomEvent<{ value: M3EStatusCardConfig['header'] }>) => {
+            if (!this._config) return;
+            this._emitConfig({ ...this._config, header: e.detail.value });
+          }}
+        ></m3e-popup-header-editor>
       </div>
     `;
   }

@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "audit:m3e": "node scripts/audit-m3e.mjs"
   },
   "dependencies": {
     "lit": "^3.3.3"
