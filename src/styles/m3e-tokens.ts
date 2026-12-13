@@ -380,4 +380,47 @@ export const m3eDialogStyles = css`
       padding-top: var(--m3e-header-bleed-top);
     }
   }
+
+  /* Adaptive popup panes: transparent structural wrappers below 768px so mobile stays identical */
+  .m3e-adaptive-panes,
+  .m3e-pane {
+    display: contents;
+  }
+
+  @media (min-width: 768px) {
+    dialog.m3e-dialog.is-side-sheet:not(.is-fullscreen) {
+      position: fixed;
+      inset: 0 0 0 auto;
+      margin: 0 0 0 auto;
+      width: min(var(--m3e-side-sheet-width, 420px), 100vw);
+      max-width: min(var(--m3e-side-sheet-width, 420px), 100vw);
+      height: 100dvh;
+      max-height: 100dvh;
+    }
+
+    dialog.m3e-dialog.is-side-sheet:not(.is-fullscreen) .m3e-dialog-surface {
+      height: 100%;
+      max-height: 100dvh;
+      border-radius: 28px 0 0 28px;
+      clip-path: inset(0 round 28px 0 0 28px);
+    }
+
+    dialog.m3e-dialog.is-wide-2pane:not(.is-fullscreen) {
+      --m3e-dialog-max-width: var(--m3e-dialog-wide-width, 840px);
+    }
+
+    dialog.m3e-dialog.is-wide-2pane .m3e-adaptive-panes {
+      display: grid;
+      grid-template-columns: var(--m3e-pane-cols, minmax(0, 1fr) minmax(0, 1fr));
+      gap: var(--m3e-pane-gap, 28px);
+      align-items: start;
+    }
+
+    dialog.m3e-dialog.is-wide-2pane .m3e-pane {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+  }
 `;

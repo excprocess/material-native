@@ -553,7 +553,7 @@ export class M3EMediaPopup extends LitElement {
 
     return html`
       <dialog
-        class="media-dialog ${this.fullscreen ? 'is-fullscreen' : ''}"
+        class="media-dialog is-wide-2pane ${this.fullscreen ? 'is-fullscreen' : ''}"
         style=${paletteVars}
         @click=${(e: MouseEvent) => {
           if (e.target === this._dialogEl) this.close();
@@ -600,21 +600,25 @@ export class M3EMediaPopup extends LitElement {
                   }}
                 ></m3e-popup-header>
 
-                <!-- Centered Squircle Artwork -->
-                <div class="artwork-stage">
-                  <div class="artwork-frame">
-                    ${artwork
-                      ? html`<img class="artwork-img" src=${artwork} alt="" />`
-                      : html`
-                          <svg viewBox="0 0 24 24" class="artwork-fallback" aria-hidden="true">
-                            <path fill="currentColor" d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6Z" />
-                          </svg>
-                        `}
+                <div class="m3e-adaptive-panes">
+                  <div class="m3e-pane">
+                    <!-- Centered Squircle Artwork -->
+                    <div class="artwork-stage">
+                      <div class="artwork-frame">
+                        ${artwork
+                          ? html`<img class="artwork-img" src=${artwork} alt="" />`
+                          : html`
+                              <svg viewBox="0 0 24 24" class="artwork-fallback" aria-hidden="true">
+                                <path fill="currentColor" d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6Z" />
+                              </svg>
+                            `}
+                      </div>
+                    </div>
                   </div>
-                </div>
 
-                <!-- Centered Track Title & Artist -->
-                <div class="meta-block">
+                  <div class="m3e-pane media-controls-pane">
+                    <!-- Centered Track Title & Artist -->
+                    <div class="meta-block">
                   <div class="meta-title">${mediaTitle}</div>
                   <div class="meta-artist">${mediaArtist}</div>
                 </div>
@@ -769,7 +773,8 @@ export class M3EMediaPopup extends LitElement {
                 </div>
 
                 <!-- Google Home Native Full-Pill Volume Slider (with Mute button preserved on the left) -->
-                ${supportsVolume
+                <div class="vol-cast-row">
+                  ${supportsVolume
                   ? html`
                       <div
                         class="gh-vol-pill ${this._volDragging ? 'is-dragging' : ''} ${isMuted ? 'is-muted' : ''}"
@@ -819,25 +824,28 @@ export class M3EMediaPopup extends LitElement {
                     `
                   : nothing}
 
-                <!-- Google Home Native Centered Dynamic-Width Source / Output Pill -->
-                <div class="cast-pill-wrap">
-                  <button
-                    type="button"
-                    class="cast-pill-btn ${isUnavailable ? 'is-disabled' : ''}"
-                    ?disabled=${isUnavailable}
-                    @click=${() => {
-                      if (hasCastOptions) {
-                        this._openCastSheet();
-                      } else {
-                        this._openMoreInfo();
-                      }
-                    }}
-                  >
-                    ${this._renderAppBadge(entity)}
-                    <span class="cast-pill-label">
-                      ${currentSource || deviceName}
-                    </span>
-                  </button>
+                  <!-- Google Home Native Centered Dynamic-Width Source / Output Pill -->
+                  <div class="cast-pill-wrap">
+                    <button
+                      type="button"
+                      class="cast-pill-btn ${isUnavailable ? 'is-disabled' : ''}"
+                      ?disabled=${isUnavailable}
+                      @click=${() => {
+                        if (hasCastOptions) {
+                          this._openCastSheet();
+                        } else {
+                          this._openMoreInfo();
+                        }
+                      }}
+                    >
+                      ${this._renderAppBadge(entity)}
+                      <span class="cast-pill-label">
+                        ${currentSource || deviceName}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+                  </div>
                 </div>
               </div>
 
@@ -1629,6 +1637,93 @@ export class M3EMediaPopup extends LitElement {
         display: flex;
         justify-content: center;
         width: 100%;
+      }
+
+      .m3e-adaptive-panes,
+      .m3e-pane,
+      .vol-cast-row {
+        display: contents;
+      }
+
+      @media (min-width: 768px) {
+        dialog.media-dialog.is-wide-2pane:not(.is-fullscreen) {
+          --m3e-dialog-wide-width: 820px;
+          --m3e-pane-cols: 300px 1fr;
+          --m3e-pane-gap: 32px;
+          width: min(var(--m3e-dialog-wide-width, 820px), calc(100vw - 24px));
+          max-width: min(var(--m3e-dialog-wide-width, 820px), calc(100vw - 24px));
+        }
+
+        dialog.media-dialog.is-wide-2pane .m3e-adaptive-panes {
+          display: grid;
+          grid-template-columns: var(--m3e-pane-cols, 300px 1fr);
+          gap: var(--m3e-pane-gap, 32px);
+          align-items: start;
+        }
+
+        dialog.media-dialog.is-wide-2pane .m3e-pane {
+          display: flex;
+          flex-direction: column;
+          gap: 16px;
+          min-width: 0;
+        }
+
+        dialog.media-dialog.is-wide-2pane .media-controls-pane {
+          align-self: center;
+        }
+
+        dialog.media-dialog.is-wide-2pane .artwork-frame {
+          width: 300px;
+          height: 300px;
+          border-radius: 40px;
+        }
+
+        dialog.media-dialog.is-wide-2pane .meta-block {
+          text-align: left;
+          padding: 0;
+        }
+
+        dialog.media-dialog.is-wide-2pane .meta-title {
+          font-size: 28px;
+        }
+
+        dialog.media-dialog.is-wide-2pane .ctrl-btn.toggle-ctrl {
+          width: 48px;
+          height: 48px;
+        }
+
+        dialog.media-dialog.is-wide-2pane .ctrl-btn.skip-ctrl {
+          width: 58px;
+          height: 58px;
+        }
+
+        dialog.media-dialog.is-wide-2pane .play-hero {
+          width: 82px;
+          height: 82px;
+          border-radius: 24px;
+        }
+
+        dialog.media-dialog.is-wide-2pane .vol-cast-row {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          width: 100%;
+        }
+
+        dialog.media-dialog.is-wide-2pane .gh-vol-pill {
+          flex: 1;
+          height: 56px;
+        }
+
+        dialog.media-dialog.is-wide-2pane .cast-pill-wrap {
+          width: auto;
+          flex: 0 0 auto;
+        }
+
+        dialog.media-dialog.is-wide-2pane .cast-pill-btn {
+          width: fit-content;
+          height: 56px;
+        }
       }
 
       .cast-pill-btn {

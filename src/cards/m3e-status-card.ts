@@ -4564,7 +4564,7 @@ export class M3EStatusCard extends LitElement {
           `}
 
       <dialog
-        class="status-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''}"
+        class="status-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''} ${popupType === 'remote' ? 'is-side-sheet' : ''}"
         @click=${(e: MouseEvent) => {
           if (e.target === this._dialogEl) this.closePopup();
         }}
@@ -5205,6 +5205,25 @@ export class M3EStatusCard extends LitElement {
         box-shadow: none;
         --m3e-header-bleed-top: calc(18px + env(safe-area-inset-top, 0px));
         padding-top: var(--m3e-header-bleed-top);
+      }
+
+      @media (min-width: 768px) {
+        dialog.status-dialog.is-side-sheet:not(.is-fullscreen) {
+          position: fixed;
+          inset: 0 0 0 auto;
+          margin: 0 0 0 auto;
+          width: min(var(--m3e-side-sheet-width, 420px), 100vw);
+          max-width: min(var(--m3e-side-sheet-width, 420px), 100vw);
+          height: 100dvh;
+          max-height: 100dvh;
+        }
+
+        dialog.status-dialog.is-side-sheet:not(.is-fullscreen) .dialog-surface {
+          height: 100%;
+          max-height: 100dvh;
+          border-radius: 28px 0 0 28px;
+          clip-path: inset(0 round 28px 0 0 28px);
+        }
       }
 
       .sheet-handle-zone {

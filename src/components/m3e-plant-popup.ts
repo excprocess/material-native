@@ -366,9 +366,11 @@ export class M3EPlantPopup extends LitElement {
             ? 'Sensori dedicati'
             : 'Dedicated sensors';
 
+    const hasHistoryPane = Boolean(this.showHistory && activeMetric?.historyKind);
+
     return html`
       <dialog
-        class="m3e-dialog ${this.fullscreen ? 'is-fullscreen' : ''}"
+        class="m3e-dialog ${this.fullscreen ? 'is-fullscreen' : ''} ${hasHistoryPane ? 'is-wide-2pane' : ''}"
         @click=${(e: MouseEvent) => {
           if (e.target === this._dialogEl) this.close();
         }}
@@ -406,8 +408,10 @@ export class M3EPlantPopup extends LitElement {
             }}
           ></m3e-popup-header>
 
-          <!-- 1. Botanical Health Banner -->
-          <div class="plant-banner ${plant.hasProblem ? 'is-problem' : ''}">
+          <div class="m3e-adaptive-panes">
+            <div class="m3e-pane">
+              <!-- 1. Botanical Health Banner -->
+              <div class="plant-banner ${plant.hasProblem ? 'is-problem' : ''}">
             <div class="banner-photo">
               ${!isGeneric && plant.pictureUrl
                 ? html`<img src=${plant.pictureUrl} alt="" />`
@@ -547,18 +551,22 @@ export class M3EPlantPopup extends LitElement {
             : nothing}
 
           <!-- 4. Compact Shared M3E History Chart -->
-          ${this.showHistory && activeMetric?.historyKind
-            ? html`
-                <m3e-history-chart
-                  .hass=${this.hass}
-                  .entityIds=${[activeMetric.entity.entity_id]}
-                  .metricKind=${activeMetric.historyKind}
-                  .unit=${activeMetric.unit}
-                  .headerTitle=${activeMetric.label}
-                  .compact=${true}
-                ></m3e-history-chart>
-              `
-            : nothing}
+            </div>
+            ${hasHistoryPane && activeMetric?.historyKind
+              ? html`
+                  <div class="m3e-pane">
+                    <m3e-history-chart
+                      .hass=${this.hass}
+                      .entityIds=${[activeMetric.entity.entity_id]}
+                      .metricKind=${activeMetric.historyKind}
+                      .unit=${activeMetric.unit}
+                      .headerTitle=${activeMetric.label}
+                      .compact=${true}
+                    ></m3e-history-chart>
+                  </div>
+                `
+              : nothing}
+          </div>
 
           <footer class="c-footer">${sourceFooter}</footer>
         </div>

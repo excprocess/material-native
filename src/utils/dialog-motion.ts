@@ -287,6 +287,24 @@ export function animateDialogOpen(
   }
 
   const isMobile = window.matchMedia('(max-width: 600px)').matches;
+  const isSideSheet =
+    !isMobile &&
+    Boolean(dialog?.classList.contains('is-side-sheet')) &&
+    !dialog?.classList.contains('is-fullscreen');
+
+  if (isSideSheet) {
+    surface.animate(
+      [
+        { transform: 'translate3d(100%, 0, 0)' },
+        { transform: 'translate3d(0, 0, 0)' },
+      ],
+      {
+        duration: 300,
+        easing: M3_EMPHASIZED_DECEL,
+      },
+    );
+    return;
+  }
 
   if (originRect && !isMobile) {
     const targetRect = surface.getBoundingClientRect();
@@ -368,18 +386,27 @@ export function animateDialogClose(
   }
 
   const isMobile = window.matchMedia('(max-width: 600px)').matches;
+  const isSideSheet =
+    !isMobile &&
+    dialog.classList.contains('is-side-sheet') &&
+    !dialog.classList.contains('is-fullscreen');
   const anim = surface.animate(
-    isMobile
+    isSideSheet
       ? [
-          { transform: 'translate3d(0, 0, 0)', opacity: 1 },
-          { transform: 'translate3d(0, 100%, 0)', opacity: 0.92 },
+          { transform: 'translate3d(0, 0, 0)' },
+          { transform: 'translate3d(100%, 0, 0)' },
         ]
-      : [
-          { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
-          { transform: 'translate3d(0, 10px, 0) scale(0.94)', opacity: 0 },
-        ],
+      : isMobile
+        ? [
+            { transform: 'translate3d(0, 0, 0)', opacity: 1 },
+            { transform: 'translate3d(0, 100%, 0)', opacity: 0.92 },
+          ]
+        : [
+            { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
+            { transform: 'translate3d(0, 10px, 0) scale(0.94)', opacity: 0 },
+          ],
     {
-      duration: isMobile ? 220 : 190,
+      duration: isSideSheet || isMobile ? 220 : 190,
       easing: M3_EMPHASIZED_ACCEL,
       fill: 'forwards',
     },

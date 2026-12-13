@@ -2576,7 +2576,7 @@ export class M3eTransitCard extends LitElement {
 
     return html`
       <dialog
-        class="m3e-dialog"
+        class="m3e-dialog is-side-sheet"
         @cancel=${(e: Event) => {
           e.preventDefault();
           this._closeSheet();

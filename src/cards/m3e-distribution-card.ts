@@ -576,7 +576,7 @@ export class M3EDistributionCard extends LitElement {
 
       <!-- First-Level M3E Modal Popup -->
       <dialog
-        class="m3e-dialog ${this._config.popup_fullscreen ? 'is-fullscreen' : ''}"
+        class="m3e-dialog ${this._config.popup_fullscreen ? 'is-fullscreen' : ''} ${dist.isEnergy ? 'is-wide-2pane' : ''}"
         @click=${(e: MouseEvent) => {
           if (e.target === this._dialogEl) this._closePopup();
         }}
@@ -624,8 +624,10 @@ export class M3EDistributionCard extends LitElement {
                               : 'Name';
 
                       return html`
-                        <!-- M3 Segmented Donut Chart -->
-                        <div class="donut-stage">
+                        <div class="m3e-adaptive-panes">
+                          <div class="m3e-pane">
+                            <!-- M3 Segmented Donut Chart -->
+                            <div class="donut-stage">
                           <svg class="donut-svg" viewBox="0 0 180 180" aria-hidden="true">
                             ${arcSegs.length === 0
                               ? html`
@@ -671,8 +673,9 @@ export class M3EDistributionCard extends LitElement {
                           </div>
                         </div>
 
-                        <!-- Breakdown Header + Sort Pill -->
-                        <div class="breakdown-head">
+                        <div class="m3e-pane">
+                          <!-- Breakdown Header + Sort Pill -->
+                          <div class="breakdown-head">
                           <span class="breakdown-title">
                             ${isIt ? 'Dettaglio' : 'Breakdown'} (${sorted.length})
                           </span>
@@ -765,6 +768,8 @@ export class M3EDistributionCard extends LitElement {
                               </button>
                             `;
                           })}
+                        </div>
+                        </div>
                         </div>
                       `;
                     })()

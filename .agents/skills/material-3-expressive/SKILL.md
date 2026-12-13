@@ -312,3 +312,25 @@ Use `<m3e-popup-header>` (`src/components/m3e-popup-header.ts`) for all standard
 - **Why**: nested filled containers add redundant padding, reduce contrast/readability, and clutter mobile viewports.
 - **Do instead**: place content directly on the popup surface (`--md-sys-color-surface`). Separate sections with generous spacing (`gap: 16px–24px`), clear typographic hierarchy, and lightweight hairline dividers (`1px solid var(--md-sys-color-outline-variant)`).
 - **Exception**: reserve tonal containers (`surface-container-*`, `primary-container`, `secondary-container`) strictly for individual interactive controls (connected button groups, pills, sliders, chips, switches, list action rows) or compact focal readouts—never as outer wrappers around whole sections.
+
+## Adaptive Popup & Sheet Layout Rules (Mobile -> Desktop)
+
+Every first-level popup MUST inherit `m3eDialogStyles` (`src/styles/m3e-tokens.ts`) and `openModalDialog` / `closeModalDialog` (`src/utils/dialog-motion.ts`). Do NOT write custom desktop media queries or custom open/close animations inside individual cards (override only `--m3e-pane-cols`, `--m3e-dialog-wide-width`, or `--m3e-side-sheet-width` when needed).
+
+### 1. Desktop (`>= 768px`) Archetype Selection
+On mobile (`<= 600px`), all archetypes remain bottom-docked sheets automatically. On desktop/tablet, pick ONE archetype based on content topology:
+
+- **Default Compact Modal (`dialog.m3e-dialog`, 440px):**
+  Single-focus atomic controls (sliders, switches, locks, simple dials, counters, updates, option pickers). No extra classes needed.
+- **Modal Side Sheet (`dialog.m3e-dialog is-side-sheet`, 420px docked right):**
+  Tall, naturally single-axis vertical content that must NOT be artificially split into two columns (transit/train stop timelines, TV/media remotes, long scrollable lists).
+- **Wide 2-Pane Modal (`dialog.m3e-dialog is-wide-2pane`, 840px centered):**
+  ONLY when the popup has two genuinely complementary functional blocks (e.g., status/visual on the left + chart/controls/breakdown on the right). Apply `is-wide-2pane` conditionally only when the second pane actually renders content.
+  - Keep `<m3e-popup-header>` (always `Small` when non-fullscreen) and any `<footer>` as direct children of `.m3e-dialog-surface` (full width).
+  - Wrap the two columns in `<div class="m3e-adaptive-panes"><div class="m3e-pane">...</div><div class="m3e-pane">...</div></div>`.
+
+### 2. Zero-Regression & Flat-Surface Guardrails
+- Never add background, border, padding, or box-shadow to `.m3e-adaptive-panes` or `.m3e-pane` (zero card-in-card).
+- Below `768px`, `.m3e-adaptive-panes` and `.m3e-pane` use `display: contents` so mobile layout stays untouched.
+- Nested sub-sheets (option selectors, color pickers, threshold sliders, Cast sheet) stay bottom-aligned/compact overlays and never inherit `is-wide-2pane`.
+- `is-fullscreen` always takes precedence over `is-side-sheet` and `is-wide-2pane` geometry.
