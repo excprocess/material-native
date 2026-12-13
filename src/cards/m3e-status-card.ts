@@ -1296,7 +1296,7 @@ export class M3EStatusCard extends LitElement {
     });
   }
 
-  public closePopup(): void {
+  public closePopup(fromY?: number): void {
     if (this._socketPaneToken !== null) {
       clearSubSheet(this._socketPaneToken);
       this._socketPaneToken = null;
@@ -1305,13 +1305,18 @@ export class M3EStatusCard extends LitElement {
     this._clearPendingOptionTimers();
     this._activeSheetClosing = false;
     this._remoteSheetClosing = false;
-    closeModalDialog(this._dialogEl, this._dialogSurfaceEl, () => {
-      this._resetSocketPane();
-      this._popupOpen = false;
-      this._activeSheet = null;
-      this._remoteSelectorSheet = null;
-      this._clearContainerTimers();
-    });
+    closeModalDialog(
+      this._dialogEl,
+      this._dialogSurfaceEl,
+      () => {
+        this._resetSocketPane();
+        this._popupOpen = false;
+        this._activeSheet = null;
+        this._remoteSelectorSheet = null;
+        this._clearContainerTimers();
+      },
+      fromY && fromY > 0 ? { fromY } : undefined,
+    );
   }
 
   private _handleHoldAction(): void {
@@ -4627,7 +4632,9 @@ export class M3EStatusCard extends LitElement {
                           tabindex="0"
                           aria-label="Close"
                           @pointerdown=${(e: PointerEvent) =>
-                            startSheetDrag(e, this._dialogSurfaceEl ?? null, () => this.closePopup())}
+                            startSheetDrag(e, this._dialogSurfaceEl ?? null, (dy) =>
+                              this.closePopup(dy),
+                            )}
                           @keydown=${(e: KeyboardEvent) => {
                             if (e.key === 'Enter' || e.key === ' ') {
                               e.preventDefault();

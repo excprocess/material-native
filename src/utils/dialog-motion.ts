@@ -282,6 +282,8 @@ export function animateDialogOpen(
   const dialog = surface.closest('dialog');
   dialog?.classList.remove('is-closing');
   surface.style.pointerEvents = '';
+  surface.style.transform = '';
+  surface.style.transition = '';
   for (const a of surface.getAnimations()) {
     a.cancel();
   }
@@ -353,10 +355,15 @@ export function animateDialogOpen(
   );
 }
 
+export interface CloseModalDialogOptions {
+  fromY?: number;
+}
+
 export function animateDialogClose(
   dialog: HTMLDialogElement | undefined | null,
   surface: HTMLElement | undefined | null,
   onDone: () => void,
+  options?: CloseModalDialogOptions,
 ): void {
   if (!dialog || !dialog.open) {
     dialog?.removeAttribute('open');
@@ -392,6 +399,27 @@ export function animateDialogClose(
     dialog.classList.contains('is-side-sheet') &&
     !dialog.classList.contains('is-fullscreen');
 
+  let startY = 0;
+  if (isMobile && !hasDesktopSidePane && !isSideSheet) {
+    if (typeof options?.fromY === 'number' && options.fromY > 0) {
+      startY = options.fromY;
+    } else {
+      try {
+        const tf = window.getComputedStyle(surface).transform;
+        if (tf && tf !== 'none') {
+          const m = new DOMMatrix(tf);
+          if (m.m42 > 0) startY = m.m42;
+        }
+      } catch {
+        // ignore invalid transform
+      }
+    }
+  }
+
+  const surfaceH = Math.max(1, surface.getBoundingClientRect().height || 360);
+  const mobileDuration =
+    startY > 0 ? Math.max(110, Math.round(220 * (1 - Math.min(startY / surfaceH, 0.9)))) : 220;
+
   if (hasDesktopSidePane) {
     dialog.style.pointerEvents = 'none';
     for (const a of dialog.getAnimations()) {
@@ -419,7 +447,7 @@ export function animateDialogClose(
             ]
           : isMobile
             ? [
-                { transform: 'translate3d(0, 0, 0)', opacity: 1 },
+                { transform: `translate3d(0, ${startY}px, 0)`, opacity: 1 },
                 { transform: 'translate3d(0, 100%, 0)', opacity: 0.92 },
               ]
             : [
@@ -427,7 +455,7 @@ export function animateDialogClose(
                 { transform: 'translate3d(0, 10px, 0) scale(0.94)', opacity: 0 },
               ],
         {
-          duration: isSideSheet || isMobile ? 220 : 190,
+          duration: isSideSheet ? 220 : isMobile ? mobileDuration : 190,
           easing: M3_EMPHASIZED_ACCEL,
           fill: 'forwards',
         },
@@ -448,6 +476,8 @@ export function animateDialogClose(
     dialog.classList.remove('is-closing');
     dialog.style.pointerEvents = '';
     surface.style.pointerEvents = '';
+    surface.style.transform = '';
+    surface.style.transition = '';
     anim.cancel();
     onDone();
   };
@@ -557,6 +587,7 @@ export function closeModalDialog(
   dialog: HTMLDialogElement | undefined | null,
   surface: HTMLElement | undefined | null,
   onDone: () => void,
+  options?: CloseModalDialogOptions,
 ): void {
   const entry = dialog ? popEntryByDialog(dialog) : undefined;
 
@@ -571,7 +602,7 @@ export function closeModalDialog(
     }
   }
 
-  animateDialogClose(dialog, surface, onDone);
+  animateDialogClose(dialog, surface, onDone, options);
 }
 
 /**
@@ -595,6 +626,8 @@ export function forceCloseDialog(
       a.cancel();
     }
     surface.style.pointerEvents = '';
+    surface.style.transform = '';
+    surface.style.transition = '';
   }
 
   if (dialog) {

@@ -6,7 +6,7 @@
 export function startSheetDrag(
   e: PointerEvent,
   sheetEl: HTMLElement | null,
-  onDismiss: () => void,
+  onDismiss: (dy?: number) => void,
 ): void {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   const handleEl = e.currentTarget as HTMLElement | null;
@@ -69,6 +69,26 @@ export function startSheetDrag(
 
     if (shouldDismiss) {
       navigator.vibrate?.(6);
+      const isFirstLevelDialogSurface = Boolean(
+        sheetEl &&
+          (sheetEl.classList.contains('m3e-dialog-surface') ||
+            (sheetEl.classList.contains('dialog-surface') &&
+              sheetEl.parentElement?.tagName === 'DIALOG')),
+      );
+
+      if (isFirstLevelDialogSurface && sheetEl) {
+        if (lastDy > 8) {
+          // Keep inline transform intact so closeModalDialog / animateDialogClose starts at lastDy with zero flash
+          sheetEl.style.transition = 'none';
+          sheetEl.style.transform = `translateY(${lastDy}px)`;
+          onDismiss(lastDy);
+        } else {
+          clearInlineStyles();
+          onDismiss(0);
+        }
+        return;
+      }
+
       if (sheetEl && lastDy > 8) {
         const remaining = Math.max(0, sheetH - lastDy);
         const speed = Math.max(1.0, velocity);
@@ -93,7 +113,7 @@ export function startSheetDrag(
             backdropEl.style.animation = 'none';
             backdropEl.style.opacity = '0';
           }
-          onDismiss();
+          onDismiss(lastDy);
           window.setTimeout(() => {
             clearInlineStyles();
             sheetEl.style.animation = '';
@@ -135,7 +155,7 @@ export function startSheetDrag(
         }
       } else {
         clearInlineStyles();
-        onDismiss();
+        onDismiss(0);
       }
     } else if (sheetEl) {
       sheetEl.style.transition = 'transform 320ms cubic-bezier(0.2, 0, 0, 1)';
