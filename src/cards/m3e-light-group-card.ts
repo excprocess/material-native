@@ -707,6 +707,7 @@ export class M3ELightGroupCard extends LitElement {
           style="--m3e-child-accent: ${childAccent};"
           @click=${(e: Event) => e.stopPropagation()}
         >
+          <div class="m3e-side-pane-inner">
           <div class="child-main-view ${isChildPickerOpen ? 'hide-on-desktop' : ''}">
             <div
               class="sheet-handle-zone"
@@ -799,6 +800,7 @@ export class M3ELightGroupCard extends LitElement {
                 </div>
               `
             : nothing}
+          </div>
         </div>
       </div>
     `;
@@ -970,7 +972,7 @@ export class M3ELightGroupCard extends LitElement {
       ${isCompact
         ? html`
             <dialog
-              class="m3e-dialog group-dialog is-wide-2pane ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''} ${this._inspectedChildId || this._pickerTarget ? 'has-side-pane' : ''}"
+              class="m3e-dialog group-dialog is-wide-2pane ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''} ${this._inspectedChildId || this._pickerTarget ? 'has-side-pane' : ''} ${this._inspectedChildId ? 'has-child-detail' : ''}"
               style=${accentCss}
               @click=${(e: MouseEvent) => {
                 if (e.target === this._dialogEl) this._closePopup();
@@ -1009,7 +1011,7 @@ export class M3ELightGroupCard extends LitElement {
                       ></m3e-popup-header>
 
                       <div class="m3e-adaptive-panes">
-                        <div class="m3e-pane">
+                        <div class="m3e-pane master-control-pane">
                           <m3e-light-control
                             .hass=${this.hass}
                             .entityId=${this._config.entity}
@@ -1046,10 +1048,14 @@ export class M3ELightGroupCard extends LitElement {
                           >
                             ${childIds.map(
                               (childId) => html`
-                                <m3e-light-card
-                                  .hass=${this.hass}
-                                  ${ref(this._attachChildConfig(childId))}
-                                ></m3e-light-card>
+                                <div
+                                  class="popup-child-item ${this._inspectedChildId === childId ? 'is-inspected' : ''}"
+                                >
+                                  <m3e-light-card
+                                    .hass=${this.hass}
+                                    ${ref(this._attachChildConfig(childId))}
+                                  ></m3e-light-card>
+                                </div>
                               `,
                             )}
                           </div>
@@ -1611,6 +1617,17 @@ export class M3ELightGroupCard extends LitElement {
         dialog.group-dialog[open].has-side-pane .child-sheet.m3e-side-pane,
         dialog.group-dialog[open].has-side-pane .picker-sheet.m3e-side-pane {
           --m3e-side-pane-width: 380px;
+        }
+
+        dialog.group-dialog[open].has-child-detail .master-control-pane {
+          display: none;
+        }
+
+        .popup-child-item.is-inspected {
+          border-radius: 26px;
+          outline: 2px solid var(--md-sys-color-primary, #b1c5ff);
+          outline-offset: 2px;
+          --ha-card-background: var(--md-sys-color-secondary-container, #384359);
         }
 
         .child-main-view.hide-on-desktop {

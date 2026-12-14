@@ -13,7 +13,7 @@ import {
 import { guardDialogTouchMove } from '../utils/scroll-lock';
 import { PendingActionController, PENDING_PROP } from '../utils/pending-action';
 import { getLocale } from '../utils/i18n';
-import { m3ePress, triggerM3EPress } from '../utils/m3e-press';
+import { m3ePress, onM3EGhSegPointerDown, triggerM3EPress } from '../utils/m3e-press';
 import { onM3ESwitchPointerDown } from '../utils/m3e-switch-drag';
 import '../components/m3e-loading-indicator';
 import '../components/m3e-clock-picker';
@@ -989,14 +989,14 @@ export class M3EAlarmCard extends LitElement {
                       `
                     : nothing}
 
-                  <!-- Connected 2-Segment Alarm Type -->
+                  <!-- Google Home Segmented Alarm Type -->
                   <div class="m3-group">
                     <span class="m3-group-label">${it ? 'Suoneria' : 'Alarm sound'}</span>
-                    <div class="seg-group m3e-connected-group">
+                    <div class="m3e-gh-segmented">
                       <button
                         type="button"
-                        class="seg-btn m3e-connected-btn ${this._createAlarmType === 'default' ? 'is-selected' : ''}"
-                        @pointerdown=${m3ePress}
+                        class="m3e-gh-seg-btn ${this._createAlarmType === 'default' ? 'is-selected' : ''}"
+                        @pointerdown=${onM3EGhSegPointerDown}
                         @click=${() => {
                           this._createAlarmType = 'default';
                         }}
@@ -1005,8 +1005,8 @@ export class M3EAlarmCard extends LitElement {
                       </button>
                       <button
                         type="button"
-                        class="seg-btn m3e-connected-btn ${this._createAlarmType === 'music' ? 'is-selected' : ''}"
-                        @pointerdown=${m3ePress}
+                        class="m3e-gh-seg-btn ${this._createAlarmType === 'music' ? 'is-selected' : ''}"
+                        @pointerdown=${onM3EGhSegPointerDown}
                         @click=${() => {
                           this._createAlarmType = 'music';
                         }}
@@ -1615,19 +1615,25 @@ export class M3EAlarmCard extends LitElement {
         font-weight: 600;
       }
 
-      /* Borderless Tonal Weekday Pills */
+      /* Borderless Tonal Weekday Circles (strict 40x40px geometry on all widths) */
       .weekday-row {
-        display: grid;
-        grid-template-columns: repeat(7, 1fr);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
         gap: 6px;
       }
 
       .day-pill {
         appearance: none;
         border: 0;
+        padding: 0;
         background: var(--md-sys-color-surface-container-high);
         color: var(--md-sys-color-on-surface-variant);
+        width: 40px;
         height: 40px;
+        aspect-ratio: 1;
+        flex: 0 0 40px;
+        border-radius: 50%;
         --m3e-icon-btn-pressed-radius: 12px;
         font-family: inherit;
         font-size: 12.5px;
@@ -1640,7 +1646,7 @@ export class M3EAlarmCard extends LitElement {
       .day-pill.is-selected {
         background: var(--md-sys-color-primary);
         color: var(--md-sys-color-on-primary);
-        border-radius: 12px;
+        border-radius: 50%;
       }
 
       .amp-sound-picker {

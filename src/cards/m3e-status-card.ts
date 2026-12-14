@@ -2402,10 +2402,44 @@ export class M3EStatusCard extends LitElement {
     );
   }
 
+  private _getSensorAdaptiveMode(): 'single' | 'history-2pane' | 'auto-2pane' | 'auto-2col-grid' {
+    if (this._resolvedPopupType !== 'sensor' && this._resolvedPopupType !== 'custom') return 'single';
+    const siblings = this._getSiblingSensors();
+    const hideRing = Boolean(this._toggleablePowerEntity);
+    const hasHistory = this._hasSensorHistoryPane();
+    const hasPrimary = !hideRing || hasHistory;
+    if (hasPrimary && (siblings.length >= 3 || (siblings.length >= 2 && hasHistory))) {
+      return 'auto-2pane';
+    }
+    if (!hasPrimary && siblings.length >= 7) {
+      return 'auto-2col-grid';
+    }
+    return hasHistory ? 'history-2pane' : 'single';
+  }
+
+  private _shouldUseClimate2Pane(): boolean {
+    if (this._resolvedPopupType !== 'climate' || !this._entity) return false;
+    const attrs = this._entity.attributes;
+    let count = 1; // Mode
+    if (Array.isArray(attrs.preset_modes) && attrs.preset_modes.length > 0) count++;
+    if (Array.isArray(attrs.fan_modes) && attrs.fan_modes.length > 0) count++;
+    if (Array.isArray(attrs.swing_modes) && attrs.swing_modes.length > 0) count++;
+    if (
+      typeof attrs.current_temperature === 'number' ||
+      typeof attrs.current_humidity === 'number' ||
+      this._config?.outdoor_entity
+    ) {
+      count++;
+    }
+    if (this._getSiblingSensors().length > 0) count++;
+    return count >= 2;
+  }
+
   private _renderSensorPopup(icon?: string) {
     const siblings = this._getSiblingSensors();
     const hideRing = Boolean(this._toggleablePowerEntity);
     const isMultiState = isMultiStateEntity(this._entity);
+    const adaptiveMode = this._getSensorAdaptiveMode();
     const useCompactHero = !hideRing && !isMultiState && this._shouldUseCompactSensorHero(this._entity);
     const multiStateHeroText =
       isMultiState && this._entity
@@ -2420,45 +2454,10 @@ export class M3EStatusCard extends LitElement {
       ? String(this._entity.attributes.device_class).replace(/^./, (c) => c.toUpperCase())
       : 'Status';
     const showHistory = !(useCompactHero && hasValidTs);
-
-    return html`
-      <div class="m3e-adaptive-panes">
-        <div class="m3e-pane">
-      ${hideRing
-        ? nothing
-        : isMultiState
-          ? html`<div class="ms-hero-state">${multiStateHeroText}</div>`
-          : useCompactHero && hasValidTs && parsedTs
-          ? this._renderTimestampCalendar(parsedTs)
-          : useCompactHero
-            ? html`
-                <div class="sensor-stat-card ${this._isActive ? 'is-active' : ''}">
-                  <div class="sensor-stat-icon">${this._renderEntityIcon(icon)}</div>
-                  <div class="sensor-stat-body">
-                    <span class="sensor-stat-value">${this._defaultRingStateLabel}</span>
-                    <span class="sensor-stat-sub">${compactSubLabel}</span>
-                  </div>
-                </div>
-              `
-            : html`
-              <div class="sensor-hero">
-                <div class="m3e-status-ring sensor-ring ${this._isActive ? 'is-active' : ''}">
-                  <span class="m3e-status-ring-icon sensor-ring-icon">${this._renderEntityIcon(icon)}</span>
-                  <span class="m3e-status-ring-value">${this._defaultRingStateLabel}</span>
-                  <span class="m3e-status-ring-label">
-                    ${this._entity?.attributes.device_class
-                      ? String(this._entity.attributes.device_class).replace(/^./, (c) =>
-                          c.toUpperCase(),
-                        )
-                      : 'Status'}
-                  </span>
-                </div>
-              </div>
-            `}
-
-      ${siblings.length > 0
+    const renderSiblings = (isLong: boolean) =>
+      siblings.length > 0
         ? html`
-            <div class="modular-stack">
+            <div class="modular-stack ${isLong ? 'is-long-list' : ''}">
               ${siblings.map((sec) => {
                 const label = this._cleanSiblingLabel(sec);
                 const rawSt = String(sec.state ?? '');
@@ -2501,7 +2500,96 @@ export class M3EStatusCard extends LitElement {
               })}
             </div>
           `
-        : nothing}
+        : nothing;
+
+    if (adaptiveMode === 'auto-2pane') {
+      return html`
+        <div class="m3e-adaptive-panes auto-2pane-grid">
+          <div class="m3e-pane">
+            ${hideRing
+              ? nothing
+              : isMultiState
+                ? html`<div class="ms-hero-state">${multiStateHeroText}</div>`
+                : useCompactHero && hasValidTs && parsedTs
+                  ? this._renderTimestampCalendar(parsedTs)
+                  : useCompactHero
+                    ? html`
+                        <div class="sensor-stat-card ${this._isActive ? 'is-active' : ''}">
+                          <div class="sensor-stat-icon">${this._renderEntityIcon(icon)}</div>
+                          <div class="sensor-stat-body">
+                            <span class="sensor-stat-value">${this._defaultRingStateLabel}</span>
+                            <span class="sensor-stat-sub">${compactSubLabel}</span>
+                          </div>
+                        </div>
+                      `
+                    : html`
+                        <div class="sensor-hero">
+                          <div class="m3e-status-ring sensor-ring ${this._isActive ? 'is-active' : ''}">
+                            <span class="m3e-status-ring-icon sensor-ring-icon">${this._renderEntityIcon(icon)}</span>
+                            <span class="m3e-status-ring-value">${this._defaultRingStateLabel}</span>
+                            <span class="m3e-status-ring-label">
+                              ${this._entity?.attributes.device_class
+                                ? String(this._entity.attributes.device_class).replace(/^./, (c) =>
+                                    c.toUpperCase(),
+                                  )
+                                : 'Status'}
+                            </span>
+                          </div>
+                        </div>
+                      `}
+            ${showHistory ? this._renderHistoryChart() : nothing}
+          </div>
+          <div class="m3e-pane is-extras-pane">
+            ${renderSiblings(false)}
+          </div>
+        </div>
+      `;
+    }
+
+    if (adaptiveMode === 'auto-2col-grid') {
+      return html`
+        <div class="extras-grid-container">
+          ${renderSiblings(true)}
+        </div>
+      `;
+    }
+
+    return html`
+      <div class="m3e-adaptive-panes">
+        <div class="m3e-pane">
+      ${hideRing
+        ? nothing
+        : isMultiState
+          ? html`<div class="ms-hero-state">${multiStateHeroText}</div>`
+          : useCompactHero && hasValidTs && parsedTs
+          ? this._renderTimestampCalendar(parsedTs)
+          : useCompactHero
+            ? html`
+                <div class="sensor-stat-card ${this._isActive ? 'is-active' : ''}">
+                  <div class="sensor-stat-icon">${this._renderEntityIcon(icon)}</div>
+                  <div class="sensor-stat-body">
+                    <span class="sensor-stat-value">${this._defaultRingStateLabel}</span>
+                    <span class="sensor-stat-sub">${compactSubLabel}</span>
+                  </div>
+                </div>
+              `
+            : html`
+              <div class="sensor-hero">
+                <div class="m3e-status-ring sensor-ring ${this._isActive ? 'is-active' : ''}">
+                  <span class="m3e-status-ring-icon sensor-ring-icon">${this._renderEntityIcon(icon)}</span>
+                  <span class="m3e-status-ring-value">${this._defaultRingStateLabel}</span>
+                  <span class="m3e-status-ring-label">
+                    ${this._entity?.attributes.device_class
+                      ? String(this._entity.attributes.device_class).replace(/^./, (c) =>
+                          c.toUpperCase(),
+                        )
+                      : 'Status'}
+                  </span>
+                </div>
+              </div>
+            `}
+
+      ${renderSiblings(false)}
 
         </div>
         ${showHistory ? html`<div class="m3e-pane">${this._renderHistoryChart()}</div>` : nothing}
@@ -2847,13 +2935,18 @@ export class M3EStatusCard extends LitElement {
     const formatCap = (s: string) =>
       s.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
+    const use2Pane = this._shouldUseClimate2Pane();
     return html`
-      <m3e-climate-dial
-        .hass=${this.hass}
-        .entityId=${this._config!.entity}
-      ></m3e-climate-dial>
+      <div class="m3e-adaptive-panes ${use2Pane ? 'climate-panes' : ''}">
+        <div class="m3e-pane climate-dial-pane">
+          <m3e-climate-dial
+            .hass=${this.hass}
+            .entityId=${this._config!.entity}
+          ></m3e-climate-dial>
+        </div>
 
-      <div class="modular-stack">
+        <div class="m3e-pane climate-controls-pane ${this._activeSheet ? 'has-climate-swap' : ''}">
+          <div class="modular-stack">
         <!-- Adaptive Row 1: Mode (full pill if alone, or 2-col with Preset like Daikin) -->
         <div class="${hasPreset ? 'climate-grid-2' : ''}">
           <button
@@ -2968,11 +3061,21 @@ export class M3EStatusCard extends LitElement {
               </div>
             `
           : nothing}
+          </div>
+        </div>
+
+        ${this._activeSheet
+          ? html`
+              <div class="m3e-pane climate-swap-pane">
+                ${this._renderClimateOptionSelector(true)}
+              </div>
+            `
+          : nothing}
       </div>
     `;
   }
 
-  private _renderClimateSheetOverlay() {
+  private _renderClimateOptionSelector(backMode: boolean) {
     if (!this._activeSheet) return nothing;
     const ent = this._entity;
     if (!ent) return nothing;
@@ -3008,28 +3111,37 @@ export class M3EStatusCard extends LitElement {
 
     if (!sheetConfig) return nothing;
     return html`
+      <m3e-option-selector
+        variant=${this._activeSheet === 'mode' ? 'climate' : 'standard'}
+        .backMode=${backMode}
+        .showHandle=${!backMode}
+        .sheetTitle=${sheetConfig.title}
+        .options=${sheetConfig.options.map((opt) => ({
+          value: opt,
+          label: formatCap(opt),
+          hvacMode: opt,
+        }))}
+        .selectedValue=${sheetConfig.current}
+        .pendingValue=${this._pendingClimateOpt ?? ''}
+        @m3e-select=${(e: CustomEvent<{ value: string }>) =>
+          sheetConfig.onSelect(e.detail.value)}
+        @m3e-close=${() => this._closeActiveSheet()}
+      ></m3e-option-selector>
+    `;
+  }
+
+  private _renderClimateSheetOverlay() {
+    if (!this._activeSheet || !this._entity) return nothing;
+    return html`
       <div
-        class="mode-sheet-backdrop m3e-side-pane-backdrop ${this._activeSheetClosing ? 'is-closing' : ''}"
+        class="mode-sheet-backdrop m3e-side-pane-backdrop is-climate-sheet ${this._activeSheetClosing ? 'is-closing' : ''}"
         @click=${() => this._closeActiveSheet()}
       >
         <div
           class="mode-sheet m3e-side-pane ${this._activeSheetClosing ? 'is-closing' : ''}"
           @click=${(e: Event) => e.stopPropagation()}
         >
-          <m3e-option-selector
-            variant=${this._activeSheet === 'mode' ? 'climate' : 'standard'}
-            .sheetTitle=${sheetConfig.title}
-            .options=${sheetConfig.options.map((opt) => ({
-              value: opt,
-              label: formatCap(opt),
-              hvacMode: opt,
-            }))}
-            .selectedValue=${sheetConfig.current}
-            .pendingValue=${this._pendingClimateOpt ?? ''}
-            @m3e-select=${(e: CustomEvent<{ value: string }>) =>
-              sheetConfig.onSelect(e.detail.value)}
-            @m3e-close=${() => this._closeActiveSheet()}
-          ></m3e-option-selector>
+          ${this._renderClimateOptionSelector(false)}
         </div>
       </div>
     `;
@@ -4602,7 +4714,7 @@ export class M3EStatusCard extends LitElement {
           `}
 
       <dialog
-        class="status-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''} ${popupType === 'remote' ? 'is-side-sheet' : ''} ${this._hasSensorHistoryPane() ? 'is-wide-2pane' : ''} ${this._activeSheet || this._remoteSelectorSheet || this._inspectedSocketId ? 'has-side-pane' : ''}"
+        class="status-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''} ${popupType === 'remote' ? 'is-side-sheet' : ''} ${this._shouldUseClimate2Pane() ? 'is-climate-2pane is-wide-2pane' : ''} ${this._getSensorAdaptiveMode() === 'auto-2pane' ? 'is-auto-2pane is-wide-2pane' : this._getSensorAdaptiveMode() === 'history-2pane' ? 'is-wide-2pane' : this._getSensorAdaptiveMode() === 'auto-2col-grid' ? 'is-wide-grid' : ''} ${popupType === 'selector' && Array.isArray(this._entity?.attributes.options) && this._entity!.attributes.options.length >= 7 ? 'is-wide-selector' : ''} ${this._activeSheet || this._remoteSelectorSheet || this._inspectedSocketId ? 'has-side-pane' : ''}"
         @click=${(e: MouseEvent) => {
           if (e.target === this._dialogEl) this.closePopup();
         }}
@@ -5296,6 +5408,48 @@ export class M3EStatusCard extends LitElement {
           clip-path: inset(0 round 28px 0 0 28px);
         }
 
+        dialog.status-dialog .sheet-handle-zone,
+        dialog.status-dialog .sheet-handle,
+        dialog.status-dialog .m3e-sheet-handle-zone,
+        dialog.status-dialog .m3e-sheet-handle {
+          display: none !important;
+        }
+
+        dialog.status-dialog.is-wide-selector:not(.is-fullscreen),
+        dialog.status-dialog.is-wide-grid:not(.is-fullscreen) {
+          width: min(680px, calc(100vw - 32px));
+          max-width: min(680px, calc(100vw - 32px));
+        }
+
+        dialog.status-dialog.is-climate-2pane:not(.is-fullscreen) {
+          width: min(800px, calc(100vw - 32px));
+          max-width: min(800px, calc(100vw - 32px));
+        }
+
+        dialog.status-dialog.is-climate-2pane .climate-panes {
+          grid-template-columns: 360px minmax(0, 1fr);
+          gap: 28px;
+          align-items: center;
+        }
+
+        .climate-swap-pane {
+          display: none;
+        }
+
+        .extras-grid-container {
+          container-type: inline-size;
+          width: 100%;
+          min-width: 0;
+        }
+
+        @container (min-width: 540px) {
+          .modular-stack.is-long-list {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+          }
+        }
+
         dialog.status-dialog.is-wide-2pane:not(.is-fullscreen) {
           width: min(var(--m3e-dialog-wide-width, 840px), calc(100vw - 24px));
           max-width: min(var(--m3e-dialog-wide-width, 840px), calc(100vw - 24px));
@@ -5377,29 +5531,45 @@ export class M3EStatusCard extends LitElement {
           animation: none;
         }
 
+        dialog.status-dialog[open].has-side-pane:not(.is-fullscreen) {
+          min-height: min(480px, 82dvh);
+          max-height: 88dvh;
+        }
+
         dialog.status-dialog[open].has-side-pane .m3e-side-pane {
-          position: static;
+          position: relative;
+          align-self: stretch;
           width: 360px;
           flex: 0 0 360px;
           max-width: 360px;
+          min-height: 0;
           max-height: 100%;
           height: auto;
           margin: 0;
+          padding: 0;
           border-radius: 0;
           clip-path: none;
           box-shadow: none;
           background: var(--md-sys-color-surface, #131316);
-          padding: 20px 24px 24px 20px;
           box-sizing: border-box;
-          overflow-x: hidden;
-          overflow-y: auto;
+          overflow: hidden;
           display: flex;
           flex-direction: column;
           animation: m3eStatusSidePaneOpen 360ms cubic-bezier(0.05, 0.7, 0.1, 1) both;
         }
 
         dialog.status-dialog[open].has-side-pane .m3e-side-pane > * {
-          min-width: 316px;
+          position: absolute;
+          inset: 0;
+          padding: 20px 24px 24px 20px;
+          box-sizing: border-box;
+          display: flex;
+          flex-direction: column;
+          min-height: 0;
+          min-width: 360px;
+          overflow-y: auto;
+          overflow-x: hidden;
+          overscroll-behavior: contain;
           animation: m3eStatusSidePaneContentIn 280ms cubic-bezier(0.2, 0, 0, 1) both;
         }
 
@@ -5442,14 +5612,89 @@ export class M3EStatusCard extends LitElement {
         }
       }
 
+      /* Mobile default: hide desktop-only climate swap pane */
+      .climate-swap-pane {
+        display: none;
+      }
+
+      /* Auto-2-Pane Split for heterogeneous popups (primary + >= 3 extras, or >= 2 + history) */
+      @media (min-width: 840px) {
+        dialog.status-dialog.is-auto-2pane:not(.is-fullscreen) {
+          width: min(860px, calc(100vw - 32px));
+          max-width: min(860px, calc(100vw - 32px));
+        }
+
+        dialog.status-dialog.is-auto-2pane .auto-2pane-grid {
+          grid-template-columns: minmax(0, 1.05fr) minmax(280px, 0.95fr);
+          gap: 28px;
+          align-items: start;
+        }
+
+        dialog.status-dialog.is-auto-2pane .is-extras-pane {
+          max-height: min(560px, 76dvh);
+          overflow-y: auto;
+          overscroll-behavior: contain;
+        }
+      }
+
+      /* Climate M3 Pane Swap (medium desktop 768px - 1179px): keep dial fixed, swap right pane */
+      @media (min-width: 768px) and (max-width: 1179px) {
+        dialog.status-dialog[open].is-climate-2pane.has-side-pane:not(.is-fullscreen) {
+          width: min(800px, calc(100vw - 32px));
+          max-width: min(800px, calc(100vw - 32px));
+        }
+
+        dialog.status-dialog[open].is-climate-2pane.has-side-pane .climate-panes {
+          grid-template-columns: 360px minmax(0, 1fr);
+        }
+
+        dialog.status-dialog[open].is-climate-2pane.has-side-pane .climate-controls-pane.has-climate-swap {
+          display: none;
+        }
+
+        dialog.status-dialog[open].is-climate-2pane.has-side-pane .climate-swap-pane {
+          display: flex;
+          flex-direction: column;
+          min-width: 0;
+          animation: m3eClimateSwapIn 200ms cubic-bezier(0.2, 0, 0, 1);
+        }
+
+        dialog.status-dialog.is-climate-2pane .mode-sheet-backdrop.is-climate-sheet {
+          display: none !important;
+        }
+      }
+
+      /* Climate 3-Column Ultra-Wide (>= 1180px): dial left + controls center + selector right */
+      @media (min-width: 1180px) {
+        dialog.status-dialog[open].is-climate-2pane.has-side-pane:not(.is-fullscreen) {
+          width: min(1120px, calc(100vw - 32px));
+          max-width: min(1120px, calc(100vw - 32px));
+        }
+
+        dialog.status-dialog[open].is-climate-2pane.has-side-pane .climate-panes {
+          grid-template-columns: 360px minmax(0, 1fr);
+        }
+
+        dialog.status-dialog[open].is-climate-2pane.has-side-pane .m3e-side-pane {
+          width: 340px;
+          flex: 0 0 340px;
+          max-width: 340px;
+        }
+      }
+
+      @keyframes m3eClimateSwapIn {
+        from { opacity: 0; transform: translateX(12px); }
+        to { opacity: 1; transform: translateX(0); }
+      }
+
       @keyframes m3eStatusSidePaneOpen {
-        from { width: 0; flex-basis: 0; max-width: 0; padding-left: 0; padding-right: 0; opacity: 0; }
-        to { width: 360px; flex-basis: 360px; max-width: 360px; padding-left: 20px; padding-right: 24px; opacity: 1; }
+        from { width: 0; flex-basis: 0; max-width: 0; opacity: 0; }
+        to { width: 360px; flex-basis: 360px; max-width: 360px; opacity: 1; }
       }
 
       @keyframes m3eStatusSidePaneClose {
-        from { width: 360px; flex-basis: 360px; max-width: 360px; padding-left: 20px; padding-right: 24px; opacity: 1; }
-        to { width: 0; flex-basis: 0; max-width: 0; padding-left: 0; padding-right: 0; opacity: 0; }
+        from { width: 360px; flex-basis: 360px; max-width: 360px; opacity: 1; }
+        to { width: 0; flex-basis: 0; max-width: 0; opacity: 0; }
       }
 
       @keyframes m3eStatusSidePaneContentIn {

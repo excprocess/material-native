@@ -245,7 +245,12 @@ export class M3EOptionSelector extends LitElement {
           `
         : nothing}
 
-      <div class="opt-list" role="radiogroup" aria-label=${this.sheetTitle || this.ariaLabel}>
+      <div class="opt-list-wrap">
+        <div
+          class="opt-list ${this.options.length >= 7 ? 'is-long' : ''}"
+          role="radiogroup"
+          aria-label=${this.sheetTitle || this.ariaLabel}
+        >
         ${this.options.map((item) => {
           const selected = this._isSelected(item.value);
           const isPending =
@@ -289,6 +294,7 @@ export class M3EOptionSelector extends LitElement {
             </button>
           `;
         })}
+        </div>
       </div>
     `;
   }
@@ -408,7 +414,17 @@ export class M3EOptionSelector extends LitElement {
       text-overflow: ellipsis;
     }
 
-    /* Vertical Option Stack */
+    /* Vertical Option Stack (with container-query 2-col auto-grid for >= 7 options) */
+    .opt-list-wrap {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      overflow: hidden;
+      container-type: inline-size;
+    }
+
     .opt-list {
       display: flex;
       flex-direction: column;
@@ -422,6 +438,15 @@ export class M3EOptionSelector extends LitElement {
       -webkit-overflow-scrolling: touch;
       touch-action: pan-y;
       padding-bottom: 4px;
+    }
+
+    @container (min-width: 540px) {
+      .opt-list.is-long {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        align-content: start;
+      }
     }
 
     .opt-row {

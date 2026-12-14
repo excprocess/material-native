@@ -1779,29 +1779,45 @@ export class M3EMediaPopup extends LitElement {
           animation: none;
         }
 
+        dialog.media-dialog[open].has-side-pane:not(.is-fullscreen) {
+          min-height: min(480px, 82dvh);
+          max-height: 88dvh;
+        }
+
         dialog.media-dialog[open].has-side-pane .cast-sheet.m3e-side-pane {
-          position: static;
+          position: relative;
+          align-self: stretch;
           width: 360px;
           flex: 0 0 360px;
           max-width: 360px;
+          min-height: 0;
           max-height: 100%;
           height: auto;
           margin: 0;
+          padding: 0;
           border-radius: 0;
           clip-path: none;
           box-shadow: none;
           background: var(--md-sys-color-surface, #131316);
-          padding: 20px 24px 24px 20px;
           box-sizing: border-box;
-          overflow-x: hidden;
-          overflow-y: auto;
+          overflow: hidden;
           display: flex;
           flex-direction: column;
           animation: m3eMediaSidePaneIn 360ms cubic-bezier(0.05, 0.7, 0.1, 1) both;
         }
 
         dialog.media-dialog[open].has-side-pane .cast-sheet.m3e-side-pane > * {
-          min-width: 316px;
+          position: absolute;
+          inset: 0;
+          padding: 20px 24px 24px 20px;
+          box-sizing: border-box;
+          display: flex;
+          flex-direction: column;
+          min-height: 0;
+          min-width: 360px;
+          overflow-y: auto;
+          overflow-x: hidden;
+          overscroll-behavior: contain;
           animation: m3eMediaSidePaneContentIn 280ms cubic-bezier(0.2, 0, 0, 1) both;
         }
 
