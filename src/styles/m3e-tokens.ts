@@ -358,15 +358,37 @@ export const m3eDialogStyles = css`
       margin: auto 0 0 0;
       width: 100vw;
       max-width: 100vw;
-      max-height: var(--m3e-dialog-mobile-max-height, 100dvh);
+      max-height: var(
+        --m3e-dialog-mobile-max-height,
+        calc(100dvh - env(safe-area-inset-top, 0px) - 24px)
+      );
       border-radius: 0;
       overflow: visible;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    dialog.m3e-dialog input,
+    dialog.m3e-dialog textarea {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    dialog.m3e-dialog.is-fullscreen {
+      max-height: 100dvh;
     }
 
     .m3e-dialog-surface {
+      display: flex;
+      flex-direction: column;
       border-radius: 28px 28px 0 0;
       clip-path: inset(0 round 28px 28px 0 0);
-      max-height: var(--m3e-dialog-mobile-max-height, 100dvh);
+      max-height: var(
+        --m3e-dialog-mobile-max-height,
+        calc(100dvh - env(safe-area-inset-top, 0px) - 24px)
+      );
+      box-sizing: border-box;
       box-shadow: none;
       --m3e-header-bleed-x: 16px;
       --m3e-header-bleed-top: 12px;
@@ -374,6 +396,7 @@ export const m3eDialogStyles = css`
     }
 
     dialog.m3e-dialog.is-fullscreen-sheet .m3e-dialog-surface {
+      max-height: 100dvh;
       border-radius: 0;
       clip-path: none;
       --m3e-header-bleed-top: calc(12px + env(safe-area-inset-top, 0px));
@@ -542,26 +565,30 @@ export const m3eDialogStyles = css`
       animation: m3eSidePaneContentOut 180ms cubic-bezier(0.3, 0, 0.8, 0.15) forwards;
     }
 
-    dialog.m3e-dialog[open].has-side-pane:has(.m3e-side-pane.is-closing):not(.is-fullscreen):not(.is-side-sheet):not(.is-wide-2pane) {
+    dialog.m3e-dialog[open].has-side-pane:has(.m3e-side-pane.is-closing):not(.is-fullscreen):not(.is-side-sheet):not(.is-wide-2pane),
+    dialog.m3e-dialog[open].has-side-pane:has(m3e-sub-sheet[closing]):not(.is-fullscreen):not(.is-side-sheet):not(.is-wide-2pane) {
       --m3e-dialog-max-width: 440px;
       transition-duration: 240ms;
       transition-timing-function: cubic-bezier(0.3, 0, 0.8, 0.15);
     }
 
-    dialog.m3e-dialog[open].is-wide-2pane.has-side-pane:has(.m3e-side-pane.is-closing):not(.is-fullscreen) {
+    dialog.m3e-dialog[open].is-wide-2pane.has-side-pane:has(.m3e-side-pane.is-closing):not(.is-fullscreen),
+    dialog.m3e-dialog[open].is-wide-2pane.has-side-pane:has(m3e-sub-sheet[closing]):not(.is-fullscreen) {
       --m3e-dialog-max-width: var(--m3e-dialog-wide-width, 840px);
       transition-duration: 240ms;
       transition-timing-function: cubic-bezier(0.3, 0, 0.8, 0.15);
     }
 
-    dialog.m3e-dialog[open].is-side-sheet.has-side-pane:has(.m3e-side-pane.is-closing):not(.is-fullscreen) {
+    dialog.m3e-dialog[open].is-side-sheet.has-side-pane:has(.m3e-side-pane.is-closing):not(.is-fullscreen),
+    dialog.m3e-dialog[open].is-side-sheet.has-side-pane:has(m3e-sub-sheet[closing]):not(.is-fullscreen) {
       --m3e-side-sheet-width: 420px;
       transition-duration: 240ms;
       transition-timing-function: cubic-bezier(0.3, 0, 0.8, 0.15);
     }
 
     dialog.m3e-dialog.is-closing .m3e-side-pane,
-    dialog.m3e-dialog.is-closing .m3e-side-pane > * {
+    dialog.m3e-dialog.is-closing .m3e-side-pane > *,
+    dialog.m3e-dialog.is-closing m3e-sub-sheet {
       animation: none;
     }
 

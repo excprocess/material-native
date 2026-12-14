@@ -10,22 +10,17 @@ import type {
 } from '../types/home-assistant';
 import { guardDialogTouchMove } from '../utils/scroll-lock';
 import {
-  animateSubSheetClose,
-  animateSubSheetOpen,
-  clearSubSheet,
   closeModalDialog,
   forceCloseDialog,
   handoffToNativeDialog,
   openModalDialog,
-  popSubSheet,
-  pushSubSheet,
 } from '../utils/dialog-motion';
-import { startSheetDrag } from '../utils/sheet-drag';
 import { resolveEntityName, resolveStateContent } from '../utils/entity-display';
 import { formatLastChanged } from '../utils/time';
 import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
 import '../components/m3e-loading-indicator';
 import '../components/m3e-popup-header';
+import '../components/m3e-sub-sheet';
 import '../components/m3e-light-control';
 import '../components/m3e-color-selector';
 import '../components/m3e-option-selector';
@@ -69,10 +64,6 @@ export class M3ELightGroupCard extends LitElement {
   private _hasMoved = false;
   private _prevStates: Record<string, HassEntity | undefined> = {};
   private _optimisticTimer: number | null = null;
-  private _childPaneToken: number | null = null;
-  private _childCloseTimer: number | null = null;
-  private _pickerToken: number | null = null;
-  private _pickerCloseTimer: number | null = null;
   private readonly _pending = new PendingActionController(this);
 
   public static getStubConfig(hass?: HomeAssistant): M3ELightGroupCardConfig {
@@ -453,10 +444,6 @@ export class M3ELightGroupCard extends LitElement {
   }
 
   private _closePopup(): void {
-    if (this._childPaneToken !== null) {
-      clearSubSheet(this._childPaneToken);
-      this._childPaneToken = null;
-    }
     const surface =
       this._dialogSurfaceEl ??
       (this.shadowRoot?.querySelector('.dialog-surface') as HTMLElement | null);
@@ -467,21 +454,8 @@ export class M3ELightGroupCard extends LitElement {
   }
 
   private _openChildPane(entityId: string): void {
-    if (this._childCloseTimer !== null) {
-      window.clearTimeout(this._childCloseTimer);
-      this._childCloseTimer = null;
-    }
     this._childPaneClosing = false;
     this._inspectedChildId = entityId;
-    if (this._childPaneToken === null) {
-      this._childPaneToken = pushSubSheet(() => this._closeChildPane(true));
-    }
-    void this.updateComplete.then(() => {
-      if (this._inspectedChildId !== entityId || this._childPaneClosing) return;
-      const backdrop = this.shadowRoot?.querySelector('.child-sheet-backdrop') as HTMLElement | null;
-      const sheet = this.shadowRoot?.querySelector('.child-sheet') as HTMLElement | null;
-      animateSubSheetOpen(backdrop, sheet);
-    });
   }
 
   private _openPicker(
@@ -489,95 +463,34 @@ export class M3ELightGroupCard extends LitElement {
     entityId: string,
     target: M3ELightPickerTarget,
   ): void {
-    if (this._pickerCloseTimer !== null) {
-      window.clearTimeout(this._pickerCloseTimer);
-      this._pickerCloseTimer = null;
-    }
     if (source === 'master' && this._inspectedChildId) {
       this._resetChildPane();
     }
     this._pickerClosing = false;
     this._pickerTarget = { source, entityId, target };
-    if (this._pickerToken === null) {
-      this._pickerToken = pushSubSheet(() => this._closePicker(true));
-    }
-    void this.updateComplete.then(() => {
-      if (!this._pickerTarget || this._pickerClosing) return;
-      const backdrop = this.shadowRoot?.querySelector('.picker-sheet-backdrop') as HTMLElement | null;
-      const sheet = this.shadowRoot?.querySelector('.picker-sheet') as HTMLElement | null;
-      animateSubSheetOpen(backdrop, sheet);
-    });
   }
 
-  private _closePicker(fromBack = false, fromY?: number): void {
+  private _closePicker(): void {
     if (!this._pickerTarget || this._pickerClosing) return;
     this._pickerClosing = true;
-    const tok = this._pickerToken;
-    this._pickerToken = null;
-    if (!fromBack) popSubSheet(tok);
-    else clearSubSheet(tok);
-    const backdrop = this.shadowRoot?.querySelector('.picker-sheet-backdrop') as HTMLElement | null;
-    const sheet = this.shadowRoot?.querySelector('.picker-sheet') as HTMLElement | null;
-    animateSubSheetClose(
-      backdrop,
-      sheet,
-      () => {
-        this._pickerCloseTimer = null;
-        this._pickerClosing = false;
-        this._pickerTarget = null;
-      },
-      fromY,
-    );
   }
 
   private _resetPicker(): void {
-    if (this._pickerCloseTimer !== null) {
-      window.clearTimeout(this._pickerCloseTimer);
-      this._pickerCloseTimer = null;
-    }
-    if (this._pickerToken !== null) {
-      clearSubSheet(this._pickerToken);
-      this._pickerToken = null;
-    }
     this._pickerClosing = false;
     this._pickerTarget = null;
   }
 
-  private _closeChildPane(fromBack = false, fromY?: number): void {
+  private _closeChildPane(): void {
     if (!this._inspectedChildId || this._childPaneClosing) return;
     if (this._pickerTarget?.source === 'child') {
       this._resetPicker();
     }
     this._childPaneClosing = true;
-    const tok = this._childPaneToken;
-    this._childPaneToken = null;
-    if (!fromBack) popSubSheet(tok);
-    else clearSubSheet(tok);
-    const backdrop = this.shadowRoot?.querySelector('.child-sheet-backdrop') as HTMLElement | null;
-    const sheet = this.shadowRoot?.querySelector('.child-sheet') as HTMLElement | null;
-    animateSubSheetClose(
-      backdrop,
-      sheet,
-      () => {
-        this._childCloseTimer = null;
-        this._childPaneClosing = false;
-        this._inspectedChildId = null;
-      },
-      fromY,
-    );
   }
 
   private _resetChildPane(): void {
     if (this._pickerTarget?.source === 'child') {
       this._resetPicker();
-    }
-    if (this._childCloseTimer !== null) {
-      window.clearTimeout(this._childCloseTimer);
-      this._childCloseTimer = null;
-    }
-    if (this._childPaneToken !== null) {
-      clearSubSheet(this._childPaneToken);
-      this._childPaneToken = null;
     }
     this._childPaneClosing = false;
     this._inspectedChildId = null;
@@ -606,6 +519,7 @@ export class M3ELightGroupCard extends LitElement {
       return html`
         <m3e-option-selector
           variant="standard"
+          .showHandle=${false}
           .backMode=${backMode}
           .showHandle=${!backMode}
           sheetTitle=${isIt ? 'Scene' : 'Scenes'}
@@ -638,6 +552,7 @@ export class M3ELightGroupCard extends LitElement {
     ) as [number, number, number];
     return html`
       <m3e-color-selector
+        .showHandle=${false}
         .backMode=${backMode}
         .supportsColor=${picker.target.supportsColor}
         .supportsTemp=${picker.target.supportsTemp}
@@ -669,17 +584,21 @@ export class M3ELightGroupCard extends LitElement {
     if (!this._pickerTarget) return nothing;
     const isChildSource = this._pickerTarget.source === 'child';
     return html`
-      <div
-        class="picker-sheet-backdrop m3e-side-pane-backdrop ${isChildSource ? 'mobile-only-sheet' : ''} ${this._pickerClosing ? 'is-closing' : ''}"
-        @click=${() => this._closePicker()}
+      <m3e-sub-sheet
+        class=${isChildSource ? 'mobile-only-sheet' : ''}
+        .open=${!this._pickerClosing}
+        .hideHeader=${true}
+        .zIndex=${55}
+        body-mode="list"
+        @m3e-close=${() => {
+          this._pickerClosing = true;
+        }}
+        @m3e-closed=${() => {
+          this._resetPicker();
+        }}
       >
-        <div
-          class="picker-sheet m3e-side-pane ${this._pickerClosing ? 'is-closing' : ''}"
-          @click=${(e: Event) => e.stopPropagation()}
-        >
-          ${this._renderPickerContent(this._pickerTarget, false)}
-        </div>
-      </div>
+        ${this._renderPickerContent(this._pickerTarget, false)}
+      </m3e-sub-sheet>
     `;
   }
 
@@ -698,111 +617,86 @@ export class M3ELightGroupCard extends LitElement {
     const isChildPickerOpen = this._pickerTarget?.source === 'child';
 
     return html`
-      <div
-        class="child-sheet-backdrop m3e-side-pane-backdrop ${this._childPaneClosing ? 'is-closing' : ''}"
-        @click=${() => this._closeChildPane()}
+      <m3e-sub-sheet
+        .open=${!this._childPaneClosing}
+        .sheetTitle=${name}
+        .subtitle=${sub}
+        body-mode="hero"
+        style="--m3e-child-accent: ${childAccent}; --m3e-side-pane-width: 380px;"
+        @m3e-close=${() => {
+          this._childPaneClosing = true;
+        }}
+        @m3e-closed=${() => {
+          this._resetChildPane();
+        }}
       >
-        <div
-          class="child-sheet m3e-side-pane ${this._childPaneClosing ? 'is-closing' : ''}"
-          style="--m3e-child-accent: ${childAccent};"
-          @click=${(e: Event) => e.stopPropagation()}
+        <button
+          slot="header-actions"
+          type="button"
+          class="child-icon-btn"
+          aria-label="History"
+          @click=${() => {
+            const eid = child.entity_id;
+            handoffToNativeDialog(
+              this._dialogEl,
+              this._dialogSurfaceEl,
+              () => {
+                this._resetChildPane();
+                this._resetPicker();
+                this._popupOpen = false;
+              },
+              () => {
+                this.dispatchEvent(
+                  new CustomEvent('hass-more-info', {
+                    bubbles: true,
+                    composed: true,
+                    detail: { entityId: eid, view: 'history' },
+                  }),
+                );
+              },
+            );
+          }}
         >
-          <div class="child-main-view ${isChildPickerOpen ? 'hide-on-desktop' : ''}">
-            <div
-              class="sheet-handle-zone"
-              role="button"
-              tabindex="0"
-              aria-label="Chiudi"
-              @pointerdown=${(e: PointerEvent) => {
-                const sheet = (e.currentTarget as HTMLElement).closest('.child-sheet') as HTMLElement | null;
-                startSheetDrag(e, sheet, (dy) => this._closeChildPane(false, dy));
-              }}
-            >
-              <div class="sheet-handle" aria-hidden="true"></div>
-            </div>
+          <ha-icon icon="mdi:history"></ha-icon>
+        </button>
+        <button
+          slot="header-actions"
+          type="button"
+          class="child-power-btn ${isOn ? 'is-on' : ''}"
+          aria-label=${isOn ? 'Turn off' : 'Turn on'}
+          @click=${() => {
+            this.hass?.callService('light', isOn ? 'turn_off' : 'turn_on', {
+              entity_id: child.entity_id,
+            });
+          }}
+        >
+          <ha-icon icon="mdi:power"></ha-icon>
+        </button>
 
-            <header class="child-pane-header m3e-side-pane-header">
-              <button
-                type="button"
-                class="child-icon-btn"
-                aria-label="Chiudi"
-                @click=${() => this._closeChildPane()}
-              >
-                <ha-icon class="icon-mobile" icon="mdi:chevron-down"></ha-icon>
-                <ha-icon class="icon-desktop" icon="mdi:close"></ha-icon>
-              </button>
-              <div class="child-pane-titles">
-                <span class="child-pane-title">${name}</span>
-                <span class="child-pane-sub">${sub}</span>
-              </div>
-              <button
-                type="button"
-                class="child-icon-btn"
-                aria-label="History"
-                @click=${() => {
-                  const eid = child.entity_id;
-                  handoffToNativeDialog(
-                    this._dialogEl,
-                    this._dialogSurfaceEl,
-                    () => {
-                      this._resetChildPane();
-                      this._resetPicker();
-                      this._popupOpen = false;
-                    },
-                    () => {
-                      this.dispatchEvent(
-                        new CustomEvent('hass-more-info', {
-                          bubbles: true,
-                          composed: true,
-                          detail: { entityId: eid, view: 'history' },
-                        }),
-                      );
-                    },
-                  );
-                }}
-              >
-                <ha-icon icon="mdi:history"></ha-icon>
-              </button>
-              <button
-                type="button"
-                class="child-power-btn ${isOn ? 'is-on' : ''}"
-                aria-label=${isOn ? 'Turn off' : 'Turn on'}
-                @click=${() => {
-                  this.hass?.callService('light', isOn ? 'turn_off' : 'turn_on', {
-                    entity_id: child.entity_id,
-                  });
-                }}
-              >
-                <ha-icon icon="mdi:power"></ha-icon>
-              </button>
-            </header>
-
-            <div class="m3e-side-pane-body--hero">
-              <m3e-light-control
-                .hass=${this.hass}
-                .entityId=${child.entity_id}
-                .showSwatches=${true}
-                .showColorPicker=${true}
-                .accentColor=${childAccent}
-                @m3e-open-light-picker=${(
-                  e: CustomEvent<{ entityId: string; target: M3ELightPickerTarget }>,
-                ) => {
-                  e.stopPropagation();
-                  this._openPicker('child', e.detail.entityId, e.detail.target);
-                }}
-              ></m3e-light-control>
-            </div>
-          </div>
-
-          ${isChildPickerOpen
-            ? html`
-                <div class="child-desktop-picker-view m3e-side-pane-body--list">
-                  ${this._renderPickerContent(this._pickerTarget!, true)}
-                </div>
-              `
-            : nothing}
+        <div class="child-main-view ${isChildPickerOpen ? 'hide-on-desktop' : ''}">
+          <m3e-light-control
+            .hass=${this.hass}
+            .entityId=${child.entity_id}
+            .showSwatches=${true}
+            .showColorPicker=${true}
+            .accentColor=${childAccent}
+            @m3e-open-light-picker=${(
+              e: CustomEvent<{ entityId: string; target: M3ELightPickerTarget }>,
+            ) => {
+              e.stopPropagation();
+              this._openPicker('child', e.detail.entityId, e.detail.target);
+            }}
+          ></m3e-light-control>
         </div>
-      </div>
+
+        ${isChildPickerOpen
+          ? html`
+              <div class="child-desktop-picker-view">
+                ${this._renderPickerContent(this._pickerTarget!, true)}
+              </div>
+            `
+          : nothing}
+      </m3e-sub-sheet>
     `;
   }
 
@@ -1651,7 +1545,7 @@ export class M3ELightGroupCard extends LitElement {
           }
         }
 
-        .picker-sheet-backdrop.mobile-only-sheet {
+        m3e-sub-sheet.mobile-only-sheet {
           display: none !important;
         }
 

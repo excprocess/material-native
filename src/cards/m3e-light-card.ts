@@ -10,12 +10,9 @@ import type {
 import { formatLastChanged } from '../utils/time';
 import { guardDialogTouchMove } from '../utils/scroll-lock';
 import {
-  clearSubSheet,
   closeModalDialog,
   forceCloseDialog,
   openModalDialog,
-  popSubSheet,
-  pushSubSheet,
   handoffToNativeDialog,
 } from '../utils/dialog-motion';
 import { resolveEntityName, resolveStateContent } from '../utils/entity-display';
@@ -25,6 +22,7 @@ import '../components/m3e-loading-indicator';
 import '../components/m3e-option-selector';
 import '../components/m3e-color-selector';
 import '../components/m3e-popup-header';
+import '../components/m3e-sub-sheet';
 import '../components/m3e-light-control';
 import {
   activateLightPickerOption,
@@ -273,8 +271,6 @@ export class M3ELightCard extends LitElement {
       this._scenesSheetCloseTimer = null;
     }
     this._clearOptimisticHold();
-    clearSubSheet(this._scenesSheetToken);
-    this._scenesSheetToken = null;
     forceCloseDialog(this._dialogEl, this._dialogSurfaceEl, () => {
       this._popupOpen = false;
       this._scenesSheetOpen = false;
@@ -283,37 +279,16 @@ export class M3ELightCard extends LitElement {
     this._clearLongPress();
   }
 
-  private _scenesSheetToken: number | null = null;
   private readonly _pending = new PendingActionController(this);
 
   private _openScenesSheet(): void {
-    if (this._scenesSheetCloseTimer !== null) {
-      window.clearTimeout(this._scenesSheetCloseTimer);
-      this._scenesSheetCloseTimer = null;
-    }
     this._scenesSheetClosing = false;
-    if (!this._scenesSheetOpen) {
-      clearSubSheet(this._scenesSheetToken);
-      this._scenesSheetToken = pushSubSheet(() => this._closeScenesSheet(true));
-    }
     this._scenesSheetOpen = true;
   }
 
-  private _closeScenesSheet(fromBack = false): void {
-    if (!this._scenesSheetOpen || this._scenesSheetClosing) return;
-    if (!fromBack) {
-      popSubSheet(this._scenesSheetToken);
-    }
-    this._scenesSheetToken = null;
-    this._scenesSheetClosing = true;
-    if (this._scenesSheetCloseTimer !== null) {
-      window.clearTimeout(this._scenesSheetCloseTimer);
-    }
-    this._scenesSheetCloseTimer = window.setTimeout(() => {
-      this._scenesSheetCloseTimer = null;
-      this._scenesSheetClosing = false;
-      this._scenesSheetOpen = false;
-    }, 320);
+  private _closeScenesSheet(): void {
+    this._scenesSheetClosing = false;
+    this._scenesSheetOpen = false;
   }
 
   protected shouldUpdate(changedProps: PropertyValues): boolean {
@@ -832,8 +807,6 @@ export class M3ELightCard extends LitElement {
       originRect: tileRect,
       onRequestClose: () => this.closePopup(),
       onForceReset: () => {
-        clearSubSheet(this._scenesSheetToken);
-        this._scenesSheetToken = null;
         this._popupOpen = false;
         this._scenesSheetOpen = false;
         this._scenesSheetClosing = false;
@@ -842,8 +815,6 @@ export class M3ELightCard extends LitElement {
   }
 
   public closePopup(): void {
-    clearSubSheet(this._scenesSheetToken);
-    this._scenesSheetToken = null;
     closeModalDialog(this._dialogEl, this._dialogSurfaceEl, () => {
       this._popupOpen = false;
       this._scenesSheetOpen = false;
@@ -1415,76 +1386,77 @@ export class M3ELightCard extends LitElement {
                         : (this._activeRgb ?? [244, 91, 158])
                     ) as [number, number, number];
                     return html`
-                      <div
-                        class="scenes-sheet-backdrop m3e-side-pane-backdrop ${this._scenesSheetClosing ? 'is-closing' : ''}"
-                        @click=${() => this._closeScenesSheet()}
+                      <m3e-sub-sheet
+                        .open=${this._scenesSheetOpen}
+                        .hideHeader=${true}
+                        body-mode="list"
+                        @m3e-close=${() => {
+                          this._scenesSheetOpen = false;
+                        }}
                       >
-                        <div
-                          class="scenes-sheet m3e-side-pane ${this._scenesSheetClosing ? 'is-closing' : ''}"
-                          @click=${(e: Event) => e.stopPropagation()}
-                        >
-                          ${pickerTarget.mode !== 'color'
-                            ? html`
-                                <m3e-option-selector
-                                  variant="standard"
-                                  sheetTitle=${isIt ? 'Scene' : 'Scenes'}
-                                  .caseInsensitive=${false}
-                                  .options=${pickerTarget.options.map((item) => ({
-                                    value: item.id,
-                                    label: item.label,
-                                  }))}
-                                  .selectedValue=${selectedKey}
-                                  @m3e-select=${(e: CustomEvent<{ value: string }>) => {
-                                    const hit = pickerTarget.options.find((s) => s.id === e.detail.value);
-                                    if (hit && this.hass && this._config) {
-                                      this._activeSceneId = hit.id;
-                                      activateLightPickerOption(this.hass, this._config.entity, hit);
-                                      this._closeScenesSheet();
-                                    }
-                                  }}
-                                  @m3e-close=${() => this._closeScenesSheet()}
-                                ></m3e-option-selector>
-                              `
-                            : html`
-                                <m3e-color-selector
-                                  .supportsColor=${this._supportsRgb}
-                                  .supportsTemp=${this._supportsColorTemp}
-                                  .minKelvin=${minK}
-                                  .maxKelvin=${maxK}
-                                  .rgbColor=${curRgb}
-                                  .colorTempKelvin=${curK}
-                                  .language=${this.hass?.language ?? 'it'}
-                                  @m3e-color-change=${(
-                                    e: CustomEvent<{ rgb_color: [number, number, number] }>,
-                                  ) => {
-                                    if (!this.hass || !this._config) return;
-                                    const rgb = e.detail.rgb_color;
-                                    const hex = rgbToHex(rgb);
-                                    saveRecentPreset(this._config.entity, {
-                                      id: `custom-${hex}`,
-                                      label: hex,
-                                      hex,
-                                      rgb,
-                                    });
-                                    this.hass.callService('light', 'turn_on', {
-                                      entity_id: this._config.entity,
-                                      rgb_color: rgb,
-                                    });
-                                  }}
-                                  @m3e-temp-change=${(
-                                    e: CustomEvent<{ color_temp_kelvin: number }>,
-                                  ) => {
-                                    if (!this.hass || !this._config) return;
-                                    this.hass.callService('light', 'turn_on', {
-                                      entity_id: this._config.entity,
-                                      color_temp_kelvin: e.detail.color_temp_kelvin,
-                                    });
-                                  }}
-                                  @m3e-close=${() => this._closeScenesSheet()}
-                                ></m3e-color-selector>
-                              `}
-                        </div>
-                      </div>
+                        ${pickerTarget.mode !== 'color'
+                          ? html`
+                              <m3e-option-selector
+                                variant="standard"
+                                .showHandle=${false}
+                                sheetTitle=${isIt ? 'Scene' : 'Scenes'}
+                                .caseInsensitive=${false}
+                                .options=${pickerTarget.options.map((item) => ({
+                                  value: item.id,
+                                  label: item.label,
+                                }))}
+                                .selectedValue=${selectedKey}
+                                @m3e-select=${(e: CustomEvent<{ value: string }>) => {
+                                  const hit = pickerTarget.options.find((s) => s.id === e.detail.value);
+                                  if (hit && this.hass && this._config) {
+                                    this._activeSceneId = hit.id;
+                                    activateLightPickerOption(this.hass, this._config.entity, hit);
+                                    this._closeScenesSheet();
+                                  }
+                                }}
+                                @m3e-close=${() => this._closeScenesSheet()}
+                              ></m3e-option-selector>
+                            `
+                          : html`
+                              <m3e-color-selector
+                                .showHandle=${false}
+                                .supportsColor=${this._supportsRgb}
+                                .supportsTemp=${this._supportsColorTemp}
+                                .minKelvin=${minK}
+                                .maxKelvin=${maxK}
+                                .rgbColor=${curRgb}
+                                .colorTempKelvin=${curK}
+                                .language=${this.hass?.language ?? 'it'}
+                                @m3e-color-change=${(
+                                  e: CustomEvent<{ rgb_color: [number, number, number] }>,
+                                ) => {
+                                  if (!this.hass || !this._config) return;
+                                  const rgb = e.detail.rgb_color;
+                                  const hex = rgbToHex(rgb);
+                                  saveRecentPreset(this._config.entity, {
+                                    id: `custom-${hex}`,
+                                    label: hex,
+                                    hex,
+                                    rgb,
+                                  });
+                                  this.hass.callService('light', 'turn_on', {
+                                    entity_id: this._config.entity,
+                                    rgb_color: rgb,
+                                  });
+                                }}
+                                @m3e-temp-change=${(
+                                  e: CustomEvent<{ color_temp_kelvin: number }>,
+                                ) => {
+                                  if (!this.hass || !this._config) return;
+                                  this.hass.callService('light', 'turn_on', {
+                                    entity_id: this._config.entity,
+                                    color_temp_kelvin: e.detail.color_temp_kelvin,
+                                  });
+                                }}
+                                @m3e-close=${() => this._closeScenesSheet()}
+                              ></m3e-color-selector>
+                            `}
+                      </m3e-sub-sheet>
                     `;
                   })()
                 : nothing}

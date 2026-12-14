@@ -8,24 +8,21 @@ import type {
   M3EPopupHeaderConfig,
 } from '../types/home-assistant';
 import {
-  clearSubSheet,
   closeModalDialog,
   forceCloseDialog,
   handoffToNativeDialog,
   openModalDialog,
-  popSubSheet,
-  pushSubSheet,
 } from '../utils/dialog-motion';
 import { guardDialogTouchMove } from '../utils/scroll-lock';
 import { renderMediaBrandBadge } from '../utils/media-brand';
 import { ArtworkPalette, extractArtworkPalette } from '../utils/artwork-color';
 import { t } from '../utils/i18n';
 import { PendingActionController } from '../utils/pending-action';
-import { startSheetDrag } from '../utils/sheet-drag';
 import { m3ePress } from '../utils/m3e-press';
 import './m3e-loading-indicator';
 import './m3e-option-selector';
 import './m3e-popup-header';
+import './m3e-sub-sheet';
 import './m3e-slider';
 
 const SUPPORT_VOLUME_SET = 4;
@@ -54,7 +51,6 @@ export class M3EMediaPopup extends LitElement {
 
   @state() private _open = false;
   @state() private _castSheetOpen = false;
-  @state() private _castSheetClosing = false;
   @state() private _pendingSource: string | null = null;
   @state() private _nowTick = Date.now();
   @state() private _scrubbing = false;
@@ -71,22 +67,13 @@ export class M3EMediaPopup extends LitElement {
   private _tickTimer: number | null = null;
   private _volPendingTimer: number | null = null;
   private _seekPendingTimer: number | null = null;
-  private _castSheetCloseTimer: number | null = null;
   private _pendingSourceTimer: number | null = null;
   private _volBaseline: unknown = undefined;
   private _seekBaseline: unknown = undefined;
   private _lastArtworkUrl = '';
   private _lastTrackKey = '';
   private _pendingTrackDir: 'next' | 'prev' = 'next';
-  private _castSheetToken: number | null = null;
   private readonly _pending = new PendingActionController(this);
-
-  private _clearCastCloseTimer(): void {
-    if (this._castSheetCloseTimer !== null) {
-      window.clearTimeout(this._castSheetCloseTimer);
-      this._castSheetCloseTimer = null;
-    }
-  }
 
   private _clearPendingSource(): void {
     if (this._pendingSourceTimer !== null) {
@@ -97,28 +84,11 @@ export class M3EMediaPopup extends LitElement {
   }
 
   private _openCastSheet(): void {
-    this._clearCastCloseTimer();
-    this._castSheetClosing = false;
-    if (!this._castSheetOpen) {
-      clearSubSheet(this._castSheetToken);
-      this._castSheetToken = pushSubSheet(() => this._closeCastSheet(true));
-    }
     this._castSheetOpen = true;
   }
 
-  private _closeCastSheet(fromBack = false): void {
-    if (!this._castSheetOpen || this._castSheetClosing) return;
-    if (!fromBack) {
-      popSubSheet(this._castSheetToken);
-    }
-    this._castSheetToken = null;
-    this._castSheetClosing = true;
-    this._clearCastCloseTimer();
-    this._castSheetCloseTimer = window.setTimeout(() => {
-      this._castSheetCloseTimer = null;
-      this._castSheetClosing = false;
-      this._castSheetOpen = false;
-    }, 320);
+  private _closeCastSheet(): void {
+    this._castSheetOpen = false;
   }
 
   public async open(originRect?: DOMRect, openCastSheet = false): Promise<void> {
@@ -136,10 +106,6 @@ export class M3EMediaPopup extends LitElement {
       this._open = false;
     }
     window.getSelection()?.removeAllRanges();
-    this._clearCastCloseTimer();
-    clearSubSheet(this._castSheetToken);
-    this._castSheetToken = null;
-    this._castSheetClosing = false;
     this._castSheetOpen = openCastSheet;
     this._open = true;
     this._nowTick = Date.now();
@@ -156,26 +122,15 @@ export class M3EMediaPopup extends LitElement {
       onRequestClose: () => this.close(),
       onForceReset: () => {
         this._stopTicker();
-        this._clearCastCloseTimer();
-        clearSubSheet(this._castSheetToken);
-        this._castSheetToken = null;
-        this._castSheetClosing = false;
         this._open = false;
         this._castSheetOpen = false;
       },
     });
-    if (openCastSheet) {
-      this._castSheetToken = pushSubSheet(() => this._closeCastSheet(true));
-    }
   }
 
   public close(): void {
     this._stopTicker();
-    this._clearCastCloseTimer();
     this._clearPendingSource();
-    clearSubSheet(this._castSheetToken);
-    this._castSheetToken = null;
-    this._castSheetClosing = false;
     closeModalDialog(this._dialogEl, this._dialogSurfaceEl, () => {
       this._open = false;
       this._castSheetOpen = false;
@@ -184,11 +139,7 @@ export class M3EMediaPopup extends LitElement {
 
   public forceClose(): void {
     this._stopTicker();
-    this._clearCastCloseTimer();
     this._clearPendingSource();
-    clearSubSheet(this._castSheetToken);
-    this._castSheetToken = null;
-    this._castSheetClosing = false;
     forceCloseDialog(this._dialogEl, this._dialogSurfaceEl, () => {
       this._open = false;
       this._castSheetOpen = false;
@@ -861,62 +812,16 @@ export class M3EMediaPopup extends LitElement {
                 </div>
               </div>
 
-              <!-- Cast / Source Bottom Sheet (direct sibling of .dialog-surface so height is independent of parent popup) -->
-              ${this._castSheetOpen
-                  ? html`
-                      <div
-                        class="cast-sheet-backdrop m3e-side-pane-backdrop ${this._castSheetClosing ? 'is-closing' : ''}"
-                        @click=${() => this._closeCastSheet()}
-                      >
-                        <div
-                          class="cast-sheet m3e-side-pane ${this._castSheetClosing ? 'is-closing' : ''}"
-                          @click=${(e: Event) => e.stopPropagation()}
-                        >
-                          <div
-                            class="sheet-handle-zone"
-                            role="button"
-                            tabindex="0"
-                            aria-label="Chiudi Cast"
-                            @pointerdown=${(e: PointerEvent) => {
-                              const sheetEl = (e.currentTarget as HTMLElement).closest(
-                                '.cast-sheet',
-                              ) as HTMLElement | null;
-                              startSheetDrag(e, sheetEl, () => this._closeCastSheet());
-                            }}
-                            @keydown=${(e: KeyboardEvent) => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.preventDefault();
-                                this._closeCastSheet();
-                              }
-                            }}
-                          >
-                            <div class="sheet-handle" aria-hidden="true"></div>
-                          </div>
-
-                          <div class="cast-sheet-header m3e-side-pane-header">
-                            <button
-                              type="button"
-                              class="icon-btn"
-                              @click=${() => this._closeCastSheet()}
-                              aria-label="Chiudi Cast"
-                            >
-                              <svg class="icon-mobile" viewBox="0 0 24 24" aria-hidden="true">
-                                <path
-                                  fill="currentColor"
-                                  d="M7.41 8.59a1 1 0 0 1 1.41 0L12 11.77l3.18-3.18a1 1 0 1 1 1.41 1.41l-3.88 3.88a1 1 0 0 1-1.42 0L7.41 10a1 1 0 0 1 0-1.41Z"
-                                />
-                              </svg>
-                              <svg class="icon-desktop" viewBox="0 0 24 24" aria-hidden="true">
-                                <path
-                                  fill="currentColor"
-                                  d="M18.3 5.71a1 1 0 0 0-1.41 0L12 10.59 7.11 5.7A1 1 0 0 0 5.7 7.11L10.59 12 5.7 16.89a1 1 0 1 0 1.41 1.41L12 13.41l4.89 4.89a1 1 0 0 0 1.41-1.41L13.41 12l4.89-4.89a1 1 0 0 0 0-1.4Z"
-                                />
-                              </svg>
-                            </button>
-                            <span class="cast-sheet-title">Cast</span>
-                          </div>
-
-                          <div class="cast-sheet-body m3e-side-pane-body--list">
+              <!-- Cast / Source Sub-Sheet / Right Supporting Pane -->
+              <m3e-sub-sheet
+                .open=${this._castSheetOpen}
+                sheet-title="Cast"
+                body-mode="list"
+                @m3e-close=${() => {
+                  this._castSheetOpen = false;
+                }}
+              >
+                <div class="cast-sheet-body">
                             <!-- Mini Now Playing Preview -->
                             <div class="cast-now-preview">
                               <div class="cast-mini-art">
@@ -1067,7 +972,7 @@ export class M3EMediaPopup extends LitElement {
                           </div>
 
                           <!-- Bottom Actions: Stop casting + Done -->
-                          <div class="cast-sheet-footer m3e-side-pane-footer">
+                          <div slot="footer" class="cast-sheet-footer">
                             <button
                               type="button"
                               class="stop-cast-btn"
@@ -1086,10 +991,7 @@ export class M3EMediaPopup extends LitElement {
                               ${t(this.hass, 'done')}
                             </button>
                           </div>
-                        </div>
-                      </div>
-                    `
-                  : nothing}
+              </m3e-sub-sheet>
             `
           : nothing}
       </dialog>

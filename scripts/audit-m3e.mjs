@@ -81,6 +81,7 @@ if (fs.existsSync(CARDS_DIR)) {
     const content = fs.readFileSync(full, 'utf8');
     if (content.includes('m3e-side-pane')) {
       const hasAnimatedClose =
+        content.includes('<m3e-sub-sheet') ||
         content.includes('animateSubSheetClose') ||
         (content.includes('is-closing') && /Closing\s*=\s*true/.test(content));
       if (!hasAnimatedClose) {
@@ -128,8 +129,18 @@ for (const file of walkTs(SRC_DIR)) {
   }
 }
 
-// Check 5: Bundle budget summary
+// Check 5: Warn on legacy manual .m3e-side-pane-backdrop outside m3e-sub-sheet.ts
 const warnings = [];
+for (const file of walkTs(SRC_DIR)) {
+  const r = rel(file);
+  if (r.endsWith('m3e-sub-sheet.ts') || r.endsWith('m3e-tokens.ts')) continue;
+  const content = fs.readFileSync(file, 'utf8');
+  if (/class=["'][^"']*m3e-side-pane-backdrop/.test(content)) {
+    warnings.push(`[sub-sheet-migration] ${r} still uses manual .m3e-side-pane-backdrop (prefer <m3e-sub-sheet>)`);
+  }
+}
+
+// Check 6: Bundle budget summary
 if (fs.existsSync(DIST_DIR)) {
   const files = fs.readdirSync(DIST_DIR).filter((f) => f.endsWith('.js'));
   const mainFile =

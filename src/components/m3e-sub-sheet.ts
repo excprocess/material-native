@@ -1,0 +1,580 @@
+import { LitElement, css, html, nothing, PropertyValues } from 'lit';
+import { customElement, property, query } from 'lit/decorators.js';
+import { m3eBaseStyles } from '../styles/m3e-tokens';
+import { m3ePress } from '../utils/m3e-press';
+import { startSheetDrag } from '../utils/sheet-drag';
+import {
+  animateSubSheetClose,
+  animateSubSheetOpen,
+  clearSubSheet,
+  popSubSheet,
+  pushSubSheet,
+} from '../utils/dialog-motion';
+
+const CLOSE_SVG = html`
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path
+      fill="currentColor"
+      d="M18.3 5.71a1 1 0 0 0-1.41 0L12 10.59 7.11 5.7A1 1 0 0 0 5.7 7.11L10.59 12 5.7 16.89a1 1 0 1 0 1.41 1.41L12 13.41l4.89 4.89a1 1 0 0 0 1.41-1.41L13.41 12l4.89-4.89a1 1 0 0 0 0-1.4Z"
+    />
+  </svg>
+`;
+
+const BACK_SVG = html`
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path fill="currentColor" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2Z" />
+  </svg>
+`;
+
+const CHEVRON_DOWN_SVG = html`
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path
+      fill="currentColor"
+      d="M7.41 8.59a1 1 0 0 1 1.41 0L12 11.77l3.18-3.18a1 1 0 1 1 1.41 1.41l-3.88 3.88a1 1 0 0 1-1.42 0L7.41 10a1 1 0 0 1 0-1.41Z"
+    />
+  </svg>
+`;
+
+/**
+ * Mandatory M3 Expressive primitive for nested sub-popups (mobile bottom sheets)
+ * and Right Supporting Panes (desktop >= 768px).
+ *
+ * Guarantees by construction:
+ * - Zero long-press text selection (`user-select: none` + `removeAllRanges()` on open)
+ * - Always-present mobile drag handle wired to `startSheetDrag` (hidden >= 768px)
+ * - Self-managed animated enter/exit lifecycle (`_rendered` stays mounted until close finishes)
+ * - LIFO Back-stack integration (`pushSubSheet` / `popSubSheet` / `clearSubSheet`)
+ * - Strict horizontal containment (`width: 100%; max-width: 100%; min-width: 0; overflow-x: hidden;`)
+ * - Flexbox hero/list body modes (never `position: absolute`)
+ */
+@customElement('m3e-sub-sheet')
+export class M3ESubSheet extends LitElement {
+  @property({ type: Boolean, reflect: true }) public open = false;
+  @property({ type: String, attribute: 'sheet-title' }) public sheetTitle = '';
+  @property({ type: String }) public subtitle = '';
+  @property({ type: String, attribute: 'body-mode' }) public bodyMode: 'hero' | 'list' = 'list';
+  @property({ type: Boolean, attribute: 'back-icon' }) public backIcon = false;
+  @property({ type: Boolean, attribute: 'hide-header' }) public hideHeader = false;
+  @property({ type: Number, attribute: 'z-index' }) public zIndex = 40;
+  @property({ type: Boolean, reflect: true }) public closing = false;
+  @property({ type: Boolean, reflect: true, attribute: 'data-rendered' }) private _rendered = false;
+
+  @query('.backdrop') private _backdropEl?: HTMLElement;
+  @query('.sheet') private _sheetEl?: HTMLElement;
+
+  private _subSheetToken: number | null = null;
+  private _closeSeq = 0;
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    clearSubSheet(this._subSheetToken);
+    this._subSheetToken = null;
+    this._closeSeq++;
+  }
+
+  protected willUpdate(changedProps: PropertyValues): void {
+    if (changedProps.has('open')) {
+      const wasOpen = Boolean(changedProps.get('open'));
+      if (this.open && !wasOpen) {
+        this._closeSeq++;
+        this.closing = false;
+        this._rendered = true;
+      } else if (this.open && !this._rendered) {
+        this._closeSeq++;
+        this.closing = false;
+        this._rendered = true;
+      }
+    }
+  }
+
+  protected updated(changedProps: PropertyValues): void {
+    if (!changedProps.has('open')) return;
+    const wasOpen = Boolean(changedProps.get('open'));
+
+    if (this.open && !wasOpen) {
+      this._onOpened();
+    } else if (!this.open && wasOpen && this._rendered && !this.closing) {
+      this._startExitAnimation();
+    }
+  }
+
+  private _onOpened(): void {
+    try {
+      window.getSelection?.()?.removeAllRanges();
+    } catch {
+      // ignore selection errors
+    }
+
+    if (this._subSheetToken === null) {
+      this._subSheetToken = pushSubSheet(() => {
+        this._requestClose(0, true);
+      });
+    }
+
+    requestAnimationFrame(() => {
+      if (!this.open || this.closing) return;
+      animateSubSheetOpen(this._backdropEl ?? null, this._sheetEl ?? null);
+    });
+  }
+
+  private _requestClose(fromY = 0, fromBack = false): void {
+    if (this.closing) return;
+    if (fromBack) {
+      this._subSheetToken = null;
+    } else {
+      popSubSheet(this._subSheetToken);
+      this._subSheetToken = null;
+    }
+
+    this.dispatchEvent(
+      new CustomEvent<{ fromY: number }>('m3e-close', {
+        bubbles: true,
+        composed: true,
+        detail: { fromY },
+      }),
+    );
+
+    if (this._rendered) {
+      this._startExitAnimation(fromY);
+    }
+  }
+
+  private _startExitAnimation(fromY = 0): void {
+    if (this.closing) return;
+    const seq = ++this._closeSeq;
+    this.closing = true;
+    popSubSheet(this._subSheetToken);
+    this._subSheetToken = null;
+
+    animateSubSheetClose(
+      this._backdropEl ?? null,
+      this._sheetEl ?? null,
+      () => {
+        if (seq !== this._closeSeq) return;
+        this.closing = false;
+        this._rendered = false;
+        this.dispatchEvent(
+          new CustomEvent('m3e-closed', {
+            bubbles: true,
+            composed: true,
+          }),
+        );
+      },
+      fromY,
+    );
+  }
+
+  private _onHandlePointerDown(e: PointerEvent): void {
+    if (window.matchMedia('(min-width: 768px)').matches) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('button, a, input, select, textarea, [role="button"].header-btn')) return;
+    startSheetDrag(e, this._sheetEl ?? null, (dy) => {
+      this._requestClose(dy ?? 0);
+    });
+  }
+
+  private _onBackdropClick(e: Event): void {
+    if (e.target !== e.currentTarget) return;
+    this._requestClose(0);
+  }
+
+  protected render() {
+    if (!this._rendered) return nothing;
+
+    const bodyClass = this.bodyMode === 'hero' ? 'sub-sheet-body is-hero' : 'sub-sheet-body is-list';
+    const isBack = this.backIcon;
+
+    return html`
+      <div
+        class="backdrop ${this.closing ? 'is-closing' : ''}"
+        style=${`--m3e-sub-sheet-z: ${this.zIndex};`}
+        @click=${(e: Event) => this._onBackdropClick(e)}
+        @contextmenu=${(e: Event) => e.preventDefault()}
+      >
+        <div
+          class="sheet ${this.closing ? 'is-closing' : ''} ${this.hideHeader ? 'is-headless' : ''}"
+          role="dialog"
+          aria-modal="false"
+          aria-label=${this.sheetTitle || 'Details'}
+          @click=${(e: Event) => e.stopPropagation()}
+        >
+          <div
+            class="m3e-sheet-handle-zone"
+            role="presentation"
+            @pointerdown=${(e: PointerEvent) => this._onHandlePointerDown(e)}
+          >
+            <div class="m3e-sheet-handle" aria-hidden="true"></div>
+          </div>
+
+          ${this.hideHeader
+            ? nothing
+            : html`
+                <header
+                  class="sheet-header"
+                  @pointerdown=${(e: PointerEvent) => this._onHandlePointerDown(e)}
+                >
+                  <button
+                    type="button"
+                    class="header-btn close-btn"
+                    aria-label=${isBack ? 'Back' : 'Close'}
+                    @pointerdown=${m3ePress}
+                    @click=${() => this._requestClose(0)}
+                  >
+                    ${isBack
+                      ? BACK_SVG
+                      : html`
+                          <span class="icon-mobile">${CHEVRON_DOWN_SVG}</span>
+                          <span class="icon-desktop">${CLOSE_SVG}</span>
+                        `}
+                  </button>
+
+                  <div class="header-text">
+                    ${this.sheetTitle
+                      ? html`<h2 class="header-title">${this.sheetTitle}</h2>`
+                      : nothing}
+                    ${this.subtitle
+                      ? html`<div class="header-subtitle">${this.subtitle}</div>`
+                      : nothing}
+                  </div>
+
+                  <div class="header-actions">
+                    <slot name="header-actions"></slot>
+                  </div>
+                </header>
+              `}
+
+          <div class=${bodyClass}>
+            <slot></slot>
+          </div>
+
+          <div class="sheet-footer">
+            <slot name="footer"></slot>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  static styles = [
+    m3eBaseStyles,
+    css`
+      :host {
+        display: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        box-sizing: border-box;
+      }
+
+      :host([data-rendered]) {
+        display: contents;
+      }
+
+      ::slotted(input),
+      ::slotted(textarea),
+      input,
+      textarea {
+        user-select: text;
+        -webkit-user-select: text;
+      }
+
+      /* Mobile (< 768px): fixed bottom-sheet overlay */
+      .backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: var(--m3e-sub-sheet-z, 40);
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        background: color-mix(in srgb, var(--md-sys-color-scrim, #000000) 48%, transparent);
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+      }
+
+      .sheet {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 24px);
+        background: var(--md-sys-color-surface, #131316);
+        color: var(--md-sys-color-on-surface, #e3e2e6);
+        border-radius: 28px 28px 0 0;
+        overflow-x: hidden;
+        overflow-y: hidden;
+        box-sizing: border-box;
+        padding: 0 16px calc(20px + env(safe-area-inset-bottom, 0px));
+        box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.28);
+      }
+
+      .m3e-sheet-handle-zone {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        padding: 12px 0 6px;
+        touch-action: none;
+        cursor: grab;
+      }
+
+      .m3e-sheet-handle {
+        width: 36px;
+        height: 4px;
+        border-radius: 9999px;
+        background: color-mix(
+          in srgb,
+          var(--md-sys-color-on-surface-variant, #c4c6d0) 42%,
+          transparent
+        );
+      }
+
+      .sheet-header {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 48px;
+        padding-bottom: 8px;
+        min-width: 0;
+        touch-action: none;
+      }
+
+      .header-btn {
+        flex: 0 0 40px;
+        width: 40px;
+        height: 40px;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 9999px;
+        background: transparent;
+        color: var(--md-sys-color-on-surface, #e3e2e6);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .header-btn svg {
+        width: 22px;
+        height: 22px;
+      }
+
+      .icon-desktop {
+        display: none;
+      }
+
+      .icon-mobile {
+        display: inline-flex;
+      }
+
+      .header-text {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+
+      .header-title {
+        margin: 0;
+        font-size: 20px;
+        line-height: 24px;
+        font-weight: 500;
+        color: var(--md-sys-color-on-surface, #e3e2e6);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .header-subtitle {
+        font-size: 12px;
+        line-height: 16px;
+        font-weight: 500;
+        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .header-actions {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+
+      .sub-sheet-body {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        overflow-x: hidden;
+        box-sizing: border-box;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+        touch-action: pan-y;
+      }
+
+      .sub-sheet-body.is-list {
+        flex: 1 1 0;
+        min-height: 200px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .sub-sheet-body.is-hero {
+        flex: 1 0 auto;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        overflow-y: auto;
+        gap: 12px;
+      }
+
+      .sheet-footer {
+        flex: 0 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .sheet-footer:empty {
+        display: none;
+      }
+
+      /* Desktop (>= 768px): unified Flexbox Right Supporting Pane (zero position: absolute) */
+      @media (min-width: 768px) {
+        :host([data-rendered]) {
+          display: flex;
+          flex-direction: column;
+          flex: 0 0 var(--m3e-side-pane-width, 360px);
+          width: var(--m3e-side-pane-width, 360px);
+          max-width: var(--m3e-side-pane-width, 360px);
+          min-height: 0;
+          max-height: 100%;
+          overflow: hidden;
+          background: var(--md-sys-color-surface, #131316);
+          box-sizing: border-box;
+          animation: m3eSubSheetDesktopIn 360ms cubic-bezier(0.05, 0.7, 0.1, 1) both;
+        }
+
+        :host([data-rendered][closing]) {
+          animation: m3eSubSheetDesktopOut 240ms cubic-bezier(0.3, 0, 0.8, 0.15) forwards;
+        }
+
+        .backdrop {
+          display: contents;
+        }
+
+        .sheet {
+          flex: 1 1 auto;
+          width: 100%;
+          max-width: 100%;
+          min-width: var(--m3e-side-pane-width, 360px);
+          min-height: 0;
+          max-height: 100%;
+          height: 100%;
+          border-radius: 0;
+          box-shadow: none;
+          padding: 16px 24px 24px 20px;
+          background: var(--md-sys-color-surface, #131316);
+          animation: m3eSubSheetContentIn 280ms cubic-bezier(0.2, 0, 0, 1) both;
+        }
+
+        .sheet.is-closing {
+          animation: m3eSubSheetContentOut 180ms cubic-bezier(0.3, 0, 0.8, 0.15) forwards;
+        }
+
+        .m3e-sheet-handle-zone,
+        .m3e-sheet-handle {
+          display: none !important;
+        }
+
+        .icon-mobile {
+          display: none;
+        }
+
+        .icon-desktop {
+          display: inline-flex;
+        }
+
+        .sub-sheet-body.is-list {
+          flex: 1 1 0;
+          min-height: 240px;
+          overflow-y: auto;
+        }
+
+        .sub-sheet-body.is-hero {
+          flex: 1 0 auto;
+          overflow-y: auto;
+        }
+      }
+
+      @keyframes m3eSubSheetDesktopIn {
+        from {
+          width: 0;
+          flex-basis: 0;
+          max-width: 0;
+          opacity: 0;
+        }
+        to {
+          width: var(--m3e-side-pane-width, 360px);
+          flex-basis: var(--m3e-side-pane-width, 360px);
+          max-width: var(--m3e-side-pane-width, 360px);
+          opacity: 1;
+        }
+      }
+
+      @keyframes m3eSubSheetDesktopOut {
+        from {
+          width: var(--m3e-side-pane-width, 360px);
+          flex-basis: var(--m3e-side-pane-width, 360px);
+          max-width: var(--m3e-side-pane-width, 360px);
+          opacity: 1;
+        }
+        to {
+          width: 0;
+          flex-basis: 0;
+          max-width: 0;
+          opacity: 0;
+        }
+      }
+
+      @keyframes m3eSubSheetContentIn {
+        from {
+          opacity: 0;
+          transform: translateX(16px);
+        }
+        to {
+          opacity: 1;
+          transform: translateX(0);
+        }
+      }
+
+      @keyframes m3eSubSheetContentOut {
+        from {
+          opacity: 1;
+          transform: translateX(0);
+        }
+        to {
+          opacity: 0;
+          transform: translateX(12px);
+        }
+      }
+    `,
+  ];
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'm3e-sub-sheet': M3ESubSheet;
+  }
+}

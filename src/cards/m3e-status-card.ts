@@ -17,13 +17,9 @@ import { guardDialogTouchMove } from '../utils/scroll-lock';
 import {
   clearSubSheet,
   closeModalDialog,
-  animateSubSheetClose,
-  animateSubSheetOpen,
   forceCloseDialog,
   handoffToNativeDialog,
   openModalDialog,
-  popSubSheet,
-  pushSubSheet,
 } from '../utils/dialog-motion';
 import { isToggleableBooleanEntity } from '../utils/entity-helpers';
 import {
@@ -43,6 +39,7 @@ import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
 import '../components/m3e-loading-indicator';
 import '../components/m3e-custom-popup';
 import '../components/m3e-lock-popup';
+import '../components/m3e-sub-sheet';
 import {
   remoteCustomControlStyles,
   type RemoteSelectorRequest,
@@ -291,7 +288,6 @@ export class M3EStatusCard extends LitElement {
   @state() private _inspectedSocketId: string | null = null;
   @state() private _socketPaneClosing = false;
   private _socketPaneToken: number | null = null;
-  private _socketCloseTimer: number | null = null;
   private _socketHoldTimer: number | null = null;
   private _socketHoldStartX = 0;
   private _socketHoldStartY = 0;
@@ -1446,34 +1442,19 @@ export class M3EStatusCard extends LitElement {
   }
 
   private _openActiveSheet(kind: Exclude<ClimateSheetKind, null>): void {
-    if (this._activeSheetCloseTimer !== null) {
-      window.clearTimeout(this._activeSheetCloseTimer);
-      this._activeSheetCloseTimer = null;
-    }
     this._activeSheetClosing = false;
-    if (!this._activeSheet) {
-      clearSubSheet(this._activeSheetToken);
-      this._activeSheetToken = pushSubSheet(() => this._closeActiveSheet(true));
-    }
     this._activeSheet = kind;
   }
 
-  private _closeActiveSheet(fromBack = false): void {
+  private _closeActiveSheet(): void {
     if (!this._activeSheet || this._activeSheetClosing) return;
-    if (!fromBack) {
-      popSubSheet(this._activeSheetToken);
-    }
-    this._activeSheetToken = null;
     this._activeSheetClosing = true;
-    if (this._activeSheetCloseTimer !== null) {
-      window.clearTimeout(this._activeSheetCloseTimer);
-    }
-    this._activeSheetCloseTimer = window.setTimeout(() => {
-      this._activeSheetCloseTimer = null;
-      this._activeSheetClosing = false;
-      this._activeSheet = null;
-      this._clearPendingClimateOpt();
-    }, 320);
+  }
+
+  private _finishCloseActiveSheet(): void {
+    this._activeSheetClosing = false;
+    this._activeSheet = null;
+    this._clearPendingClimateOpt();
   }
 
   private _clearPendingClimateOpt(): void {
@@ -1508,13 +1489,8 @@ export class M3EStatusCard extends LitElement {
   }
 
   private _openRemoteSelectorSheet(req: RemoteSelectorRequest): void {
-    if (this._remoteSheetCloseTimer !== null) {
-      window.clearTimeout(this._remoteSheetCloseTimer);
-      this._remoteSheetCloseTimer = null;
-    }
     this._remoteSheetClosing = false;
     this._remoteSelectorSheet = req;
-    this._remoteSheetToken = pushSubSheet(() => this._closeRemoteSelectorSheet(true));
   }
 
   private _hasCustomPopupModules(): boolean {
@@ -1532,21 +1508,14 @@ export class M3EStatusCard extends LitElement {
     );
   }
 
-  private _closeRemoteSelectorSheet(fromBack = false): void {
+  private _closeRemoteSelectorSheet(): void {
     if (!this._remoteSelectorSheet || this._remoteSheetClosing) return;
-    if (!fromBack) {
-      popSubSheet(this._remoteSheetToken);
-    }
-    this._remoteSheetToken = null;
     this._remoteSheetClosing = true;
-    if (this._remoteSheetCloseTimer !== null) {
-      window.clearTimeout(this._remoteSheetCloseTimer);
-    }
-    this._remoteSheetCloseTimer = window.setTimeout(() => {
-      this._remoteSheetCloseTimer = null;
-      this._remoteSheetClosing = false;
-      this._remoteSelectorSheet = null;
-    }, 320);
+  }
+
+  private _finishCloseRemoteSelectorSheet(): void {
+    this._remoteSheetClosing = false;
+    this._remoteSelectorSheet = null;
   }
 
   private _setClimateMode(mode: string): void {
@@ -3184,7 +3153,7 @@ export class M3EStatusCard extends LitElement {
       <m3e-option-selector
         variant=${this._activeSheet === 'mode' ? 'climate' : 'standard'}
         .backMode=${backMode}
-        .showHandle=${!backMode}
+        .showHandle=${false}
         .sheetTitle=${sheetConfig.title}
         .options=${sheetConfig.options.map((opt) => ({
           value: opt,
@@ -3205,17 +3174,19 @@ export class M3EStatusCard extends LitElement {
       return nothing;
     }
     return html`
-      <div
-        class="mode-sheet-backdrop m3e-side-pane-backdrop is-climate-sheet ${this._activeSheetClosing ? 'is-closing' : ''}"
-        @click=${() => this._closeActiveSheet()}
+      <m3e-sub-sheet
+        .open=${!this._activeSheetClosing}
+        .hideHeader=${true}
+        body-mode="list"
+        @m3e-close=${() => {
+          this._activeSheetClosing = true;
+        }}
+        @m3e-closed=${() => {
+          this._finishCloseActiveSheet();
+        }}
       >
-        <div
-          class="mode-sheet m3e-side-pane ${this._activeSheetClosing ? 'is-closing' : ''}"
-          @click=${(e: Event) => e.stopPropagation()}
-        >
-          ${this._renderClimateOptionSelector(false)}
-        </div>
-      </div>
+        ${this._renderClimateOptionSelector(false)}
+      </m3e-sub-sheet>
     `;
   }
 
@@ -3249,30 +3220,33 @@ export class M3EStatusCard extends LitElement {
   private _renderRemoteSheetOverlay() {
     if (!this._remoteSelectorSheet) return nothing;
     return html`
-      <div
-        class="mode-sheet-backdrop m3e-side-pane-backdrop ${this._remoteSheetClosing ? 'is-closing' : ''}"
-        @click=${() => this._closeRemoteSelectorSheet()}
+      <m3e-sub-sheet
+        .open=${!this._remoteSheetClosing}
+        .hideHeader=${true}
+        body-mode="list"
+        @m3e-close=${() => {
+          this._remoteSheetClosing = true;
+        }}
+        @m3e-closed=${() => {
+          this._finishCloseRemoteSelectorSheet();
+        }}
       >
-        <div
-          class="mode-sheet m3e-side-pane ${this._remoteSheetClosing ? 'is-closing' : ''}"
-          @click=${(e: Event) => e.stopPropagation()}
-        >
-          <m3e-option-selector
-            variant="standard"
-            .sheetTitle=${this._remoteSelectorSheet.title}
-            .options=${this._remoteSelectorSheet.options.map((opt) => ({
-              value: opt,
-              label: opt,
-            }))}
-            .selectedValue=${this._remoteSelectorSheet.current}
-            @m3e-select=${(e: CustomEvent<{ value: string }>) => {
-              this._remoteSelectorSheet?.onSelect(e.detail.value);
-              this._closeRemoteSelectorSheet();
-            }}
-            @m3e-close=${() => this._closeRemoteSelectorSheet()}
-          ></m3e-option-selector>
-        </div>
-      </div>
+        <m3e-option-selector
+          variant="standard"
+          .showHandle=${false}
+          .sheetTitle=${this._remoteSelectorSheet.title}
+          .options=${this._remoteSelectorSheet.options.map((opt) => ({
+            value: opt,
+            label: opt,
+          }))}
+          .selectedValue=${this._remoteSelectorSheet.current}
+          @m3e-select=${(e: CustomEvent<{ value: string }>) => {
+            this._remoteSelectorSheet?.onSelect(e.detail.value);
+            this._closeRemoteSelectorSheet();
+          }}
+          @m3e-close=${() => this._closeRemoteSelectorSheet()}
+        ></m3e-option-selector>
+      </m3e-sub-sheet>
     `;
   }
 
@@ -3414,56 +3388,19 @@ export class M3EStatusCard extends LitElement {
   }
 
   private _openSocketPane(entityId: string): void {
-    if (this._socketCloseTimer !== null) {
-      window.clearTimeout(this._socketCloseTimer);
-      this._socketCloseTimer = null;
-    }
     this._socketPaneClosing = false;
     this._inspectedSocketId = entityId;
-    if (this._socketPaneToken === null) {
-      this._socketPaneToken = pushSubSheet(() => this._closeSocketPane(true));
-    }
-    void this.updateComplete.then(() => {
-      if (this._inspectedSocketId !== entityId || this._socketPaneClosing) return;
-      const backdrop = this.shadowRoot?.querySelector('.socket-sheet-backdrop') as HTMLElement | null;
-      const sheet = this.shadowRoot?.querySelector('.socket-sheet') as HTMLElement | null;
-      animateSubSheetOpen(backdrop, sheet);
-    });
   }
 
-  private _closeSocketPane(fromBack = false, fromY?: number): void {
+  private _closeSocketPane(): void {
     if (!this._inspectedSocketId || this._socketPaneClosing) return;
     this._socketPaneClosing = true;
-    const tok = this._socketPaneToken;
-    this._socketPaneToken = null;
-    if (!fromBack) popSubSheet(tok);
-    else clearSubSheet(tok);
-    const backdrop = this.shadowRoot?.querySelector('.socket-sheet-backdrop') as HTMLElement | null;
-    const sheet = this.shadowRoot?.querySelector('.socket-sheet') as HTMLElement | null;
-    animateSubSheetClose(
-      backdrop,
-      sheet,
-      () => {
-        this._socketCloseTimer = null;
-        this._socketPaneClosing = false;
-        this._inspectedSocketId = null;
-      },
-      fromY,
-    );
   }
 
   private _resetSocketPane(): void {
     if (this._socketHoldTimer !== null) {
       window.clearTimeout(this._socketHoldTimer);
       this._socketHoldTimer = null;
-    }
-    if (this._socketCloseTimer !== null) {
-      window.clearTimeout(this._socketCloseTimer);
-      this._socketCloseTimer = null;
-    }
-    if (this._socketPaneToken !== null) {
-      clearSubSheet(this._socketPaneToken);
-      this._socketPaneToken = null;
     }
     if (this._suppressSocketClickTimer !== null) {
       window.clearTimeout(this._suppressSocketClickTimer);
@@ -3498,85 +3435,59 @@ export class M3EStatusCard extends LitElement {
     });
 
     return html`
-      <div
-        class="mode-sheet-backdrop socket-sheet-backdrop m3e-side-pane-backdrop ${this._socketPaneClosing ? 'is-closing' : ''}"
-        @click=${() => this._closeSocketPane()}
+      <m3e-sub-sheet
+        .open=${!this._socketPaneClosing}
+        .sheetTitle=${label}
+        .subtitle=${sub}
+        body-mode="hero"
+        @m3e-close=${() => {
+          this._socketPaneClosing = true;
+        }}
+        @m3e-closed=${() => {
+          this._resetSocketPane();
+        }}
       >
-        <div
-          class="mode-sheet socket-sheet m3e-side-pane ${this._socketPaneClosing ? 'is-closing' : ''}"
-          @click=${(e: Event) => e.stopPropagation()}
+        <button
+          slot="header-actions"
+          type="button"
+          class="socket-pane-icon-btn"
+          aria-label=${t(this.hass, 'history')}
+          @click=${() => this._openMoreInfo(ent.entity_id, 'history')}
         >
-          <div
-            class="sheet-handle-zone"
-            role="button"
-            tabindex="0"
-            aria-label="Close"
-            @pointerdown=${(e: PointerEvent) => {
-              const sheet = (e.currentTarget as HTMLElement).closest('.socket-sheet') as HTMLElement | null;
-              startSheetDrag(e, sheet, (dy) => this._closeSocketPane(false, dy));
-            }}
-          >
-            <div class="sheet-handle" aria-hidden="true"></div>
-          </div>
+          <ha-icon icon="mdi:history"></ha-icon>
+        </button>
 
-          <header class="socket-pane-header m3e-side-pane-header">
-            <button
-              type="button"
-              class="socket-pane-icon-btn"
-              aria-label="Close"
-              @click=${() => this._closeSocketPane()}
-            >
-              <ha-icon class="icon-mobile" icon="mdi:chevron-down"></ha-icon>
-              <ha-icon class="icon-desktop" icon="mdi:close"></ha-icon>
-            </button>
-            <div class="socket-pane-titles">
-              <span class="socket-pane-title">${label}</span>
-              ${sub ? html`<span class="socket-pane-sub">${sub}</span>` : nothing}
-            </div>
-            <button
-              type="button"
-              class="socket-pane-icon-btn"
-              aria-label=${t(this.hass, 'history')}
-              @click=${() => this._openMoreInfo(ent.entity_id, 'history')}
-            >
-              <ha-icon icon="mdi:history"></ha-icon>
-            </button>
-          </header>
+        <m3e-toggle-control
+          .hass=${this.hass}
+          .entityId=${ent.entity_id}
+        ></m3e-toggle-control>
 
-          <div class="socket-pane-body m3e-side-pane-body--hero">
-            <m3e-toggle-control
-              .hass=${this.hass}
-              .entityId=${ent.entity_id}
-            ></m3e-toggle-control>
-
-            ${relatedSensors.length > 0
-              ? html`
-                  <div class="m3e-segmented-list socket-sensors-list">
-                    ${relatedSensors.map((sec) => {
-                      const sLabel = this._cleanSiblingLabel(sec);
-                      const val = `${sec.state}${sec.attributes.unit_of_measurement ?? ''}`;
-                      return html`
-                        <button
-                          type="button"
-                          class="m3e-seg-item socket-sensor-item"
-                          @click=${() => this._openEntityMoreInfo(sec.entity_id)}
-                        >
-                          <span class="info-pill-left">
-                            ${this._renderSiblingIcon(sec)}
-                            <span class="info-pill-label">${sLabel}</span>
-                          </span>
-                          <span class="info-pill-right">
-                            <span class="info-pill-val">${val}</span>
-                          </span>
-                        </button>
-                      `;
-                    })}
-                  </div>
-                `
-              : nothing}
-          </div>
-        </div>
-      </div>
+        ${relatedSensors.length > 0
+          ? html`
+              <div class="m3e-segmented-list socket-sensors-list">
+                ${relatedSensors.map((sec) => {
+                  const sLabel = this._cleanSiblingLabel(sec);
+                  const val = `${sec.state}${sec.attributes.unit_of_measurement ?? ''}`;
+                  return html`
+                    <button
+                      type="button"
+                      class="m3e-seg-item socket-sensor-item"
+                      @click=${() => this._openEntityMoreInfo(sec.entity_id)}
+                    >
+                      <span class="info-pill-left">
+                        ${this._renderSiblingIcon(sec)}
+                        <span class="info-pill-label">${sLabel}</span>
+                      </span>
+                      <span class="info-pill-right">
+                        <span class="info-pill-val">${val}</span>
+                      </span>
+                    </button>
+                  `;
+                })}
+              </div>
+            `
+          : nothing}
+      </m3e-sub-sheet>
     `;
   }
 

@@ -551,7 +551,14 @@ export class M3ELightControl extends LitElement {
     m3eBaseStyles,
     css`
       :host {
-        display: block;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        overflow-x: hidden;
+        box-sizing: border-box;
       }
 
       .capsule-stage {
@@ -560,6 +567,10 @@ export class M3ELightControl extends LitElement {
         align-items: center;
         gap: 16px;
         padding-block: 4px;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
       }
 
       .capsule-wrapper {
@@ -716,9 +727,12 @@ export class M3ELightControl extends LitElement {
         justify-content: flex-start;
         gap: 12px;
         overflow-x: auto;
+        touch-action: pan-x;
         scrollbar-width: none;
         width: 100%;
-        padding: 4px 2px;
+        max-width: 100%;
+        min-width: 0;
+        padding: 4px 16px;
         box-sizing: border-box;
       }
 

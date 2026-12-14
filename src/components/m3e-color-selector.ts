@@ -155,6 +155,7 @@ export class M3EColorSelector extends LitElement {
   @property({ type: Number }) public colorTempKelvin = 2700;
   @property({ type: String }) public language = 'it';
   @property({ type: Boolean }) public backMode = false;
+  @property({ type: Boolean }) public showHandle = true;
 
   @state() private _tab: ColorSelectorTab = 'color';
   @state() private _draftRgb: [number, number, number] = [244, 91, 158];
@@ -356,7 +357,7 @@ export class M3EColorSelector extends LitElement {
 
     return html`
       <div class="sheet-root">
-        ${this.backMode
+        ${this.backMode || !this.showHandle
           ? nothing
           : html`
               <div
