@@ -299,14 +299,16 @@ export class M3ESubSheet extends LitElement {
         width: 100%;
         max-width: 100%;
         min-width: 0;
-        max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 24px);
+        height: auto;
+        max-height: min(88dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 16px));
         background: var(--md-sys-color-surface, #131316);
         color: var(--md-sys-color-on-surface, #e3e2e6);
         border-radius: 28px 28px 0 0;
         overflow-x: hidden;
         overflow-y: hidden;
         box-sizing: border-box;
-        padding: 0 16px calc(20px + env(safe-area-inset-bottom, 0px));
+        --m3e-sheet-pad-x: 16px;
+        padding: 0 var(--m3e-sheet-pad-x) calc(20px + env(safe-area-inset-bottom, 0px));
         box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.28);
       }
 
@@ -414,7 +416,7 @@ export class M3ESubSheet extends LitElement {
         width: 100%;
         max-width: 100%;
         min-width: 0;
-        overflow-x: hidden;
+        overflow-x: visible;
         box-sizing: border-box;
         overscroll-behavior: contain;
         -webkit-overflow-scrolling: touch;
@@ -422,19 +424,21 @@ export class M3ESubSheet extends LitElement {
       }
 
       .sub-sheet-body.is-list {
-        flex: 1 1 0;
-        min-height: 200px;
+        flex: 1 1 auto;
+        min-height: 0;
         overflow-y: auto;
         display: flex;
         flex-direction: column;
+        justify-content: flex-start;
       }
 
       .sub-sheet-body.is-hero {
-        flex: 1 0 auto;
+        flex: 1 1 auto;
+        min-height: 0;
         display: flex;
         flex-direction: column;
         align-items: center;
-        justify-content: center;
+        justify-content: flex-start;
         overflow-y: auto;
         gap: 12px;
       }
@@ -484,7 +488,8 @@ export class M3ESubSheet extends LitElement {
           height: 100%;
           border-radius: 0;
           box-shadow: none;
-          padding: 16px 24px 24px 20px;
+          --m3e-sheet-pad-x: 20px;
+          padding: 16px 20px 24px 20px;
           background: var(--md-sys-color-surface, #131316);
           animation: m3eSubSheetContentIn 280ms cubic-bezier(0.2, 0, 0, 1) both;
         }
@@ -514,6 +519,7 @@ export class M3ESubSheet extends LitElement {
 
         .sub-sheet-body.is-hero {
           flex: 1 0 auto;
+          justify-content: flex-start;
           overflow-y: auto;
         }
       }

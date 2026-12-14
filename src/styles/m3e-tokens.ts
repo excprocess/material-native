@@ -315,6 +315,7 @@ export const m3eDialogStyles = css`
     clip-path: inset(0 round 32px);
     --m3e-header-bleed-x: 20px;
     --m3e-header-bleed-top: 12px;
+    --m3e-sheet-pad-x: 20px;
     padding: 12px 20px 24px;
     display: flex;
     flex-direction: column;
@@ -358,10 +359,7 @@ export const m3eDialogStyles = css`
       margin: auto 0 0 0;
       width: 100vw;
       max-width: 100vw;
-      max-height: var(
-        --m3e-dialog-mobile-max-height,
-        calc(100dvh - env(safe-area-inset-top, 0px) - 24px)
-      );
+      max-height: var(--m3e-dialog-mobile-max-height, 100dvh);
       border-radius: 0;
       overflow: visible;
       user-select: none;
@@ -384,14 +382,12 @@ export const m3eDialogStyles = css`
       flex-direction: column;
       border-radius: 28px 28px 0 0;
       clip-path: inset(0 round 28px 28px 0 0);
-      max-height: var(
-        --m3e-dialog-mobile-max-height,
-        calc(100dvh - env(safe-area-inset-top, 0px) - 24px)
-      );
+      max-height: var(--m3e-dialog-mobile-max-height, 100dvh);
       box-sizing: border-box;
       box-shadow: none;
       --m3e-header-bleed-x: 16px;
       --m3e-header-bleed-top: 12px;
+      --m3e-sheet-pad-x: 16px;
       padding: 12px 16px calc(24px + env(safe-area-inset-bottom, 0px));
     }
 
@@ -629,8 +625,8 @@ export const m3eDialogStyles = css`
   }
 
   .m3e-side-pane-body--list {
-    flex: 1 1 0;
-    min-height: 240px;
+    flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
@@ -638,12 +634,27 @@ export const m3eDialogStyles = css`
   }
 
   .m3e-side-pane-body--hero {
-    flex: 1 0 auto;
+    flex: 1 1 auto;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
     overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+  }
+
+  @media (min-width: 768px) {
+    .m3e-side-pane-body--list {
+      flex: 1 1 0;
+      min-height: 240px;
+    }
+
+    .m3e-side-pane-body--hero {
+      flex: 1 0 auto;
+    }
   }
 
   @keyframes m3eSidePaneOpen {

@@ -1364,70 +1364,17 @@ export class M3ELightGroupCard extends LitElement {
         --m3e-card-border-radius: 24px;
       }
 
-      .child-sheet-backdrop {
-        position: fixed;
-        inset: 0;
-        z-index: 40;
-        background: rgba(0, 0, 0, 0.48);
-        display: flex;
-        align-items: flex-end;
-        justify-content: center;
-      }
-
-      .child-sheet {
-        width: 100%;
-        max-width: 440px;
-        max-height: 92dvh;
-        box-sizing: border-box;
-        background: var(--md-sys-color-surface, #131316);
-        color: var(--md-sys-color-on-surface, #e3e2e6);
-        border-radius: 28px 28px 0 0;
-        padding: 12px 20px calc(24px + env(safe-area-inset-bottom, 0px));
-        display: flex;
-        flex-direction: column;
-        gap: 16px;
-        overflow: hidden;
-      }
-
       .child-main-view {
         display: flex;
         flex-direction: column;
         gap: 16px;
         width: 100%;
-        flex: 1 1 auto;
-        min-height: 0;
-        overflow-y: auto;
-        overscroll-behavior: contain;
-        -webkit-overflow-scrolling: touch;
-        touch-action: pan-y;
+        flex-shrink: 0;
+        overflow: visible;
       }
 
       .child-desktop-picker-view {
         display: none;
-      }
-
-      .picker-sheet-backdrop {
-        position: fixed;
-        inset: 0;
-        z-index: 55;
-        background: rgba(0, 0, 0, 0.48);
-        display: flex;
-        align-items: flex-end;
-        justify-content: center;
-      }
-
-      .picker-sheet {
-        width: 100%;
-        max-width: 440px;
-        max-height: 88dvh;
-        box-sizing: border-box;
-        background: var(--md-sys-color-surface, #131316);
-        color: var(--md-sys-color-on-surface, #e3e2e6);
-        border-radius: 28px 28px 0 0;
-        padding: 8px 20px calc(24px + env(safe-area-inset-bottom, 0px));
-        display: flex;
-        flex-direction: column;
-        overflow: hidden;
       }
 
       .child-pane-header {

@@ -532,6 +532,7 @@ export class M3EColorSelector extends LitElement {
         flex-direction: column;
         gap: 16px;
         width: 100%;
+        padding-bottom: 4px;
       }
 
       .sheet-handle-zone {
@@ -550,6 +551,7 @@ export class M3EColorSelector extends LitElement {
       }
 
       .sheet-header {
+        flex: 0 0 auto;
         display: flex;
         align-items: center;
         gap: 12px;
@@ -706,8 +708,9 @@ export class M3EColorSelector extends LitElement {
 
       .hs-wheel {
         position: relative;
-        width: 240px;
-        height: 240px;
+        flex-shrink: 0;
+        width: 224px;
+        height: 224px;
         border-radius: 50%;
         cursor: crosshair;
         touch-action: none;
@@ -750,6 +753,7 @@ export class M3EColorSelector extends LitElement {
 
       .temp-capsule {
         position: relative;
+        flex-shrink: 0;
         width: 128px;
         height: 240px;
         border-radius: 9999px;

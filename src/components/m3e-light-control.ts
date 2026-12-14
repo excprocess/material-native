@@ -554,10 +554,11 @@ export class M3ELightControl extends LitElement {
         display: flex;
         flex-direction: column;
         align-items: center;
+        flex-shrink: 0;
         width: 100%;
         max-width: 100%;
         min-width: 0;
-        overflow-x: hidden;
+        overflow: visible;
         box-sizing: border-box;
       }
 
@@ -565,16 +566,19 @@ export class M3ELightControl extends LitElement {
         display: flex;
         flex-direction: column;
         align-items: center;
+        flex-shrink: 0;
         gap: 16px;
         padding-block: 4px;
         width: 100%;
         max-width: 100%;
         min-width: 0;
+        overflow: visible;
         box-sizing: border-box;
       }
 
       .capsule-wrapper {
         position: relative;
+        flex-shrink: 0;
         width: clamp(148px, 42vw, 176px);
         height: clamp(230px, 38dvh, 320px);
         display: flex;
@@ -726,14 +730,13 @@ export class M3ELightControl extends LitElement {
         align-items: center;
         justify-content: flex-start;
         gap: 12px;
+        width: calc(100% + var(--m3e-sheet-pad-x, 16px) * 2);
+        margin-inline: calc(var(--m3e-sheet-pad-x, 16px) * -1);
+        padding: 4px var(--m3e-sheet-pad-x, 16px);
+        box-sizing: border-box;
         overflow-x: auto;
         touch-action: pan-x;
         scrollbar-width: none;
-        width: 100%;
-        max-width: 100%;
-        min-width: 0;
-        padding: 4px 16px;
-        box-sizing: border-box;
       }
 
       .swatch-bar::-webkit-scrollbar {
