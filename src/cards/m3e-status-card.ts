@@ -2405,7 +2405,14 @@ export class M3EStatusCard extends LitElement {
   private _renderSensorPopup(icon?: string) {
     const siblings = this._getSiblingSensors();
     const hideRing = Boolean(this._toggleablePowerEntity);
-    const useCompactHero = !hideRing && this._shouldUseCompactSensorHero(this._entity);
+    const isMultiState = isMultiStateEntity(this._entity);
+    const useCompactHero = !hideRing && !isMultiState && this._shouldUseCompactSensorHero(this._entity);
+    const multiStateHeroText =
+      isMultiState && this._entity
+        ? (typeof this.hass?.formatEntityState === 'function'
+            ? this.hass.formatEntityState(this._entity)
+            : this._defaultRingStateLabel) || this._defaultRingStateLabel
+        : '';
     const rawState = String(this._entity?.state ?? '').trim();
     const parsedTs = ISO_TIMESTAMP_RE.test(rawState) ? new Date(rawState) : null;
     const hasValidTs = Boolean(parsedTs && !Number.isNaN(parsedTs.getTime()));
@@ -2419,7 +2426,9 @@ export class M3EStatusCard extends LitElement {
         <div class="m3e-pane">
       ${hideRing
         ? nothing
-        : useCompactHero && hasValidTs && parsedTs
+        : isMultiState
+          ? html`<div class="ms-hero-state">${multiStateHeroText}</div>`
+          : useCompactHero && hasValidTs && parsedTs
           ? this._renderTimestampCalendar(parsedTs)
           : useCompactHero
             ? html`
@@ -5690,6 +5699,22 @@ export class M3EStatusCard extends LitElement {
       /* =====================================================================
          VARIANT 1: SENSOR HERO + TELEMETRY PILL
          ===================================================================== */
+      .ms-hero-state {
+        width: 100%;
+        box-sizing: border-box;
+        text-align: left;
+        padding-inline: 4px;
+        margin: 8px 0 20px 0;
+        font-family: var(--m3e-font-display, inherit);
+        font-size: clamp(28px, 7vw, 36px);
+        line-height: 1.15;
+        font-weight: 500;
+        letter-spacing: -0.25px;
+        color: var(--md-sys-color-on-surface, #e3e2e6);
+        overflow-wrap: break-word;
+        word-break: normal;
+      }
+
       .sensor-hero {
         display: flex;
         justify-content: center;

@@ -10,6 +10,8 @@ import type {
 } from '../types/home-assistant';
 import { guardDialogTouchMove } from '../utils/scroll-lock';
 import {
+  animateSubSheetClose,
+  animateSubSheetOpen,
   clearSubSheet,
   closeModalDialog,
   forceCloseDialog,
@@ -474,6 +476,12 @@ export class M3ELightGroupCard extends LitElement {
     if (this._childPaneToken === null) {
       this._childPaneToken = pushSubSheet(() => this._closeChildPane(true));
     }
+    void this.updateComplete.then(() => {
+      if (this._inspectedChildId !== entityId || this._childPaneClosing) return;
+      const backdrop = this.shadowRoot?.querySelector('.child-sheet-backdrop') as HTMLElement | null;
+      const sheet = this.shadowRoot?.querySelector('.child-sheet') as HTMLElement | null;
+      animateSubSheetOpen(backdrop, sheet);
+    });
   }
 
   private _openPicker(
@@ -493,20 +501,33 @@ export class M3ELightGroupCard extends LitElement {
     if (this._pickerToken === null) {
       this._pickerToken = pushSubSheet(() => this._closePicker(true));
     }
+    void this.updateComplete.then(() => {
+      if (!this._pickerTarget || this._pickerClosing) return;
+      const backdrop = this.shadowRoot?.querySelector('.picker-sheet-backdrop') as HTMLElement | null;
+      const sheet = this.shadowRoot?.querySelector('.picker-sheet') as HTMLElement | null;
+      animateSubSheetOpen(backdrop, sheet);
+    });
   }
 
-  private _closePicker(fromBack = false): void {
+  private _closePicker(fromBack = false, fromY?: number): void {
     if (!this._pickerTarget || this._pickerClosing) return;
     this._pickerClosing = true;
     const tok = this._pickerToken;
     this._pickerToken = null;
     if (!fromBack) popSubSheet(tok);
     else clearSubSheet(tok);
-    this._pickerCloseTimer = window.setTimeout(() => {
-      this._pickerCloseTimer = null;
-      this._pickerClosing = false;
-      this._pickerTarget = null;
-    }, 180);
+    const backdrop = this.shadowRoot?.querySelector('.picker-sheet-backdrop') as HTMLElement | null;
+    const sheet = this.shadowRoot?.querySelector('.picker-sheet') as HTMLElement | null;
+    animateSubSheetClose(
+      backdrop,
+      sheet,
+      () => {
+        this._pickerCloseTimer = null;
+        this._pickerClosing = false;
+        this._pickerTarget = null;
+      },
+      fromY,
+    );
   }
 
   private _resetPicker(): void {
@@ -522,7 +543,7 @@ export class M3ELightGroupCard extends LitElement {
     this._pickerTarget = null;
   }
 
-  private _closeChildPane(fromBack = false): void {
+  private _closeChildPane(fromBack = false, fromY?: number): void {
     if (!this._inspectedChildId || this._childPaneClosing) return;
     if (this._pickerTarget?.source === 'child') {
       this._resetPicker();
@@ -532,11 +553,18 @@ export class M3ELightGroupCard extends LitElement {
     this._childPaneToken = null;
     if (!fromBack) popSubSheet(tok);
     else clearSubSheet(tok);
-    this._childCloseTimer = window.setTimeout(() => {
-      this._childCloseTimer = null;
-      this._childPaneClosing = false;
-      this._inspectedChildId = null;
-    }, 180);
+    const backdrop = this.shadowRoot?.querySelector('.child-sheet-backdrop') as HTMLElement | null;
+    const sheet = this.shadowRoot?.querySelector('.child-sheet') as HTMLElement | null;
+    animateSubSheetClose(
+      backdrop,
+      sheet,
+      () => {
+        this._childCloseTimer = null;
+        this._childPaneClosing = false;
+        this._inspectedChildId = null;
+      },
+      fromY,
+    );
   }
 
   private _resetChildPane(): void {
@@ -687,7 +715,7 @@ export class M3ELightGroupCard extends LitElement {
               aria-label="Chiudi"
               @pointerdown=${(e: PointerEvent) => {
                 const sheet = (e.currentTarget as HTMLElement).closest('.child-sheet') as HTMLElement | null;
-                startSheetDrag(e, sheet, () => this._closeChildPane());
+                startSheetDrag(e, sheet, (dy) => this._closeChildPane(false, dy));
               }}
             >
               <div class="sheet-handle" aria-hidden="true"></div>
@@ -1458,7 +1486,7 @@ export class M3ELightGroupCard extends LitElement {
         display: flex;
         flex-direction: column;
         gap: 16px;
-        overflow-y: auto;
+        overflow: hidden;
       }
 
       .child-main-view {
@@ -1466,6 +1494,12 @@ export class M3ELightGroupCard extends LitElement {
         flex-direction: column;
         gap: 16px;
         width: 100%;
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+        touch-action: pan-y;
       }
 
       .child-desktop-picker-view {
@@ -1491,7 +1525,9 @@ export class M3ELightGroupCard extends LitElement {
         color: var(--md-sys-color-on-surface, #e3e2e6);
         border-radius: 28px 28px 0 0;
         padding: 8px 20px calc(24px + env(safe-area-inset-bottom, 0px));
-        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
       }
 
       .child-pane-header {

@@ -299,6 +299,7 @@ export class M3EOptionSelector extends LitElement {
       :host {
         display: flex;
         flex-direction: column;
+        flex: 1 1 auto;
         width: 100%;
         min-width: 0;
         min-height: 0;

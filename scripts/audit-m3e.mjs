@@ -74,6 +74,49 @@ if (fs.existsSync(primitivesFile)) {
   }
 }
 
+// Check 6: Sub-sheets in src/cards/*.ts must have animated close (animateSubSheetClose or delayed Closing state)
+if (fs.existsSync(CARDS_DIR)) {
+  for (const file of fs.readdirSync(CARDS_DIR).filter((f) => f.endsWith('.ts'))) {
+    const full = path.join(CARDS_DIR, file);
+    const content = fs.readFileSync(full, 'utf8');
+    if (content.includes('m3e-side-pane')) {
+      const hasAnimatedClose =
+        content.includes('animateSubSheetClose') ||
+        (content.includes('is-closing') && /Closing\s*=\s*true/.test(content));
+      if (!hasAnimatedClose) {
+        violations.push(`[sub-sheet-close] ${rel(full)} -> uses .m3e-side-pane without animateSubSheetClose or delayed is-closing state`);
+      }
+    }
+  }
+}
+
+// Check 7: .m3e-side-pane overflow: hidden in m3e-tokens.ts must be paired with overflow-y: auto child
+if (fs.existsSync(tokensFile)) {
+  const content = fs.readFileSync(tokensFile, 'utf8');
+  if (/\.m3e-side-pane\s*\{[^}]*overflow\s*:\s*hidden/.test(content)) {
+    const hasScrollChild = /m3e-side-pane\s*>[^\{]*\{[^}]*overflow-y\s*:\s*auto/.test(content);
+    if (!hasScrollChild) {
+      violations.push(`[side-pane-mobile-overflow] src/styles/m3e-tokens.ts -> .m3e-side-pane has overflow: hidden without an overflow-y: auto child rule`);
+    }
+  }
+}
+
+// Check 8: touchmove handlers calling preventDefault() must use composedPath() (or guardDialogTouchMove)
+const scrollLockFile = path.resolve(SRC_DIR, 'utils', 'scroll-lock.ts');
+for (const file of walkTs(SRC_DIR)) {
+  if (path.resolve(file) === scrollLockFile) continue;
+  const content = fs.readFileSync(file, 'utf8');
+  const lines = content.split(/\r?\n/);
+  lines.forEach((line, idx) => {
+    if (/addEventListener\s*\(\s*['"]touchmove['"]/.test(line)) {
+      const windowSlice = lines.slice(idx, Math.min(lines.length, idx + 15)).join('\n');
+      if (/preventDefault\s*\(/.test(windowSlice) && !/composedPath\s*\(|guardDialogTouchMove/.test(windowSlice)) {
+        violations.push(`[touchmove-composed-path] ${rel(file)}:${idx + 1} -> touchmove calls preventDefault() without composedPath() or guardDialogTouchMove`);
+      }
+    }
+  });
+}
+
 // Check 5: Bundle budget summary
 const warnings = [];
 if (fs.existsSync(DIST_DIR)) {

@@ -730,3 +730,115 @@ export function clearSubSheet(token: number | null | undefined): void {
     stripHistorySentinel(entry.id);
   }
 }
+
+/**
+ * Animates a nested sub-sheet / sub-popup opening on mobile (< 768px).
+ * On desktop (>= 768px) the Right Supporting Pane uses its unified horizontal CSS transition.
+ */
+export function animateSubSheetOpen(
+  backdropEl?: HTMLElement | null,
+  sheetEl?: HTMLElement | null,
+): void {
+  if (typeof window === 'undefined' || window.matchMedia('(min-width: 768px)').matches) return;
+  if (backdropEl && typeof backdropEl.animate === 'function') {
+    for (const a of backdropEl.getAnimations()) a.cancel();
+    backdropEl.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: 240,
+      easing: 'cubic-bezier(0.2, 0, 0, 1)',
+    });
+  }
+  if (sheetEl && typeof sheetEl.animate === 'function') {
+    for (const a of sheetEl.getAnimations()) a.cancel();
+    sheetEl.animate(
+      [{ transform: 'translate3d(0, 100%, 0)' }, { transform: 'translate3d(0, 0, 0)' }],
+      {
+        duration: 240,
+        easing: 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    );
+  }
+}
+
+/**
+ * Animates a nested sub-sheet / sub-popup closing before unmounting Lit state.
+ * - Mobile (< 768px): slides down from `fromY` (or current matrix `m42`) to `100%` and fades backdrop.
+ * - Desktop (>= 768px): waits 220ms to sync with `.m3e-side-pane.is-closing` horizontal collapse.
+ */
+export function animateSubSheetClose(
+  backdropEl: HTMLElement | undefined | null,
+  sheetEl: HTMLElement | undefined | null,
+  onDone: () => void,
+  fromY?: number,
+): void {
+  if (typeof window === 'undefined') {
+    onDone();
+    return;
+  }
+  if (window.matchMedia('(min-width: 768px)').matches) {
+    window.setTimeout(onDone, 220);
+    return;
+  }
+  if (!sheetEl) {
+    onDone();
+    return;
+  }
+
+  let startY = 0;
+  if (typeof fromY === 'number' && fromY > 0) {
+    startY = fromY;
+  } else {
+    try {
+      const tf = window.getComputedStyle(sheetEl).transform;
+      if (tf && tf !== 'none') {
+        const m = new DOMMatrix(tf);
+        if (m.m42 > 0) startY = m.m42;
+      }
+    } catch {
+      // ignore invalid transform
+    }
+  }
+
+  const sheetH = Math.max(1, sheetEl.getBoundingClientRect().height || 360);
+  if (startY >= sheetH - 4) {
+    onDone();
+    return;
+  }
+
+  const duration =
+    startY > 0 ? Math.max(100, Math.round(200 * (1 - Math.min(startY / sheetH, 0.9)))) : 200;
+
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    onDone();
+  };
+
+  if (typeof sheetEl.animate === 'function') {
+    for (const a of sheetEl.getAnimations()) a.cancel();
+    const anim = sheetEl.animate(
+      [
+        { transform: `translate3d(0, ${startY}px, 0)` },
+        { transform: 'translate3d(0, 100%, 0)' },
+      ],
+      {
+        duration,
+        easing: 'cubic-bezier(0.3, 0, 0.8, 0.15)',
+        fill: 'forwards',
+      },
+    );
+    if (backdropEl && typeof backdropEl.animate === 'function') {
+      for (const a of backdropEl.getAnimations()) a.cancel();
+      backdropEl.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration,
+        easing: 'cubic-bezier(0.3, 0, 0.8, 0.15)',
+        fill: 'forwards',
+      });
+    }
+    anim.onfinish = finish;
+    anim.oncancel = finish;
+    window.setTimeout(finish, duration + 80);
+  } else {
+    window.setTimeout(finish, duration);
+  }
+}

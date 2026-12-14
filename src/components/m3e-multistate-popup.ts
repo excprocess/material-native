@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
-import type { HassEntity, HomeAssistant, M3EHeaderActionConfig } from '../types/home-assistant';
+import type { HassEntity, HomeAssistant } from '../types/home-assistant';
 import { m3eBaseStyles, m3eDialogStyles } from '../styles/m3e-tokens';
 import { closeModalDialog, forceCloseDialog, openModalDialog } from '../utils/dialog-motion';
 import { guardDialogTouchMove } from '../utils/scroll-lock';
@@ -272,17 +272,6 @@ export class M3EMultistatePopup extends LitElement {
     const title = resolveEntityName(this.hass, ent, undefined, this.entityId);
     const subtitle = this._isIt ? 'Cronologia multi-stato' : 'Multi-state history';
     const currentLabel = formatMultiStateLabel(this.hass, ent, String(ent?.state ?? ''));
-    const actions: M3EHeaderActionConfig[] = currentLabel
-      ? [
-          {
-            id: 'current_state',
-            shape: 'pill_text',
-            label: currentLabel,
-            aria_label: currentLabel,
-            tap_action: { action: 'none' },
-          },
-        ]
-      : [];
 
     return html`
       <dialog
@@ -304,10 +293,10 @@ export class M3EMultistatePopup extends LitElement {
                   .fullscreen=${false}
                   .defaultTitle=${title}
                   .defaultSubtitle=${subtitle}
-                  .defaultActions=${actions}
                   .entityId=${this.entityId}
                   @m3e-close=${() => this.close()}
                 ></m3e-popup-header>
+                ${currentLabel ? html`<div class="ms-hero-state">${currentLabel}</div>` : nothing}
                 ${this._renderBody()}
               </div>
             `
@@ -322,6 +311,22 @@ export class M3EMultistatePopup extends LitElement {
     css`
       :host {
         display: contents;
+      }
+
+      .ms-hero-state {
+        width: 100%;
+        box-sizing: border-box;
+        text-align: left;
+        padding-inline: 4px;
+        margin: 8px 0 20px 0;
+        font-family: var(--m3e-font-display, inherit);
+        font-size: clamp(28px, 7vw, 36px);
+        line-height: 1.15;
+        font-weight: 500;
+        letter-spacing: -0.25px;
+        color: var(--md-sys-color-on-surface, #e3e2e6);
+        overflow-wrap: break-word;
+        word-break: normal;
       }
 
       .ms-inline-wrap {

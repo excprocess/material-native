@@ -1014,6 +1014,8 @@ export const m3ePrimitivesStyles = css`
     align-items: center;
     justify-content: center;
     gap: 4px;
+    padding-inline: 12px;
+    text-align: center;
     box-sizing: border-box;
     transition: border-color var(--m3e-spring-effects-default, 250ms cubic-bezier(0.2, 0, 0, 1));
   }
@@ -1034,11 +1036,13 @@ export const m3ePrimitivesStyles = css`
     font-size: 22px;
     font-weight: 500;
     font-variant-numeric: tabular-nums;
+    text-align: center;
     color: var(--md-sys-color-on-surface, #e3e2e6);
   }
 
   .m3e-status-ring-label {
     font-size: 13px;
+    text-align: center;
     color: var(--md-sys-color-on-surface-variant, #c4c6d0);
   }
 `;

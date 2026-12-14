@@ -555,6 +555,27 @@ export const m3eDialogStyles = css`
     }
   }
 
+  @media (max-width: 767px) {
+    dialog.m3e-dialog[open] .m3e-side-pane {
+      display: flex;
+      flex-direction: column;
+      max-height: 88dvh;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    dialog.m3e-dialog[open] .m3e-side-pane > m3e-option-selector,
+    dialog.m3e-dialog[open] .m3e-side-pane > m3e-color-selector,
+    dialog.m3e-dialog[open] .m3e-side-pane > .m3e-side-pane-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+    }
+  }
+
   @keyframes m3eSidePaneOpen {
     from {
       width: 0;
