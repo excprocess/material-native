@@ -707,7 +707,6 @@ export class M3ELightGroupCard extends LitElement {
           style="--m3e-child-accent: ${childAccent};"
           @click=${(e: Event) => e.stopPropagation()}
         >
-          <div class="m3e-side-pane-inner">
           <div class="child-main-view ${isChildPickerOpen ? 'hide-on-desktop' : ''}">
             <div
               class="sheet-handle-zone"
@@ -722,7 +721,7 @@ export class M3ELightGroupCard extends LitElement {
               <div class="sheet-handle" aria-hidden="true"></div>
             </div>
 
-            <header class="child-pane-header">
+            <header class="child-pane-header m3e-side-pane-header">
               <button
                 type="button"
                 class="child-icon-btn"
@@ -778,29 +777,30 @@ export class M3ELightGroupCard extends LitElement {
               </button>
             </header>
 
-            <m3e-light-control
-              .hass=${this.hass}
-              .entityId=${child.entity_id}
-              .showSwatches=${true}
-              .showColorPicker=${true}
-              .accentColor=${childAccent}
-              @m3e-open-light-picker=${(
-                e: CustomEvent<{ entityId: string; target: M3ELightPickerTarget }>,
-              ) => {
-                e.stopPropagation();
-                this._openPicker('child', e.detail.entityId, e.detail.target);
-              }}
-            ></m3e-light-control>
+            <div class="m3e-side-pane-body--hero">
+              <m3e-light-control
+                .hass=${this.hass}
+                .entityId=${child.entity_id}
+                .showSwatches=${true}
+                .showColorPicker=${true}
+                .accentColor=${childAccent}
+                @m3e-open-light-picker=${(
+                  e: CustomEvent<{ entityId: string; target: M3ELightPickerTarget }>,
+                ) => {
+                  e.stopPropagation();
+                  this._openPicker('child', e.detail.entityId, e.detail.target);
+                }}
+              ></m3e-light-control>
+            </div>
           </div>
 
           ${isChildPickerOpen
             ? html`
-                <div class="child-desktop-picker-view">
+                <div class="child-desktop-picker-view m3e-side-pane-body--list">
                   ${this._renderPickerContent(this._pickerTarget!, true)}
                 </div>
               `
             : nothing}
-          </div>
         </div>
       </div>
     `;
@@ -1625,8 +1625,7 @@ export class M3ELightGroupCard extends LitElement {
 
         .popup-child-item.is-inspected {
           border-radius: 26px;
-          outline: 2px solid var(--md-sys-color-primary, #b1c5ff);
-          outline-offset: 2px;
+          box-shadow: inset 0 0 0 1px var(--md-sys-color-outline-variant, rgba(255, 255, 255, 0.16));
           --ha-card-background: var(--md-sys-color-secondary-container, #384359);
         }
 

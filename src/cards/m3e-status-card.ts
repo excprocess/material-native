@@ -17,12 +17,15 @@ import { guardDialogTouchMove } from '../utils/scroll-lock';
 import {
   clearSubSheet,
   closeModalDialog,
+  animateSubSheetClose,
+  animateSubSheetOpen,
   forceCloseDialog,
   handoffToNativeDialog,
   openModalDialog,
   popSubSheet,
   pushSubSheet,
 } from '../utils/dialog-motion';
+import { isToggleableBooleanEntity } from '../utils/entity-helpers';
 import {
   ensureCardFeaturesLoaded,
   stopFeatureEventPropagation,
@@ -337,6 +340,41 @@ export class M3EStatusCard extends LitElement {
     super.connectedCallback();
     this._syncRelativeTimer();
     this._ensureFeatures();
+    this._bindViewportListeners();
+  }
+
+  private _mqDesktop?: MediaQueryList;
+  private _mqUltraWide?: MediaQueryList;
+  private _onViewportChange = (): void => {
+    if (this._popupOpen) this.requestUpdate();
+  };
+
+  private _bindViewportListeners(): void {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    if (!this._mqDesktop) {
+      this._mqDesktop = window.matchMedia('(min-width: 768px)');
+      this._mqDesktop.addEventListener?.('change', this._onViewportChange);
+    }
+    if (!this._mqUltraWide) {
+      this._mqUltraWide = window.matchMedia('(min-width: 1180px)');
+      this._mqUltraWide.addEventListener?.('change', this._onViewportChange);
+    }
+  }
+
+  private _unbindViewportListeners(): void {
+    this._mqDesktop?.removeEventListener?.('change', this._onViewportChange);
+    this._mqDesktop = undefined;
+    this._mqUltraWide?.removeEventListener?.('change', this._onViewportChange);
+    this._mqUltraWide = undefined;
+  }
+
+  private get _climateSheetPlacement(): 'mobile' | 'swap' | 'third-pane' {
+    if (typeof window === 'undefined' || !window.matchMedia) return 'mobile';
+    if (window.matchMedia('(min-width: 1180px)').matches) return 'third-pane';
+    if (window.matchMedia('(min-width: 768px)').matches && this._shouldUseClimate2Pane()) {
+      return 'swap';
+    }
+    return 'mobile';
   }
 
   private _ensureFeatures(): void {
@@ -349,6 +387,7 @@ export class M3EStatusCard extends LitElement {
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
+    this._unbindViewportListeners();
     this._resetSocketPane();
     this._clearSheetCloseTimers();
     this._clearPendingOptionTimers();
@@ -2405,9 +2444,13 @@ export class M3EStatusCard extends LitElement {
   private _getSensorAdaptiveMode(): 'single' | 'history-2pane' | 'auto-2pane' | 'auto-2col-grid' {
     if (this._resolvedPopupType !== 'sensor' && this._resolvedPopupType !== 'custom') return 'single';
     const siblings = this._getSiblingSensors();
+    const isPrimaryToggle = isToggleableBooleanEntity(this._entity, this._resolvedPopupType);
     const hideRing = Boolean(this._toggleablePowerEntity);
     const hasHistory = this._hasSensorHistoryPane();
-    const hasPrimary = !hideRing || hasHistory;
+    const hasPrimary = isPrimaryToggle || !hideRing || hasHistory;
+    if (isPrimaryToggle && (siblings.length >= 2 || (siblings.length >= 1 && hasHistory))) {
+      return 'auto-2pane';
+    }
     if (hasPrimary && (siblings.length >= 3 || (siblings.length >= 2 && hasHistory))) {
       return 'auto-2pane';
     }
@@ -2437,10 +2480,11 @@ export class M3EStatusCard extends LitElement {
 
   private _renderSensorPopup(icon?: string) {
     const siblings = this._getSiblingSensors();
+    const isPrimaryToggle = isToggleableBooleanEntity(this._entity, this._resolvedPopupType);
     const hideRing = Boolean(this._toggleablePowerEntity);
     const isMultiState = isMultiStateEntity(this._entity);
     const adaptiveMode = this._getSensorAdaptiveMode();
-    const useCompactHero = !hideRing && !isMultiState && this._shouldUseCompactSensorHero(this._entity);
+    const useCompactHero = !isPrimaryToggle && !hideRing && !isMultiState && this._shouldUseCompactSensorHero(this._entity);
     const multiStateHeroText =
       isMultiState && this._entity
         ? (typeof this.hass?.formatEntityState === 'function'
@@ -2480,7 +2524,13 @@ export class M3EStatusCard extends LitElement {
                   <button
                     type="button"
                     class="info-pill is-clickable"
-                    @click=${() => this._openEntityMoreInfo(sec.entity_id)}
+                    @click=${() => {
+                      if (isToggleableBooleanEntity(sec)) {
+                        this._openSocketPane(sec.entity_id);
+                      } else {
+                        this._openEntityMoreInfo(sec.entity_id);
+                      }
+                    }}
                   >
                     <span class="info-pill-left">
                       ${this._renderSiblingIcon(sec)}
@@ -2505,42 +2555,52 @@ export class M3EStatusCard extends LitElement {
     if (adaptiveMode === 'auto-2pane') {
       return html`
         <div class="m3e-adaptive-panes auto-2pane-grid">
-          <div class="m3e-pane">
-            ${hideRing
-              ? nothing
-              : isMultiState
-                ? html`<div class="ms-hero-state">${multiStateHeroText}</div>`
-                : useCompactHero && hasValidTs && parsedTs
-                  ? this._renderTimestampCalendar(parsedTs)
-                  : useCompactHero
-                    ? html`
-                        <div class="sensor-stat-card ${this._isActive ? 'is-active' : ''}">
-                          <div class="sensor-stat-icon">${this._renderEntityIcon(icon)}</div>
-                          <div class="sensor-stat-body">
-                            <span class="sensor-stat-value">${this._defaultRingStateLabel}</span>
-                            <span class="sensor-stat-sub">${compactSubLabel}</span>
+          <div class="m3e-pane ${isPrimaryToggle ? 'is-toggle-hero-pane' : ''}">
+            ${isPrimaryToggle && this._entity
+              ? html`
+                  <div class="toggle-hero-wrap">
+                    <m3e-toggle-control
+                      .hass=${this.hass}
+                      .entityId=${this._entity.entity_id}
+                    ></m3e-toggle-control>
+                  </div>
+                `
+              : hideRing
+                ? nothing
+                : isMultiState
+                  ? html`<div class="ms-hero-state">${multiStateHeroText}</div>`
+                  : useCompactHero && hasValidTs && parsedTs
+                    ? this._renderTimestampCalendar(parsedTs)
+                    : useCompactHero
+                      ? html`
+                          <div class="sensor-stat-card ${this._isActive ? 'is-active' : ''}">
+                            <div class="sensor-stat-icon">${this._renderEntityIcon(icon)}</div>
+                            <div class="sensor-stat-body">
+                              <span class="sensor-stat-value">${this._defaultRingStateLabel}</span>
+                              <span class="sensor-stat-sub">${compactSubLabel}</span>
+                            </div>
                           </div>
-                        </div>
-                      `
-                    : html`
-                        <div class="sensor-hero">
-                          <div class="m3e-status-ring sensor-ring ${this._isActive ? 'is-active' : ''}">
-                            <span class="m3e-status-ring-icon sensor-ring-icon">${this._renderEntityIcon(icon)}</span>
-                            <span class="m3e-status-ring-value">${this._defaultRingStateLabel}</span>
-                            <span class="m3e-status-ring-label">
-                              ${this._entity?.attributes.device_class
-                                ? String(this._entity.attributes.device_class).replace(/^./, (c) =>
-                                    c.toUpperCase(),
-                                  )
-                                : 'Status'}
-                            </span>
+                        `
+                      : html`
+                          <div class="sensor-hero">
+                            <div class="m3e-status-ring sensor-ring ${this._isActive ? 'is-active' : ''}">
+                              <span class="m3e-status-ring-icon sensor-ring-icon">${this._renderEntityIcon(icon)}</span>
+                              <span class="m3e-status-ring-value">${this._defaultRingStateLabel}</span>
+                              <span class="m3e-status-ring-label">
+                                ${this._entity?.attributes.device_class
+                                  ? String(this._entity.attributes.device_class).replace(/^./, (c) =>
+                                      c.toUpperCase(),
+                                    )
+                                  : 'Status'}
+                              </span>
+                            </div>
                           </div>
-                        </div>
-                      `}
-            ${showHistory ? this._renderHistoryChart() : nothing}
+                        `}
+            ${!isPrimaryToggle && showHistory ? this._renderHistoryChart() : nothing}
           </div>
           <div class="m3e-pane is-extras-pane">
             ${renderSiblings(false)}
+            ${isPrimaryToggle && showHistory ? this._renderHistoryChart() : nothing}
           </div>
         </div>
       `;
@@ -2557,9 +2617,18 @@ export class M3EStatusCard extends LitElement {
     return html`
       <div class="m3e-adaptive-panes">
         <div class="m3e-pane">
-      ${hideRing
-        ? nothing
-        : isMultiState
+      ${isPrimaryToggle && this._entity
+        ? html`
+            <div class="toggle-hero-wrap">
+              <m3e-toggle-control
+                .hass=${this.hass}
+                .entityId=${this._entity.entity_id}
+              ></m3e-toggle-control>
+            </div>
+          `
+        : hideRing
+          ? nothing
+          : isMultiState
           ? html`<div class="ms-hero-state">${multiStateHeroText}</div>`
           : useCompactHero && hasValidTs && parsedTs
           ? this._renderTimestampCalendar(parsedTs)
@@ -2936,6 +3005,7 @@ export class M3EStatusCard extends LitElement {
       s.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
     const use2Pane = this._shouldUseClimate2Pane();
+    const isSwap = Boolean(this._activeSheet) && this._climateSheetPlacement === 'swap';
     return html`
       <div class="m3e-adaptive-panes ${use2Pane ? 'climate-panes' : ''}">
         <div class="m3e-pane climate-dial-pane">
@@ -2945,8 +3015,15 @@ export class M3EStatusCard extends LitElement {
           ></m3e-climate-dial>
         </div>
 
-        <div class="m3e-pane climate-controls-pane ${this._activeSheet ? 'has-climate-swap' : ''}">
-          <div class="modular-stack">
+        ${isSwap
+          ? html`
+              <div class="m3e-pane climate-swap-pane is-active-swap">
+                ${this._renderClimateOptionSelector(true)}
+              </div>
+            `
+          : html`
+              <div class="m3e-pane climate-controls-pane">
+                <div class="modular-stack">
         <!-- Adaptive Row 1: Mode (full pill if alone, or 2-col with Preset like Daikin) -->
         <div class="${hasPreset ? 'climate-grid-2' : ''}">
           <button
@@ -3061,16 +3138,9 @@ export class M3EStatusCard extends LitElement {
               </div>
             `
           : nothing}
-          </div>
-        </div>
-
-        ${this._activeSheet
-          ? html`
-              <div class="m3e-pane climate-swap-pane">
-                ${this._renderClimateOptionSelector(true)}
+                </div>
               </div>
-            `
-          : nothing}
+            `}
       </div>
     `;
   }
@@ -3131,7 +3201,9 @@ export class M3EStatusCard extends LitElement {
   }
 
   private _renderClimateSheetOverlay() {
-    if (!this._activeSheet || !this._entity) return nothing;
+    if (!this._activeSheet || !this._entity || this._climateSheetPlacement === 'swap') {
+      return nothing;
+    }
     return html`
       <div
         class="mode-sheet-backdrop m3e-side-pane-backdrop is-climate-sheet ${this._activeSheetClosing ? 'is-closing' : ''}"
@@ -3351,20 +3423,33 @@ export class M3EStatusCard extends LitElement {
     if (this._socketPaneToken === null) {
       this._socketPaneToken = pushSubSheet(() => this._closeSocketPane(true));
     }
+    void this.updateComplete.then(() => {
+      if (this._inspectedSocketId !== entityId || this._socketPaneClosing) return;
+      const backdrop = this.shadowRoot?.querySelector('.socket-sheet-backdrop') as HTMLElement | null;
+      const sheet = this.shadowRoot?.querySelector('.socket-sheet') as HTMLElement | null;
+      animateSubSheetOpen(backdrop, sheet);
+    });
   }
 
-  private _closeSocketPane(fromBack = false): void {
+  private _closeSocketPane(fromBack = false, fromY?: number): void {
     if (!this._inspectedSocketId || this._socketPaneClosing) return;
     this._socketPaneClosing = true;
     const tok = this._socketPaneToken;
     this._socketPaneToken = null;
     if (!fromBack) popSubSheet(tok);
     else clearSubSheet(tok);
-    this._socketCloseTimer = window.setTimeout(() => {
-      this._socketCloseTimer = null;
-      this._socketPaneClosing = false;
-      this._inspectedSocketId = null;
-    }, 180);
+    const backdrop = this.shadowRoot?.querySelector('.socket-sheet-backdrop') as HTMLElement | null;
+    const sheet = this.shadowRoot?.querySelector('.socket-sheet') as HTMLElement | null;
+    animateSubSheetClose(
+      backdrop,
+      sheet,
+      () => {
+        this._socketCloseTimer = null;
+        this._socketPaneClosing = false;
+        this._inspectedSocketId = null;
+      },
+      fromY,
+    );
   }
 
   private _resetSocketPane(): void {
@@ -3414,11 +3499,11 @@ export class M3EStatusCard extends LitElement {
 
     return html`
       <div
-        class="mode-sheet-backdrop m3e-side-pane-backdrop ${this._socketPaneClosing ? 'is-closing' : ''}"
+        class="mode-sheet-backdrop socket-sheet-backdrop m3e-side-pane-backdrop ${this._socketPaneClosing ? 'is-closing' : ''}"
         @click=${() => this._closeSocketPane()}
       >
         <div
-          class="mode-sheet m3e-side-pane ${this._socketPaneClosing ? 'is-closing' : ''}"
+          class="mode-sheet socket-sheet m3e-side-pane ${this._socketPaneClosing ? 'is-closing' : ''}"
           @click=${(e: Event) => e.stopPropagation()}
         >
           <div
@@ -3427,14 +3512,14 @@ export class M3EStatusCard extends LitElement {
             tabindex="0"
             aria-label="Close"
             @pointerdown=${(e: PointerEvent) => {
-              const sheet = (e.currentTarget as HTMLElement).closest('.mode-sheet') as HTMLElement | null;
-              startSheetDrag(e, sheet, () => this._closeSocketPane());
+              const sheet = (e.currentTarget as HTMLElement).closest('.socket-sheet') as HTMLElement | null;
+              startSheetDrag(e, sheet, (dy) => this._closeSocketPane(false, dy));
             }}
           >
             <div class="sheet-handle" aria-hidden="true"></div>
           </div>
 
-          <header class="socket-pane-header">
+          <header class="socket-pane-header m3e-side-pane-header">
             <button
               type="button"
               class="socket-pane-icon-btn"
@@ -3458,7 +3543,7 @@ export class M3EStatusCard extends LitElement {
             </button>
           </header>
 
-          <div class="socket-pane-body">
+          <div class="socket-pane-body m3e-side-pane-body--hero">
             <m3e-toggle-control
               .hass=${this.hass}
               .entityId=${ent.entity_id}
@@ -3597,7 +3682,13 @@ export class M3EStatusCard extends LitElement {
                   <button
                     type="button"
                     class="info-pill is-clickable"
-                    @click=${() => this._openEntityMoreInfo(sec.entity_id)}
+                    @click=${() => {
+                      if (isToggleableBooleanEntity(sec)) {
+                        this._openSocketPane(sec.entity_id);
+                      } else {
+                        this._openEntityMoreInfo(sec.entity_id);
+                      }
+                    }}
                   >
                     <span class="info-pill-left">
                       ${this._renderSiblingIcon(sec)}
@@ -4714,7 +4805,7 @@ export class M3EStatusCard extends LitElement {
           `}
 
       <dialog
-        class="status-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''} ${popupType === 'remote' ? 'is-side-sheet' : ''} ${this._shouldUseClimate2Pane() ? 'is-climate-2pane is-wide-2pane' : ''} ${this._getSensorAdaptiveMode() === 'auto-2pane' ? 'is-auto-2pane is-wide-2pane' : this._getSensorAdaptiveMode() === 'history-2pane' ? 'is-wide-2pane' : this._getSensorAdaptiveMode() === 'auto-2col-grid' ? 'is-wide-grid' : ''} ${popupType === 'selector' && Array.isArray(this._entity?.attributes.options) && this._entity!.attributes.options.length >= 7 ? 'is-wide-selector' : ''} ${this._activeSheet || this._remoteSelectorSheet || this._inspectedSocketId ? 'has-side-pane' : ''}"
+        class="status-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''} ${popupType === 'remote' ? 'is-side-sheet' : ''} ${this._shouldUseClimate2Pane() ? 'is-climate-2pane is-wide-2pane' : ''} ${this._getSensorAdaptiveMode() === 'auto-2pane' ? 'is-auto-2pane is-wide-2pane' : this._getSensorAdaptiveMode() === 'history-2pane' ? 'is-wide-2pane' : this._getSensorAdaptiveMode() === 'auto-2col-grid' ? 'is-wide-grid' : ''} ${popupType === 'selector' && Array.isArray(this._entity?.attributes.options) && this._entity!.attributes.options.length >= 7 ? 'is-wide-selector' : ''} ${(this._activeSheet && this._climateSheetPlacement !== 'swap') || this._remoteSelectorSheet || this._inspectedSocketId ? 'has-side-pane' : ''}"
         @click=${(e: MouseEvent) => {
           if (e.target === this._dialogEl) this.closePopup();
         }}
@@ -4736,18 +4827,21 @@ export class M3EStatusCard extends LitElement {
           ? (() => {
               const isPowerStrip = popupType === 'power_strip';
               const isContainer = popupType === 'container';
+              const isPrimaryToggle = isToggleableBooleanEntity(this._entity, popupType);
               const powerEnt =
-                popupType === 'climate'
-                  ? this._entity
-                  : popupType === 'media'
-                    ? this._mediaEntity ?? this._entity
-                    : popupType === 'remote'
-                      ? (this._config?.remote_entity
-                          ? this.hass?.states[this._config.remote_entity]
-                          : undefined) ?? this._entity
-                      : popupType === 'sensor' || popupType === 'custom'
-                        ? this._toggleablePowerEntity
-                        : undefined;
+                isPrimaryToggle
+                  ? undefined
+                  : popupType === 'climate'
+                    ? this._entity
+                    : popupType === 'media'
+                      ? this._mediaEntity ?? this._entity
+                      : popupType === 'remote'
+                        ? (this._config?.remote_entity
+                            ? this.hass?.states[this._config.remote_entity]
+                            : undefined) ?? this._entity
+                        : popupType === 'sensor' || popupType === 'custom'
+                          ? this._toggleablePowerEntity
+                          : undefined;
               const powerStripOutlets = isPowerStrip ? this._getPowerStripEntities() : [];
               const hasHeaderSwitch =
                 (!isContainer && Boolean(powerEnt)) ||
@@ -4830,7 +4924,7 @@ export class M3EStatusCard extends LitElement {
                                     ]
                                   : []),
                               ]
-                            : popupType === 'climate' || popupType === 'media'
+                            : isPrimaryToggle || popupType === 'climate' || popupType === 'media'
                               ? [
                                   {
                                     id: 'history',
@@ -5532,13 +5626,11 @@ export class M3EStatusCard extends LitElement {
         }
 
         dialog.status-dialog[open].has-side-pane:not(.is-fullscreen) {
-          min-height: min(480px, 82dvh);
-          max-height: 88dvh;
+          max-height: min(86dvh, 740px);
         }
 
         dialog.status-dialog[open].has-side-pane .m3e-side-pane {
-          position: relative;
-          align-self: stretch;
+          position: static;
           width: 360px;
           flex: 0 0 360px;
           max-width: 360px;
@@ -5546,7 +5638,7 @@ export class M3EStatusCard extends LitElement {
           max-height: 100%;
           height: auto;
           margin: 0;
-          padding: 0;
+          padding: 20px 24px 24px 20px;
           border-radius: 0;
           clip-path: none;
           box-shadow: none;
@@ -5559,18 +5651,16 @@ export class M3EStatusCard extends LitElement {
         }
 
         dialog.status-dialog[open].has-side-pane .m3e-side-pane > * {
-          position: absolute;
-          inset: 0;
-          padding: 20px 24px 24px 20px;
-          box-sizing: border-box;
-          display: flex;
-          flex-direction: column;
-          min-height: 0;
-          min-width: 360px;
-          overflow-y: auto;
-          overflow-x: hidden;
-          overscroll-behavior: contain;
+          min-width: 316px;
           animation: m3eStatusSidePaneContentIn 280ms cubic-bezier(0.2, 0, 0, 1) both;
+        }
+
+        dialog.status-dialog[open].has-side-pane .m3e-side-pane > m3e-option-selector {
+          flex: 1 1 0;
+          min-height: 240px;
+          overflow-y: auto;
+          overscroll-behavior: contain;
+          touch-action: pan-y;
         }
 
         dialog.status-dialog[open].has-side-pane .m3e-side-pane.is-closing {
@@ -5615,6 +5705,13 @@ export class M3EStatusCard extends LitElement {
       /* Mobile default: hide desktop-only climate swap pane */
       .climate-swap-pane {
         display: none;
+      }
+
+      .climate-swap-pane.is-active-swap {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        animation: m3eClimateSwapIn 200ms cubic-bezier(0.2, 0, 0, 1);
       }
 
       /* Auto-2-Pane Split for heterogeneous popups (primary + >= 3 extras, or >= 2 + history) */
@@ -5688,13 +5785,13 @@ export class M3EStatusCard extends LitElement {
       }
 
       @keyframes m3eStatusSidePaneOpen {
-        from { width: 0; flex-basis: 0; max-width: 0; opacity: 0; }
-        to { width: 360px; flex-basis: 360px; max-width: 360px; opacity: 1; }
+        from { width: 0; flex-basis: 0; max-width: 0; padding-left: 0; padding-right: 0; opacity: 0; }
+        to { width: 360px; flex-basis: 360px; max-width: 360px; padding-left: 20px; padding-right: 24px; opacity: 1; }
       }
 
       @keyframes m3eStatusSidePaneClose {
-        from { width: 360px; flex-basis: 360px; max-width: 360px; opacity: 1; }
-        to { width: 0; flex-basis: 0; max-width: 0; opacity: 0; }
+        from { width: 360px; flex-basis: 360px; max-width: 360px; padding-left: 20px; padding-right: 24px; opacity: 1; }
+        to { width: 0; flex-basis: 0; max-width: 0; padding-left: 0; padding-right: 0; opacity: 0; }
       }
 
       @keyframes m3eStatusSidePaneContentIn {
@@ -5944,6 +6041,14 @@ export class M3EStatusCard extends LitElement {
       /* =====================================================================
          VARIANT 1: SENSOR HERO + TELEMETRY PILL
          ===================================================================== */
+      .toggle-hero-wrap {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: 12px 0;
+        width: 100%;
+      }
+
       .ms-hero-state {
         width: 100%;
         box-sizing: border-box;

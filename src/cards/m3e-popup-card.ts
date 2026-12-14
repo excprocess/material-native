@@ -9,6 +9,8 @@ import type {
   M3EPopupCardConfig,
 } from '../types/home-assistant';
 import '../components/m3e-popup-header';
+import '../components/m3e-toggle-control';
+import { isToggleableBooleanEntity } from '../utils/entity-helpers';
 import { resolveEntityName } from '../utils/entity-display';
 import { closeModalDialog, forceCloseDialog, openModalDialog } from '../utils/dialog-motion';
 import { guardDialogTouchMove } from '../utils/scroll-lock';
@@ -1165,6 +1167,10 @@ export class M3EPopupCard extends LitElement {
     }
 
     const isTwoPane = this._isConfigTwoPane || this._portalIsTwoPane;
+    const primaryToggleId =
+      this._config.entity && isToggleableBooleanEntity(this.hass?.states[this._config.entity])
+        ? this._config.entity
+        : null;
 
     return html`
       ${this._isEditMode
@@ -1186,6 +1192,16 @@ export class M3EPopupCard extends LitElement {
           ${this._renderHeaderBar(false)}
 
           <div class="popup-body">
+            ${primaryToggleId
+              ? html`
+                  <div class="popup-toggle-hero">
+                    <m3e-toggle-control
+                      .hass=${this.hass}
+                      .entityId=${primaryToggleId}
+                    ></m3e-toggle-control>
+                  </div>
+                `
+              : nothing}
             <div class="cards-host"></div>
             <div class="stack-portal ${this._isSectionGrid && !this._portalIsTwoPane ? 'is-section-grid' : ''}"></div>
           </div>
@@ -1413,6 +1429,14 @@ export class M3EPopupCard extends LitElement {
         width: 21px;
         height: 21px;
         --mdc-icon-size: 21px;
+      }
+
+      .popup-toggle-hero {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: 8px 0 16px;
+        width: 100%;
       }
 
       .popup-body {

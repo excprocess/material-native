@@ -455,8 +455,7 @@ export const m3eDialogStyles = css`
     }
 
     dialog.m3e-dialog[open].has-side-pane:not(.is-fullscreen) {
-      min-height: min(480px, 82dvh);
-      max-height: 88dvh;
+      max-height: min(86dvh, 740px);
     }
 
     dialog.m3e-dialog[open].has-side-pane:not(.is-fullscreen):not(.is-side-sheet):not(.is-wide-2pane) {
@@ -490,6 +489,10 @@ export const m3eDialogStyles = css`
       clip-path: none;
       box-shadow: none;
       max-height: 100%;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow-y: auto;
     }
 
     dialog.m3e-dialog[open].has-side-pane .m3e-side-pane-backdrop {
@@ -498,8 +501,7 @@ export const m3eDialogStyles = css`
     }
 
     dialog.m3e-dialog[open].has-side-pane .m3e-side-pane {
-      position: relative;
-      align-self: stretch;
+      position: static;
       width: var(--m3e-side-pane-width, 360px);
       flex: 0 0 var(--m3e-side-pane-width, 360px);
       max-width: var(--m3e-side-pane-width, 360px);
@@ -507,7 +509,7 @@ export const m3eDialogStyles = css`
       max-height: 100%;
       height: auto;
       margin: 0;
-      padding: 0;
+      padding: 20px 24px 24px 20px;
       border-radius: 0;
       clip-path: none;
       box-shadow: none;
@@ -520,18 +522,16 @@ export const m3eDialogStyles = css`
     }
 
     dialog.m3e-dialog[open].has-side-pane .m3e-side-pane > * {
-      position: absolute;
-      inset: 0;
-      padding: 20px 24px 24px 20px;
-      box-sizing: border-box;
-      display: flex;
-      flex-direction: column;
-      min-height: 0;
-      min-width: var(--m3e-side-pane-width, 360px);
-      overflow-y: auto;
-      overflow-x: hidden;
-      overscroll-behavior: contain;
+      min-width: calc(var(--m3e-side-pane-width, 360px) - 44px);
       animation: m3eSidePaneContentIn 280ms cubic-bezier(0.2, 0, 0, 1) both;
+    }
+
+    dialog.m3e-dialog[open].has-side-pane .m3e-side-pane > m3e-option-selector {
+      flex: 1 1 0;
+      min-height: 240px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      touch-action: pan-y;
     }
 
     dialog.m3e-dialog[open].has-side-pane .m3e-side-pane.is-closing {
@@ -596,17 +596,44 @@ export const m3eDialogStyles = css`
     }
   }
 
+  .m3e-side-pane-header,
+  .m3e-side-pane-footer {
+    flex: 0 0 auto;
+  }
+
+  .m3e-side-pane-body--list {
+    flex: 1 1 0;
+    min-height: 240px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+  }
+
+  .m3e-side-pane-body--hero {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow-y: auto;
+  }
+
   @keyframes m3eSidePaneOpen {
     from {
       width: 0;
       flex-basis: 0;
       max-width: 0;
+      padding-left: 0;
+      padding-right: 0;
       opacity: 0;
     }
     to {
       width: var(--m3e-side-pane-width, 360px);
       flex-basis: var(--m3e-side-pane-width, 360px);
       max-width: var(--m3e-side-pane-width, 360px);
+      padding-left: 20px;
+      padding-right: 24px;
       opacity: 1;
     }
   }
@@ -616,12 +643,16 @@ export const m3eDialogStyles = css`
       width: var(--m3e-side-pane-width, 360px);
       flex-basis: var(--m3e-side-pane-width, 360px);
       max-width: var(--m3e-side-pane-width, 360px);
+      padding-left: 20px;
+      padding-right: 24px;
       opacity: 1;
     }
     to {
       width: 0;
       flex-basis: 0;
       max-width: 0;
+      padding-left: 0;
+      padding-right: 0;
       opacity: 0;
     }
   }

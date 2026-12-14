@@ -117,6 +117,17 @@ for (const file of walkTs(SRC_DIR)) {
   });
 }
 
+// Check 9: Forbid position: absolute on .m3e-side-pane > *
+const sidePaneAbsRe = /\.m3e-side-pane\s*>\s*\*\s*\{[^}]*position\s*:\s*absolute/g;
+for (const file of walkTs(SRC_DIR)) {
+  const content = fs.readFileSync(file, 'utf8');
+  let m;
+  while ((m = sidePaneAbsRe.exec(content)) !== null) {
+    const lineNo = content.slice(0, m.index).split(/\r?\n/).length;
+    violations.push(`[side-pane-no-absolute] ${rel(file)}:${lineNo} -> .m3e-side-pane > * must not use position: absolute`);
+  }
+}
+
 // Check 5: Bundle budget summary
 const warnings = [];
 if (fs.existsSync(DIST_DIR)) {
