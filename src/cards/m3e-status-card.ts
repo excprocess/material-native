@@ -336,41 +336,6 @@ export class M3EStatusCard extends LitElement {
     super.connectedCallback();
     this._syncRelativeTimer();
     this._ensureFeatures();
-    this._bindViewportListeners();
-  }
-
-  private _mqDesktop?: MediaQueryList;
-  private _mqUltraWide?: MediaQueryList;
-  private _onViewportChange = (): void => {
-    if (this._popupOpen) this.requestUpdate();
-  };
-
-  private _bindViewportListeners(): void {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-    if (!this._mqDesktop) {
-      this._mqDesktop = window.matchMedia('(min-width: 768px)');
-      this._mqDesktop.addEventListener?.('change', this._onViewportChange);
-    }
-    if (!this._mqUltraWide) {
-      this._mqUltraWide = window.matchMedia('(min-width: 1180px)');
-      this._mqUltraWide.addEventListener?.('change', this._onViewportChange);
-    }
-  }
-
-  private _unbindViewportListeners(): void {
-    this._mqDesktop?.removeEventListener?.('change', this._onViewportChange);
-    this._mqDesktop = undefined;
-    this._mqUltraWide?.removeEventListener?.('change', this._onViewportChange);
-    this._mqUltraWide = undefined;
-  }
-
-  private get _climateSheetPlacement(): 'mobile' | 'swap' | 'third-pane' {
-    if (typeof window === 'undefined' || !window.matchMedia) return 'mobile';
-    if (window.matchMedia('(min-width: 1180px)').matches) return 'third-pane';
-    if (window.matchMedia('(min-width: 768px)').matches && this._shouldUseClimate2Pane()) {
-      return 'swap';
-    }
-    return 'mobile';
   }
 
   private _ensureFeatures(): void {
@@ -383,7 +348,6 @@ export class M3EStatusCard extends LitElement {
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
-    this._unbindViewportListeners();
     this._resetSocketPane();
     this._clearSheetCloseTimers();
     this._clearPendingOptionTimers();
@@ -2417,34 +2381,39 @@ export class M3EStatusCard extends LitElement {
     const hideRing = Boolean(this._toggleablePowerEntity);
     const hasHistory = this._hasSensorHistoryPane();
     const hasPrimary = isPrimaryToggle || !hideRing || hasHistory;
-    if (isPrimaryToggle && (siblings.length >= 2 || (siblings.length >= 1 && hasHistory))) {
-      return 'auto-2pane';
-    }
-    if (hasPrimary && (siblings.length >= 3 || (siblings.length >= 2 && hasHistory))) {
-      return 'auto-2pane';
-    }
     if (!hasPrimary && siblings.length >= 7) {
       return 'auto-2col-grid';
     }
-    return hasHistory ? 'history-2pane' : 'single';
-  }
-
-  private _shouldUseClimate2Pane(): boolean {
-    if (this._resolvedPopupType !== 'climate' || !this._entity) return false;
-    const attrs = this._entity.attributes;
-    let count = 1; // Mode
-    if (Array.isArray(attrs.preset_modes) && attrs.preset_modes.length > 0) count++;
-    if (Array.isArray(attrs.fan_modes) && attrs.fan_modes.length > 0) count++;
-    if (Array.isArray(attrs.swing_modes) && attrs.swing_modes.length > 0) count++;
-    if (
-      typeof attrs.current_temperature === 'number' ||
-      typeof attrs.current_humidity === 'number' ||
-      this._config?.outdoor_entity
-    ) {
-      count++;
+    if (hasHistory) {
+      const isMultiState = isMultiStateEntity(this._entity);
+      const useCompactHero =
+        !isPrimaryToggle &&
+        !hideRing &&
+        !isMultiState &&
+        this._shouldUseCompactSensorHero(this._entity);
+      const heroW = isPrimaryToggle
+        ? 260
+        : !hideRing
+          ? useCompactHero || isMultiState
+            ? 90
+            : 210
+          : 0;
+      const siblingsW = siblings.length * 62;
+      const historyW = 360;
+      const imbalanceHistoryRight = Math.abs(heroW + siblingsW - historyW);
+      const imbalanceSiblingsRight = Math.abs(heroW + historyW - siblingsW);
+      if (siblings.length >= 4 && imbalanceSiblingsRight < imbalanceHistoryRight) {
+        return 'auto-2pane';
+      }
+      return 'history-2pane';
     }
-    if (this._getSiblingSensors().length > 0) count++;
-    return count >= 2;
+    if (isPrimaryToggle && siblings.length >= 2) {
+      return 'auto-2pane';
+    }
+    if (hasPrimary && siblings.length >= 3) {
+      return 'auto-2pane';
+    }
+    return 'single';
   }
 
   private _renderSensorPopup(icon?: string) {
@@ -2565,11 +2534,10 @@ export class M3EStatusCard extends LitElement {
                             </div>
                           </div>
                         `}
-            ${!isPrimaryToggle && showHistory ? this._renderHistoryChart() : nothing}
+            ${showHistory ? this._renderHistoryChart() : nothing}
           </div>
           <div class="m3e-pane is-extras-pane">
             ${renderSiblings(false)}
-            ${isPrimaryToggle && showHistory ? this._renderHistoryChart() : nothing}
           </div>
         </div>
       `;
@@ -2973,26 +2941,13 @@ export class M3EStatusCard extends LitElement {
     const formatCap = (s: string) =>
       s.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
-    const use2Pane = this._shouldUseClimate2Pane();
-    const isSwap = Boolean(this._activeSheet) && this._climateSheetPlacement === 'swap';
     return html`
-      <div class="m3e-adaptive-panes ${use2Pane ? 'climate-panes' : ''}">
-        <div class="m3e-pane climate-dial-pane">
-          <m3e-climate-dial
-            .hass=${this.hass}
-            .entityId=${this._config!.entity}
-          ></m3e-climate-dial>
-        </div>
+      <m3e-climate-dial
+        .hass=${this.hass}
+        .entityId=${this._config!.entity}
+      ></m3e-climate-dial>
 
-        ${isSwap
-          ? html`
-              <div class="m3e-pane climate-swap-pane is-active-swap">
-                ${this._renderClimateOptionSelector(true)}
-              </div>
-            `
-          : html`
-              <div class="m3e-pane climate-controls-pane">
-                <div class="modular-stack">
+      <div class="modular-stack">
         <!-- Adaptive Row 1: Mode (full pill if alone, or 2-col with Preset like Daikin) -->
         <div class="${hasPreset ? 'climate-grid-2' : ''}">
           <button
@@ -3107,9 +3062,6 @@ export class M3EStatusCard extends LitElement {
               </div>
             `
           : nothing}
-                </div>
-              </div>
-            `}
       </div>
     `;
   }
@@ -3170,7 +3122,7 @@ export class M3EStatusCard extends LitElement {
   }
 
   private _renderClimateSheetOverlay() {
-    if (!this._activeSheet || !this._entity || this._climateSheetPlacement === 'swap') {
+    if (!this._activeSheet || !this._entity) {
       return nothing;
     }
     return html`
@@ -4716,7 +4668,7 @@ export class M3EStatusCard extends LitElement {
           `}
 
       <dialog
-        class="status-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''} ${popupType === 'remote' ? 'is-side-sheet' : ''} ${this._shouldUseClimate2Pane() ? 'is-climate-2pane is-wide-2pane' : ''} ${this._getSensorAdaptiveMode() === 'auto-2pane' ? 'is-auto-2pane is-wide-2pane' : this._getSensorAdaptiveMode() === 'history-2pane' ? 'is-wide-2pane' : this._getSensorAdaptiveMode() === 'auto-2col-grid' ? 'is-wide-grid' : ''} ${popupType === 'selector' && Array.isArray(this._entity?.attributes.options) && this._entity!.attributes.options.length >= 7 ? 'is-wide-selector' : ''} ${(this._activeSheet && this._climateSheetPlacement !== 'swap') || this._remoteSelectorSheet || this._inspectedSocketId ? 'has-side-pane' : ''}"
+        class="status-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''} ${popupType === 'remote' ? 'is-side-sheet' : ''} ${this._getSensorAdaptiveMode() === 'auto-2pane' ? 'is-auto-2pane is-wide-2pane' : this._getSensorAdaptiveMode() === 'history-2pane' ? 'is-wide-2pane' : this._getSensorAdaptiveMode() === 'auto-2col-grid' ? 'is-wide-grid' : ''} ${popupType === 'selector' && Array.isArray(this._entity?.attributes.options) && this._entity!.attributes.options.length >= 7 ? 'is-wide-selector' : ''} ${this._activeSheet || this._remoteSelectorSheet || this._inspectedSocketId ? 'has-side-pane' : ''}"
         @click=${(e: MouseEvent) => {
           if (e.target === this._dialogEl) this.closePopup();
         }}
@@ -5426,21 +5378,6 @@ export class M3EStatusCard extends LitElement {
           max-width: min(680px, calc(100vw - 32px));
         }
 
-        dialog.status-dialog.is-climate-2pane:not(.is-fullscreen) {
-          width: min(800px, calc(100vw - 32px));
-          max-width: min(800px, calc(100vw - 32px));
-        }
-
-        dialog.status-dialog.is-climate-2pane .climate-panes {
-          grid-template-columns: 360px minmax(0, 1fr);
-          gap: 28px;
-          align-items: center;
-        }
-
-        .climate-swap-pane {
-          display: none;
-        }
-
         .extras-grid-container {
           container-type: inline-size;
           width: 100%;
@@ -5643,56 +5580,6 @@ export class M3EStatusCard extends LitElement {
           overflow-y: auto;
           overscroll-behavior: contain;
         }
-      }
-
-      /* Climate M3 Pane Swap (medium desktop 768px - 1179px): keep dial fixed, swap right pane */
-      @media (min-width: 768px) and (max-width: 1179px) {
-        dialog.status-dialog[open].is-climate-2pane.has-side-pane:not(.is-fullscreen) {
-          width: min(800px, calc(100vw - 32px));
-          max-width: min(800px, calc(100vw - 32px));
-        }
-
-        dialog.status-dialog[open].is-climate-2pane.has-side-pane .climate-panes {
-          grid-template-columns: 360px minmax(0, 1fr);
-        }
-
-        dialog.status-dialog[open].is-climate-2pane.has-side-pane .climate-controls-pane.has-climate-swap {
-          display: none;
-        }
-
-        dialog.status-dialog[open].is-climate-2pane.has-side-pane .climate-swap-pane {
-          display: flex;
-          flex-direction: column;
-          min-width: 0;
-          animation: m3eClimateSwapIn 200ms cubic-bezier(0.2, 0, 0, 1);
-        }
-
-        dialog.status-dialog.is-climate-2pane .mode-sheet-backdrop.is-climate-sheet {
-          display: none !important;
-        }
-      }
-
-      /* Climate 3-Column Ultra-Wide (>= 1180px): dial left + controls center + selector right */
-      @media (min-width: 1180px) {
-        dialog.status-dialog[open].is-climate-2pane.has-side-pane:not(.is-fullscreen) {
-          width: min(1120px, calc(100vw - 32px));
-          max-width: min(1120px, calc(100vw - 32px));
-        }
-
-        dialog.status-dialog[open].is-climate-2pane.has-side-pane .climate-panes {
-          grid-template-columns: 360px minmax(0, 1fr);
-        }
-
-        dialog.status-dialog[open].is-climate-2pane.has-side-pane .m3e-side-pane {
-          width: 340px;
-          flex: 0 0 340px;
-          max-width: 340px;
-        }
-      }
-
-      @keyframes m3eClimateSwapIn {
-        from { opacity: 0; transform: translateX(12px); }
-        to { opacity: 1; transform: translateX(0); }
       }
 
       @keyframes m3eStatusSidePaneOpen {
