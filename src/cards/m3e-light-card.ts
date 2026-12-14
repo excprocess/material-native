@@ -1388,7 +1388,8 @@ export class M3ELightCard extends LitElement {
                     return html`
                       <m3e-sub-sheet
                         .open=${this._scenesSheetOpen}
-                        .hideHeader=${true}
+                        .sheetTitle=${pickerTarget.mode !== 'color' ? (isIt ? 'Scene' : 'Scenes') : ''}
+                        .hideHeader=${pickerTarget.mode === 'color'}
                         body-mode="list"
                         @m3e-close=${() => {
                           this._scenesSheetOpen = false;
@@ -1398,8 +1399,7 @@ export class M3ELightCard extends LitElement {
                           ? html`
                               <m3e-option-selector
                                 variant="standard"
-                                .showHandle=${false}
-                                sheetTitle=${isIt ? 'Scene' : 'Scenes'}
+                                .headless=${true}
                                 .caseInsensitive=${false}
                                 .options=${pickerTarget.options.map((item) => ({
                                   value: item.id,

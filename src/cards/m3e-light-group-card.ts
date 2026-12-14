@@ -499,6 +499,7 @@ export class M3ELightGroupCard extends LitElement {
   private _renderPickerContent(
     picker: { source: 'master' | 'child'; entityId: string; target: M3ELightPickerTarget },
     backMode: boolean,
+    headless = false,
   ): unknown {
     if (!this.hass) return nothing;
     const ent = this.hass.states[picker.entityId];
@@ -519,9 +520,9 @@ export class M3ELightGroupCard extends LitElement {
       return html`
         <m3e-option-selector
           variant="standard"
+          .headless=${headless}
           .showHandle=${false}
           .backMode=${backMode}
-          .showHandle=${!backMode}
           sheetTitle=${isIt ? 'Scene' : 'Scenes'}
           .caseInsensitive=${false}
           .options=${picker.target.options.map((item) => ({
@@ -583,11 +584,15 @@ export class M3ELightGroupCard extends LitElement {
   private _renderPickerSubSheet(): unknown {
     if (!this._pickerTarget) return nothing;
     const isChildSource = this._pickerTarget.source === 'child';
+    const isColor = this._pickerTarget.target.mode === 'color';
+    const lang = String(this.hass?.language ?? 'it').toLowerCase();
+    const title = lang.startsWith('it') ? 'Scene' : 'Scenes';
     return html`
       <m3e-sub-sheet
         class=${isChildSource ? 'mobile-only-sheet' : ''}
         .open=${!this._pickerClosing}
-        .hideHeader=${true}
+        .sheetTitle=${isColor ? '' : title}
+        .hideHeader=${isColor}
         .zIndex=${55}
         body-mode="list"
         @m3e-close=${() => {
@@ -597,7 +602,7 @@ export class M3ELightGroupCard extends LitElement {
           this._resetPicker();
         }}
       >
-        ${this._renderPickerContent(this._pickerTarget, false)}
+        ${this._renderPickerContent(this._pickerTarget, false, !isColor)}
       </m3e-sub-sheet>
     `;
   }

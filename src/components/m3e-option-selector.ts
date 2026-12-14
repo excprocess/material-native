@@ -135,6 +135,7 @@ export class M3EOptionSelector extends LitElement {
   @property({ type: String }) public variant: M3EOptionSelectorVariant = 'standard';
   @property({ type: String }) public sheetTitle = '';
   @property({ type: Boolean }) public showHandle = true;
+  @property({ type: Boolean }) public headless = false;
   @property({ type: Boolean }) public backMode = false;
   @property({ type: Boolean }) public caseInsensitive = true;
   @property({ type: String }) public ariaLabel = 'Select option';
@@ -200,7 +201,7 @@ export class M3EOptionSelector extends LitElement {
     const isClimate = this.variant === 'climate';
 
     return html`
-      ${this.sheetTitle
+      ${!this.headless && this.sheetTitle
         ? html`
             ${this.showHandle && !this.backMode
               ? html`

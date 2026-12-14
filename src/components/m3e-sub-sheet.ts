@@ -113,6 +113,10 @@ export class M3ESubSheet extends LitElement {
 
     requestAnimationFrame(() => {
       if (!this.open || this.closing) return;
+      if (this._sheetEl) {
+        this._sheetEl.style.transform = '';
+        this._sheetEl.style.transition = '';
+      }
       animateSubSheetOpen(this._backdropEl ?? null, this._sheetEl ?? null);
     });
   }
@@ -192,7 +196,7 @@ export class M3ESubSheet extends LitElement {
         @contextmenu=${(e: Event) => e.preventDefault()}
       >
         <div
-          class="sheet ${this.closing ? 'is-closing' : ''} ${this.hideHeader ? 'is-headless' : ''}"
+          class="sheet m3e-sub-sheet-surface ${this.closing ? 'is-closing' : ''} ${this.hideHeader ? 'is-headless' : ''}"
           role="dialog"
           aria-modal="false"
           aria-label=${this.sheetTitle || 'Details'}
@@ -318,9 +322,14 @@ export class M3ESubSheet extends LitElement {
         align-items: center;
         justify-content: center;
         width: 100%;
-        padding: 12px 0 6px;
+        min-height: 28px;
+        padding: 12px 0 8px;
         touch-action: none;
         cursor: grab;
+      }
+
+      .sheet.is-headless .m3e-sheet-handle-zone {
+        padding: 14px 0 12px;
       }
 
       .m3e-sheet-handle {

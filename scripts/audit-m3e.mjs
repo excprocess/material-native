@@ -129,6 +129,24 @@ for (const file of walkTs(SRC_DIR)) {
   }
 }
 
+// Check 10: <m3e-option-selector> inside <m3e-sub-sheet> must pass headless
+const subSheetBlockRe = /<m3e-sub-sheet[\s\S]*?<\/m3e-sub-sheet>/g;
+const optSelTagRe = /<m3e-option-selector\b[^>]*>/g;
+for (const file of walkTs(SRC_DIR)) {
+  const content = fs.readFileSync(file, 'utf8');
+  let blockMatch;
+  while ((blockMatch = subSheetBlockRe.exec(content)) !== null) {
+    let tagMatch;
+    while ((tagMatch = optSelTagRe.exec(blockMatch[0])) !== null) {
+      const tag = tagMatch[0];
+      if (!/\.headless\s*=\s*\$\{true\}|\bheadless\b/.test(tag)) {
+        const lineNo = content.slice(0, blockMatch.index + tagMatch.index).split(/\r?\n/).length;
+        violations.push(`[sub-sheet-option-headless] ${rel(file)}:${lineNo} -> <m3e-option-selector> inside <m3e-sub-sheet> must set headless`);
+      }
+    }
+  }
+}
+
 // Check 5: Warn on legacy manual .m3e-side-pane-backdrop outside m3e-sub-sheet.ts
 const warnings = [];
 for (const file of walkTs(SRC_DIR)) {

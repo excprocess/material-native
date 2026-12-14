@@ -347,7 +347,12 @@ export const m3eDialogStyles = css`
     border-radius: 0;
     clip-path: none;
     box-shadow: none;
-    --m3e-header-bleed-top: calc(12px + env(safe-area-inset-top, 0px));
+    --_m3e-safe-top: max(
+      var(--safe-area-inset-top, 0px),
+      env(safe-area-inset-top, 0px),
+      var(--m3e-runtime-safe-top, 0px)
+    );
+    --m3e-header-bleed-top: calc(var(--_m3e-safe-top) + 12px);
     padding-top: var(--m3e-header-bleed-top);
     padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
   }
@@ -395,7 +400,12 @@ export const m3eDialogStyles = css`
       max-height: 100dvh;
       border-radius: 0;
       clip-path: none;
-      --m3e-header-bleed-top: calc(12px + env(safe-area-inset-top, 0px));
+      --_m3e-safe-top: max(
+        var(--safe-area-inset-top, 0px),
+        env(safe-area-inset-top, 0px),
+        var(--m3e-runtime-safe-top, 0px)
+      );
+      --m3e-header-bleed-top: calc(var(--_m3e-safe-top) + 12px);
       padding-top: var(--m3e-header-bleed-top);
     }
   }

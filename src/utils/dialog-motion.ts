@@ -123,6 +123,39 @@ function syncStatusBarTheme(): void {
   }
 }
 
+function syncRuntimeSafeTop(dialog: HTMLDialogElement, isFull: boolean): void {
+  if (typeof window === 'undefined' || !isFull) return;
+  const isMobile = window.matchMedia('(max-width: 600px)').matches;
+  if (!isMobile) return;
+  let safePx = 0;
+  try {
+    const raw = getComputedStyle(document.documentElement)
+      .getPropertyValue('--safe-area-inset-top')
+      .trim();
+    const parsed = parseFloat(raw);
+    if (Number.isFinite(parsed) && parsed > 0) safePx = parsed;
+  } catch {
+    // ignore
+  }
+  if (safePx <= 0) {
+    try {
+      const ha = document.querySelector('home-assistant');
+      const main = ha?.shadowRoot?.querySelector('home-assistant-main') as HTMLElement | null;
+      const top = main?.getBoundingClientRect().top ?? 0;
+      if (top > 0) safePx = top;
+    } catch {
+      // ignore
+    }
+  }
+  if (safePx <= 0) {
+    const isAndroidCompanion = Boolean((window as unknown as { externalApp?: unknown }).externalApp);
+    if (isAndroidCompanion) safePx = 36;
+  }
+  if (safePx > 0) {
+    dialog.style.setProperty('--m3e-runtime-safe-top', `${Math.round(safePx)}px`);
+  }
+}
+
 function updateEntryFullscreenState(entry: ActiveDialogEntry): void {
   if (typeof window === 'undefined' || !entry.surface) return;
   const isMobile = window.matchMedia('(max-width: 600px)').matches;
@@ -136,6 +169,7 @@ function updateEntryFullscreenState(entry: ActiveDialogEntry): void {
     );
     isFull = rect.height >= vh - 2 && vh > 0;
   }
+  if (isFull) syncRuntimeSafeTop(entry.dialog, true);
   if (entry.isFullscreenSheet !== isFull) {
     entry.isFullscreenSheet = isFull;
     entry.dialog.classList.toggle('is-fullscreen-sheet', isFull);
@@ -565,6 +599,9 @@ export function openModalDialog(
     ghostClickGuard,
   };
 
+  if (dialog.classList.contains('is-fullscreen')) {
+    syncRuntimeSafeTop(dialog, true);
+  }
   activeDialogs.push(entry);
   dialog.addEventListener('close', closeListener);
   dialog.addEventListener('click', ghostClickGuard, true);
@@ -805,12 +842,14 @@ export function animateSubSheetClose(
   }
 
   const duration =
-    startY > 0 ? Math.max(100, Math.round(200 * (1 - Math.min(startY / sheetH, 0.9)))) : 200;
+    startY > 0 ? Math.max(110, Math.round(220 * (1 - Math.min(startY / sheetH, 0.9)))) : 220;
 
   let finished = false;
   const finish = () => {
     if (finished) return;
     finished = true;
+    sheetEl.style.transform = '';
+    sheetEl.style.transition = '';
     onDone();
   };
 
@@ -818,8 +857,8 @@ export function animateSubSheetClose(
     for (const a of sheetEl.getAnimations()) a.cancel();
     const anim = sheetEl.animate(
       [
-        { transform: `translate3d(0, ${startY}px, 0)` },
-        { transform: 'translate3d(0, 100%, 0)' },
+        { transform: `translate3d(0, ${startY}px, 0)`, opacity: 1 },
+        { transform: 'translate3d(0, 100%, 0)', opacity: 1 },
       ],
       {
         duration,

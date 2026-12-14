@@ -3066,7 +3066,7 @@ export class M3EStatusCard extends LitElement {
     `;
   }
 
-  private _renderClimateOptionSelector(backMode: boolean) {
+  private _renderClimateOptionSelector(backMode: boolean, headless = false) {
     if (!this._activeSheet) return nothing;
     const ent = this._entity;
     if (!ent) return nothing;
@@ -3104,6 +3104,7 @@ export class M3EStatusCard extends LitElement {
     return html`
       <m3e-option-selector
         variant=${this._activeSheet === 'mode' ? 'climate' : 'standard'}
+        .headless=${headless}
         .backMode=${backMode}
         .showHandle=${false}
         .sheetTitle=${sheetConfig.title}
@@ -3125,10 +3126,21 @@ export class M3EStatusCard extends LitElement {
     if (!this._activeSheet || !this._entity) {
       return nothing;
     }
+    const title =
+      this._activeSheet === 'mode'
+        ? 'Select a mode'
+        : this._activeSheet === 'preset'
+          ? 'Select preset'
+          : this._activeSheet === 'fan'
+            ? 'Fan speed'
+            : this._activeSheet === 'swing'
+              ? 'Swing mode'
+              : '';
     return html`
       <m3e-sub-sheet
         .open=${!this._activeSheetClosing}
-        .hideHeader=${true}
+        .sheetTitle=${title}
+        .hideHeader=${false}
         body-mode="list"
         @m3e-close=${() => {
           this._activeSheetClosing = true;
@@ -3137,7 +3149,7 @@ export class M3EStatusCard extends LitElement {
           this._finishCloseActiveSheet();
         }}
       >
-        ${this._renderClimateOptionSelector(false)}
+        ${this._renderClimateOptionSelector(false, true)}
       </m3e-sub-sheet>
     `;
   }
@@ -3174,7 +3186,8 @@ export class M3EStatusCard extends LitElement {
     return html`
       <m3e-sub-sheet
         .open=${!this._remoteSheetClosing}
-        .hideHeader=${true}
+        .sheetTitle=${this._remoteSelectorSheet.title}
+        .hideHeader=${false}
         body-mode="list"
         @m3e-close=${() => {
           this._remoteSheetClosing = true;
@@ -3185,6 +3198,7 @@ export class M3EStatusCard extends LitElement {
       >
         <m3e-option-selector
           variant="standard"
+          .headless=${true}
           .showHandle=${false}
           .sheetTitle=${this._remoteSelectorSheet.title}
           .options=${this._remoteSelectorSheet.options.map((opt) => ({

@@ -959,6 +959,7 @@ export class M3EMediaPopup extends LitElement {
                                 <div class="cast-section-label">${t(this.hass, 'sources')}</div>
                                 <m3e-option-selector
                                   variant="standard"
+                                  .headless=${true}
                                   .ariaLabel=${t(this.hass, 'sources')}
                                   .caseInsensitive=${false}
                                   .options=${sourceList.map((src) => ({ value: src, label: src }))}

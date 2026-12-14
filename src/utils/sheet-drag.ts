@@ -69,14 +69,15 @@ export function startSheetDrag(
 
     if (shouldDismiss) {
       navigator.vibrate?.(6);
-      const isFirstLevelDialogSurface = Boolean(
+      const isManagedSheetSurface = Boolean(
         sheetEl &&
           (sheetEl.classList.contains('m3e-dialog-surface') ||
+            sheetEl.classList.contains('m3e-sub-sheet-surface') ||
             (sheetEl.classList.contains('dialog-surface') &&
               sheetEl.parentElement?.tagName === 'DIALOG')),
       );
 
-      if (isFirstLevelDialogSurface && sheetEl) {
+      if (isManagedSheetSurface && sheetEl) {
         if (lastDy > 8) {
           // Keep inline transform intact so closeModalDialog / animateDialogClose starts at lastDy with zero flash
           sheetEl.style.transition = 'none';
