@@ -12,6 +12,7 @@ export type M3EHeaderSubtitleMode =
 
 export type M3EHeaderActionShape =
   | 'icon_transparent'
+  | 'power'
   | 'power_circle'
   | 'morph_toggle'
   | 'switch'
@@ -70,6 +71,7 @@ export const WIDE_HEADER_ACTION_SHAPES: ReadonlySet<M3EHeaderActionShape> = new 
 ]);
 
 export const STATEFUL_HEADER_ACTION_SHAPES: ReadonlySet<M3EHeaderActionShape> = new Set([
+  'power',
   'power_circle',
   'morph_toggle',
   'switch',

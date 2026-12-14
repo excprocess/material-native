@@ -651,11 +651,11 @@ export class M3ERemoteCard extends LitElement {
               </div>
             `}
 
-        <!-- Hero Zone: Touchpad / D-Pad + Vertical Volume Rocker -->
-        ${showTouchpad || showVolume
+        <!-- Hero Zone: Touchpad / D-Pad + Vertical Volume Rocker (dashboard only; popup uses horizontal rows below) -->
+        ${showTouchpad || (!this.hideHeader && showVolume)
           ? html`
               <div
-                class="hero-grid ${showTouchpad && showVolume ? '' : 'is-single'} ${!showTouchpad && showVolume ? 'is-volume-only' : ''}"
+                class="hero-grid ${showTouchpad && !this.hideHeader && showVolume ? '' : 'is-single'} ${!showTouchpad && !this.hideHeader && showVolume ? 'is-volume-only' : ''}"
               >
                 ${showTouchpad
                   ? this._config.pad_mode === 'dpad'
@@ -722,7 +722,7 @@ export class M3ERemoteCard extends LitElement {
                       `
                   : nothing}
 
-                ${showVolume
+                ${!this.hideHeader && showVolume
                   ? html`
                       <div class="volume-rocker m3e-connected-group is-vertical" role="group" aria-label="Volume">
                         <button
@@ -787,7 +787,50 @@ export class M3ERemoteCard extends LitElement {
 
         <!-- 3 Essential Navigation Buttons: Back | Home | Assist -->
         ${showEssentials
-          ? html`
+          ? this.hideHeader
+            ? html`
+                <div class="popup-nav-row" role="group" aria-label="Navigation">
+                  <button
+                    type="button"
+                    class="popup-circle-btn is-back"
+                    aria-label="Back"
+                    @pointerdown=${m3ePress}
+                    @click=${() => this._triggerKey('back')}
+                  >
+                    <ha-icon icon="mdi:arrow-left"></ha-icon>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="popup-circle-btn is-home"
+                    aria-label="Home"
+                    @pointerdown=${m3ePress}
+                    @click=${() => this._triggerKey('home')}
+                  >
+                    <ha-icon icon="mdi:home-outline"></ha-icon>
+                  </button>
+
+                  ${showAssist
+                    ? html`
+                        <button
+                          type="button"
+                          class="popup-circle-btn is-assist"
+                          aria-label="Assistant"
+                          @pointerdown=${m3ePress}
+                          @click=${() => this._triggerKey('assist')}
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="9.2" cy="10.2" r="3.4" fill="currentColor" />
+                            <circle cx="16.4" cy="8.4" r="1.7" fill="currentColor" />
+                            <circle cx="15.4" cy="13.4" r="2.1" fill="currentColor" />
+                            <circle cx="19.5" cy="11.2" r="1" fill="currentColor" />
+                          </svg>
+                        </button>
+                      `
+                    : nothing}
+                </div>
+              `
+            : html`
               <div class="essential-row m3e-connected-group">
                 <button
                   type="button"
@@ -837,6 +880,49 @@ export class M3ERemoteCard extends LitElement {
                       </button>
                     `
                   : nothing}
+              </div>
+            `
+          : nothing}
+
+        ${this.hideHeader && showVolume
+          ? html`
+              <div class="popup-vol-row" role="group" aria-label="Volume">
+                <button
+                  type="button"
+                  class="popup-circle-btn popup-mute-btn ${isMuted ? 'is-muted' : ''}"
+                  aria-label=${isMuted ? t(this.hass, 'unmute') : t(this.hass, 'mute')}
+                  aria-pressed=${String(isMuted)}
+                  @pointerdown=${m3ePress}
+                  @click=${() => {
+                    this._pending.start('mute', String(isMuted));
+                    this._triggerKey(isMuted ? 'unmute' : 'mute');
+                  }}
+                >
+                  ${this._pending.isPending('mute')
+                    ? html`<m3e-loading-indicator size="20"></m3e-loading-indicator>`
+                    : html`<ha-icon icon="mdi:volume-off"></ha-icon>`}
+                </button>
+
+                <div class="popup-vol-rocker">
+                  <button
+                    type="button"
+                    class="popup-vol-half is-down"
+                    aria-label="Volume down"
+                    @pointerdown=${m3ePress}
+                    @click=${() => this._triggerKey('volume_down')}
+                  >
+                    <ha-icon icon="mdi:volume-medium"></ha-icon>
+                  </button>
+                  <button
+                    type="button"
+                    class="popup-vol-half is-up"
+                    aria-label="Volume up"
+                    @pointerdown=${m3ePress}
+                    @click=${() => this._triggerKey('volume_up')}
+                  >
+                    <ha-icon icon="mdi:volume-high"></ha-icon>
+                  </button>
+                </div>
               </div>
             `
           : nothing}
@@ -1937,6 +2023,111 @@ export class M3ERemoteCard extends LitElement {
 
       .check-mark {
         font-weight: 700;
+      }
+
+      /* Google Home Native Remote Popup Rows (circular nav + mute + 1px divided volume rocker) */
+      .popup-nav-row {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        width: 100%;
+        padding-block: 4px;
+      }
+
+      .popup-circle-btn {
+        flex: 0 0 64px;
+        width: 64px;
+        height: 64px;
+        border: 0;
+        padding: 0;
+        border-radius: 50%;
+        background: var(--md-sys-color-surface-container-high, #282930);
+        color: var(--md-sys-color-on-surface, #e3e2e6);
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        position: relative;
+        overflow: hidden;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+        transition: background-color 200ms cubic-bezier(0.2, 0, 0, 1);
+      }
+
+      .popup-circle-btn ha-icon {
+        --mdc-icon-size: 24px;
+      }
+
+      .popup-circle-btn svg {
+        width: 24px;
+        height: 24px;
+      }
+
+      .popup-circle-btn.is-home {
+        flex: 0 0 88px;
+        width: 88px;
+        height: 88px;
+      }
+
+      .popup-circle-btn.is-home ha-icon {
+        --mdc-icon-size: 28px;
+      }
+
+      .popup-circle-btn.is-assist {
+        background: var(--md-sys-color-inverse-surface, #f2f0f4);
+        color: var(--md-sys-color-inverse-on-surface, #1b1b1f);
+      }
+
+      .popup-circle-btn.is-muted {
+        background: var(--md-sys-color-secondary-container, #384359);
+        color: var(--md-sys-color-on-secondary-container, #dce2f9);
+      }
+
+      .popup-vol-row {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        width: 100%;
+      }
+
+      .popup-vol-rocker {
+        flex: 1 1 auto;
+        min-width: 0;
+        height: 64px;
+        border-radius: 9999px;
+        overflow: hidden;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        background: var(--md-sys-color-surface-container-high, #282930);
+      }
+
+      .popup-vol-half {
+        border: 0;
+        padding: 0;
+        margin: 0;
+        height: 100%;
+        background: transparent;
+        color: var(--md-sys-color-on-surface, #e3e2e6);
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        position: relative;
+        overflow: hidden;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      .popup-vol-half ha-icon {
+        --mdc-icon-size: 24px;
+      }
+
+      .popup-vol-half.is-down {
+        border-radius: 9999px 0 0 9999px;
+        border-right: 1px solid var(--md-sys-color-outline-variant, #44464f);
+      }
+
+      .popup-vol-half.is-up {
+        border-radius: 0 9999px 9999px 0;
       }
     `,
   ];

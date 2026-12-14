@@ -1,5 +1,7 @@
 import { LitElement, css, html, nothing, PropertyValues, TemplateResult } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
+import { m3eBaseStyles } from '../styles/m3e-tokens';
+import { m3ePress } from '../utils/m3e-press';
 import { startSheetDrag } from '../utils/sheet-drag';
 import './m3e-loading-indicator';
 
@@ -261,6 +263,7 @@ export class M3EOptionSelector extends LitElement {
               class="opt-row ${isClimate ? 'is-climate' : 'is-standard'} ${selected ? 'is-selected' : ''} ${isPending ? 'is-pending' : ''} ${toneCls}"
               role="radio"
               aria-checked=${String(selected)}
+              @pointerdown=${m3ePress}
               @click=${() => this._onSelect(item.value)}
             >
               <span class="opt-leading">
@@ -290,20 +293,22 @@ export class M3EOptionSelector extends LitElement {
     `;
   }
 
-  static styles = css`
-    :host {
-      display: flex;
-      flex-direction: column;
-      width: 100%;
-      min-width: 0;
-      min-height: 0;
-      max-height: 100%;
-      overflow: hidden;
-      touch-action: pan-y;
-      box-sizing: border-box;
-      --m3e-opt-height: 66px;
-      --m3e-opt-morph: 320ms cubic-bezier(0.2, 0, 0, 1);
-    }
+  static styles = [
+    m3eBaseStyles,
+    css`
+      :host {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        min-width: 0;
+        min-height: 0;
+        max-height: 100%;
+        overflow: hidden;
+        touch-action: pan-y;
+        box-sizing: border-box;
+        --m3e-opt-height: 66px;
+        --m3e-opt-morph: 260ms cubic-bezier(0.2, 0, 0, 1);
+      }
 
     *,
     *::before,
@@ -446,8 +451,7 @@ export class M3EOptionSelector extends LitElement {
       transition:
         border-radius var(--m3e-opt-morph),
         background-color var(--m3e-opt-morph),
-        color var(--m3e-opt-morph),
-        transform 180ms cubic-bezier(0.2, 0, 0, 1);
+        color var(--m3e-opt-morph);
     }
 
     .opt-row::before {
@@ -462,10 +466,6 @@ export class M3EOptionSelector extends LitElement {
 
     .opt-row:hover::before {
       opacity: 0.06;
-    }
-
-    .opt-row:active {
-      transform: scale(0.985);
     }
 
     .opt-row:active::before {
@@ -653,7 +653,8 @@ export class M3EOptionSelector extends LitElement {
         padding: 10px 20px;
       }
     }
-  `;
+  `,
+  ];
 }
 
 declare global {

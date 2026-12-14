@@ -430,12 +430,14 @@ export class M3EPopupHeader extends LitElement {
       `;
     }
 
-    const shapeClass = `shape-${shape.replace('_', '-')}`;
-    const isStateful = shape === 'power_circle' || shape === 'morph_toggle';
+    const isPower = shape === 'power' || shape === 'power_circle';
+    const isLightTheme = this.hass?.themes?.darkMode === false;
+    const shapeClass = isPower ? 'shape-power-circle' : `shape-${shape.replace('_', '-')}`;
+    const isStateful = isPower || shape === 'morph_toggle';
     return html`
       <button
         type="button"
-        class="m3e-ph-btn ${shapeClass} ${active ? 'is-active' : ''}"
+        class="m3e-ph-btn ${shapeClass} ${active ? 'is-active' : ''} ${isPower && isLightTheme ? 'is-light' : ''}"
         aria-label=${ariaLabel}
         aria-pressed=${isStateful ? String(active) : nothing}
         @pointerdown=${commonDown}
@@ -444,7 +446,7 @@ export class M3EPopupHeader extends LitElement {
         @pointercancel=${this._onActionPointerEnd}
         @click=${commonClick}
       >
-        <ha-icon .icon=${icon || (shape === 'power_circle' ? 'mdi:power' : 'mdi:dots-horizontal')}></ha-icon>
+        <ha-icon .icon=${icon || (isPower ? 'mdi:power' : 'mdi:dots-horizontal')}></ha-icon>
       </button>
     `;
   }
@@ -718,17 +720,25 @@ export class M3EPopupHeader extends LitElement {
         --mdc-icon-size: 22px;
       }
 
-      /* 2. power_circle */
+      /* 2. power / power_circle (Google Home green ON / transparent OFF) */
       .m3e-ph-btn.shape-power-circle {
         width: 44px;
         height: 44px;
         border-radius: 50%;
-        background: var(--md-sys-color-surface-container-highest, #343438);
-        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
+        background: transparent;
+        border: none;
+        color: var(--md-sys-color-on-surface, #e3e2e6);
+      }
+      .m3e-ph-btn.shape-power-circle:hover {
+        background: color-mix(in srgb, var(--md-sys-color-on-surface, #e3e2e6) 8%, transparent);
       }
       .m3e-ph-btn.shape-power-circle.is-active {
-        background: var(--md-sys-color-primary-container, #3f4f85);
-        color: var(--md-sys-color-on-primary-container, #dce1ff);
+        background: #1c3d26;
+        color: #6dd58c;
+      }
+      .m3e-ph-btn.shape-power-circle.is-active.is-light {
+        background: #bcefd0;
+        color: #072711;
       }
       .m3e-ph-btn.shape-power-circle ha-icon {
         --mdc-icon-size: 22px;

@@ -57,10 +57,20 @@ export function isHeaderActionActive(
   const stateObj = hass.states[entityId];
   if (!stateObj) return false;
   const current = String(stateObj.state ?? '').toLowerCase();
-  const activeList = action.active_states?.length
-    ? action.active_states.map((s) => s.toLowerCase())
-    : DEFAULT_ACTIVE_STATES;
-  return activeList.includes(current);
+  if (action.active_states?.length) {
+    return action.active_states.map((s) => s.toLowerCase()).includes(current);
+  }
+  const domain = entityId.split('.')[0];
+  if (domain === 'climate') {
+    return current !== 'off' && current !== 'unavailable' && current !== 'unknown';
+  }
+  if (domain === 'media_player') {
+    return current !== 'off' && current !== 'standby' && current !== 'unavailable' && current !== 'unknown';
+  }
+  if (domain === 'vacuum') {
+    return current !== 'docked' && current !== 'idle' && current !== 'off' && current !== 'unavailable' && current !== 'unknown';
+  }
+  return DEFAULT_ACTIVE_STATES.includes(current);
 }
 
 export function executeHeaderAction(

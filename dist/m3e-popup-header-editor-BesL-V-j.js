@@ -1,9 +1,10 @@
-import { i as x, n as h, r as A, a as I, A as b, b as p, t as E } from "./index-BzrQM_G-.js";
+import { i as x, n as h, r as A, a as I, A as b, b as p, t as E } from "./index-BEC8o2pc.js";
 const S = /* @__PURE__ */ new Set([
   "switch",
   "pill_text",
   "extended_pill"
 ]), $ = /* @__PURE__ */ new Set([
+  "power",
   "power_circle",
   "morph_toggle",
   "switch"

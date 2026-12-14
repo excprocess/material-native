@@ -1995,8 +1995,22 @@ export class M3EStatusCard extends LitElement {
   private _togglePowerEntity(ent: HassEntity): void {
     if (!this.hass) return;
     const domain = ent.entity_id.split('.')[0];
-    const isOn = ent.state === 'on';
+    const st = String(ent.state ?? '').toLowerCase();
+    const isOn =
+      domain === 'climate'
+        ? st !== 'off' && st !== 'unavailable' && st !== 'unknown'
+        : domain === 'media_player'
+          ? st !== 'off' && st !== 'standby' && st !== 'unavailable' && st !== 'unknown'
+          : domain === 'vacuum'
+            ? st !== 'docked' && st !== 'idle' && st !== 'off'
+            : st === 'on';
     this._pending.start(`entity:${ent.entity_id}`, String(ent.state ?? ''));
+    if (domain === 'vacuum') {
+      this.hass.callService('vacuum', isOn ? 'return_to_base' : 'start', {
+        entity_id: ent.entity_id,
+      });
+      return;
+    }
     this.hass.callService(domain, isOn ? 'turn_off' : 'turn_on', {
       entity_id: ent.entity_id,
     });
@@ -2813,7 +2827,13 @@ export class M3EStatusCard extends LitElement {
         ? 'mode-heat'
         : mode === 'cool' || mode === 'cooling'
           ? 'mode-cool'
-          : 'mode-off';
+          : mode === 'auto' || mode === 'heat_cool'
+            ? 'mode-auto'
+            : mode === 'dry'
+              ? 'mode-dry'
+              : mode === 'fan_only' || mode === 'fan'
+                ? 'mode-fan'
+                : 'mode-off';
 
     const formatCap = (s: string) =>
       s.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
@@ -4596,9 +4616,17 @@ export class M3EStatusCard extends LitElement {
               const isPowerStrip = popupType === 'power_strip';
               const isContainer = popupType === 'container';
               const powerEnt =
-                popupType === 'sensor' || popupType === 'custom'
-                  ? this._toggleablePowerEntity
-                  : undefined;
+                popupType === 'climate'
+                  ? this._entity
+                  : popupType === 'media'
+                    ? this._mediaEntity ?? this._entity
+                    : popupType === 'remote'
+                      ? (this._config?.remote_entity
+                          ? this.hass?.states[this._config.remote_entity]
+                          : undefined) ?? this._entity
+                      : popupType === 'sensor' || popupType === 'custom'
+                        ? this._toggleablePowerEntity
+                        : undefined;
               const powerStripOutlets = isPowerStrip ? this._getPowerStripEntities() : [];
               const hasHeaderSwitch =
                 (!isContainer && Boolean(powerEnt)) ||
@@ -4660,11 +4688,26 @@ export class M3EStatusCard extends LitElement {
                             ? [
                                 {
                                   id: 'toggle_power',
-                                  shape: 'switch',
+                                  shape: isPowerStrip ? 'switch' : 'power_circle',
+                                  icon: isPowerStrip ? undefined : 'mdi:power',
                                   aria_label: powerOn ? 'Spegni' : 'Accendi',
                                   state_entity: isPowerStrip ? undefined : powerEnt?.entity_id,
                                   tap_action: { action: 'card-action', card_action: 'toggle_power' },
                                 },
+                                ...(popupType === 'climate' || popupType === 'media'
+                                  ? [
+                                      {
+                                        id: 'history',
+                                        shape: 'icon_transparent',
+                                        icon: 'mdi:history',
+                                        aria_label: t(this.hass, 'history'),
+                                        tap_action: {
+                                          action: 'card-action',
+                                          card_action: 'history',
+                                        },
+                                      },
+                                    ]
+                                  : []),
                               ]
                             : popupType === 'climate' || popupType === 'media'
                               ? [
@@ -6180,13 +6223,24 @@ export class M3EStatusCard extends LitElement {
       }
 
       .mode-pill.mode-heat {
-        background: #5e3d2e;
-        color: #ffdbcc;
+        background: #5b3e31;
+        color: #ffdbcd;
       }
 
       .mode-pill.mode-cool {
-        background: #2f455c;
-        color: #d2e4ff;
+        background: #29475e;
+        color: #cde5ff;
+      }
+
+      .mode-pill.mode-auto,
+      .mode-pill.mode-fan {
+        background: var(--md-sys-color-secondary-container, #384359);
+        color: var(--md-sys-color-on-secondary-container, #dce2f9);
+      }
+
+      .mode-pill.mode-dry {
+        background: var(--md-sys-color-tertiary-container, #573e5c);
+        color: var(--md-sys-color-on-tertiary-container, #fbd7fc);
       }
 
       .mode-pill-icon svg {
@@ -6217,7 +6271,7 @@ export class M3EStatusCard extends LitElement {
       }
 
       .mode-pill.compact-trait {
-        border-radius: 20px;
+        border-radius: var(--m3e-corner-full);
       }
 
       .trait-card {

@@ -195,16 +195,44 @@ export class M3EClimateDial extends LitElement {
     const r = 114;
 
     const trackPath = describeArc(cx, cy, r, DIAL_START_DEG, DIAL_START_DEG + DIAL_SWEEP_DEG);
+    const activeArcPath =
+      !isOff && targetDeg > DIAL_START_DEG + 0.5
+        ? describeArc(cx, cy, r, DIAL_START_DEG, targetDeg)
+        : '';
     const thumbPt = polarToCartesian(cx, cy, r, targetDeg);
+    const modeIconPt = polarToCartesian(cx, cy, r - 22, targetDeg);
     const currentPt = currentDeg !== null ? polarToCartesian(cx, cy, r, currentDeg) : null;
     const currentLabelPt = currentDeg !== null ? polarToCartesian(cx, cy, r - 22, currentDeg) : null;
 
+    const effMode =
+      this.hvacAction === 'heating'
+        ? 'heat'
+        : this.hvacAction === 'cooling'
+          ? 'cool'
+          : mode;
     const modeTone =
-      mode === 'heat' || mode === 'heating' || this.hvacAction === 'heating'
+      effMode === 'heat' || effMode === 'heating'
         ? 'mode-heat'
-        : mode === 'cool' || mode === 'cooling' || this.hvacAction === 'cooling'
+        : effMode === 'cool' || effMode === 'cooling'
           ? 'mode-cool'
-          : 'mode-off';
+          : effMode === 'auto' || effMode === 'heat_cool'
+            ? 'mode-auto'
+            : effMode === 'dry'
+              ? 'mode-dry'
+              : effMode === 'fan_only' || effMode === 'fan'
+                ? 'mode-fan'
+                : 'mode-off';
+
+    const modeIconGlyph =
+      modeTone === 'mode-heat'
+        ? svg`<path d="M-4 4.5c1.1-1.6 1.1-3.2 0-4.8s-1.1-3.2 0-4.8M0 4.5c1.1-1.6 1.1-3.2 0-4.8s-1.1-3.2 0-4.8M4 4.5c1.1-1.6 1.1-3.2 0-4.8s-1.1-3.2 0-4.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none" />`
+        : modeTone === 'mode-cool'
+          ? svg`<path d="M0-5.5v11M-5.5 0h11M-3.8-3.8l7.6 7.6M3.8-3.8l-7.6 7.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none" />`
+          : modeTone === 'mode-dry'
+            ? svg`<path d="M0-5.5c2.2 2.8 4 5 4 7.2a4 4 0 1 1-8 0c0-2.2 1.8-4.4 4-7.2Z" stroke="currentColor" stroke-width="1.5" fill="none" />`
+            : modeTone === 'mode-fan'
+              ? svg`<circle cx="0" cy="0" r="1.4" fill="currentColor" /><path d="M0-5.2c1.8 0 2.5 1.8 1.2 3.2M5.2 0c0 1.8-1.8 2.5-3.2 1.2M0 5.2c-1.8 0-2.5-1.8-1.2-3.2M-5.2 0c0-1.8 1.8-2.5 3.2-1.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" fill="none" />`
+              : svg`<circle cx="0" cy="0" r="5" stroke="currentColor" stroke-width="1.3" fill="none" /><text x="0" y="2.8" text-anchor="middle" font-size="7" font-weight="700" fill="currentColor">A</text>`;
 
     return html`
       <div class="climate-hero ${modeTone} ${this._dragging ? 'is-dragging' : ''} ${this.compact ? 'is-compact' : ''}">
@@ -218,6 +246,9 @@ export class M3EClimateDial extends LitElement {
           <svg class="dial-svg" viewBox="0 0 280 280" aria-hidden="true">
             <circle cx=${cx} cy=${cy} r="132" class="dial-bg-circle" />
             <path d=${trackPath} class="dial-arc-track" />
+            ${activeArcPath
+              ? svg`<path d=${activeArcPath} class="dial-arc-active" />`
+              : nothing}
 
             ${currentPt && currentLabelPt
               ? svg`
@@ -233,14 +264,25 @@ export class M3EClimateDial extends LitElement {
                 `
               : nothing}
 
+            ${!isOff
+              ? svg`
+                  <g
+                    class="dial-mode-icon"
+                    transform="translate(${modeIconPt.x.toFixed(2)}, ${modeIconPt.y.toFixed(2)})"
+                  >
+                    ${modeIconGlyph}
+                  </g>
+                `
+              : nothing}
+
             <g transform="translate(${thumbPt.x.toFixed(2)}, ${thumbPt.y.toFixed(2)}) rotate(${targetDeg.toFixed(1)})">
               <rect
                 class="dial-thumb-pill"
-                x=${this._dragging ? -14 : -5}
-                y=${this._dragging ? -3.5 : -5}
-                width=${this._dragging ? 28 : 10}
-                height=${this._dragging ? 7 : 10}
-                rx="5"
+                x=${this._dragging ? -14 : -6}
+                y=${this._dragging ? -3.5 : -6}
+                width=${this._dragging ? 28 : 12}
+                height=${this._dragging ? 7 : 12}
+                rx="6"
               />
             </g>
           </svg>
@@ -291,15 +333,44 @@ export class M3EClimateDial extends LitElement {
         display: flex;
         justify-content: center;
         padding: 4px 0 6px;
-        --climate-accent: var(--md-sys-color-primary, #9ecaff);
+        --dial-bg: var(--md-sys-color-surface-container-high, #2b2b30);
+        --dial-fg: var(--md-sys-color-on-surface, #e3e2e6);
+        --dial-track: var(--md-sys-color-outline-variant, #4a4a52);
+        --climate-accent: var(--md-sys-color-outline, #8e9099);
+        --dial-thumb: var(--md-sys-color-outline, #8e9099);
       }
 
       .climate-hero.mode-heat {
-        --climate-accent: var(--state-climate-heat-color, #f3b59b);
+        --dial-bg: #5b3e31;
+        --dial-fg: #ffdbcd;
+        --dial-track: rgba(255, 219, 205, 0.28);
+        --climate-accent: #ffdbcd;
+        --dial-thumb: #ffffff;
       }
 
       .climate-hero.mode-cool {
-        --climate-accent: var(--state-climate-cool-color, #9ecaff);
+        --dial-bg: #29475e;
+        --dial-fg: #cde5ff;
+        --dial-track: rgba(205, 229, 255, 0.28);
+        --climate-accent: #cde5ff;
+        --dial-thumb: #ffffff;
+      }
+
+      .climate-hero.mode-auto,
+      .climate-hero.mode-fan {
+        --dial-bg: var(--md-sys-color-secondary-container, #384359);
+        --dial-fg: var(--md-sys-color-on-secondary-container, #dce2f9);
+        --dial-track: color-mix(in srgb, var(--dial-fg) 26%, transparent);
+        --climate-accent: var(--dial-fg);
+        --dial-thumb: #ffffff;
+      }
+
+      .climate-hero.mode-dry {
+        --dial-bg: var(--md-sys-color-tertiary-container, #573e5c);
+        --dial-fg: var(--md-sys-color-on-tertiary-container, #fbd7fc);
+        --dial-track: color-mix(in srgb, var(--dial-fg) 26%, transparent);
+        --climate-accent: var(--dial-fg);
+        --dial-thumb: #ffffff;
       }
 
       .dial-container {
@@ -326,35 +397,53 @@ export class M3EClimateDial extends LitElement {
       }
 
       .dial-bg-circle {
-        fill: var(--md-sys-color-surface-container-high, #2b2b30);
+        fill: var(--dial-bg);
+        transition: fill 220ms cubic-bezier(0.2, 0, 0, 1);
       }
 
       .dial-arc-track {
         fill: none;
-        stroke: var(--md-sys-color-outline-variant, #4a4a52);
+        stroke: var(--dial-track);
         stroke-width: 8;
         stroke-linecap: round;
         transition: stroke-width var(--m3e-spring-spatial-fast);
       }
 
-      .climate-hero.is-dragging .dial-arc-track {
-        stroke-width: 18;
+      .dial-arc-active {
+        fill: none;
+        stroke: var(--climate-accent);
+        stroke-width: 8;
+        stroke-linecap: round;
+        opacity: 0.92;
+        transition:
+          stroke-width var(--m3e-spring-spatial-fast),
+          stroke 220ms cubic-bezier(0.2, 0, 0, 1);
+      }
+
+      .climate-hero.is-dragging .dial-arc-track,
+      .climate-hero.is-dragging .dial-arc-active {
+        stroke-width: 16;
       }
 
       .dial-ambient-dot {
-        fill: var(--md-sys-color-on-surface, #e3e2e6);
-        opacity: 0.75;
+        fill: var(--dial-fg);
+        opacity: 0.8;
       }
 
       .dial-ambient-label {
-        fill: var(--md-sys-color-on-surface, #e3e2e6);
+        fill: var(--dial-fg);
         font-size: 13px;
         font-weight: 500;
         font-variant-numeric: tabular-nums;
       }
 
+      .dial-mode-icon {
+        color: var(--dial-fg);
+        pointer-events: none;
+      }
+
       .dial-thumb-pill {
-        fill: var(--climate-accent);
+        fill: var(--dial-thumb);
         transition:
           x var(--m3e-spring-spatial-fast),
           y var(--m3e-spring-spatial-fast),
@@ -383,6 +472,7 @@ export class M3EClimateDial extends LitElement {
         font-weight: 500;
         line-height: 1;
         font-variant-numeric: tabular-nums;
+        color: var(--dial-fg);
       }
 
       .dial-readout-num sup {
@@ -405,7 +495,7 @@ export class M3EClimateDial extends LitElement {
         border: 0;
         border-radius: 50%;
         background: transparent;
-        color: var(--md-sys-color-on-surface, #e3e2e6);
+        color: var(--dial-fg);
         font-size: 24px;
         line-height: 1;
         cursor: pointer;

@@ -580,6 +580,14 @@ export class M3EMediaPopup extends LitElement {
                   .entityId=${this.entityId}
                   .defaultActions=${([
                     {
+                      id: 'toggle_power',
+                      shape: 'power_circle',
+                      icon: 'mdi:power',
+                      aria_label: 'Power',
+                      state_entity: this.entityId,
+                      tap_action: { action: 'card-action', card_action: 'toggle_power' },
+                    },
+                    {
                       id: 'history',
                       shape: 'icon_transparent',
                       icon: 'mdi:history',
@@ -596,7 +604,14 @@ export class M3EMediaPopup extends LitElement {
                   ] as M3EHeaderActionConfig[])}
                   @m3e-close=${() => this.close()}
                   @m3e-header-card-action=${(e: CustomEvent<{ action: string }>) => {
-                    if (e.detail.action === 'history') this._openMoreInfo('history');
+                    if (e.detail.action === 'toggle_power') {
+                      const st = String(this.hass?.states[this.entityId]?.state ?? '').toLowerCase();
+                      const isOn =
+                        st !== 'off' && st !== 'standby' && st !== 'unavailable' && st !== 'unknown';
+                      this.hass?.callService('media_player', isOn ? 'turn_off' : 'turn_on', {
+                        entity_id: this.entityId,
+                      });
+                    } else if (e.detail.action === 'history') this._openMoreInfo('history');
                     else if (e.detail.action === 'more_info') this._openMoreInfo();
                   }}
                 ></m3e-popup-header>
