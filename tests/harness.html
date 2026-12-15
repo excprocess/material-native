@@ -524,7 +524,13 @@
       }
 
       window.__m3eHass = hass;
-      window.__loadHeaderEditor = () => import('../dist/m3e-popup-header-editor.js');
+      window.__loadHeaderEditor = async () => {
+        const Card = customElements.get('m3e-toggle-card') ?? customElements.get('m3e-status-card');
+        if (typeof Card?.getConfigElement === 'function') {
+          await Card.getConfigElement();
+        }
+        await customElements.whenDefined('m3e-popup-header-editor');
+      };
       window.__m3eHarnessReady = true;
     </script>
   </body>

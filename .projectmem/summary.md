@@ -18,6 +18,7 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - Refactor: Refactor M3E cards and components for improved functionality and styling [dist/m3e-cards.js]
 - Refactor: refactor: update card imports and enhance CSS minification [dist/m3e-cards.js]
 - Refactor: refactor: update card imports and enhance CSS minification [src/cards/m3e-tabs-card.ts]
+- Refactor: Refactor popup handling and improve map interactions [dist/index.js]
 
 ## Notes
 - New feature: feat: add M3E Sub Sheet component for mobile and desktop use [dist/index-BXQp-KL4.js]
@@ -34,24 +35,24 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 ## Key files
 - `dist/m3e-cards.js`
 - `.agents/skills/material-3-expressive/SKILL.md`
-- `src/types/home-assistant.ts`
 - `src/cards/m3e-status-card.ts`
+- `src/types/home-assistant.ts`
 - `src/cards/m3e-calendar-card.ts`
 - `src/cards/m3e-transit-card.ts`
 - `src/cards/m3e-remote-card.ts`
 - `src/editors/m3e-status-card-editor.ts`
-- `src/cards/m3e-history-card.ts`
 - `src/cards/m3e-light-card.ts`
+- `src/cards/m3e-history-card.ts`
 - `src/cards/m3e-todo-card.ts`
+- `src/cards/m3e-distribution-card.ts`
 - `src/index.ts`
 - `src/cards/m3e-alarm-card.ts`
-- `src/cards/m3e-distribution-card.ts`
 - `src/cards/m3e-timer-card.ts`
 - `src/cards/m3e-train-card.ts`
 - `src/cards/m3e-gallery-card.ts`
 - `src/components/m3e-battery-chart.ts`
+- `src/components/m3e-media-popup.ts`
 - `src/cards/m3e-plant-card.ts`
-- `src/components/m3e-color-selector.ts`
 
 ## Open questions
 - None logged yet.

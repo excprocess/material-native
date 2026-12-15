@@ -116,8 +116,8 @@ export default defineConfig({
     },
     rollupOptions: {
       output: {
+        inlineDynamicImports: true,
         entryFileNames: 'm3e-cards.js',
-        chunkFileNames: '[name].js',
         assetFileNames: '[name][extname]',
       },
     },
