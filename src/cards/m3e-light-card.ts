@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
-import { m3eBaseStyles, m3eDialogStyles } from '../styles/m3e-tokens';
+import { m3eBaseStyles } from '../styles/m3e-tokens';
 import { triggerHaptic } from '../utils/haptics';
 import type {
   HassEntity,
@@ -9,13 +9,6 @@ import type {
   M3ELightCardConfig,
 } from '../types/home-assistant';
 import { formatLastChanged } from '../utils/time';
-import { guardDialogTouchMove } from '../utils/scroll-lock';
-import {
-  closeModalDialog,
-  forceCloseDialog,
-  openModalDialog,
-  handoffToNativeDialog,
-} from '../utils/dialog-motion';
 import { resolveEntityName, resolveStateContent } from '../utils/entity-display';
 import { getLocale, t } from '../utils/i18n';
 import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
@@ -24,6 +17,8 @@ import '../components/m3e-option-selector';
 import '../components/m3e-color-selector';
 import '../components/m3e-popup-header';
 import '../components/m3e-sub-sheet';
+import '../components/m3e-dialog';
+import type { M3EDialog } from '../components/m3e-dialog';
 import '../components/m3e-light-control';
 import {
   activateLightPickerOption,
@@ -228,9 +223,10 @@ export class M3ELightCard extends LitElement {
   private _scenesSheetCloseTimer: number | null = null;
   private _optimisticTimer: number | null = null;
 
-  @query('dialog.light-dialog') private _dialogEl?: HTMLDialogElement;
+  @query('m3e-dialog') private _dialogEl?: M3EDialog;
   @query('.tile-card') private _tileEl?: HTMLElement;
-  @query('.dialog-surface') private _dialogSurfaceEl?: HTMLElement;
+
+  private _popupOriginRect?: DOMRect | null;
 
   private _pointerId: number | null = null;
   private _pointerStartX = 0;
@@ -272,7 +268,7 @@ export class M3ELightCard extends LitElement {
       this._scenesSheetCloseTimer = null;
     }
     this._clearOptimisticHold();
-    forceCloseDialog(this._dialogEl, this._dialogSurfaceEl, () => {
+    this._dialogEl?.forceClose(() => {
       this._popupOpen = false;
       this._scenesSheetOpen = false;
       this._scenesSheetClosing = false;
@@ -781,62 +777,17 @@ export class M3ELightCard extends LitElement {
     };
     if (!this.dispatchEvent(new CustomEvent('m3e-inspect-entity', inspectEventInit))) return;
     if (!this.dispatchEvent(new CustomEvent('m3e-light-inspect', inspectEventInit))) return;
-    if (this._popupOpen && this._dialogEl?.open) {
-      let isModal = true;
-      try {
-        isModal = this._dialogEl.matches(':modal');
-      } catch {
-        // ignore
-      }
-      if (isModal) return;
-      this._popupOpen = false;
-    }
     window.getSelection()?.removeAllRanges();
-    const tileRect = this._tileEl?.getBoundingClientRect();
+    this._popupOriginRect = this._tileEl?.getBoundingClientRect() ?? null;
     this._scenesSheetOpen = false;
     this._popupOpen = true;
-    await this.updateComplete;
-
-    const dialog = this._dialogEl;
-    const surface = this._dialogSurfaceEl;
-    if (!dialog) {
-      this._popupOpen = false;
-      return;
-    }
-
-    openModalDialog(dialog, surface, {
-      originRect: tileRect,
-      onRequestClose: () => this.closePopup(),
-      onForceReset: () => {
-        this._popupOpen = false;
-        this._scenesSheetOpen = false;
-        this._scenesSheetClosing = false;
-      },
-    });
   }
 
   public closePopup(): void {
-    closeModalDialog(this._dialogEl, this._dialogSurfaceEl, () => {
-      this._popupOpen = false;
-      this._scenesSheetOpen = false;
-      this._scenesSheetClosing = false;
-    });
+    this._scenesSheetOpen = false;
+    this._scenesSheetClosing = false;
+    this._popupOpen = false;
   }
-
-  private _onDialogBackdropClick = (e: MouseEvent): void => {
-    if (e.target === this._dialogEl) {
-      this.closePopup();
-    }
-  };
-
-  private _onDialogCancel = (e: Event): void => {
-    e.preventDefault();
-    if (this._scenesSheetOpen) {
-      this._closeScenesSheet();
-    } else {
-      this.closePopup();
-    }
-  };
 
   /* =========================================================================
      HORIZONTAL TILE POINTER HANDLERS (Tap = Toggle, Drag = Dim, Hold = Popup)
@@ -1166,17 +1117,25 @@ export class M3ELightCard extends LitElement {
         </div>
       </ha-card>
 
-      <dialog
-        class="m3e-dialog light-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''} ${this._scenesSheetOpen && pickerTarget ? 'has-side-pane' : ''}"
+      <m3e-dialog
+        .open=${this._popupOpen}
+        .originRect=${this._popupOriginRect}
+        .archetype=${this._config?.popup_fullscreen ? 'fullscreen' : 'single'}
+        .hasSidePane=${Boolean(this._scenesSheetOpen && pickerTarget)}
         style="${colorVars}"
-        @click=${this._onDialogBackdropClick}
-        @cancel=${this._onDialogCancel}
-        @touchmove=${(e: TouchEvent) => guardDialogTouchMove(e, this._dialogEl)}
+        @m3e-close=${() => {
+          this._popupOpen = false;
+          this._scenesSheetOpen = false;
+          this._scenesSheetClosing = false;
+        }}
+        @m3e-closed=${() => {
+          this._popupOpen = false;
+          this._scenesSheetOpen = false;
+          this._scenesSheetClosing = false;
+        }}
       >
-        ${this._popupOpen
-          ? html`
-              <div class="m3e-dialog-surface dialog-surface ${isOn ? 'is-on' : 'is-off'}">
-                <m3e-popup-header
+        <m3e-popup-header
+          slot="header"
                   .hass=${this.hass}
                   .config=${this._config?.header}
                   .fullscreen=${Boolean(this._config?.popup_fullscreen)}
@@ -1219,9 +1178,7 @@ export class M3ELightCard extends LitElement {
                     if (act === 'toggle') {
                       this._toggleEntity();
                     } else if ((act === 'history' || act === 'more_info') && eid) {
-                      handoffToNativeDialog(
-                        this._dialogEl,
-                        this._dialogSurfaceEl,
+                      this._dialogEl?.handoffToNative(
                         () => {
                           this._popupOpen = false;
                           this._scenesSheetOpen = false;
@@ -1242,6 +1199,8 @@ export class M3ELightCard extends LitElement {
                     }
                   }}
                 ></m3e-popup-header>
+
+        <div slot="primary" class="light-popup-primary">
 
                 ${isLight
                   ? html`
@@ -1388,6 +1347,7 @@ export class M3ELightCard extends LitElement {
                     ) as [number, number, number];
                     return html`
                       <m3e-sub-sheet
+                        slot="side-pane"
                         .open=${this._scenesSheetOpen}
                         .sheetTitle=${pickerTarget.mode !== 'color' ? (isIt ? 'Scene' : 'Scenes') : ''}
                         .hideHeader=${pickerTarget.mode === 'color'}
@@ -1461,15 +1421,12 @@ export class M3ELightCard extends LitElement {
                     `;
                   })()
                 : nothing}
-            `
-          : nothing}
-      </dialog>
+      </m3e-dialog>
     `;
   }
 
   static styles = [
     m3eBaseStyles,
-    m3eDialogStyles,
     css`
       :host {
         /* Expressive spatial spring with visible rebound overshoot for On <-> Off & drag release */

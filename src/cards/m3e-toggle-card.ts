@@ -10,13 +10,6 @@ import type {
 import { renderM3EntityIcon } from '../utils/icons';
 import { executeNavigationTarget } from '../utils/navigation';
 import { formatLastChanged } from '../utils/time';
-import { guardDialogTouchMove } from '../utils/scroll-lock';
-import {
-  closeModalDialog,
-  forceCloseDialog,
-  handoffToNativeDialog,
-  openModalDialog,
-} from '../utils/dialog-motion';
 import {
   ensureCardFeaturesLoaded,
   stopFeatureEventPropagation,
@@ -27,6 +20,8 @@ import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
 import '../components/m3e-loading-indicator';
 import '../components/m3e-popup-header';
 import '../components/m3e-toggle-control';
+import '../components/m3e-dialog';
+import type { M3EDialog } from '../components/m3e-dialog';
 
 const LONG_PRESS_MS = 420;
 
@@ -38,9 +33,10 @@ export class M3EToggleCard extends LitElement {
   @state() private _popupOpen = false;
   @state() private _featuresLoaded = false;
 
-  @query('dialog.toggle-dialog') private _dialogEl?: HTMLDialogElement;
+  @query('m3e-dialog') private _dialogEl?: M3EDialog;
   @query('.toggle-tile') private _tileEl?: HTMLElement;
-  @query('.dialog-surface') private _dialogSurfaceEl?: HTMLElement;
+
+  private _popupOriginRect?: DOMRect | null;
 
   private _longPressTimer: number | null = null;
   private _longPressTriggered = false;
@@ -108,7 +104,7 @@ export class M3EToggleCard extends LitElement {
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
-    forceCloseDialog(this._dialogEl, this._dialogSurfaceEl, () => {
+    this._dialogEl?.forceClose(() => {
       this._popupOpen = false;
     });
     this._clearLongPress();
@@ -211,42 +207,15 @@ export class M3EToggleCard extends LitElement {
     });
   }
 
-  public async openPopup(): Promise<void> {
+  public openPopup(): void {
     if (this._isUnavailable) return;
-    if (this._popupOpen && this._dialogEl?.open) {
-      let isModal = true;
-      try {
-        isModal = this._dialogEl.matches(':modal');
-      } catch {
-        // ignore
-      }
-      if (isModal) return;
-      this._popupOpen = false;
-    }
     window.getSelection()?.removeAllRanges();
-    const tileRect = this._tileEl?.getBoundingClientRect();
+    this._popupOriginRect = this._tileEl?.getBoundingClientRect() ?? null;
     this._popupOpen = true;
-    await this.updateComplete;
-
-    const dialog = this._dialogEl;
-    const surface = this._dialogSurfaceEl;
-    if (!dialog) {
-      this._popupOpen = false;
-      return;
-    }
-    openModalDialog(dialog, surface, {
-      originRect: tileRect,
-      onRequestClose: () => this.closePopup(),
-      onForceReset: () => {
-        this._popupOpen = false;
-      },
-    });
   }
 
   public closePopup(): void {
-    closeModalDialog(this._dialogEl, this._dialogSurfaceEl, () => {
-      this._popupOpen = false;
-    });
+    this._popupOpen = false;
   }
 
   private _handleHoldAction(): void {
@@ -476,102 +445,97 @@ export class M3EToggleCard extends LitElement {
           : nothing}
       </ha-card>
 
-      <dialog
-        class="toggle-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''}"
-        @click=${(e: MouseEvent) => {
-          if (e.target === this._dialogEl) this.closePopup();
+      <m3e-dialog
+        .open=${this._popupOpen}
+        .originRect=${this._popupOriginRect}
+        .archetype=${this._config?.popup_fullscreen ? 'fullscreen' : 'single'}
+        @m3e-close=${() => {
+          this._popupOpen = false;
         }}
-        @cancel=${(e: Event) => {
-          e.preventDefault();
-          this.closePopup();
+        @m3e-closed=${() => {
+          this._popupOpen = false;
         }}
-        @touchmove=${(e: TouchEvent) => guardDialogTouchMove(e, this._dialogEl)}
       >
-        ${this._popupOpen
-          ? html`
-              <div class="dialog-surface">
-                <m3e-popup-header
-                  .hass=${this.hass}
-                  .config=${this._config?.header}
-                  .fullscreen=${Boolean(this._config?.popup_fullscreen)}
-                  .defaultTitle=${name}
-                  .defaultSubtitle=${lastChanged || ''}
-                  .entityId=${this._config?.entity}
-                  .defaultActions=${([
-                    {
-                      id: 'history',
-                      shape: 'icon_transparent',
-                      icon: 'mdi:history',
-                      aria_label: t(this.hass, 'history'),
-                      tap_action: { action: 'card-action', card_action: 'history' },
-                    },
-                  ] as M3EHeaderActionConfig[])}
-                  @m3e-close=${() => this.closePopup()}
-                  @m3e-header-card-action=${(e: CustomEvent<{ action: string }>) => {
-                    if (e.detail.action === 'history') {
-                      const eid = this._config?.entity;
-                      if (!eid) return;
-                      handoffToNativeDialog(
-                        this._dialogEl,
-                        this._dialogSurfaceEl,
-                        () => {
-                          this._popupOpen = false;
-                        },
-                        () => {
-                          this.dispatchEvent(
-                            new CustomEvent('hass-more-info', {
-                              bubbles: true,
-                              composed: true,
-                              detail: { entityId: eid, view: 'history' },
-                            }),
-                          );
-                        },
-                      );
-                    }
-                  }}
-                ></m3e-popup-header>
+        <m3e-popup-header
+          slot="header"
+          .hass=${this.hass}
+          .config=${this._config?.header}
+          .fullscreen=${Boolean(this._config?.popup_fullscreen)}
+          .defaultTitle=${name}
+          .defaultSubtitle=${lastChanged || ''}
+          .entityId=${this._config?.entity}
+          .defaultActions=${([
+            {
+              id: 'history',
+              shape: 'icon_transparent',
+              icon: 'mdi:history',
+              aria_label: t(this.hass, 'history'),
+              tap_action: { action: 'card-action', card_action: 'history' },
+            },
+          ] as M3EHeaderActionConfig[])}
+          @m3e-close=${() => this.closePopup()}
+          @m3e-header-card-action=${(e: CustomEvent<{ action: string }>) => {
+            if (e.detail.action === 'history') {
+              const eid = this._config?.entity;
+              if (!eid) return;
+              this._dialogEl?.handoffToNative(
+                () => {
+                  this._popupOpen = false;
+                },
+                () => {
+                  this.dispatchEvent(
+                    new CustomEvent('hass-more-info', {
+                      bubbles: true,
+                      composed: true,
+                      detail: { entityId: eid, view: 'history' },
+                    }),
+                  );
+                },
+              );
+            }
+          }}
+        ></m3e-popup-header>
 
-                <m3e-toggle-control
-                  .hass=${this.hass}
-                  .entityId=${this._config.entity}
-                  .stateLabel=${label}
-                  .pending=${this._pending.isPending('toggle')}
-                  @m3e-toggle-change=${(e: CustomEvent<{ turnOn: boolean }>) => {
-                    e.preventDefault();
-                    this._setState(e.detail.turnOn);
-                  }}
-                ></m3e-toggle-control>
+        <div slot="primary" class="toggle-popup-primary">
+          <m3e-toggle-control
+            .hass=${this.hass}
+            .entityId=${this._config.entity}
+            .stateLabel=${label}
+            .pending=${this._pending.isPending('toggle')}
+            @m3e-toggle-change=${(e: CustomEvent<{ turnOn: boolean }>) => {
+              e.preventDefault();
+              this._setState(e.detail.turnOn);
+            }}
+          ></m3e-toggle-control>
 
-                ${powerSiblings.length > 0
-                  ? html`
-                      <div class="telemetry-stack">
-                        ${powerSiblings.map(
-                          (sec) => html`
-                            <div class="info-pill">
-                              <span class="info-pill-left">
-                                ${typeof customElements !== 'undefined' &&
-                                customElements.get('ha-state-icon')
-                                  ? html`<ha-state-icon
-                                      class="mini-ha-icon"
-                                      .hass=${this.hass}
-                                      .stateObj=${sec}
-                                    ></ha-state-icon>`
-                                  : nothing}
-                                <span>${this._cleanSiblingLabel(sec)}</span>
-                              </span>
-                              <span class="info-pill-val">
-                                ${sec.state}${sec.attributes.unit_of_measurement ?? ''}
-                              </span>
-                            </div>
-                          `,
-                        )}
+          ${powerSiblings.length > 0
+            ? html`
+                <div class="telemetry-stack">
+                  ${powerSiblings.map(
+                    (sec) => html`
+                      <div class="info-pill">
+                        <span class="info-pill-left">
+                          ${typeof customElements !== 'undefined' &&
+                          customElements.get('ha-state-icon')
+                            ? html`<ha-state-icon
+                                class="mini-ha-icon"
+                                .hass=${this.hass}
+                                .stateObj=${sec}
+                              ></ha-state-icon>`
+                            : nothing}
+                          <span>${this._cleanSiblingLabel(sec)}</span>
+                        </span>
+                        <span class="info-pill-val">
+                          ${sec.state}${sec.attributes.unit_of_measurement ?? ''}
+                        </span>
                       </div>
-                    `
-                  : nothing}
-              </div>
-            `
-          : nothing}
-      </dialog>
+                    `,
+                  )}
+                </div>
+              `
+            : nothing}
+        </div>
+      </m3e-dialog>
     `;
   }
 
@@ -739,108 +703,12 @@ export class M3EToggleCard extends LitElement {
         color: var(--md-sys-color-on-primary-container, #dce2ff);
       }
 
-      /* =====================================================================
-         2. VERTICAL MORPHING TOGGLE SWITCH POPUP (Google Home On <-> Off)
-         ===================================================================== */
-      dialog.toggle-dialog {
-        margin: auto;
-        padding: 0;
-        border: 0;
-        border-radius: 0;
-        background: transparent;
-        overflow: visible;
-        max-width: min(420px, calc(100vw - 24px));
-        max-height: calc(100dvh - 24px);
-        width: 100%;
-        overscroll-behavior: contain;
-        touch-action: none;
-        color: var(--md-sys-color-on-surface, #e3e2e6);
-      }
-
-      dialog.toggle-dialog::backdrop {
-        background: color-mix(in srgb, var(--md-sys-color-scrim, #000000) 58%, transparent);
-      }
-
-      .dialog-surface {
-        position: relative;
-        isolation: isolate;
-        background: var(--md-sys-color-surface, #131316);
-        overscroll-behavior: contain;
-        touch-action: pan-y;
-        color: var(--md-sys-color-on-surface, #e3e2e6);
-        user-select: none;
-        -webkit-user-select: none;
-        -webkit-touch-callout: none;
-        border-radius: 32px;
-        clip-path: inset(0 round 32px);
-        max-height: calc(100dvh - 24px);
-        overflow-y: auto;
-        overflow-x: hidden;
-        padding: 20px 20px 32px;
+      .toggle-popup-primary {
         display: flex;
         flex-direction: column;
-        gap: 24px;
-        box-shadow: 0 24px 48px rgba(0, 0, 0, 0.36);
-      }
-
-      @media (max-width: 600px) {
-        dialog.toggle-dialog {
-          position: fixed;
-          inset: auto 0 0 0;
-          margin: auto 0 0 0;
-          max-width: 100vw;
-          max-height: 100dvh;
-          border-radius: 0;
-          overflow: visible;
-        }
-
-        .dialog-surface {
-          border-radius: 28px 28px 0 0;
-          clip-path: inset(0 round 28px 28px 0 0);
-          max-height: 100dvh;
-          box-shadow: none;
-          --m3e-header-bleed-x: 16px;
-          --m3e-header-bleed-top: 18px;
-          padding: 18px 16px calc(28px + env(safe-area-inset-bottom, 0px));
-        }
-
-        dialog.toggle-dialog.is-fullscreen-sheet .dialog-surface {
-          border-radius: 0;
-          clip-path: none;
-          --m3e-header-bleed-top: calc(18px + env(safe-area-inset-top, 0px));
-          padding-top: var(--m3e-header-bleed-top);
-        }
-      }
-
-      dialog.toggle-dialog.is-fullscreen {
-        position: fixed;
-        inset: 0;
-        margin: 0;
-        width: 100vw;
-        max-width: 100vw;
-        height: 100dvh;
-        max-height: 100dvh;
-        border-radius: 0;
-      }
-
-      dialog.toggle-dialog.is-fullscreen .dialog-surface {
+        align-items: center;
+        gap: 20px;
         width: 100%;
-        height: 100%;
-        max-height: 100dvh;
-        border-radius: 0;
-        clip-path: none;
-        box-shadow: none;
-        --m3e-header-bleed-top: calc(18px + env(safe-area-inset-top, 0px));
-        padding-top: var(--m3e-header-bleed-top);
-      }
-
-      @media (min-width: 768px) {
-        dialog.toggle-dialog.is-fullscreen .dialog-surface > * {
-          width: 100%;
-          max-width: var(--m3e-fullscreen-content-max-width, 880px);
-          margin-inline: auto;
-          box-sizing: border-box;
-        }
       }
 
       .dialog-header {

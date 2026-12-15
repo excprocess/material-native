@@ -1,6 +1,6 @@
 # projectmem - Material 3 expressive components
 
-_Last updated: 2026-12-14_
+_Last updated: 2026-12-15_
 
 ## Project purpose
 Material Native — Lightweight Material 3 Expressive & Google Home–native Lovelace cards for Home Assistant, built with Lit and integrated with Nerwyn/material-you-utilities.
@@ -20,7 +20,6 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - Refactor: refactor: update card imports and enhance CSS minification [src/cards/m3e-tabs-card.ts]
 
 ## Notes
-- New feature: Add M3E Train and Transit Card Editors [dist/index-BzrQM_G-.js]
 - New feature: Add M3E Train and Transit Card Editors with configuration options [dist/index-BEC8o2pc.js]
 - New feature: Add M3E Train Card and Transit Card Editors [dist/index-DMhMGYBb.js]
 - New feature: Add M3E Train and Transit Card Editors [dist/index-CFRA0E0u.js]
@@ -30,21 +29,22 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - New feature: feat: add M3E Train Card Editor and M3E Transit Card Editor components [dist/index-RbkhE5IP.js]
 - New feature: feat: add M3E Train Card and Transit Card editors with configuration options [dist/index-C7Epqode.js]
 - New feature: Add M3E Train and Transit Card Editors [dist/index-C4R4qbuo.js]
+- New feature: feat: add GestureController for unified tap and hold gestures [dist/index-DeMBeV4V.js]
 
 ## Key files
 - `dist/m3e-cards.js`
 - `.agents/skills/material-3-expressive/SKILL.md`
-- `src/types/home-assistant.ts`
 - `src/cards/m3e-status-card.ts`
+- `src/types/home-assistant.ts`
 - `src/cards/m3e-calendar-card.ts`
 - `src/cards/m3e-transit-card.ts`
 - `src/cards/m3e-remote-card.ts`
 - `src/editors/m3e-status-card-editor.ts`
-- `src/cards/m3e-light-card.ts`
 - `src/cards/m3e-history-card.ts`
+- `src/cards/m3e-light-card.ts`
 - `src/cards/m3e-todo-card.ts`
-- `src/cards/m3e-distribution-card.ts`
 - `src/index.ts`
+- `src/cards/m3e-distribution-card.ts`
 - `src/cards/m3e-alarm-card.ts`
 - `src/cards/m3e-timer-card.ts`
 - `src/cards/m3e-train-card.ts`

@@ -1,9 +1,7 @@
 import { LitElement, css, html, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import type { HassEntity, HomeAssistant } from '../types/home-assistant';
-import { m3eBaseStyles, m3eDialogStyles } from '../styles/m3e-tokens';
-import { closeModalDialog, forceCloseDialog, openModalDialog } from '../utils/dialog-motion';
-import { guardDialogTouchMove } from '../utils/scroll-lock';
+import { m3eBaseStyles } from '../styles/m3e-tokens';
 import { resolveEntityName } from '../utils/entity-display';
 import { triggerM3EPress } from '../utils/m3e-press';
 import {
@@ -17,6 +15,8 @@ import {
 } from '../utils/multistate-history';
 import './m3e-popup-header';
 import './m3e-loading-indicator';
+import './m3e-dialog';
+import type { M3EDialog } from './m3e-dialog';
 
 @customElement('m3e-multistate-popup')
 export class M3EMultistatePopup extends LitElement {
@@ -30,8 +30,9 @@ export class M3EMultistatePopup extends LitElement {
   @state() private _segments: MultiStateSegment[] = [];
   @state() private _loading = false;
 
-  @query('dialog.ms-dialog') private _dialogEl?: HTMLDialogElement;
-  @query('.ms-surface') private _surfaceEl?: HTMLElement;
+  @query('m3e-dialog') private _dialogEl?: M3EDialog;
+
+  private _originRect?: DOMRect | null;
 
   private _fetchSeq = 0;
   private _lastFetchedKey = '';
@@ -91,33 +92,20 @@ export class M3EMultistatePopup extends LitElement {
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
-    forceCloseDialog(this._dialogEl, this._surfaceEl, () => {
+    this._dialogEl?.forceClose(() => {
       this._open = false;
     });
   }
 
-  public async open(originRect?: DOMRect | null): Promise<void> {
+  public open(originRect?: DOMRect | null): void {
     if (this.inline) return;
     this._dayOffset = 0;
+    this._originRect = originRect ?? null;
     this._open = true;
-    await this.updateComplete;
-    if (!this._dialogEl) {
-      this._open = false;
-      return;
-    }
-    openModalDialog(this._dialogEl, this._surfaceEl, {
-      originRect,
-      onRequestClose: () => this.close(),
-      onForceReset: () => {
-        this._open = false;
-      },
-    });
   }
 
   public close(): void {
-    closeModalDialog(this._dialogEl, this._surfaceEl, () => {
-      this._open = false;
-    });
+    this._open = false;
   }
 
   private async _loadDay(): Promise<void> {
@@ -274,40 +262,36 @@ export class M3EMultistatePopup extends LitElement {
     const currentLabel = formatMultiStateLabel(this.hass, ent, String(ent?.state ?? ''));
 
     return html`
-      <dialog
-        class="m3e-dialog is-side-sheet ms-dialog"
-        @click=${(e: MouseEvent) => {
-          if (e.target === this._dialogEl) this.close();
+      <m3e-dialog
+        .open=${this._open}
+        .originRect=${this._originRect}
+        archetype="single"
+        @m3e-close=${() => {
+          this._open = false;
         }}
-        @cancel=${(e: Event) => {
-          e.preventDefault();
-          this.close();
+        @m3e-closed=${() => {
+          this._open = false;
         }}
-        @touchmove=${(e: TouchEvent) => guardDialogTouchMove(e, this._dialogEl)}
       >
-        ${this._open
-          ? html`
-              <div class="m3e-dialog-surface ms-surface">
-                <m3e-popup-header
-                  .hass=${this.hass}
-                  .fullscreen=${false}
-                  .defaultTitle=${title}
-                  .defaultSubtitle=${subtitle}
-                  .entityId=${this.entityId}
-                  @m3e-close=${() => this.close()}
-                ></m3e-popup-header>
-                ${currentLabel ? html`<div class="ms-hero-state">${currentLabel}</div>` : nothing}
-                ${this._renderBody()}
-              </div>
-            `
-          : nothing}
-      </dialog>
+        <m3e-popup-header
+          slot="header"
+          .hass=${this.hass}
+          .fullscreen=${false}
+          .defaultTitle=${title}
+          .defaultSubtitle=${subtitle}
+          .entityId=${this.entityId}
+          @m3e-close=${() => this.close()}
+        ></m3e-popup-header>
+        <div slot="primary" class="ms-primary">
+          ${currentLabel ? html`<div class="ms-hero-state">${currentLabel}</div>` : nothing}
+          ${this._renderBody()}
+        </div>
+      </m3e-dialog>
     `;
   }
 
   static styles = [
     m3eBaseStyles,
-    m3eDialogStyles,
     css`
       :host {
         display: contents;
