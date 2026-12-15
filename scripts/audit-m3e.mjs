@@ -184,8 +184,42 @@ for (const file of walkTs(SRC_DIR)) {
   }
 }
 
+// Check 13: Forbid raw <dialog class="m3e-dialog"> / openModalDialog / closeModalDialog outside m3e-dialog.ts & dialog-motion.ts
+const dialogComponentFile = path.resolve(SRC_DIR, 'components', 'm3e-dialog.ts');
+const dialogMotionFile = path.resolve(SRC_DIR, 'utils', 'dialog-motion.ts');
+const legacyDialogFiles = new Set([
+  'm3e-alarm-card.ts',
+  'm3e-assist-card.ts',
+  'm3e-calendar-card.ts',
+  'm3e-distribution-card.ts',
+  'm3e-gallery-card.ts',
+  'm3e-people-card.ts',
+  'm3e-timer-card.ts',
+  'm3e-todo-card.ts',
+  'm3e-train-card.ts',
+  'm3e-transit-card.ts',
+  'm3e-plant-popup.ts',
+  'm3e-selector-feature.ts',
+]);
+const rawDialogWarnings = [];
+for (const file of walkTs(SRC_DIR)) {
+  const abs = path.resolve(file);
+  if (abs === dialogComponentFile || abs === dialogMotionFile) continue;
+  const content = fs.readFileSync(file, 'utf8');
+  const hasRaw =
+    /<dialog\b[^>]*class=["'][^"']*m3e-dialog/.test(content) ||
+    /\b(?:openModalDialog|closeModalDialog)\s*\(/.test(content);
+  if (!hasRaw) continue;
+  const base = path.basename(file);
+  if (legacyDialogFiles.has(base)) {
+    rawDialogWarnings.push(`[dialog-migration] ${rel(file)} still uses raw <dialog>/openModalDialog (Phase 3C migration pending)`);
+  } else {
+    violations.push(`[no-raw-dialog] ${rel(file)} -> use <m3e-dialog> instead of raw <dialog> / openModalDialog / closeModalDialog`);
+  }
+}
+
 // Check 5: Warn on legacy manual .m3e-side-pane-backdrop outside m3e-sub-sheet.ts
-const warnings = [];
+const warnings = [...rawDialogWarnings];
 for (const file of walkTs(SRC_DIR)) {
   const r = rel(file);
   if (r.endsWith('m3e-sub-sheet.ts') || r.endsWith('m3e-tokens.ts')) continue;

@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
-import { m3eBaseStyles, m3eDialogStyles } from '../styles/m3e-tokens';
+import { m3eBaseStyles } from '../styles/m3e-tokens';
 import { triggerHaptic } from '../utils/haptics';
 import type {
   HassEntity,
@@ -13,8 +13,8 @@ import '../components/m3e-popup-header';
 import '../components/m3e-toggle-control';
 import { isToggleableBooleanEntity } from '../utils/entity-helpers';
 import { resolveEntityName } from '../utils/entity-display';
-import { closeModalDialog, forceCloseDialog, openModalDialog } from '../utils/dialog-motion';
-import { guardDialogTouchMove } from '../utils/scroll-lock';
+import '../components/m3e-dialog';
+import type { M3EDialog } from '../components/m3e-dialog';
 import {
   normalizePopupTarget,
   registerPopupTarget,
@@ -181,8 +181,7 @@ export class M3EPopupCard extends LitElement {
   @state() private _isDialogPreview = false;
   @state() private _isSectionGrid = false;
 
-  @query('dialog.m3e-popup-dialog') private _dialogEl?: HTMLDialogElement;
-  @query('.dialog-surface') private _surfaceEl?: HTMLElement;
+  @query('m3e-dialog') private _dialogEl?: M3EDialog;
   @query('.cards-host') private _cardsHostEl?: HTMLElement;
   @query('.preview-cards-host') private _previewHostEl?: HTMLElement;
   @query('.stack-portal') private _stackPortalEl?: HTMLElement;
@@ -272,7 +271,7 @@ export class M3EPopupCard extends LitElement {
   public disconnectedCallback(): void {
     super.disconnectedCallback();
     this._clearOpenGate();
-    forceCloseDialog(this._dialogEl, this._surfaceEl, () => {
+    this._dialogEl?.forceClose(() => {
       this._isClosing = false;
       this._isOpen = false;
     });
@@ -622,17 +621,7 @@ export class M3EPopupCard extends LitElement {
 
   public async openPopup(): Promise<void> {
     if (this._isDialogPreview) return;
-    if (this._isOpen && this._dialogEl?.open) {
-      let isModal = true;
-      try {
-        isModal = this._dialogEl.matches(':modal');
-      } catch {
-        // ignore
-      }
-      if (isModal) return;
-      this._isOpen = false;
-      this._isClosing = false;
-    }
+    if (this._isOpen) return;
     const enc = this._findEnclosingContainer();
     if (enc) {
       const siblings = Array.from(enc.container.children).filter(
@@ -661,26 +650,6 @@ export class M3EPopupCard extends LitElement {
 
     this._isOpen = true;
     await this.updateComplete;
-
-    // Show & animate dialog immediately on frame 1 (zero blocking lag!)
-    const dlg = this._dialogEl;
-    if (dlg) {
-      const mine = normalizePopupTarget(this._config?.hash);
-      const hasOwnHashEntry =
-        mine.startsWith('#') && window.location.hash.trim().toLowerCase() === mine;
-      openModalDialog(dlg, this._surfaceEl, {
-        pushHistory: !hasOwnHashEntry,
-        onRequestClose: () => this.closePopup(true),
-        onForceReset: () => {
-          this._clearOpenGate();
-          this._isClosing = false;
-          this._restoreAdoptedSiblings();
-          this._isOpen = false;
-          this._syncContainerLayout();
-        },
-      });
-    }
-
     this._adoptContainerSiblings();
   }
 
@@ -690,23 +659,22 @@ export class M3EPopupCard extends LitElement {
     if (!this._isOpen || this._isClosing) return;
     this._clearOpenGate();
     this._isClosing = true;
-    const finish = () => {
-      this._isClosing = false;
-      this._restoreAdoptedSiblings();
-      this._isOpen = false;
-      this._syncContainerLayout();
-      if (clearUrlHash) {
-        const mine = normalizePopupTarget(this._config?.hash);
-        if (mine.startsWith('#') && window.location.hash.trim().toLowerCase() === mine) {
-          window.history.replaceState(null, '', window.location.pathname + window.location.search);
-        }
-      }
-    };
+    this._clearHashOnClose = clearUrlHash;
+    this._isOpen = false;
+  }
 
-    if (this._dialogEl) {
-      closeModalDialog(this._dialogEl, this._surfaceEl, finish);
-    } else {
-      finish();
+  private _clearHashOnClose = true;
+
+  private _onDialogClosed(): void {
+    this._isClosing = false;
+    this._restoreAdoptedSiblings();
+    this._isOpen = false;
+    this._syncContainerLayout();
+    if (this._clearHashOnClose) {
+      const mine = normalizePopupTarget(this._config?.hash);
+      if (mine.startsWith('#') && window.location.hash.trim().toLowerCase() === mine) {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
     }
   }
 
@@ -1178,42 +1146,35 @@ export class M3EPopupCard extends LitElement {
         ? html`<div class="edit-header-host">${this._renderHeaderBar(true)}</div>`
         : nothing}
 
-      <dialog
-        class="m3e-dialog m3e-popup-dialog ${this._config?.fullscreen ? 'is-fullscreen' : ''} ${isTwoPane ? 'is-wide-2pane' : ''}"
-        @click=${(e: MouseEvent) => {
-          if (e.target === this._dialogEl) this.closePopup(true);
-        }}
-        @cancel=${(e: Event) => {
-          e.preventDefault();
-          this.closePopup(true);
-        }}
-        @touchmove=${guardDialogTouchMove}
+      <m3e-dialog
+        .open=${this._isOpen}
+        .archetype=${this._config?.fullscreen ? 'fullscreen' : isTwoPane ? 'two-pane' : 'single'}
+        style=${isTwoPane ? '--m3e-dialog-wide-width: min(1040px, 94vw);' : ''}
+        @m3e-close=${() => this.closePopup(true)}
+        @m3e-closed=${() => this._onDialogClosed()}
       >
-        <div class="m3e-dialog-surface dialog-surface">
-          ${this._renderHeaderBar(false)}
+        <div slot="header">${this._renderHeaderBar(false)}</div>
 
-          <div class="popup-body">
-            ${primaryToggleId
-              ? html`
-                  <div class="popup-toggle-hero">
-                    <m3e-toggle-control
-                      .hass=${this.hass}
-                      .entityId=${primaryToggleId}
-                    ></m3e-toggle-control>
-                  </div>
-                `
-              : nothing}
-            <div class="cards-host"></div>
-            <div class="stack-portal ${this._isSectionGrid && !this._portalIsTwoPane ? 'is-section-grid' : ''}"></div>
-          </div>
+        <div slot="primary" class="popup-body">
+          ${primaryToggleId
+            ? html`
+                <div class="popup-toggle-hero">
+                  <m3e-toggle-control
+                    .hass=${this.hass}
+                    .entityId=${primaryToggleId}
+                  ></m3e-toggle-control>
+                </div>
+              `
+            : nothing}
+          <div class="cards-host"></div>
+          <div class="stack-portal ${this._isSectionGrid && !this._portalIsTwoPane ? 'is-section-grid' : ''}"></div>
         </div>
-      </dialog>
+      </m3e-dialog>
     `;
   }
 
   static styles = [
     m3eBaseStyles,
-    m3eDialogStyles,
     css`
       :host {
         display: block;

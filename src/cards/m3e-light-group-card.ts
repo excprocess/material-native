@@ -1,26 +1,21 @@
 import { LitElement, css, html, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { ref } from 'lit/directives/ref.js';
-import { m3eBaseStyles, m3eDialogStyles } from '../styles/m3e-tokens';
+import { m3eBaseStyles } from '../styles/m3e-tokens';
 import type {
   HassEntity,
   HomeAssistant,
   M3EHeaderActionConfig,
   M3ELightGroupCardConfig,
 } from '../types/home-assistant';
-import { guardDialogTouchMove } from '../utils/scroll-lock';
-import {
-  closeModalDialog,
-  forceCloseDialog,
-  handoffToNativeDialog,
-  openModalDialog,
-} from '../utils/dialog-motion';
 import { resolveEntityName, resolveStateContent } from '../utils/entity-display';
 import { formatLastChanged } from '../utils/time';
 import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
 import '../components/m3e-loading-indicator';
 import '../components/m3e-popup-header';
 import '../components/m3e-sub-sheet';
+import '../components/m3e-dialog';
+import type { M3EDialog } from '../components/m3e-dialog';
 import '../components/m3e-light-control';
 import '../components/m3e-color-selector';
 import '../components/m3e-option-selector';
@@ -54,9 +49,10 @@ export class M3ELightGroupCard extends LitElement {
   @state() private _pickerClosing = false;
   @state() private _activePickerOption = '';
 
-  @query('dialog.group-dialog') private _dialogEl?: HTMLDialogElement;
-  @query('.dialog-surface') private _dialogSurfaceEl?: HTMLElement;
+  @query('m3e-dialog') private _dialogEl?: M3EDialog;
   @query('.group-header') private _headerEl?: HTMLElement;
+
+  private _popupOriginRect?: DOMRect | null;
 
   private _pointerId: number | null = null;
   private _pointerStartX = 0;
@@ -403,54 +399,19 @@ export class M3ELightGroupCard extends LitElement {
     super.disconnectedCallback();
     this._clearOptimisticHold();
     this._resetChildPane();
-    const surface =
-      this._dialogSurfaceEl ??
-      (this.shadowRoot?.querySelector('.dialog-surface') as HTMLElement | null);
-    forceCloseDialog(this._dialogEl, surface, () => {
+    this._dialogEl?.forceClose(() => {
       this._popupOpen = false;
     });
   }
 
-  private async _openPopup(): Promise<void> {
-    if (this._popupOpen && this._dialogEl?.open) {
-      let isModal = true;
-      try {
-        isModal = this._dialogEl.matches(':modal');
-      } catch {
-        // ignore
-      }
-      if (isModal) return;
-      this._popupOpen = false;
-    }
-    const tileRect = this._headerEl?.getBoundingClientRect() ?? null;
+  private _openPopup(): void {
+    this._popupOriginRect = this._headerEl?.getBoundingClientRect() ?? null;
     this._popupOpen = true;
-    await this.updateComplete;
-    const dialog = this._dialogEl;
-    if (!dialog) {
-      this._popupOpen = false;
-      return;
-    }
-    const surface =
-      this._dialogSurfaceEl ??
-      (this.shadowRoot?.querySelector('.dialog-surface') as HTMLElement | null);
-    openModalDialog(dialog, surface, {
-      originRect: tileRect,
-      onRequestClose: () => this._closePopup(),
-      onForceReset: () => {
-        this._resetChildPane();
-        this._popupOpen = false;
-      },
-    });
   }
 
   private _closePopup(): void {
-    const surface =
-      this._dialogSurfaceEl ??
-      (this.shadowRoot?.querySelector('.dialog-surface') as HTMLElement | null);
-    closeModalDialog(this._dialogEl, surface, () => {
-      this._resetChildPane();
-      this._popupOpen = false;
-    });
+    this._resetChildPane();
+    this._popupOpen = false;
   }
 
   private _openChildPane(entityId: string): void {
@@ -478,14 +439,6 @@ export class M3ELightGroupCard extends LitElement {
   private _resetPicker(): void {
     this._pickerClosing = false;
     this._pickerTarget = null;
-  }
-
-  private _closeChildPane(): void {
-    if (!this._inspectedChildId || this._childPaneClosing) return;
-    if (this._pickerTarget?.source === 'child') {
-      this._resetPicker();
-    }
-    this._childPaneClosing = true;
   }
 
   private _resetChildPane(): void {
@@ -589,6 +542,7 @@ export class M3ELightGroupCard extends LitElement {
     const title = lang.startsWith('it') ? 'Scene' : 'Scenes';
     return html`
       <m3e-sub-sheet
+        slot="side-pane"
         class=${isChildSource ? 'mobile-only-sheet' : ''}
         .open=${!this._pickerClosing}
         .sheetTitle=${isColor ? '' : title}
@@ -623,6 +577,7 @@ export class M3ELightGroupCard extends LitElement {
 
     return html`
       <m3e-sub-sheet
+        slot="side-pane"
         .open=${!this._childPaneClosing}
         .sheetTitle=${name}
         .subtitle=${sub}
@@ -642,9 +597,7 @@ export class M3ELightGroupCard extends LitElement {
           aria-label="History"
           @click=${() => {
             const eid = child.entity_id;
-            handoffToNativeDialog(
-              this._dialogEl,
-              this._dialogSurfaceEl,
+            this._dialogEl?.handoffToNative(
               () => {
                 this._resetChildPane();
                 this._resetPicker();
@@ -870,24 +823,29 @@ export class M3ELightGroupCard extends LitElement {
 
       ${isCompact
         ? html`
-            <dialog
-              class="m3e-dialog group-dialog is-wide-2pane ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''} ${this._inspectedChildId || this._pickerTarget ? 'has-side-pane' : ''} ${this._inspectedChildId ? 'has-child-detail' : ''}"
-              style=${accentCss}
-              @click=${(e: MouseEvent) => {
-                if (e.target === this._dialogEl) this._closePopup();
+            <m3e-dialog
+              .open=${this._popupOpen}
+              .originRect=${this._popupOriginRect}
+              .archetype=${this._config?.popup_fullscreen
+                ? 'fullscreen'
+                : this._inspectedChildId
+                  ? 'single'
+                  : 'two-pane'}
+              .hasSidePane=${Boolean(this._inspectedChildId || this._pickerTarget)}
+              style="${accentCss}; --m3e-pane-cols: 280px 1fr; --m3e-pane-gap: 28px;"
+              @m3e-close=${() => {
+                this._resetChildPane();
+                this._resetPicker();
+                this._popupOpen = false;
               }}
-              @cancel=${(e: Event) => {
-                e.preventDefault();
-                if (this._pickerTarget) this._closePicker();
-                else if (this._inspectedChildId) this._closeChildPane();
-                else this._closePopup();
+              @m3e-closed=${() => {
+                this._resetChildPane();
+                this._resetPicker();
+                this._popupOpen = false;
               }}
-              @touchmove=${(e: TouchEvent) => guardDialogTouchMove(e, this._dialogEl)}
             >
-              ${this._popupOpen
-                ? html`
-                    <div class="m3e-dialog-surface dialog-surface">
-                      <m3e-popup-header
+              <m3e-popup-header
+                slot="header"
                         .hass=${this.hass}
                         .config=${this._config?.header}
                         .fullscreen=${Boolean(this._config?.popup_fullscreen)}
@@ -909,8 +867,7 @@ export class M3ELightGroupCard extends LitElement {
                         }}
                       ></m3e-popup-header>
 
-                      <div class="m3e-adaptive-panes">
-                        <div class="m3e-pane master-control-pane">
+              <div slot="primary" class="master-control-pane ${this._inspectedChildId ? 'hide-on-desktop' : ''}">
                           <m3e-light-control
                             .hass=${this.hass}
                             .entityId=${this._config.entity}
@@ -929,10 +886,10 @@ export class M3ELightGroupCard extends LitElement {
                               this._openPicker('master', e.detail.entityId, e.detail.target);
                             }}
                           ></m3e-light-control>
-                        </div>
+              </div>
 
-                        <div class="m3e-pane">
-                          <div
+              <div
+                slot="secondary"
                             class="popup-child-grid"
                             @m3e-inspect-entity=${(e: CustomEvent<{ entityId?: string }>) => {
                               e.preventDefault();
@@ -957,15 +914,10 @@ export class M3ELightGroupCard extends LitElement {
                                 </div>
                               `,
                             )}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                    ${this._renderChildLightPane()}
-                    ${this._renderPickerSubSheet()}
-                  `
-                : nothing}
-            </dialog>
+              </div>
+              ${this._renderChildLightPane()}
+              ${this._renderPickerSubSheet()}
+            </m3e-dialog>
           `
         : nothing}
     `;
@@ -1002,7 +954,6 @@ export class M3ELightGroupCard extends LitElement {
 
   static styles = [
     m3eBaseStyles,
-    m3eDialogStyles,
     css`
       .group-wrapper {
         display: flex;
@@ -1463,6 +1414,10 @@ export class M3ELightGroupCard extends LitElement {
         dialog.group-dialog[open].has-side-pane .child-sheet.m3e-side-pane,
         dialog.group-dialog[open].has-side-pane .picker-sheet.m3e-side-pane {
           --m3e-side-pane-width: 380px;
+        }
+
+        .master-control-pane.hide-on-desktop {
+          display: none;
         }
 
         dialog.group-dialog[open].has-child-detail .master-control-pane {

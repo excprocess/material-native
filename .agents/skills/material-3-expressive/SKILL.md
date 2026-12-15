@@ -136,7 +136,7 @@ Always reuse **`src/styles/m3e-primitives.ts`** (composed into `m3eBaseStyles`),
 
 ### 4.1 Universal Dialog Lifecycle & Mobile Sheet Rules (ZERO EXCEPTIONS)
 
-Always inherit **`m3eDialogStyles`** (`src/styles/m3e-tokens.ts`) on `<dialog class="m3e-dialog">` + `<div class="m3e-dialog-surface">`, paired with **`openModalDialog` / `closeModalDialog` / `forceCloseDialog` / `handoffToNativeDialog`** (`src/utils/dialog-motion.ts`) and **`guardDialogTouchMove`** (`src/utils/scroll-lock.ts`). **NEVER** call raw `.showModal()`, `.close()`, `animateDialogOpen()`, or `animateDialogClose()` outside `dialog-motion.ts`.
+Always use **`<m3e-dialog>`** (`src/components/m3e-dialog.ts`) for all primary popups and **`<m3e-sub-sheet>`** (`src/components/m3e-sub-sheet.ts`) for all sub-popups / Right Supporting Panes (Phase 3A + 3B migrated; remaining Phase 3C files tracked via `audit:m3e` warnings). **NEVER** call raw `.showModal()`, `.close()`, `openModalDialog()`, `closeModalDialog()`, `animateDialogOpen()`, or `animateDialogClose()` outside `m3e-dialog.ts` / `dialog-motion.ts`.
 
 **Mandatory Invariants:**
 

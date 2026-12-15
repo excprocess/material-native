@@ -7,13 +7,6 @@ import type {
   M3EHeaderActionConfig,
   M3EPopupHeaderConfig,
 } from '../types/home-assistant';
-import {
-  closeModalDialog,
-  forceCloseDialog,
-  handoffToNativeDialog,
-  openModalDialog,
-} from '../utils/dialog-motion';
-import { guardDialogTouchMove } from '../utils/scroll-lock';
 import { renderMediaBrandBadge } from '../utils/media-brand';
 import { ArtworkPalette, extractArtworkPalette } from '../utils/artwork-color';
 import { t } from '../utils/i18n';
@@ -23,6 +16,8 @@ import './m3e-loading-indicator';
 import './m3e-option-selector';
 import './m3e-popup-header';
 import './m3e-sub-sheet';
+import './m3e-dialog';
+import type { M3EDialog } from './m3e-dialog';
 import './m3e-slider';
 
 const SUPPORT_VOLUME_SET = 4;
@@ -59,10 +54,11 @@ export class M3EMediaPopup extends LitElement {
   @state() private _volPct: number | null = null;
   @state() private _palette: ArtworkPalette | null = null;
 
-  @query('dialog.media-dialog') private _dialogEl?: HTMLDialogElement;
-  @query('.dialog-surface') private _dialogSurfaceEl?: HTMLDivElement;
+  @query('m3e-dialog') private _dialogEl?: M3EDialog;
   @query('.artwork-frame') private _artworkFrameEl?: HTMLDivElement;
   @query('.meta-block') private _metaBlockEl?: HTMLDivElement;
+
+  private _originRect?: DOMRect | null;
 
   private _tickTimer: number | null = null;
   private _volPendingTimer: number | null = null;
@@ -91,56 +87,29 @@ export class M3EMediaPopup extends LitElement {
     this._castSheetOpen = false;
   }
 
-  public async open(originRect?: DOMRect, openCastSheet = false): Promise<void> {
-    if (this._open && this._dialogEl?.open) {
-      let isModal = true;
-      try {
-        isModal = this._dialogEl.matches(':modal');
-      } catch {
-        // ignore
-      }
-      if (isModal) {
-        if (openCastSheet) this._openCastSheet();
-        return;
-      }
-      this._open = false;
+  public open(originRect?: DOMRect, openCastSheet = false): void {
+    if (this._open) {
+      if (openCastSheet) this._openCastSheet();
+      return;
     }
     window.getSelection()?.removeAllRanges();
+    this._originRect = originRect ?? null;
     this._castSheetOpen = openCastSheet;
     this._open = true;
     this._nowTick = Date.now();
-    await this.updateComplete;
-
-    const dialog = this._dialogEl;
-    if (!dialog) {
-      this._open = false;
-      this._castSheetOpen = false;
-      return;
-    }
-    openModalDialog(dialog, this._dialogSurfaceEl, {
-      originRect,
-      onRequestClose: () => this.close(),
-      onForceReset: () => {
-        this._stopTicker();
-        this._open = false;
-        this._castSheetOpen = false;
-      },
-    });
   }
 
   public close(): void {
     this._stopTicker();
     this._clearPendingSource();
-    closeModalDialog(this._dialogEl, this._dialogSurfaceEl, () => {
-      this._open = false;
-      this._castSheetOpen = false;
-    });
+    this._castSheetOpen = false;
+    this._open = false;
   }
 
   public forceClose(): void {
     this._stopTicker();
     this._clearPendingSource();
-    forceCloseDialog(this._dialogEl, this._dialogSurfaceEl, () => {
+    this._dialogEl?.forceClose(() => {
       this._open = false;
       this._castSheetOpen = false;
     });
@@ -309,11 +278,12 @@ export class M3EMediaPopup extends LitElement {
   private _openMoreInfo(view?: 'info' | 'history' | 'settings'): void {
     const eid = this.entityId;
     if (!eid) return;
-    handoffToNativeDialog(
-      this._dialogEl,
-      this._dialogSurfaceEl ?? null,
+    this._dialogEl?.handoffToNative(
       () => {
-        this.forceClose();
+        this._stopTicker();
+        this._clearPendingSource();
+        this._open = false;
+        this._castSheetOpen = false;
       },
       () => {
         this.dispatchEvent(
@@ -504,26 +474,27 @@ export class M3EMediaPopup extends LitElement {
       : '';
 
     return html`
-      <dialog
-        class="media-dialog is-wide-2pane ${this.fullscreen ? 'is-fullscreen' : ''} ${this._castSheetOpen ? 'has-side-pane' : ''}"
+      <m3e-dialog
+        .open=${this._open}
+        .originRect=${this._originRect}
+        .archetype=${this.fullscreen ? 'fullscreen' : 'two-pane'}
+        .hasSidePane=${this._castSheetOpen}
         style=${paletteVars}
-        @click=${(e: MouseEvent) => {
-          if (e.target === this._dialogEl) this.close();
+        @m3e-close=${() => {
+          this._stopTicker();
+          this._clearPendingSource();
+          this._open = false;
+          this._castSheetOpen = false;
         }}
-        @cancel=${(e: Event) => {
-          e.preventDefault();
-          if (this._castSheetOpen) {
-            this._closeCastSheet();
-          } else {
-            this.close();
-          }
+        @m3e-closed=${() => {
+          this._stopTicker();
+          this._clearPendingSource();
+          this._open = false;
+          this._castSheetOpen = false;
         }}
-        @touchmove=${(e: TouchEvent) => guardDialogTouchMove(e, this._dialogEl)}
       >
-        ${this._open
-          ? html`
-              <div class="dialog-surface">
                 <m3e-popup-header
+                  slot="header"
                   .hass=${this.hass}
                   .config=${this.headerConfig}
                   .fullscreen=${this.fullscreen}
@@ -567,10 +538,7 @@ export class M3EMediaPopup extends LitElement {
                   }}
                 ></m3e-popup-header>
 
-                <div class="m3e-adaptive-panes">
-                  <div class="m3e-pane">
-                    <!-- Centered Squircle Artwork -->
-                    <div class="artwork-stage">
+                  <div slot="primary" class="artwork-stage">
                       <div class="artwork-frame">
                         ${artwork
                           ? html`<img class="artwork-img" src=${artwork} alt="" />`
@@ -580,10 +548,9 @@ export class M3EMediaPopup extends LitElement {
                               </svg>
                             `}
                       </div>
-                    </div>
                   </div>
 
-                  <div class="m3e-pane media-controls-pane">
+                  <div slot="secondary" class="media-controls-pane">
                     <!-- Centered Track Title & Artist -->
                     <div class="meta-block">
                   <div class="meta-title">${mediaTitle}</div>
@@ -810,10 +777,10 @@ export class M3EMediaPopup extends LitElement {
                 </div>
                   </div>
                 </div>
-              </div>
 
               <!-- Cast / Source Sub-Sheet / Right Supporting Pane -->
               <m3e-sub-sheet
+                slot="side-pane"
                 .open=${this._castSheetOpen}
                 sheet-title="Cast"
                 body-mode="list"
@@ -993,9 +960,7 @@ export class M3EMediaPopup extends LitElement {
                             </button>
                           </div>
               </m3e-sub-sheet>
-            `
-          : nothing}
-      </dialog>
+      </m3e-dialog>
     `;
   }
 

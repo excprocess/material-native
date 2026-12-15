@@ -15,14 +15,7 @@ import '../components/m3e-popup-header';
 import { renderM3EntityIcon } from '../utils/icons';
 import { executeNavigationTarget } from '../utils/navigation';
 import { formatLastChanged } from '../utils/time';
-import { guardDialogTouchMove } from '../utils/scroll-lock';
-import {
-  clearSubSheet,
-  closeModalDialog,
-  forceCloseDialog,
-  handoffToNativeDialog,
-  openModalDialog,
-} from '../utils/dialog-motion';
+import { clearSubSheet } from '../utils/dialog-motion';
 import { isToggleableBooleanEntity } from '../utils/entity-helpers';
 import {
   ensureCardFeaturesLoaded,
@@ -42,6 +35,8 @@ import '../components/m3e-loading-indicator';
 import '../components/m3e-custom-popup';
 import '../components/m3e-lock-popup';
 import '../components/m3e-sub-sheet';
+import '../components/m3e-dialog';
+import type { M3EDialog, M3EDialogArchetype } from '../components/m3e-dialog';
 import {
   remoteCustomControlStyles,
   type RemoteSelectorRequest,
@@ -65,7 +60,6 @@ import { isMultiStateEntity } from '../utils/multistate-history';
 import '../components/m3e-clock-picker';
 import type { ClockDialMode, ClockPickerChangeDetail } from '../components/m3e-clock-picker';
 import '../components/m3e-option-selector';
-import { startSheetDrag } from '../utils/sheet-drag';
 import { m3ePress } from '../utils/m3e-press';
 import { onM3ESwitchPointerDown } from '../utils/m3e-switch-drag';
 import { resolveOptionIcon } from '../features/m3e-selector-feature';
@@ -275,11 +269,12 @@ export class M3EStatusCard extends LitElement {
   @state() private _artPalette: ArtworkPalette | null = null;
   private _lastArtUrl = '';
 
-  @query('dialog.status-dialog') private _dialogEl?: HTMLDialogElement;
+  @query('m3e-dialog') private _dialogEl?: M3EDialog;
   @query('.status-tile') private _tileEl?: HTMLElement;
   @query('m3e-media-popup') private _mediaPopupEl?: M3EMediaPopup;
   @query('m3e-plant-popup') private _plantPopupEl?: M3EPlantPopup;
-  @query('.dialog-surface') private _dialogSurfaceEl?: HTMLElement;
+
+  private _popupOriginRect?: DOMRect | null;
 
   private _prevStates: Record<string, HassEntity | undefined> = {};
   private readonly _pending = new PendingActionController(this);
@@ -351,7 +346,7 @@ export class M3EStatusCard extends LitElement {
     this._clearPendingOptionTimers();
     this._activeSheetClosing = false;
     this._remoteSheetClosing = false;
-    forceCloseDialog(this._dialogEl, this._dialogSurfaceEl, () => {
+    this._dialogEl?.forceClose(() => {
       this._popupOpen = false;
       this._activeSheet = null;
       this._remoteSelectorSheet = null;
@@ -1239,18 +1234,9 @@ export class M3EStatusCard extends LitElement {
       void this._plantPopupEl?.open(originRect ?? this._tileEl?.getBoundingClientRect() ?? null);
       return;
     }
-    if (this._popupOpen && this._dialogEl?.open) {
-      let isModal = true;
-      try {
-        isModal = this._dialogEl.matches(':modal');
-      } catch {
-        // ignore
-      }
-      if (isModal) return;
-      this._popupOpen = false;
-    }
+    if (this._popupOpen) return;
     window.getSelection()?.removeAllRanges();
-    const tileRect = originRect ?? this._tileEl?.getBoundingClientRect();
+    this._popupOriginRect = originRect ?? this._tileEl?.getBoundingClientRect() ?? null;
     this._clearSheetCloseTimers();
     this._clearPendingOptionTimers();
     this._activeSheetClosing = false;
@@ -1268,32 +1254,9 @@ export class M3EStatusCard extends LitElement {
       void this._loadUpdateReleaseNotes();
     }
     this._popupOpen = true;
-    await this.updateComplete;
-
-    const dialog = this._dialogEl;
-    const surface = this._dialogSurfaceEl;
-    if (!dialog) {
-      this._popupOpen = false;
-      return;
-    }
-    openModalDialog(dialog, surface, {
-      originRect: tileRect,
-      onRequestClose: () => this.closePopup(),
-      onForceReset: () => {
-        this._resetSocketPane();
-        this._clearSheetCloseTimers();
-        this._clearPendingOptionTimers();
-        this._activeSheetClosing = false;
-        this._remoteSheetClosing = false;
-        this._popupOpen = false;
-        this._activeSheet = null;
-        this._remoteSelectorSheet = null;
-        this._clearContainerTimers();
-      },
-    });
   }
 
-  public closePopup(fromY?: number): void {
+  public closePopup(): void {
     if (this._socketPaneToken !== null) {
       clearSubSheet(this._socketPaneToken);
       this._socketPaneToken = null;
@@ -1302,18 +1265,11 @@ export class M3EStatusCard extends LitElement {
     this._clearPendingOptionTimers();
     this._activeSheetClosing = false;
     this._remoteSheetClosing = false;
-    closeModalDialog(
-      this._dialogEl,
-      this._dialogSurfaceEl,
-      () => {
-        this._resetSocketPane();
-        this._popupOpen = false;
-        this._activeSheet = null;
-        this._remoteSelectorSheet = null;
-        this._clearContainerTimers();
-      },
-      fromY && fromY > 0 ? { fromY } : undefined,
-    );
+    this._resetSocketPane();
+    this._activeSheet = null;
+    this._remoteSelectorSheet = null;
+    this._clearContainerTimers();
+    this._popupOpen = false;
   }
 
   private _handleHoldAction(): void {
@@ -1584,9 +1540,7 @@ export class M3EStatusCard extends LitElement {
   }
 
   private _openMoreInfo(entityId: string, view?: 'info' | 'history' | 'settings'): void {
-    handoffToNativeDialog(
-      this._dialogEl,
-      this._dialogSurfaceEl,
+    this._dialogEl?.handoffToNative(
       () => {
         this._popupOpen = false;
         this._activeSheet = null;
@@ -1987,9 +1941,7 @@ export class M3EStatusCard extends LitElement {
   }
 
   private _openEntityMoreInfo(entityId: string): void {
-    handoffToNativeDialog(
-      this._dialogEl,
-      this._dialogSurfaceEl,
+    this._dialogEl?.handoffToNative(
       () => {
         this._popupOpen = false;
         this._activeSheet = null;
@@ -3136,6 +3088,7 @@ export class M3EStatusCard extends LitElement {
               : '';
     return html`
       <m3e-sub-sheet
+        slot="side-pane"
         .open=${!this._activeSheetClosing}
         .sheetTitle=${title}
         .hideHeader=${false}
@@ -3183,6 +3136,7 @@ export class M3EStatusCard extends LitElement {
     if (!this._remoteSelectorSheet) return nothing;
     return html`
       <m3e-sub-sheet
+        slot="side-pane"
         .open=${!this._remoteSheetClosing}
         .sheetTitle=${this._remoteSelectorSheet.title}
         .hideHeader=${false}
@@ -3356,11 +3310,6 @@ export class M3EStatusCard extends LitElement {
     this._inspectedSocketId = entityId;
   }
 
-  private _closeSocketPane(): void {
-    if (!this._inspectedSocketId || this._socketPaneClosing) return;
-    this._socketPaneClosing = true;
-  }
-
   private _resetSocketPane(): void {
     this._socketGestures.clearAll();
     this._socketPaneClosing = false;
@@ -3385,6 +3334,7 @@ export class M3EStatusCard extends LitElement {
 
     return html`
       <m3e-sub-sheet
+        slot="side-pane"
         .open=${!this._socketPaneClosing}
         .sheetTitle=${label}
         .subtitle=${sub}
@@ -4629,210 +4579,197 @@ export class M3EStatusCard extends LitElement {
             </ha-card>
           `}
 
-      <dialog
-        class="status-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''} ${popupType === 'remote' ? 'is-side-sheet' : ''} ${this._getSensorAdaptiveMode() === 'auto-2pane' ? 'is-auto-2pane is-wide-2pane' : this._getSensorAdaptiveMode() === 'history-2pane' ? 'is-wide-2pane' : this._getSensorAdaptiveMode() === 'auto-2col-grid' ? 'is-wide-grid' : ''} ${popupType === 'selector' && Array.isArray(this._entity?.attributes.options) && this._entity!.attributes.options.length >= 7 ? 'is-wide-selector' : ''} ${this._activeSheet || this._remoteSelectorSheet || this._inspectedSocketId ? 'has-side-pane' : ''}"
-        @click=${(e: MouseEvent) => {
-          if (e.target === this._dialogEl) this.closePopup();
-        }}
-        @cancel=${(e: Event) => {
-          e.preventDefault();
-          if (this._inspectedSocketId) {
-            this._closeSocketPane();
-          } else if (this._activeSheet) {
-            this._closeActiveSheet();
-          } else if (this._remoteSelectorSheet) {
-            this._closeRemoteSelectorSheet();
-          } else {
-            this.closePopup();
-          }
-        }}
-        @touchmove=${(e: TouchEvent) => guardDialogTouchMove(e, this._dialogEl)}
-      >
-        ${this._popupOpen
-          ? (() => {
-              const isPowerStrip = popupType === 'power_strip';
-              const isContainer = popupType === 'container';
-              const isPrimaryToggle = isToggleableBooleanEntity(this._entity, popupType);
-              const powerEnt =
-                isPrimaryToggle
-                  ? undefined
-                  : popupType === 'climate'
-                    ? this._entity
-                    : popupType === 'media'
-                      ? this._mediaEntity ?? this._entity
-                      : popupType === 'remote'
-                        ? (this._config?.remote_entity
-                            ? this.hass?.states[this._config.remote_entity]
-                            : undefined) ?? this._entity
-                        : popupType === 'sensor' || popupType === 'custom'
-                          ? this._toggleablePowerEntity
-                          : undefined;
-              const powerStripOutlets = isPowerStrip ? this._getPowerStripEntities() : [];
-              const hasHeaderSwitch =
-                (!isContainer && Boolean(powerEnt)) ||
-                (isPowerStrip && powerStripOutlets.length > 0);
-              const powerOn = isPowerStrip
-                ? powerStripOutlets.some((o) => o.state === 'on')
-                : powerEnt?.state === 'on';
-              const closeBtn = html`
-                <button
-                  type="button"
-                  class="icon-btn"
-                  @click=${() => this.closePopup()}
-                  aria-label="Close"
-                >
-                  <svg viewBox="0 0 24 24">
-                    <path
-                      fill="currentColor"
-                      d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41Z"
-                    />
-                  </svg>
-                </button>
-              `;
-
-              return html`
-                <div class="dialog-surface">
-                  ${popupType === 'selector'
-                    ? html`
-                        <div
-                          class="sheet-handle-zone"
-                          role="button"
-                          tabindex="0"
-                          aria-label="Close"
-                          @pointerdown=${(e: PointerEvent) =>
-                            startSheetDrag(e, this._dialogSurfaceEl ?? null, (dy) =>
-                              this.closePopup(dy),
-                            )}
-                          @keydown=${(e: KeyboardEvent) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              this.closePopup();
-                            }
-                          }}
-                        >
-                          <div class="sheet-handle" aria-hidden="true"></div>
-                        </div>
-                      `
-                    : nothing}
-                  ${isContainer
-                    ? html`<header class="dialog-header is-container-header">${closeBtn}</header>`
-                    : html`
-                        <m3e-popup-header
-                          .hass=${this.hass}
-                          .config=${this._config?.header}
-                          .fullscreen=${Boolean(this._config?.popup_fullscreen)}
-                          .defaultTitle=${name}
-                          .defaultSubtitle=${lastChanged || ''}
-                          .entityId=${this._config?.entity}
-                          .defaultActions=${(hasHeaderSwitch
-                            ? [
-                                {
-                                  id: 'toggle_power',
-                                  shape: isPowerStrip ? 'switch' : 'power_circle',
-                                  icon: isPowerStrip ? undefined : 'mdi:power',
-                                  aria_label: powerOn ? 'Spegni' : 'Accendi',
-                                  state_entity: isPowerStrip ? undefined : powerEnt?.entity_id,
-                                  tap_action: { action: 'card-action', card_action: 'toggle_power' },
-                                },
-                                ...(popupType === 'climate' || popupType === 'media'
-                                  ? [
-                                      {
-                                        id: 'history',
-                                        shape: 'icon_transparent',
-                                        icon: 'mdi:history',
-                                        aria_label: t(this.hass, 'history'),
-                                        tap_action: {
-                                          action: 'card-action',
-                                          card_action: 'history',
-                                        },
-                                      },
-                                    ]
-                                  : []),
-                              ]
-                            : isPrimaryToggle || popupType === 'climate' || popupType === 'media'
+      ${(() => {
+        const sensorAdaptive = this._getSensorAdaptiveMode();
+        const isWideSelector =
+          popupType === 'selector' &&
+          Array.isArray(this._entity?.attributes.options) &&
+          this._entity!.attributes.options.length >= 7;
+        const dialogArchetype: M3EDialogArchetype = this._config?.popup_fullscreen
+          ? 'fullscreen'
+          : sensorAdaptive === 'auto-2pane' || sensorAdaptive === 'history-2pane'
+            ? 'two-pane'
+            : sensorAdaptive === 'auto-2col-grid' || isWideSelector
+              ? 'wide-grid'
+              : 'single';
+        const isPowerStrip = popupType === 'power_strip';
+        const isContainer = popupType === 'container';
+        const isPrimaryToggle = isToggleableBooleanEntity(this._entity, popupType);
+        const powerEnt = isPrimaryToggle
+          ? undefined
+          : popupType === 'climate'
+            ? this._entity
+            : popupType === 'media'
+              ? this._mediaEntity ?? this._entity
+              : popupType === 'remote'
+                ? (this._config?.remote_entity
+                    ? this.hass?.states[this._config.remote_entity]
+                    : undefined) ?? this._entity
+                : popupType === 'sensor' || popupType === 'custom'
+                  ? this._toggleablePowerEntity
+                  : undefined;
+        const powerStripOutlets = isPowerStrip ? this._getPowerStripEntities() : [];
+        const hasHeaderSwitch =
+          (!isContainer && Boolean(powerEnt)) || (isPowerStrip && powerStripOutlets.length > 0);
+        const powerOn = isPowerStrip
+          ? powerStripOutlets.some((o) => o.state === 'on')
+          : powerEnt?.state === 'on';
+        const closeBtn = html`
+          <button
+            type="button"
+            class="icon-btn"
+            @click=${() => this.closePopup()}
+            aria-label="Close"
+          >
+            <svg viewBox="0 0 24 24">
+              <path
+                fill="currentColor"
+                d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41Z"
+              />
+            </svg>
+          </button>
+        `;
+        return html`
+          <m3e-dialog
+            .open=${this._popupOpen}
+            .originRect=${this._popupOriginRect}
+            .archetype=${dialogArchetype}
+            .draggable=${popupType === 'selector'}
+            .hasSidePane=${Boolean(
+              this._activeSheet || this._remoteSelectorSheet || this._inspectedSocketId,
+            )}
+            @m3e-close=${() => this.closePopup()}
+            @m3e-closed=${() => {
+              this._resetSocketPane();
+              this._activeSheet = null;
+              this._remoteSelectorSheet = null;
+              this._clearContainerTimers();
+              this._popupOpen = false;
+            }}
+          >
+            <div slot="header">
+              ${isContainer
+                ? html`<header class="dialog-header is-container-header">${closeBtn}</header>`
+                : html`
+                    <m3e-popup-header
+                      .hass=${this.hass}
+                      .config=${this._config?.header}
+                      .fullscreen=${Boolean(this._config?.popup_fullscreen)}
+                      .defaultTitle=${name}
+                      .defaultSubtitle=${lastChanged || ''}
+                      .entityId=${this._config?.entity}
+                      .defaultActions=${(hasHeaderSwitch
+                        ? [
+                            {
+                              id: 'toggle_power',
+                              shape: isPowerStrip ? 'switch' : 'power_circle',
+                              icon: isPowerStrip ? undefined : 'mdi:power',
+                              aria_label: powerOn ? 'Spegni' : 'Accendi',
+                              state_entity: isPowerStrip ? undefined : powerEnt?.entity_id,
+                              tap_action: { action: 'card-action', card_action: 'toggle_power' },
+                            },
+                            ...(popupType === 'climate' || popupType === 'media'
                               ? [
                                   {
                                     id: 'history',
                                     shape: 'icon_transparent',
                                     icon: 'mdi:history',
                                     aria_label: t(this.hass, 'history'),
-                                    tap_action: { action: 'card-action', card_action: 'history' },
+                                    tap_action: {
+                                      action: 'card-action',
+                                      card_action: 'history',
+                                    },
                                   },
                                 ]
-                              : []) as M3EHeaderActionConfig[]}
-                          @m3e-close=${() => this.closePopup()}
-                          @m3e-header-card-action=${(e: CustomEvent<{ action: string }>) => {
-                            const act = e.detail.action;
-                            if (act === 'toggle_power') {
-                              if (isPowerStrip) this._togglePowerStripAll(!powerOn);
-                              else if (powerEnt) this._togglePowerEntity(powerEnt);
-                            } else if (act === 'history') {
-                              this._openMoreInfo(
-                                popupType === 'media' && this._mediaEntity
-                                  ? this._mediaEntity.entity_id
-                                  : this._config!.entity,
-                                'history',
-                              );
-                            }
-                          }}
-                        ></m3e-popup-header>
-                      `}
+                              : []),
+                          ]
+                        : isPrimaryToggle || popupType === 'climate' || popupType === 'media'
+                          ? [
+                              {
+                                id: 'history',
+                                shape: 'icon_transparent',
+                                icon: 'mdi:history',
+                                aria_label: t(this.hass, 'history'),
+                                tap_action: { action: 'card-action', card_action: 'history' },
+                              },
+                            ]
+                          : []) as M3EHeaderActionConfig[]}
+                      @m3e-close=${() => this.closePopup()}
+                      @m3e-header-card-action=${(e: CustomEvent<{ action: string }>) => {
+                        const act = e.detail.action;
+                        if (act === 'toggle_power') {
+                          if (isPowerStrip) this._togglePowerStripAll(!powerOn);
+                          else if (powerEnt) this._togglePowerEntity(powerEnt);
+                        } else if (act === 'history') {
+                          this._openMoreInfo(
+                            popupType === 'media' && this._mediaEntity
+                              ? this._mediaEntity.entity_id
+                              : this._config!.entity,
+                            'history',
+                          );
+                        }
+                      }}
+                    ></m3e-popup-header>
+                  `}
+            </div>
 
-                  ${popupType === 'power_strip'
-                    ? this._renderPowerStripPopup()
-                    : popupType === 'container'
-                      ? this._renderContainerPopup(icon)
-                      : popupType === 'counter'
-                        ? this._renderCounterPopup()
-                        : popupType === 'input_number'
-                          ? this._renderInputNumberPopup()
-                          : popupType === 'input_datetime'
-                            ? this._renderInputDatetimePopup()
-                            : popupType === 'selector'
-                            ? this._renderSelectorPopup()
-                        : popupType === 'lock'
-                          ? html`
-                              <m3e-lock-popup
-                                .hass=${this.hass}
-                                .entityId=${this._config?.entity}
-                                .doorSensorEntity=${this._config?.door_sensor_entity}
-                              ></m3e-lock-popup>
-                            `
-                          : popupType === 'custom' && this._hasCustomPopupModules()
-                          ? html`
-                              <m3e-custom-popup
-                                .hass=${this.hass}
-                                .entityId=${this._config?.entity}
-                                .config=${this._config?.custom_popup}
-                                @m3e-open-selector=${(e: CustomEvent<RemoteSelectorRequest>) =>
-                                  this._openRemoteSelectorSheet(e.detail)}
-                                @hass-more-info=${(e: CustomEvent<{ entityId?: string }>) => {
-                                  if (e.detail?.entityId) {
-                                    e.stopPropagation();
-                                    this._openEntityMoreInfo(e.detail.entityId);
-                                  }
-                                }}
-                              ></m3e-custom-popup>
-                            `
-                          : popupType === 'sensor' || popupType === 'custom'
-                            ? this._renderSensorPopup(icon)
-                          : popupType === 'update'
-                            ? this._renderUpdatePopup(icon)
-                            : popupType === 'climate'
-                              ? this._renderClimatePopup()
-                            : popupType === 'remote'
-                              ? this._renderRemotePopup()
-                              : this._renderMediaPopup()}
-                </div>
+            <div
+              slot="primary"
+              class="status-dialog-primary ${sensorAdaptive === 'auto-2pane' || sensorAdaptive === 'history-2pane' ? 'is-status-2pane' : ''}"
+            >
+              ${popupType === 'power_strip'
+                ? this._renderPowerStripPopup()
+                : popupType === 'container'
+                  ? this._renderContainerPopup(icon)
+                  : popupType === 'counter'
+                    ? this._renderCounterPopup()
+                    : popupType === 'input_number'
+                      ? this._renderInputNumberPopup()
+                      : popupType === 'input_datetime'
+                        ? this._renderInputDatetimePopup()
+                        : popupType === 'selector'
+                          ? this._renderSelectorPopup()
+                          : popupType === 'lock'
+                            ? html`
+                                <m3e-lock-popup
+                                  .hass=${this.hass}
+                                  .entityId=${this._config?.entity}
+                                  .doorSensorEntity=${this._config?.door_sensor_entity}
+                                ></m3e-lock-popup>
+                              `
+                            : popupType === 'custom' && this._hasCustomPopupModules()
+                              ? html`
+                                  <m3e-custom-popup
+                                    .hass=${this.hass}
+                                    .entityId=${this._config?.entity}
+                                    .config=${this._config?.custom_popup}
+                                    @m3e-open-selector=${(e: CustomEvent<RemoteSelectorRequest>) =>
+                                      this._openRemoteSelectorSheet(e.detail)}
+                                    @hass-more-info=${(e: CustomEvent<{ entityId?: string }>) => {
+                                      if (e.detail?.entityId) {
+                                        e.stopPropagation();
+                                        this._openEntityMoreInfo(e.detail.entityId);
+                                      }
+                                    }}
+                                  ></m3e-custom-popup>
+                                `
+                              : popupType === 'sensor' || popupType === 'custom'
+                                ? this._renderSensorPopup(icon)
+                                : popupType === 'update'
+                                  ? this._renderUpdatePopup(icon)
+                                  : popupType === 'climate'
+                                    ? this._renderClimatePopup()
+                                    : popupType === 'remote'
+                                      ? this._renderRemotePopup()
+                                      : this._renderMediaPopup()}
+            </div>
 
-                <!-- Sub-popup overlays as direct siblings of .dialog-surface (independent viewport height) -->
-                ${this._renderClimateSheetOverlay()}
-                ${this._renderRemoteSheetOverlay()}
-                ${this._renderSocketPaneOverlay()}
-              `;
-            })()
-          : nothing}
-      </dialog>
+            ${this._renderClimateSheetOverlay()}
+            ${this._renderRemoteSheetOverlay()}
+            ${this._renderSocketPaneOverlay()}
+          </m3e-dialog>
+        `;
+      })()}
 
       ${popupType === 'media' && this._mediaEntity
         ? html`
@@ -5352,6 +5289,28 @@ export class M3EStatusCard extends LitElement {
             grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 8px;
           }
+        }
+
+        .status-dialog-primary {
+          display: flex;
+          flex-direction: column;
+          gap: 16px;
+          width: 100%;
+          min-width: 0;
+        }
+
+        .status-dialog-primary.is-status-2pane .m3e-adaptive-panes {
+          display: grid;
+          grid-template-columns: var(--m3e-pane-cols, minmax(280px, 0.9fr) minmax(0, 1.1fr));
+          gap: var(--m3e-pane-gap, 28px);
+          align-items: start;
+        }
+
+        .status-dialog-primary.is-status-2pane .m3e-pane {
+          display: flex;
+          flex-direction: column;
+          gap: 16px;
+          min-width: 0;
         }
 
         dialog.status-dialog.is-wide-2pane:not(.is-fullscreen) {

@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
-import { m3eBaseStyles, m3eDialogStyles } from '../styles/m3e-tokens';
+import { m3eBaseStyles } from '../styles/m3e-tokens';
 import { triggerHaptic } from '../utils/haptics';
 import type {
   HassEntity,
@@ -18,9 +18,9 @@ export type {
 };
 import { resolveEntityName } from '../utils/entity-display';
 import { t } from '../utils/i18n';
-import { closeModalDialog, forceCloseDialog, openModalDialog } from '../utils/dialog-motion';
-import { guardDialogTouchMove } from '../utils/scroll-lock';
 import { m3ePress, onM3EGhSegPointerDown, pulseM3EGhSeg } from '../utils/m3e-press';
+import '../components/m3e-dialog';
+import type { M3EDialog } from '../components/m3e-dialog';
 import {
   executeRemoteCommand,
   findSiblingEntityId,
@@ -78,8 +78,7 @@ export class M3ERemoteCard extends LitElement {
   private _pendingSelectorKind: 'source' | 'sound_mode' | 'other' | null = null;
   private _pendingSelectorTimer: number | null = null;
 
-  @query('dialog.source-dialog') private _sourceDialogEl?: HTMLDialogElement;
-  @query('.source-dialog-surface') private _sourceSurfaceEl?: HTMLElement;
+  @query('m3e-dialog') private _sourceDialogEl?: M3EDialog;
 
   private _padPointerId: number | null = null;
   private _padStartX = 0;
@@ -135,7 +134,7 @@ export class M3ERemoteCard extends LitElement {
   public disconnectedCallback(): void {
     super.disconnectedCallback();
     this._clearPendingSelector();
-    forceCloseDialog(this._sourceDialogEl, this._sourceSurfaceEl ?? null, () => {
+    this._sourceDialogEl?.forceClose(() => {
       this._selectorSheet = null;
     });
     this._clearPadTimers();
@@ -342,43 +341,18 @@ export class M3ERemoteCard extends LitElement {
     }
   }
 
-  private async _openSelectorDialog(
+  private _openSelectorDialog(
     req: RemoteSelectorRequest,
     kind: 'source' | 'sound_mode' | 'other' = 'other',
-  ): Promise<void> {
-    if (this._sourceDialogEl?.open) {
-      let isModal = true;
-      try {
-        isModal = this._sourceDialogEl.matches(':modal');
-      } catch {
-        // ignore
-      }
-      if (isModal) return;
-    }
+  ): void {
     this._clearPendingSelector();
     this._pendingSelectorKind = kind;
     this._selectorSheet = req;
-    await this.updateComplete;
-    const dlg = this._sourceDialogEl;
-    if (!dlg) {
-      this._selectorSheet = null;
-      return;
-    }
-    openModalDialog(dlg, this._sourceSurfaceEl ?? null, {
-      onRequestClose: () => this._closeSourceDialog(),
-      onForceReset: () => {
-        this._clearPendingSelector();
-        this._selectorSheet = null;
-      },
-    });
   }
 
   private _closeSourceDialog(): void {
     this._clearPendingSelector();
-    const dlg = this._sourceDialogEl;
-    closeModalDialog(dlg, this._sourceSurfaceEl ?? null, () => {
-      this._selectorSheet = null;
-    });
+    this._selectorSheet = null;
   }
 
   private _clearPadTimers(): void {
@@ -1212,20 +1186,20 @@ export class M3ERemoteCard extends LitElement {
       </ha-card>
 
       <!-- Unified Selector Sheet Dialog (Sources, Sound Mode & Custom Selectors) -->
-      <dialog
-        class="m3e-dialog source-dialog"
-        @click=${(e: MouseEvent) => {
-          if (e.target === this._sourceDialogEl) this._closeSourceDialog();
+      <m3e-dialog
+        .open=${Boolean(this._selectorSheet)}
+        archetype="single"
+        .draggable=${true}
+        @m3e-close=${() => this._closeSourceDialog()}
+        @m3e-closed=${() => {
+          this._clearPendingSelector();
+          this._selectorSheet = null;
         }}
-        @cancel=${(e: Event) => {
-          e.preventDefault();
-          this._closeSourceDialog();
-        }}
-        @touchmove=${guardDialogTouchMove}
       >
-        <div class="m3e-dialog-surface source-dialog-surface">
-          <m3e-option-selector
-            variant="standard"
+        <m3e-option-selector
+          slot="primary"
+          .showHandle=${false}
+          variant="standard"
             .sheetTitle=${this._selectorSheet?.title ?? t(this.hass, 'sources')}
             .options=${(this._selectorSheet?.options ?? []).map((opt) => ({
               value: opt,
@@ -1255,14 +1229,12 @@ export class M3ERemoteCard extends LitElement {
             }}
             @m3e-close=${() => this._closeSourceDialog()}
           ></m3e-option-selector>
-        </div>
-      </dialog>
+      </m3e-dialog>
     `;
   }
 
   static styles = [
     m3eBaseStyles,
-    m3eDialogStyles,
     remoteCustomControlStyles,
     css`
       :host {

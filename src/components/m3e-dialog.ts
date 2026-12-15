@@ -361,6 +361,10 @@ export class M3EDialog extends LitElement {
           gap: var(--m3e-pane-gap, 28px);
           align-items: start;
         }
+
+        dialog.m3e-dialog[open].is-wide-2pane.has-side-pane .m3e-dialog-body.is-two-pane {
+          grid-template-columns: 1fr;
+        }
       }
     `,
   ];
