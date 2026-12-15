@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { m3eBaseStyles, m3eDialogStyles } from '../styles/m3e-tokens';
+import { triggerHaptic } from '../utils/haptics';
 import type {
   HassEntity,
   HomeAssistant,
@@ -868,7 +869,7 @@ export class M3ELightCard extends LitElement {
           this._suppressClickTimer = null;
           this._suppressNextClick = false;
         }, 400);
-        navigator.vibrate?.(12);
+        triggerHaptic('medium');
         this._resetTilePointer(el);
         this.openPopup();
       }

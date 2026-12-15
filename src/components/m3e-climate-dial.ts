@@ -3,6 +3,8 @@ import { customElement, property, state } from 'lit/decorators.js';
 import type { HassEntity, HomeAssistant } from '../types/home-assistant';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
 import { m3ePress } from '../utils/m3e-press';
+import { triggerHaptic } from '../utils/haptics';
+import { OptimisticStateController } from '../controllers/optimistic-state-controller';
 
 const DIAL_START_DEG = 135;
 const DIAL_SWEEP_DEG = 270;
@@ -33,17 +35,10 @@ export class M3EClimateDial extends LitElement {
   @property({ type: Boolean }) public compact = false;
 
   @state() private _dragging = false;
-  @state() private _dragTemp: number | null = null;
-  @state() private _holdTemp: number | null = null;
 
   private _pointerId: number | null = null;
-  private _holdTimer: number | null = null;
-  private _holdBaseline: number | undefined;
-
-  public disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this._clearHold();
-  }
+  private _lastEdgeHit: 'min' | 'max' | null = null;
+  private readonly _optimistic = new OptimisticStateController<number>(this);
 
   private get _entity(): HassEntity | undefined {
     return this.hass && this.entityId ? this.hass.states[this.entityId] : undefined;
@@ -78,41 +73,17 @@ export class M3EClimateDial extends LitElement {
   }
 
   private get _target(): number {
-    if (this._dragging && this._dragTemp !== null) return this._dragTemp;
-    if (this._holdTemp !== null) return this._holdTemp;
-    if (typeof this.targetTemp === 'number') return this.targetTemp;
+    if (typeof this.targetTemp === 'number') return this._optimistic.resolve(this.targetTemp);
     const attr = this._entity?.attributes.temperature;
-    return typeof attr === 'number' ? attr : 20;
-  }
-
-  private _clearHold(): void {
-    if (this._holdTimer !== null) {
-      window.clearTimeout(this._holdTimer);
-      this._holdTimer = null;
-    }
-    this._holdTemp = null;
-    this._holdBaseline = undefined;
-  }
-
-  private _startHold(temp: number): void {
-    this._clearHold();
-    this._holdBaseline =
-      typeof this._entity?.attributes.temperature === 'number'
-        ? this._entity.attributes.temperature
-        : undefined;
-    this._holdTemp = temp;
-    this._holdTimer = window.setTimeout(() => {
-      this._holdTimer = null;
-      this._holdTemp = null;
-      this._holdBaseline = undefined;
-    }, 10000);
+    const base = typeof attr === 'number' ? attr : 20;
+    return this._optimistic.resolve(base);
   }
 
   protected updated(changedProps: PropertyValues): void {
-    if (changedProps.has('hass') && this._holdTemp !== null) {
+    if (changedProps.has('hass')) {
       const next = this._entity?.attributes.temperature;
-      if (typeof next === 'number' && next !== this._holdBaseline) {
-        this._clearHold();
+      if (typeof next === 'number') {
+        this._optimistic.syncFromHass(next);
       }
     }
   }
@@ -139,8 +110,19 @@ export class M3EClimateDial extends LitElement {
   }
 
   private _commitTemp(temp: number): void {
-    const clamped = Math.max(this._min, Math.min(this._max, Number(temp.toFixed(1))));
-    this._startHold(clamped);
+    const raw = Number(temp.toFixed(1));
+    const clamped = Math.max(this._min, Math.min(this._max, raw));
+    if (raw < this._min || raw > this._max) {
+      triggerHaptic('warning');
+    } else {
+      triggerHaptic('selection', { throttleMs: 35 });
+    }
+    const baseAttr = this._entity?.attributes.temperature;
+    this._optimistic.commit(
+      clamped,
+      10000,
+      typeof baseAttr === 'number' ? baseAttr : undefined,
+    );
     const ev = new CustomEvent<{ temperature: number }>('m3e-temp-commit', {
       bubbles: true,
       composed: true,
@@ -161,23 +143,39 @@ export class M3EClimateDial extends LitElement {
     el.setPointerCapture(e.pointerId);
     this._pointerId = e.pointerId;
     this._dragging = true;
-    this._dragTemp = this._tempFromPointer(e, el);
+    const initial = this._tempFromPointer(e, el);
+    this._lastEdgeHit = initial <= this._min ? 'min' : initial >= this._max ? 'max' : null;
+    this._optimistic.startDrag(initial);
   };
 
   private _onPointerMove = (e: PointerEvent): void => {
     if (!this._dragging || e.pointerId !== this._pointerId) return;
-    this._dragTemp = this._tempFromPointer(e, e.currentTarget as HTMLElement);
+    const prev = this._optimistic.value;
+    const next = this._tempFromPointer(e, e.currentTarget as HTMLElement);
+    if (next !== prev) {
+      this._optimistic.updateDrag(next);
+      const edge: 'min' | 'max' | null =
+        next <= this._min ? 'min' : next >= this._max ? 'max' : null;
+      if (edge && edge !== this._lastEdgeHit) {
+        this._lastEdgeHit = edge;
+        triggerHaptic('warning');
+      } else {
+        this._lastEdgeHit = edge;
+        triggerHaptic('selection', { throttleMs: 35 });
+      }
+    }
   };
 
   private _onPointerUp = (e: PointerEvent): void => {
     if (!this._dragging || e.pointerId !== this._pointerId) return;
     const el = e.currentTarget as HTMLElement;
     if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
-    const finalTemp = this._dragTemp;
+    const finalTemp = this._optimistic.value;
     this._pointerId = null;
     this._dragging = false;
-    this._dragTemp = null;
-    if (finalTemp !== null) this._commitTemp(finalTemp);
+    this._lastEdgeHit = null;
+    if (typeof finalTemp === 'number') this._commitTemp(finalTemp);
+    else this._optimistic.cancelDrag();
   };
 
   protected render() {

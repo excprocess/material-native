@@ -4,6 +4,11 @@ import type { HassEntity, HomeAssistant } from '../types/home-assistant';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
 import { m3ePress } from '../utils/m3e-press';
 import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
+import { triggerHaptic } from '../utils/haptics';
+import {
+  OPTIMISTIC_PROP,
+  OptimisticStateController,
+} from '../controllers/optimistic-state-controller';
 import './m3e-loading-indicator';
 
 export type M3ELightPickerMode = 'device_scenes' | 'entity_effects' | 'color';
@@ -200,45 +205,24 @@ export class M3ELightControl extends LitElement {
   @property({ attribute: false }) public extraScenes?: string[];
 
   @state() private _dragging = false;
-  @state() private _dragPct = 0;
-  @state() private _holdPct: number | null = null;
   @state() private _selectedSwatch = '';
 
   private _pointerId: number | null = null;
-  private _holdTimer: number | null = null;
-  private _holdBaselineBr: number | undefined;
+  private _lastEdgeHit: 'min' | 'max' | null = null;
   private readonly _pending = new PendingActionController(this);
-
-  public disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this._clearHold();
-  }
+  private readonly _optimistic = new OptimisticStateController<number>(this);
 
   private get _entity(): HassEntity | undefined {
     return this.hass && this.entityId ? this.hass.states[this.entityId] : undefined;
   }
 
-  private _clearHold(): void {
-    if (this._holdTimer !== null) {
-      window.clearTimeout(this._holdTimer);
-      this._holdTimer = null;
+  private _hassBrightnessPct(ent?: HassEntity): number {
+    if (typeof this.overridePct === 'number') {
+      return Math.max(0, Math.min(100, Math.round(this.overridePct)));
     }
-    this._holdPct = null;
-    this._holdBaselineBr = undefined;
-  }
-
-  private _startHold(pct: number): void {
-    this._clearHold();
-    this._holdBaselineBr =
-      typeof this._entity?.attributes.brightness === 'number'
-        ? this._entity.attributes.brightness
-        : undefined;
-    this._holdPct = pct;
-    this._holdTimer = window.setTimeout(() => {
-      this._holdTimer = null;
-      this._holdPct = null;
-      this._holdBaselineBr = undefined;
-    }, 10000);
+    if (!ent || ent.state !== 'on') return 0;
+    const b = ent.attributes.brightness;
+    return typeof b === 'number' ? Math.max(1, Math.round((b / 255) * 100)) : 100;
   }
 
   protected willUpdate(changedProps: PropertyValues): void {
@@ -251,13 +235,7 @@ export class M3ELightControl extends LitElement {
     if (changedProps.has('hass') && this.entityId && this.hass) {
       const ent = this.hass.states[this.entityId];
       this._pending.sync('light', `${ent?.state ?? ''}|${ent?.attributes.brightness ?? ''}`);
-      if (
-        this._holdPct !== null &&
-        typeof ent?.attributes.brightness === 'number' &&
-        ent.attributes.brightness !== this._holdBaselineBr
-      ) {
-        this._clearHold();
-      }
+      this._optimistic.syncFromHass(this._hassBrightnessPct(ent));
     }
     if (
       changedProps.has('entityId') ||
@@ -270,10 +248,9 @@ export class M3ELightControl extends LitElement {
       changedProps.has('accentColor') ||
       changedProps.has('extraScenes') ||
       changedProps.has('_dragging') ||
-      changedProps.has('_dragPct') ||
-      changedProps.has('_holdPct') ||
       changedProps.has('_selectedSwatch') ||
-      changedProps.has(PENDING_PROP)
+      changedProps.has(PENDING_PROP) ||
+      changedProps.has(OPTIMISTIC_PROP)
     ) {
       return true;
     }
@@ -290,13 +267,7 @@ export class M3ELightControl extends LitElement {
   }
 
   private _computePct(): number {
-    if (this._dragging) return this._dragPct;
-    if (this._holdPct !== null) return this._holdPct;
-    if (typeof this.overridePct === 'number') return Math.max(0, Math.min(100, Math.round(this.overridePct)));
-    const ent = this._entity;
-    if (!ent || ent.state !== 'on') return 0;
-    const b = ent.attributes.brightness;
-    return typeof b === 'number' ? Math.max(1, Math.round((b / 255) * 100)) : 100;
+    return this._optimistic.resolve(this._hassBrightnessPct(this._entity));
   }
 
   private _computeAccent(): string {
@@ -322,7 +293,7 @@ export class M3ELightControl extends LitElement {
       cancelable: true,
       detail: { entityId: this.entityId, pct },
     });
-    this._startHold(pct);
+    this._optimistic.commit(pct, 10000, this._hassBrightnessPct(this._entity));
     if (!this.dispatchEvent(ev)) return;
     if (!this.hass || !this.entityId) return;
     this._pending.start('light', `${this._entity?.state ?? ''}|${this._entity?.attributes.brightness ?? ''}`);
@@ -340,22 +311,37 @@ export class M3ELightControl extends LitElement {
     el.setPointerCapture(e.pointerId);
     this._pointerId = e.pointerId;
     this._dragging = true;
-    this._dragPct = this._pctFromPointer(e.clientY, el);
+    const initial = this._pctFromPointer(e.clientY, el);
+    this._lastEdgeHit = initial <= 0 ? 'min' : initial >= 100 ? 'max' : null;
+    this._optimistic.startDrag(initial);
   };
 
   private _onPointerMove = (e: PointerEvent): void => {
     if (!this._dragging || e.pointerId !== this._pointerId) return;
     e.preventDefault();
-    this._dragPct = this._pctFromPointer(e.clientY, e.currentTarget as HTMLElement);
+    const prev = this._optimistic.value;
+    const next = this._pctFromPointer(e.clientY, e.currentTarget as HTMLElement);
+    if (next !== prev) {
+      this._optimistic.updateDrag(next);
+      const edge: 'min' | 'max' | null = next <= 0 ? 'min' : next >= 100 ? 'max' : null;
+      if (edge && edge !== this._lastEdgeHit) {
+        this._lastEdgeHit = edge;
+        triggerHaptic('medium');
+      } else {
+        this._lastEdgeHit = edge;
+        triggerHaptic('selection', { throttleMs: 40 });
+      }
+    }
   };
 
   private _onPointerUp = (e: PointerEvent): void => {
     if (!this._dragging || e.pointerId !== this._pointerId) return;
     const el = e.currentTarget as HTMLElement;
     if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
-    const finalPct = this._dragPct;
+    const finalPct = this._computePct();
     this._pointerId = null;
     this._dragging = false;
+    this._lastEdgeHit = null;
     this._commitBrightness(finalPct);
   };
 
@@ -365,6 +351,8 @@ export class M3ELightControl extends LitElement {
     if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
     this._pointerId = null;
     this._dragging = false;
+    this._lastEdgeHit = null;
+    this._optimistic.cancelDrag();
   };
 
   private _resolveSwatches(): M3ELightSwatch[] {
@@ -417,7 +405,7 @@ export class M3ELightControl extends LitElement {
       : null;
 
     const pct = this._computePct();
-    const isOn = this._dragging ? pct > 0 : this._holdPct !== null ? pct > 0 : pct > 0 || ent?.state === 'on';
+    const isOn = this._dragging ? pct > 0 : this._optimistic.isHolding ? pct > 0 : pct > 0 || ent?.state === 'on';
     const accent = this._computeAccent();
     const swatches = this._resolveSwatches();
     const hasBar = pickerTarget !== null || swatches.length > 0;
@@ -522,6 +510,7 @@ export class M3ELightControl extends LitElement {
                       aria-label=${sw.label}
                       @click=${() => {
                         this._selectedSwatch = sw.label;
+                        triggerHaptic('selection');
                         const ev = new CustomEvent<{ swatch: M3ELightSwatch }>('m3e-swatch-select', {
                           bubbles: true,
                           composed: true,

@@ -1,6 +1,8 @@
 import { LitElement, css, html, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
+import { triggerHaptic } from '../utils/haptics';
+import { GestureController } from '../controllers/gesture-controller';
 import type {
   HassEntity,
   HomeAssistant,
@@ -288,11 +290,7 @@ export class M3EStatusCard extends LitElement {
   @state() private _inspectedSocketId: string | null = null;
   @state() private _socketPaneClosing = false;
   private _socketPaneToken: number | null = null;
-  private _socketHoldTimer: number | null = null;
-  private _socketHoldStartX = 0;
-  private _socketHoldStartY = 0;
-  private _suppressNextSocketClick = false;
-  private _suppressSocketClickTimer: number | null = null;
+  private readonly _socketGestures = new GestureController(this);
 
   public static getStubConfig(hass?: HomeAssistant): M3EStatusCardConfig {
     const entity = hass
@@ -1754,7 +1752,7 @@ export class M3EStatusCard extends LitElement {
 
     this._dtSaving = true;
     try {
-      navigator.vibrate?.(6);
+      triggerHaptic('light');
       if (domain === 'time') {
         await this.hass.callService('time', 'set_value', {
           entity_id: entity.entity_id,
@@ -3364,24 +3362,9 @@ export class M3EStatusCard extends LitElement {
   }
 
   private _resetSocketPane(): void {
-    if (this._socketHoldTimer !== null) {
-      window.clearTimeout(this._socketHoldTimer);
-      this._socketHoldTimer = null;
-    }
-    if (this._suppressSocketClickTimer !== null) {
-      window.clearTimeout(this._suppressSocketClickTimer);
-      this._suppressSocketClickTimer = null;
-    }
+    this._socketGestures.clearAll();
     this._socketPaneClosing = false;
     this._inspectedSocketId = null;
-    this._suppressNextSocketClick = false;
-  }
-
-  private _clearSocketHold(): void {
-    if (this._socketHoldTimer !== null) {
-      window.clearTimeout(this._socketHoldTimer);
-      this._socketHoldTimer = null;
-    }
   }
 
   private _renderSocketPaneOverlay() {
@@ -3478,6 +3461,13 @@ export class M3EStatusCard extends LitElement {
                 const label = this._cleanSiblingLabel(ent);
                 const sub = isUnavailable ? 'Offline' : isOn ? 'On' : 'Off';
 
+                const g = this._socketGestures.createHandlers({
+                  disabled: isUnavailable,
+                  holdDelayMs: 450,
+                  moveThresholdPx: 10,
+                  onTap: () => this._togglePowerEntity(ent),
+                  onHold: () => this._openSocketPane(ent.entity_id),
+                });
                 return html`
                   <button
                     type="button"
@@ -3485,55 +3475,13 @@ export class M3EStatusCard extends LitElement {
                     role="switch"
                     aria-checked=${String(isOn)}
                     ?disabled=${isUnavailable}
-                    @pointerdown=${(e: PointerEvent) => {
-                      if (e.button !== 0) return;
-                      this._clearSocketHold();
-                      this._suppressNextSocketClick = false;
-                      this._socketHoldStartX = e.clientX;
-                      this._socketHoldStartY = e.clientY;
-                      this._socketHoldTimer = window.setTimeout(() => {
-                        this._socketHoldTimer = null;
-                        this._suppressNextSocketClick = true;
-                        if (this._suppressSocketClickTimer !== null) {
-                          window.clearTimeout(this._suppressSocketClickTimer);
-                        }
-                        this._suppressSocketClickTimer = window.setTimeout(() => {
-                          this._suppressSocketClickTimer = null;
-                          this._suppressNextSocketClick = false;
-                        }, 400);
-                        navigator.vibrate?.(12);
-                        this._openSocketPane(ent.entity_id);
-                      }, 450);
-                    }}
-                    @pointermove=${(e: PointerEvent) => {
-                      if (
-                        this._socketHoldTimer !== null &&
-                        Math.hypot(
-                          e.clientX - this._socketHoldStartX,
-                          e.clientY - this._socketHoldStartY,
-                        ) > 10
-                      ) {
-                        this._clearSocketHold();
-                      }
-                    }}
-                    @pointerup=${() => this._clearSocketHold()}
-                    @pointercancel=${() => this._clearSocketHold()}
-                    @pointerleave=${() => this._clearSocketHold()}
-                    @click=${() => {
-                      if (this._suppressNextSocketClick) {
-                        this._suppressNextSocketClick = false;
-                        if (this._suppressSocketClickTimer !== null) {
-                          window.clearTimeout(this._suppressSocketClickTimer);
-                          this._suppressSocketClickTimer = null;
-                        }
-                        return;
-                      }
-                      this._togglePowerEntity(ent);
-                    }}
-                    @contextmenu=${(e: MouseEvent) => {
-                      e.preventDefault();
-                      this._openSocketPane(ent.entity_id);
-                    }}
+                    @pointerdown=${g.onPointerDown}
+                    @pointermove=${g.onPointerMove}
+                    @pointerup=${g.onPointerUp}
+                    @pointercancel=${g.onPointerCancel}
+                    @pointerleave=${g.onPointerCancel}
+                    @click=${g.onClick}
+                    @contextmenu=${g.onContextMenu}
                   >
                     <span class="ps-tile-icon" aria-hidden="true">
                       ${this._pending.isPending(`entity:${ent.entity_id}`)
@@ -3601,7 +3549,7 @@ export class M3EStatusCard extends LitElement {
 
     if (requiresArm) {
       if (this._armedContainerAction !== requiresArm) {
-        navigator.vibrate?.(10);
+        triggerHaptic('light');
         this._armedContainerAction = requiresArm;
         if (this._armedContainerTimer !== null) {
           window.clearTimeout(this._armedContainerTimer);
@@ -3619,7 +3567,7 @@ export class M3EStatusCard extends LitElement {
       this._armedContainerAction = null;
     }
 
-    navigator.vibrate?.(8);
+    triggerHaptic('selection');
     this._busyContainerAction = actionKey;
     if (this._busyContainerTimer !== null) {
       window.clearTimeout(this._busyContainerTimer);
@@ -3640,7 +3588,7 @@ export class M3EStatusCard extends LitElement {
   private _copyContainerImage(text: string): void {
     if (!text) return;
     const finishCopy = () => {
-      navigator.vibrate?.(6);
+      triggerHaptic('light');
       this._copiedImage = true;
       if (this._copiedImageTimer !== null) {
         window.clearTimeout(this._copiedImageTimer);

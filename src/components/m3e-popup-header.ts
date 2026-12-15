@@ -9,6 +9,7 @@ import type {
   M3EPopupHeaderConfig,
 } from '../types/popup-header';
 import { m3ePress } from '../utils/m3e-press';
+import { triggerHaptic } from '../utils/haptics';
 import { onM3ESwitchPointerDown } from '../utils/m3e-switch-drag';
 import { executeHeaderAction, isHeaderActionActive } from '../utils/ha-action';
 import { resolveEntityName, resolveStateContent } from '../utils/entity-display';
@@ -362,6 +363,9 @@ export class M3EPopupHeader extends LitElement {
       return;
     }
     if (this.preview) return;
+    if (action.shape === 'power' || action.shape === 'power_circle') {
+      triggerHaptic('medium');
+    }
     executeHeaderAction(this, this.hass, action.tap_action, this.entityId);
   }
 

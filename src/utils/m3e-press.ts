@@ -11,6 +11,8 @@
  *   and fading out in 180ms on release/cancel.
  */
 
+import { triggerHaptic } from './haptics';
+
 const MIN_PRESS_MS = 120;
 const RIPPLE_FADE_MS = 200;
 
@@ -160,6 +162,7 @@ export function onM3EGhSegPointerDown(e: PointerEvent): void {
   const rect = btn.getBoundingClientRect();
   btn.style.setProperty('--_gh-x', `${Math.round(e.clientX - rect.left)}px`);
   btn.style.setProperty('--_gh-y', `${Math.round(e.clientY - rect.top)}px`);
+  triggerHaptic('selection');
   triggerM3EPress(btn, e);
 }
 

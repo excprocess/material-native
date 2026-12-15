@@ -1,6 +1,8 @@
 import { LitElement, css, html, nothing, PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
+import { triggerHaptic } from '../utils/haptics';
+import { OptimisticStateController } from '../controllers/optimistic-state-controller';
 
 export type M3ESliderVariant = 'segmented' | 'pill';
 
@@ -20,54 +22,19 @@ export class M3ESlider extends LitElement {
   @property({ type: Boolean }) public ticks = false;
 
   @state() private _dragging = false;
-  @state() private _dragValue = 0;
-  @state() private _holdValue: number | null = null;
 
   private _pointerId: number | null = null;
-  private _holdBaseline: number | null = null;
-  private _holdTimer: number | null = null;
-
-  public disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this._clearHold();
-  }
+  private _lastEdgeHit: 'min' | 'max' | null = null;
+  private readonly _optimistic = new OptimisticStateController<number>(this);
 
   protected updated(changedProps: PropertyValues): void {
-    if (
-      changedProps.has('value') &&
-      this._holdValue !== null &&
-      this._holdBaseline !== null &&
-      this.value !== this._holdBaseline
-    ) {
-      this._clearHold();
+    if (changedProps.has('value')) {
+      this._optimistic.syncFromHass(this._clamp(this.value));
     }
-  }
-
-  private _clearHold(): void {
-    if (this._holdTimer !== null) {
-      window.clearTimeout(this._holdTimer);
-      this._holdTimer = null;
-    }
-    this._holdValue = null;
-    this._holdBaseline = null;
-  }
-
-  private _startHold(committed: number): void {
-    this._clearHold();
-    if (this.holdMs <= 0) return;
-    this._holdBaseline = this.value;
-    this._holdValue = committed;
-    this._holdTimer = window.setTimeout(() => {
-      this._holdTimer = null;
-      this._holdValue = null;
-      this._holdBaseline = null;
-    }, this.holdMs);
   }
 
   private get _effectiveValue(): number {
-    if (this._dragging) return this._dragValue;
-    if (this._holdValue !== null) return this._holdValue;
-    return this._clamp(this.value);
+    return this._optimistic.resolve(this._clamp(this.value));
   }
 
   private _clamp(raw: number): number {
@@ -98,7 +65,7 @@ export class M3ESlider extends LitElement {
   }
 
   private _emitCommit(v: number): void {
-    this._startHold(v);
+    this._optimistic.commit(v, this.holdMs, this._clamp(this.value));
     this.dispatchEvent(
       new CustomEvent<{ value: number }>('m3e-slider-commit', {
         detail: { value: v },
@@ -119,16 +86,28 @@ export class M3ESlider extends LitElement {
     }
     this._pointerId = e.pointerId;
     this._dragging = true;
-    this._dragValue = this._valueFromClientX(e.clientX, el);
-    this._emitInput(this._dragValue);
+    const initial = this._valueFromClientX(e.clientX, el);
+    this._lastEdgeHit = initial <= this.min ? 'min' : initial >= this.max ? 'max' : null;
+    this._optimistic.startDrag(initial);
+    this._emitInput(initial);
   };
 
   private _onPointerMove = (e: PointerEvent): void => {
     if (!this._dragging || e.pointerId !== this._pointerId) return;
     e.stopPropagation();
+    const prev = this._optimistic.value;
     const next = this._valueFromClientX(e.clientX, e.currentTarget as HTMLElement);
-    if (next !== this._dragValue) {
-      this._dragValue = next;
+    if (next !== prev) {
+      this._optimistic.updateDrag(next);
+      const edge: 'min' | 'max' | null =
+        next <= this.min ? 'min' : next >= this.max ? 'max' : null;
+      if (edge && edge !== this._lastEdgeHit) {
+        this._lastEdgeHit = edge;
+        triggerHaptic('medium');
+      } else {
+        this._lastEdgeHit = edge;
+        triggerHaptic('selection', { throttleMs: 40 });
+      }
       this._emitInput(next);
     }
   };
@@ -142,11 +121,14 @@ export class M3ESlider extends LitElement {
     } catch {
       // ignore
     }
-    const finalVal = this._dragValue;
+    const finalVal = this._effectiveValue;
     this._pointerId = null;
     this._dragging = false;
+    this._lastEdgeHit = null;
     if (commit) {
       this._emitCommit(finalVal);
+    } else {
+      this._optimistic.cancelDrag();
     }
   };
 

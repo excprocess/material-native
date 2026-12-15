@@ -1,7 +1,7 @@
-import { i as x, n as v, a as $, A as d, b as m, t as S, r as b, e as C, f as E } from "./index-C4R4qbuo.js";
-import "./m3e-feature-sub-editor-CTiyzbb8.js";
-import "./m3e-remote-card-editor-CU5UM4AU.js";
-import "./m3e-popup-header-editor-fD_tnkx9.js";
+import { i as x, n as v, a as $, A as d, b as m, t as S, r as b, e as C, f as E } from "./index-DeMBeV4V.js";
+import "./m3e-feature-sub-editor-BTWoWSoY.js";
+import "./m3e-remote-card-editor-B1-m_VNj.js";
+import "./m3e-popup-header-editor-C6-g6rO2.js";
 var I = Object.defineProperty, P = Object.getOwnPropertyDescriptor, y = (e, t, o, i) => {
   for (var a = i > 1 ? void 0 : i ? P(t, o) : t, r = e.length - 1, s; r >= 0; r--)
     (s = e[r]) && (a = (i ? s(t, o, a) : s(a)) || a);
@@ -91,7 +91,7 @@ let f = class extends $ {
   }
   _emit(e) {
     this.dispatchEvent(
-      new CustomEvent("config-changed", {
+      new CustomEvent("m3e-sub-changed", {
         detail: { config: e },
         bubbles: !0,
         composed: !0
@@ -126,7 +126,7 @@ let f = class extends $ {
     if (!this.hass) return d;
     const e = this._isIt, t = this.config ?? {}, o = t.volume_mode ?? "slider", i = t.single_selector_mode ?? "entity", a = t.single_selector_ir_items ?? [], r = t.selectors ?? [];
     return m`
-      <div class="editor-root">
+      <div class="editor-root" @value-changed=${(s) => s.stopPropagation()}>
         <ha-form
           .hass=${this.hass}
           .data=${t}
@@ -1107,7 +1107,7 @@ let u = class extends $ {
           .config=${this._subElementEditorConfig}
           .context=${o}
           @go-back=${this._onGoBack}
-          @config-changed=${this._onSubElementConfigChanged}
+          @m3e-sub-changed=${this._onSubElementConfigChanged}
         ></m3e-feature-sub-editor>
       `;
     const i = this._config.features ?? [], a = !!(e && E(this.hass, e, "media_player")), r = this._resolvedType() === "remote" ? {
@@ -1284,7 +1284,7 @@ let u = class extends $ {
                     <m3e-custom-popup-editor
                       .hass=${this.hass}
                       .config=${this._config.custom_popup ?? {}}
-                      @config-changed=${(l) => {
+                      @m3e-sub-changed=${(l) => {
         l.stopPropagation(), this._config && this._emitConfig({
           ...this._config,
           custom_popup: l.detail.config

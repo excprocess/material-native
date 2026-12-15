@@ -723,7 +723,7 @@ export class M3EStatusCardEditor extends LitElement {
           .config=${this._subElementEditorConfig}
           .context=${featureContext}
           @go-back=${this._onGoBack}
-          @config-changed=${this._onSubElementConfigChanged}
+          @m3e-sub-changed=${this._onSubElementConfigChanged}
         ></m3e-feature-sub-editor>
       `;
     }
@@ -933,7 +933,7 @@ export class M3EStatusCardEditor extends LitElement {
                     <m3e-custom-popup-editor
                       .hass=${this.hass}
                       .config=${this._config.custom_popup ?? {}}
-                      @config-changed=${(e: CustomEvent<{ config: Record<string, unknown> }>) => {
+                      @m3e-sub-changed=${(e: CustomEvent<{ config: Record<string, unknown> }>) => {
                         e.stopPropagation();
                         if (!this._config) return;
                         this._emitConfig({

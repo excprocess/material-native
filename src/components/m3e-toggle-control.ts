@@ -3,6 +3,11 @@ import { customElement, property, state } from 'lit/decorators.js';
 import type { HassEntity, HomeAssistant } from '../types/home-assistant';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
 import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
+import { triggerHaptic } from '../utils/haptics';
+import {
+  OPTIMISTIC_PROP,
+  OptimisticStateController,
+} from '../controllers/optimistic-state-controller';
 import './m3e-loading-indicator';
 
 const ON_STATES = new Set(['on', 'open', 'unlocked', 'playing', 'active', 'home']);
@@ -24,7 +29,9 @@ export class M3EToggleControl extends LitElement {
   private _startY = 0;
   private _baseY = 0;
   private _hasDragged = false;
+  private _lastCrossedOn: boolean | null = null;
   private readonly _pending = new PendingActionController(this);
+  private readonly _optimistic = new OptimisticStateController<boolean>(this);
 
   private get _entity(): HassEntity | undefined {
     return this.hass && this.entityId ? this.hass.states[this.entityId] : undefined;
@@ -32,7 +39,7 @@ export class M3EToggleControl extends LitElement {
 
   private get _isOn(): boolean {
     const raw = String(this._entity?.state ?? '').toLowerCase();
-    return ON_STATES.has(raw);
+    return this._optimistic.resolve(ON_STATES.has(raw));
   }
 
   private get _isUnavailable(): boolean {
@@ -42,7 +49,9 @@ export class M3EToggleControl extends LitElement {
 
   protected shouldUpdate(changedProps: PropertyValues): boolean {
     if (changedProps.has('hass') && this.entityId && this.hass) {
-      this._pending.sync('toggle', String(this.hass.states[this.entityId]?.state ?? ''));
+      const raw = String(this.hass.states[this.entityId]?.state ?? '').toLowerCase();
+      this._pending.sync('toggle', raw);
+      this._optimistic.syncFromHass(ON_STATES.has(raw));
     }
     if (
       changedProps.has('entityId') ||
@@ -52,7 +61,8 @@ export class M3EToggleControl extends LitElement {
       changedProps.has('pending') ||
       changedProps.has('_dragging') ||
       changedProps.has('_dragY') ||
-      changedProps.has(PENDING_PROP)
+      changedProps.has(PENDING_PROP) ||
+      changedProps.has(OPTIMISTIC_PROP)
     ) {
       return true;
     }
@@ -70,6 +80,9 @@ export class M3EToggleControl extends LitElement {
 
   private _commit(turnOn: boolean): void {
     if (this.disabled || this._isUnavailable) return;
+    const raw = String(this._entity?.state ?? '').toLowerCase();
+    this._optimistic.commit(turnOn, 10000, ON_STATES.has(raw));
+    triggerHaptic('medium');
     const ev = new CustomEvent<{ entityId: string; turnOn: boolean }>('m3e-toggle-change', {
       bubbles: true,
       composed: true,
@@ -107,7 +120,9 @@ export class M3EToggleControl extends LitElement {
     this._startY = e.clientY;
     this._baseY = this._isOn ? 0 : THUMB_TRAVEL_PX;
     this._dragY = this._baseY;
+    this._lastCrossedOn = this._isOn;
     this._hasDragged = false;
+    triggerHaptic('light');
   };
 
   private _onPointerMove = (e: PointerEvent): void => {
@@ -119,6 +134,11 @@ export class M3EToggleControl extends LitElement {
     }
     if (this._hasDragged) {
       this._dragY = Math.max(0, Math.min(THUMB_TRAVEL_PX, this._baseY + dy));
+      const crossedOn = this._dragY < THUMB_TRAVEL_PX / 2;
+      if (this._lastCrossedOn !== null && crossedOn !== this._lastCrossedOn) {
+        this._lastCrossedOn = crossedOn;
+        triggerHaptic('medium');
+      }
     }
   };
 

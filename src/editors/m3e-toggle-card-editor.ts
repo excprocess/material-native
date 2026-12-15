@@ -284,7 +284,7 @@ export class M3EToggleCardEditor extends LitElement {
           .config=${this._subElementEditorConfig}
           .context=${featureContext}
           @go-back=${this._onGoBack}
-          @config-changed=${this._onSubElementConfigChanged}
+          @m3e-sub-changed=${this._onSubElementConfigChanged}
         ></m3e-feature-sub-editor>
       `;
     }

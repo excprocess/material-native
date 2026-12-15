@@ -100,7 +100,7 @@ export class M3EFeatureSubEditor extends LitElement {
 
   private _emitConfigChanged(cfg?: LovelaceCardFeatureConfig): void {
     this.dispatchEvent(
-      new CustomEvent('config-changed', {
+      new CustomEvent('m3e-sub-changed', {
         bubbles: true,
         composed: true,
         detail: { config: cfg },

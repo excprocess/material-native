@@ -1,6 +1,7 @@
 import { LitElement, css, html, svg, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
+import { triggerHaptic } from '../utils/haptics';
 import type { HassEntity, HomeAssistant } from '../types/home-assistant';
 import { resolveEntityName } from '../utils/entity-display';
 import { getLocale } from '../utils/i18n';
@@ -287,19 +288,19 @@ export class M3EBatteryChart extends LitElement {
 
   private _selectRange(range: BatteryRange): void {
     if (this._range === range) return;
-    navigator.vibrate?.(4);
+    triggerHaptic('selection', { throttleMs: 40 });
     this._range = range;
     this._offset = 0;
   }
 
   private _shiftPeriod(delta: number): void {
     if (delta > 0 && this._offset >= 0) return;
-    navigator.vibrate?.(4);
+    triggerHaptic('selection', { throttleMs: 40 });
     this._offset += delta;
   }
 
   private _resetPeriod(): void {
-    navigator.vibrate?.(5);
+    triggerHaptic('selection');
     if (this._scrubIdx !== null) {
       this._scrubIdx = null;
       return;
@@ -348,7 +349,7 @@ export class M3EBatteryChart extends LitElement {
       }
     }
     if (this._scrubIdx !== bestIdx) {
-      navigator.vibrate?.(2);
+      triggerHaptic('selection', { throttleMs: 40 });
       this._scrubIdx = bestIdx;
     }
   };

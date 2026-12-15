@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
+import { triggerHaptic } from '../utils/haptics';
 import type {
   HomeAssistant,
   LovelaceCardConfig,
@@ -366,7 +367,7 @@ export class M3ETabsCard extends LitElement {
     if (nextIndex < 0 || nextIndex >= tabs.length || nextIndex === this._activeTab) return;
 
     const dir = nextIndex > this._activeTab ? 1 : -1;
-    navigator.vibrate?.(8);
+    triggerHaptic('selection');
     this._activeTab = nextIndex;
     this._writeSavedTab(nextIndex);
 

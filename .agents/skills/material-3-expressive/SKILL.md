@@ -112,6 +112,11 @@ Always reuse **`src/styles/m3e-primitives.ts`** (composed into `m3eBaseStyles`),
 
 ### 3.3 Truthful Pending, In-Place Feedback & Slider Commit
 
+- **Haptics (`src/utils/haptics.ts`):** Always use `triggerHaptic(type, { throttleMs? })` (`selection`, `light`, `medium`, `heavy`, `success`, `warning`, `failure`). Never call `navigator.vibrate()` directly anywhere else (enforced by `audit:m3e`). Emits native HA `haptic` event and falls back to `navigator.vibrate()` only outside Companion App with reduced-motion respected.
+- **`GestureController` (`src/controllers/gesture-controller.ts`):** Unified Lit `ReactiveController` (plus `bindTileGesture()`) for tile tap, `450ms` long-press, `8px` scroll cancel, text-selection clear, `contextmenu` suppression, click suppression after hold, and haptics (`light`/`warning`/`medium`).
+- **`OptimisticStateController<T>` (`src/controllers/optimistic-state-controller.ts`):** Unified Commit-on-Release + `10s` Optimistic Hold controller (`startDrag`/`updateDrag`/`cancelDrag`/`commit`/`syncFromHass`, exports `OPTIMISTIC_PROP` for custom `shouldUpdate()`). Used by `<m3e-toggle-control>`, `<m3e-slider>`, `<m3e-light-control>`, and `<m3e-climate-dial>`.
+- **Sub-Editor Event Isolation (`src/editors/*`, `src/utils/m3e-feature-sub-editor.ts`):** Internal sub-editors MUST call `e.stopPropagation()` on every nested `@value-changed` handler and MUST emit dedicated events (`m3e-header-changed`, `m3e-sub-changed`, `controls-changed`) instead of raw `config-changed` / `value-changed` (enforced by `audit:m3e`).
+
 1. **No Fake Optimistic Toggles:** Use **`PendingActionController`** (`src/utils/pending-action.ts`) + **`<m3e-loading-indicator>`** (`src/components/m3e-loading-indicator.ts`, `size="20"–"28"`) for all stateful async actions:
    - `150ms` anti-flicker delay → show indicator until `hass.states` confirms → `6000ms` safety timeout.
    - Stateless actions (`scene`, `button`, `script`): `triggerStateless(key, 650)`.

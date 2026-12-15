@@ -3,6 +3,7 @@ import { customElement, property, query, state } from 'lit/decorators.js';
 import { classMap } from 'lit/directives/class-map.js';
 import type { HassEntity, HomeAssistant, M3EAlarmCardConfig } from '../types/home-assistant';
 import { m3eBaseStyles, m3eDialogStyles } from '../styles/m3e-tokens';
+import { triggerHaptic } from '../utils/haptics';
 import {
   openModalDialog,
   closeModalDialog,
@@ -577,6 +578,7 @@ export class M3EAlarmCard extends LitElement {
     this._saving = true;
     try {
       await this.hass.callService('alexa_media', 'create_alarm', payload);
+      triggerHaptic('success');
       this._closePopup();
     } finally {
       this._saving = false;

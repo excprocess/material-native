@@ -1,6 +1,7 @@
 import { LitElement, html, css, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { classMap } from 'lit/directives/class-map.js';
+import { triggerHaptic } from '../utils/haptics';
 import { styleMap } from 'lit/directives/style-map.js';
 import type {
   HassEntity,
@@ -621,7 +622,10 @@ export class M3eTransitCard extends LitElement {
   private async _fetchGeoJsonFeeds(force = false): Promise<void> {
     if (!this._config || !this.hass) return;
     const entries = this._normalizeEntries(this._config);
-    const posTasks = new Map<string, string>(); // url -> lineHint
+    const posTasks = new Map<
+      string,
+      { lineHint: string; fallbacks: string[]; primaryIsEstimated: boolean }
+    >(); // url -> task
     const routeTasks: Array<{ url: string; keys: string[]; lineHint: string }> = [];
     const legTasks: Array<{ url: string; entityId: string }> = [];
 
@@ -631,8 +635,27 @@ export class M3eTransitCard extends LitElement {
         route_url: entry.route_url || this._config.route_url,
       });
       for (const item of resolved) {
-        if (item.positionsUrl && !posTasks.has(item.positionsUrl)) {
-          posTasks.set(item.positionsUrl, entry.line || item.lineHint);
+        const lineHint = entry.line || item.lineHint;
+        const estUrls = item.estimatedPositionsUrls ?? [];
+        if (item.positionsUrl) {
+          const existing = posTasks.get(item.positionsUrl);
+          if (existing) {
+            for (const fb of estUrls) {
+              if (!existing.fallbacks.includes(fb)) existing.fallbacks.push(fb);
+            }
+          } else {
+            posTasks.set(item.positionsUrl, {
+              lineHint,
+              fallbacks: [...estUrls],
+              primaryIsEstimated: false,
+            });
+          }
+        } else if (estUrls.length > 0 && !posTasks.has(estUrls[0])) {
+          posTasks.set(estUrls[0], {
+            lineHint,
+            fallbacks: estUrls.slice(1),
+            primaryIsEstimated: true,
+          });
         }
         if (item.routeUrl) {
           const existing = routeTasks.find((t) => t.url === item.routeUrl);
@@ -653,15 +676,27 @@ export class M3eTransitCard extends LitElement {
       }
     }
 
-    // 1. Live vehicle positions (30s refresh)
+    // 1. Live vehicle positions (30s refresh, fallback to GTFS2 0.6.0 *_estimated.json)
     if (posTasks.size > 0) {
       const allVehicles: GtfsParsedVehicle[] = [];
       const seenVeh = new Set<string>();
+      const ttl = force ? 5000 : 25000;
       await Promise.all(
-        Array.from(posTasks.entries()).map(async ([url, lineHint]) => {
-          const gj = await fetchGtfsJsonShared(url, force ? 5000 : 25000);
-          if (!gj) return;
-          for (const v of parsePositionsGeoJson(gj, lineHint)) {
+        Array.from(posTasks.entries()).map(async ([url, task]) => {
+          const gj = await fetchGtfsJsonShared(url, ttl);
+          let parsed = gj ? parsePositionsGeoJson(gj, task.lineHint, task.primaryIsEstimated) : [];
+          if (parsed.length === 0 && task.fallbacks.length > 0) {
+            for (const fbUrl of task.fallbacks) {
+              const fbGj = await fetchGtfsJsonShared(fbUrl, ttl);
+              if (!fbGj) continue;
+              const fbParsed = parsePositionsGeoJson(fbGj, task.lineHint, true);
+              if (fbParsed.length > 0) {
+                parsed = fbParsed;
+                break;
+              }
+            }
+          }
+          for (const v of parsed) {
             const vk = `${v.line}|${v.id}|${v.tripId ?? ''}`;
             if (seenVeh.has(vk)) continue;
             seenVeh.add(vk);
@@ -2044,12 +2079,19 @@ export class M3eTransitCard extends LitElement {
       const fg = meta?.fg || '#ffffff';
       const id = `veh:${v.line}:${v.id}`;
       const bear = v.bearing !== undefined ? Math.round(v.bearing) : 'none';
-      const cacheKey = `${id}|${bg}|${fg}|${bear}|v2`;
+      const estTag = v.estimated ? 'est' : 'live';
+      const cacheKey = `${id}|${bg}|${fg}|${bear}|${estTag}|v2`;
       activeKeys.add(cacheKey);
       this._mapLocationMeta.set(id, {
         kind: 'vehicle',
         title: `${it ? 'Linea' : 'Line'} ${v.line || '•'} · ${v.label}`,
-        subtitle: v.tripId ? `Corsa ${v.tripId}` : it ? 'Posizione live' : 'Live position',
+        subtitle: v.estimated
+          ? `${v.tripId ? `Corsa ${v.tripId} · ` : ''}${it ? 'Posizione stimata' : 'Estimated position'}`
+          : v.tripId
+            ? `Corsa ${v.tripId}`
+            : it
+              ? 'Posizione live'
+              : 'Live position',
       });
       const element = this._getOrCreateMarkerEl(cacheKey, () => {
         const wrap = document.createElement('div');
@@ -2058,7 +2100,8 @@ export class M3eTransitCard extends LitElement {
           v.bearing !== undefined
             ? `<polygon points="13,1 9.5,6.5 16.5,6.5" fill="${bg}" stroke="${surfaceHex}" stroke-width="1" transform="rotate(${v.bearing.toFixed(0)} 13 13)"/>`
             : '';
-        wrap.innerHTML = `<svg width="26" height="26" viewBox="0 0 26 26" style="overflow:visible;filter:drop-shadow(0 1px 4px rgba(0,0,0,0.32))">${arrowSvg}<circle cx="13" cy="13" r="9.5" fill="${bg}" stroke="${surfaceHex}" stroke-width="1.8"/><text x="13" y="16" text-anchor="middle" fill="${fg}" font-size="8.5" font-weight="700" font-family="'Google Sans Flex',sans-serif">${v.line || '•'}</text></svg>`;
+        const dashAttr = v.estimated ? ' stroke-dasharray="2.5 2"' : '';
+        wrap.innerHTML = `<svg width="26" height="26" viewBox="0 0 26 26" style="overflow:visible;filter:drop-shadow(0 1px 4px rgba(0,0,0,0.32))">${arrowSvg}<circle cx="13" cy="13" r="9.5" fill="${bg}" stroke="${surfaceHex}" stroke-width="1.8"${dashAttr}/><text x="13" y="16" text-anchor="middle" fill="${fg}" font-size="8.5" font-weight="700" font-family="'Google Sans Flex',sans-serif">${v.line || '•'}</text></svg>`;
         return wrap;
       });
       editableLocations.push({
@@ -2213,7 +2256,7 @@ export class M3eTransitCard extends LitElement {
       this._refreshResetTimer = undefined;
     }
     try {
-      navigator.vibrate?.(5);
+      triggerHaptic('selection');
       await Promise.allSettled([
         Promise.resolve(
           this.hass.callService('homeassistant', 'update_entity', { entity_id: dep.entityId }),
@@ -2563,7 +2606,15 @@ export class M3eTransitCard extends LitElement {
       this._sheetMode === 'map'
         ? `${lineMetas.length} ${it ? 'linee monitorate' : 'tracked lines'}${
             this._liveVehicles.length
-              ? ` · ${this._liveVehicles.length} ${it ? 'mezzi live' : 'live vehicles'}`
+              ? ` · ${this._liveVehicles.length} ${
+                  this._liveVehicles.every((v) => v.estimated)
+                    ? it
+                      ? 'mezzi stimati'
+                      : 'estimated vehicles'
+                    : it
+                      ? 'mezzi live'
+                      : 'live vehicles'
+                }`
               : ''
           }`
         : this._sheetMode === 'journey' && journey

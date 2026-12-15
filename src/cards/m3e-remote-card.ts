@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { m3eBaseStyles, m3eDialogStyles } from '../styles/m3e-tokens';
+import { triggerHaptic } from '../utils/haptics';
 import type {
   HassEntity,
   HomeAssistant,
@@ -239,7 +240,7 @@ export class M3ERemoteCard extends LitElement {
 
   private _runCustomButton(btn: M3ERemoteButtonConfig): void {
     if (!this.hass || !this._config) return;
-    navigator.vibrate?.(10);
+    triggerHaptic('light');
     if (btn.command?.trim()) {
       const target = this._config.remote_entity || this._config.entity;
       this.hass.callService('remote', 'send_command', {
@@ -263,7 +264,7 @@ export class M3ERemoteCard extends LitElement {
 
   private _runToggleAction(tog: M3ERemoteToggleConfig, turnOn: boolean): void {
     if (!this.hass || !this._config) return;
-    navigator.vibrate?.(10);
+    triggerHaptic('light');
     const cmd = (turnOn ? tog.on_command : tog.off_command)?.trim();
     if (cmd) {
       if (cmd.startsWith('script.')) {
@@ -294,7 +295,7 @@ export class M3ERemoteCard extends LitElement {
 
   private _triggerKey(key: RemoteActionKey): void {
     if (!this.hass || !this._config) return;
-    navigator.vibrate?.(10);
+    triggerHaptic('light');
     executeRemoteCommand(
       this.hass,
       this._config.entity,

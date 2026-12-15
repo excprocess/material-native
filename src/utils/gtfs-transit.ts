@@ -29,6 +29,7 @@ export interface GtfsParsedVehicle {
   bearing?: number;
   speed?: number;
   timestamp?: string;
+  estimated?: boolean;
 }
 
 export interface GtfsLegStopTiming {
@@ -48,6 +49,7 @@ export interface GtfsParsedLeg {
 export interface GtfsSensorUrls {
   routeUrl: string | null;
   positionsUrl: string | null;
+  estimatedPositionsUrls?: string[];
   legUrl: string | null;
   routeKey: string;
   lineHint: string;
@@ -119,6 +121,17 @@ export function isAnyGtfsSensor(id: string, ent?: HassEntity): boolean {
   );
 }
 
+function buildEstimatedUrls(baseUrl: string | null, explicitFile?: string): string[] {
+  if (explicitFile) {
+    return [`/local/gtfs2/${explicitFile}`];
+  }
+  if (!baseUrl || !baseUrl.endsWith('.json') || baseUrl.endsWith('estimated.json')) {
+    return [];
+  }
+  const prefix = baseUrl.replace(/_route\.json$/, '').replace(/\.json$/, '');
+  return [`${prefix}_estimated.json`, `${prefix}estimated.json`];
+}
+
 /**
  * Derive `/local/gtfs2/` GeoJSON URLs directly from `vingerha/gtfs2` sensor attributes,
  * matching `gtfs2-live-card` conventions with support for `local_stop` multi-route sensors.
@@ -136,9 +149,12 @@ export function resolveGtfsSensorUrls(
     const out: GtfsSensorUrls[] = [];
     const seen = new Set<string>();
     if (ovPos || ovRoute) {
+      const ovRouteUrl = ovRoute || (ovPos ? ovPos.replace(/\.json$/, '_route.json') : null);
+      const ovPosUrl = ovPos || null;
       out.push({
-        routeUrl: ovRoute || (ovPos ? ovPos.replace(/\.json$/, '_route.json') : null),
-        positionsUrl: ovPos || null,
+        routeUrl: ovRouteUrl,
+        positionsUrl: ovPosUrl,
+        estimatedPositionsUrls: buildEstimatedUrls(ovPosUrl || ovRouteUrl),
         legUrl: null,
         routeKey: entityId,
         lineHint: '',
@@ -154,9 +170,12 @@ export function resolveGtfsSensorUrls(
       const routeKey = `${route}:${dir}`;
       if (seen.has(routeKey)) continue;
       seen.add(routeKey);
+      const positionsUrl = `/local/gtfs2/${safeFilePart(route)}_${safeFilePart(dir)}.json`;
+      const routeUrl = `/local/gtfs2/${safeFilePart(route)}_${safeFilePart(dir)}_route.json`;
       out.push({
-        routeUrl: `/local/gtfs2/${safeFilePart(route)}_${safeFilePart(dir)}_route.json`,
-        positionsUrl: `/local/gtfs2/${safeFilePart(route)}_${safeFilePart(dir)}.json`,
+        routeUrl,
+        positionsUrl,
+        estimatedPositionsUrls: buildEstimatedUrls(positionsUrl || routeUrl),
         legUrl: null,
         routeKey,
         lineHint: route,
@@ -167,6 +186,7 @@ export function resolveGtfsSensorUrls(
 
   const rfile = cleanGtfsStr(at.route_geojson_file);
   const pfile = cleanGtfsStr(at.vehicle_positions_file);
+  const efile = cleanGtfsStr(at.estimated_vehicle_positions_file);
   const lfile = cleanGtfsStr(at.leg_geojson_file);
   const rid = cleanGtfsStr(at.route_route_id ?? at.route_id);
   const dir = cleanGtfsStr(at.trip_direction_id ?? at.direction_id);
@@ -191,11 +211,12 @@ export function resolveGtfsSensorUrls(
     }
   }
 
+  const estimatedPositionsUrls = buildEstimatedUrls(positionsUrl || routeUrl, efile);
   const legUrl = lfile ? `/local/gtfs2/${lfile}` : null;
   const routeKey = lineHint && dir !== '' ? `${lineHint}:${dir}` : entityId;
 
-  if (!routeUrl && !positionsUrl && !legUrl) return [];
-  return [{ routeUrl, positionsUrl, legUrl, routeKey, lineHint }];
+  if (!routeUrl && !positionsUrl && !legUrl && estimatedPositionsUrls.length === 0) return [];
+  return [{ routeUrl, positionsUrl, estimatedPositionsUrls, legUrl, routeKey, lineHint }];
 }
 
 interface SharedJsonCacheEntry {
@@ -329,7 +350,11 @@ export function parseRouteGeoJson(
   return { key, url, line: detectedLine, coords, stops };
 }
 
-export function parsePositionsGeoJson(gj: unknown, lineHint = ''): GtfsParsedVehicle[] {
+export function parsePositionsGeoJson(
+  gj: unknown,
+  lineHint = '',
+  estimated = false,
+): GtfsParsedVehicle[] {
   if (!gj || typeof gj !== 'object') return [];
   const features = (gj as { features?: Array<Record<string, unknown>> }).features;
   if (!Array.isArray(features)) return [];
@@ -361,6 +386,7 @@ export function parsePositionsGeoJson(gj: unknown, lineHint = ''): GtfsParsedVeh
       bearing,
       speed,
       timestamp: cleanGtfsStr(p.timestamp) || undefined,
+      estimated: estimated || Boolean(p.estimated || p.is_estimated),
     });
   }
   return out;

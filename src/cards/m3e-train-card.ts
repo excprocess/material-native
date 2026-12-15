@@ -1,6 +1,7 @@
 import { LitElement, html, css, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { classMap } from 'lit/directives/class-map.js';
+import { triggerHaptic } from '../utils/haptics';
 import { styleMap } from 'lit/directives/style-map.js';
 import type { HassEntity, HomeAssistant, M3ETrainCardConfig } from '../types/home-assistant';
 import { m3eBaseStyles, m3eDialogStyles } from '../styles/m3e-tokens';
@@ -695,18 +696,18 @@ export class M3eTrainCard extends LitElement {
 
   private _setDirection(dir: 'departures' | 'arrivals'): void {
     if (this._direction === dir) return;
-    navigator.vibrate?.(4);
+    triggerHaptic('selection', { throttleMs: 40 });
     this._direction = dir;
     this._selectedEndpoint = null;
   }
 
   private _toggleEndpoint(label: string): void {
-    navigator.vibrate?.(4);
+    triggerHaptic('selection', { throttleMs: 40 });
     this._selectedEndpoint = this._selectedEndpoint === label ? null : label;
   }
 
   private _togglePassed(): void {
-    navigator.vibrate?.(4);
+    triggerHaptic('selection', { throttleMs: 40 });
     this._showPassed = !this._showPassed;
   }
 
@@ -776,7 +777,7 @@ export class M3eTrainCard extends LitElement {
       this._refreshResetTimer = undefined;
     }
     try {
-      navigator.vibrate?.(5);
+      triggerHaptic('selection');
       const selEnt = this._findSelectedTrainEntity();
       const tasks: Array<Promise<unknown>> = [
         Promise.resolve(

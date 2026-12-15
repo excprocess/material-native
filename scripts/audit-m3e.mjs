@@ -147,6 +147,43 @@ for (const file of walkTs(SRC_DIR)) {
   }
 }
 
+// Check 11: No raw navigator.vibrate outside src/utils/haptics.ts
+const hapticsFile = path.resolve(SRC_DIR, 'utils', 'haptics.ts');
+for (const file of walkTs(SRC_DIR)) {
+  if (path.resolve(file) === hapticsFile) continue;
+  const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+  lines.forEach((line, idx) => {
+    if (/navigator\.vibrate/.test(line)) {
+      violations.push(`[no-raw-vibrate] ${rel(file)}:${idx + 1} -> use triggerHaptic() from src/utils/haptics.ts instead of navigator.vibrate`);
+    }
+  });
+}
+
+// Check 12: Sub-editor isolation (no raw value-changed/config-changed dispatch; inline @value-changed must call stopPropagation)
+const subEditorNames = new Set([
+  'm3e-popup-header-editor.ts',
+  'm3e-custom-popup-editor.ts',
+  'm3e-remote-custom-controls-editor.ts',
+  'm3e-feature-sub-editor.ts',
+]);
+for (const file of walkTs(SRC_DIR)) {
+  if (!subEditorNames.has(path.basename(file))) continue;
+  const content = fs.readFileSync(file, 'utf8');
+  const rawEmitRe = /new\s+CustomEvent(?:<[^>]+>)?\s*\(\s*['"](?:value-changed|config-changed)['"]/g;
+  let m;
+  while ((m = rawEmitRe.exec(content)) !== null) {
+    const lineNo = content.slice(0, m.index).split(/\r?\n/).length;
+    violations.push(`[sub-editor-isolation] ${rel(file)}:${lineNo} -> sub-editor must emit dedicated event (m3e-header-changed / m3e-sub-changed / controls-changed)`);
+  }
+  const inlineHandlerRe = /@value-changed\s*=\s*\$\{\s*\([^)]*\)\s*=>\s*\{([\s\S]{0,180})/g;
+  while ((m = inlineHandlerRe.exec(content)) !== null) {
+    if (!/stopPropagation\s*\(/.test(m[1])) {
+      const lineNo = content.slice(0, m.index).split(/\r?\n/).length;
+      violations.push(`[sub-editor-isolation] ${rel(file)}:${lineNo} -> inline @value-changed handler must call e.stopPropagation()`);
+    }
+  }
+}
+
 // Check 5: Warn on legacy manual .m3e-side-pane-backdrop outside m3e-sub-sheet.ts
 const warnings = [];
 for (const file of walkTs(SRC_DIR)) {

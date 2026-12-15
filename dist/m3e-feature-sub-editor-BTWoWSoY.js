@@ -1,4 +1,4 @@
-import { i as u, n as l, r as g, a as f, A as p, b as d, t as m } from "./index-C4R4qbuo.js";
+import { i as u, n as l, r as g, a as f, A as p, b as d, t as m } from "./index-DeMBeV4V.js";
 var b = Object.defineProperty, v = Object.getOwnPropertyDescriptor, c = (e, s, a, o) => {
   for (var t = o > 1 ? void 0 : o ? v(s, a) : s, i = e.length - 1, r; i >= 0; i--)
     (r = e[i]) && (t = (o ? r(s, a, t) : r(t)) || t);
@@ -34,7 +34,7 @@ let n = class extends f {
   }
   _emitConfigChanged(e) {
     this.dispatchEvent(
-      new CustomEvent("config-changed", {
+      new CustomEvent("m3e-sub-changed", {
         bubbles: !0,
         composed: !0,
         detail: { config: e }

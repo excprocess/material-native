@@ -18,7 +18,7 @@ export class M3ECustomPopupEditor extends LitElement {
 
   private _emit(next: M3ECustomPopupConfig): void {
     this.dispatchEvent(
-      new CustomEvent<{ config: M3ECustomPopupConfig }>('config-changed', {
+      new CustomEvent<{ config: M3ECustomPopupConfig }>('m3e-sub-changed', {
         detail: { config: next },
         bubbles: true,
         composed: true,
@@ -154,7 +154,7 @@ export class M3ECustomPopupEditor extends LitElement {
     const multiSelectors = cfg.selectors ?? [];
 
     return html`
-      <div class="editor-root">
+      <div class="editor-root" @value-changed=${(e: Event) => e.stopPropagation()}>
         <ha-form
           .hass=${this.hass}
           .data=${cfg}

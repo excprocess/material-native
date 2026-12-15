@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
+import { triggerHaptic } from '../utils/haptics';
 import { startSheetDrag } from '../utils/sheet-drag';
 import { m3ePress } from '../utils/m3e-press';
 
@@ -283,7 +284,7 @@ export class M3EColorSelector extends LitElement {
   };
 
   private _selectColorPreset(preset: ColorPreset): void {
-    navigator.vibrate?.(8);
+    triggerHaptic('selection');
     const pos = rgbToWheelPct(preset.rgb);
     this._wheelX = pos.x;
     this._wheelY = pos.y;
@@ -320,7 +321,7 @@ export class M3EColorSelector extends LitElement {
   };
 
   private _selectTempPreset(preset: TempPreset): void {
-    navigator.vibrate?.(8);
+    triggerHaptic('selection');
     this._draftKelvin = Math.max(this.minKelvin, Math.min(this.maxKelvin, preset.kelvin));
   }
 

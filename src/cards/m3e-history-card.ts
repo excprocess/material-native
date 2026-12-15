@@ -1,6 +1,7 @@
 import { LitElement, css, html, svg, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
+import { triggerHaptic } from '../utils/haptics';
 import type { HassEntity, HomeAssistant, M3EHistoryCardConfig } from '../types/home-assistant';
 import { buildM3BadgeTonalPalette } from '../utils/m3-color-harmony';
 import { resolveEntityName } from '../utils/entity-display';
@@ -614,7 +615,7 @@ export class M3EHistoryCard extends LitElement {
     const clampedOffset = Math.min(0, nextOffset);
     if (nextRange === this._range && clampedOffset === this._offset) return;
 
-    navigator.vibrate?.(6);
+    triggerHaptic('selection');
     this._scrubIdx = null;
     this._cancelSlideAnims();
     this._prevSlide = this._captureCurrentSlide();
@@ -1107,7 +1108,7 @@ export class M3EHistoryCard extends LitElement {
     const snapped = this._snapIndexFromClientX(e.clientX);
     if (snapped !== null) {
       if (snapped !== this._scrubIdx) {
-        navigator.vibrate?.(4);
+        triggerHaptic('selection', { throttleMs: 40 });
       }
       this._scrubIdx = snapped;
     }
@@ -1132,7 +1133,7 @@ export class M3EHistoryCard extends LitElement {
     if (this._scrubActive || e.pointerType === 'mouse') {
       const snapped = this._snapIndexFromClientX(e.clientX);
       if (snapped !== null && snapped !== this._scrubIdx) {
-        navigator.vibrate?.(4);
+        triggerHaptic('selection', { throttleMs: 40 });
         this._scrubIdx = snapped;
       }
     }
@@ -1505,7 +1506,7 @@ export class M3EHistoryCard extends LitElement {
                       class="nav-circle"
                       aria-label=${it ? 'Chiudi selezione' : 'Clear selection'}
                       @click=${() => {
-                        navigator.vibrate?.(4);
+                        triggerHaptic('selection', { throttleMs: 40 });
                         this._scrubIdx = null;
                       }}
                     >

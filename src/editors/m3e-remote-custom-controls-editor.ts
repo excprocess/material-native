@@ -242,7 +242,7 @@ export class M3ERemoteCustomControlsEditor extends LitElement {
     if (!this.hass) return nothing;
 
     return html`
-      <div class="custom-editor-root">
+      <div class="custom-editor-root" @value-changed=${(e: Event) => e.stopPropagation()}>
         <div class="toolbar">
           <button type="button" class="add-btn" @click=${() => this._addButton()}>
             + Pulsante

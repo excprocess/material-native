@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { m3eBaseStyles, m3eDialogStyles } from '../styles/m3e-tokens';
+import { triggerHaptic } from '../utils/haptics';
 import type {
   HassEntity,
   HomeAssistant,
@@ -1061,7 +1062,7 @@ export class M3EPopupCard extends LitElement {
     if (!this.hass || !this._config?.entity) return;
     const eid = this._config.entity;
     const domain = eid.split('.')[0];
-    navigator.vibrate?.(10);
+    triggerHaptic('medium');
 
     if (domain === 'button' || domain === 'input_button') {
       this.hass.callService(domain, 'press', { entity_id: eid });

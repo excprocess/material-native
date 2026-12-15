@@ -1,6 +1,7 @@
 import { LitElement, css, html, svg, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import type { HassEntity, HomeAssistant } from '../types/home-assistant';
+import { triggerHaptic } from '../utils/haptics';
 import { buildM3BadgeTonalPalette, type BadgeColorInput } from '../utils/m3-color-harmony';
 import { m3ePrimitivesStyles } from '../styles/m3e-primitives';
 import { m3ePress } from '../utils/m3e-press';
@@ -356,7 +357,7 @@ export class M3EHistoryChart extends LitElement {
 
   private _setRange(next: HistoryRange): void {
     if (this._range === next) return;
-    navigator.vibrate?.(6);
+    triggerHaptic('selection');
     this._scrubIdx = null;
     this._range = next;
     this._offset = 0;
@@ -365,14 +366,14 @@ export class M3EHistoryChart extends LitElement {
   private _stepOffset(delta: -1 | 1): void {
     const next = Math.min(0, this._offset + delta);
     if (next === this._offset) return;
-    navigator.vibrate?.(6);
+    triggerHaptic('selection');
     this._scrubIdx = null;
     this._offset = next;
   }
 
   private _resetToPresent(): void {
     if (this._offset === 0) return;
-    navigator.vibrate?.(6);
+    triggerHaptic('selection');
     this._scrubIdx = null;
     this._offset = 0;
   }
@@ -428,7 +429,7 @@ export class M3EHistoryChart extends LitElement {
     const snapped = this._snapIndexFromClientX(e.clientX);
     if (snapped !== null) {
       if (snapped !== this._scrubIdx) {
-        navigator.vibrate?.(4);
+        triggerHaptic('selection', { throttleMs: 40 });
       }
       this._scrubIdx = snapped;
     }
@@ -453,7 +454,7 @@ export class M3EHistoryChart extends LitElement {
     if (this._scrubActive || e.pointerType === 'mouse') {
       const snapped = this._snapIndexFromClientX(e.clientX);
       if (snapped !== null && snapped !== this._scrubIdx) {
-        navigator.vibrate?.(4);
+        triggerHaptic('selection', { throttleMs: 40 });
         this._scrubIdx = snapped;
       }
     }
@@ -1060,7 +1061,7 @@ export class M3EHistoryChart extends LitElement {
                       class="nav-btn"
                       aria-label=${it ? 'Chiudi selezione' : 'Clear selection'}
                       @click=${() => {
-                        navigator.vibrate?.(4);
+                        triggerHaptic('selection', { throttleMs: 40 });
                         this._scrubIdx = null;
                       }}
                     >
@@ -1308,7 +1309,7 @@ export class M3EHistoryChart extends LitElement {
                     class="legend-toggle-btn ${this._legendExpanded ? 'is-expanded' : ''}"
                     aria-expanded=${String(this._legendExpanded)}
                     @click=${() => {
-                      navigator.vibrate?.(4);
+                      triggerHaptic('selection', { throttleMs: 40 });
                       this._legendExpanded = !this._legendExpanded;
                     }}
                   >
@@ -1352,7 +1353,7 @@ export class M3EHistoryChart extends LitElement {
                               class="legend-item ${isCumulative ? 'is-interactive' : ''} ${dimmed ? 'is-dimmed' : ''}"
                               @click=${() => {
                                 if (!isCumulative) return;
-                                navigator.vibrate?.(5);
+                                triggerHaptic('selection');
                                 this._isolatedEntityId =
                                   this._isolatedEntityId === s.entityId ? null : s.entityId;
                               }}
@@ -1384,7 +1385,7 @@ export class M3EHistoryChart extends LitElement {
                       class="legend-item ${isCumulative ? 'is-interactive' : ''} ${dimmed ? 'is-dimmed' : ''}"
                       @click=${() => {
                         if (!isCumulative) return;
-                        navigator.vibrate?.(5);
+                        triggerHaptic('selection');
                         this._isolatedEntityId =
                           this._isolatedEntityId === s.entityId ? null : s.entityId;
                       }}

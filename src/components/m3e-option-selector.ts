@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing, PropertyValues, TemplateResult } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
+import { triggerHaptic } from '../utils/haptics';
 import { m3ePress } from '../utils/m3e-press';
 import { startSheetDrag } from '../utils/sheet-drag';
 import './m3e-loading-indicator';
@@ -169,7 +170,7 @@ export class M3EOptionSelector extends LitElement {
   }
 
   private _onSelect(value: string): void {
-    navigator.vibrate?.(8);
+    triggerHaptic('selection');
     this.dispatchEvent(
       new CustomEvent<{ value: string }>('m3e-select', {
         detail: { value },
@@ -180,7 +181,7 @@ export class M3EOptionSelector extends LitElement {
   }
 
   private _onClose(): void {
-    navigator.vibrate?.(6);
+    triggerHaptic('light');
     this.dispatchEvent(
       new CustomEvent('m3e-close', {
         bubbles: true,

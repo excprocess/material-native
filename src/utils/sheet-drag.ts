@@ -1,3 +1,5 @@
+import { triggerHaptic } from './haptics';
+
 /**
  * Shared interactive drag-handle controller for M3 Expressive selector & sub-menu bottom sheets.
  * Provides 1:1 downward drag-to-dismiss, subtle upward rubber-band resistance,
@@ -68,7 +70,7 @@ export function startSheetDrag(
       (isTap || lastDy > Math.min(100, sheetH * 0.26) || (lastDy > 28 && velocity > 0.45));
 
     if (shouldDismiss) {
-      navigator.vibrate?.(6);
+      triggerHaptic('light');
       const isManagedSheetSurface = Boolean(
         sheetEl &&
           (sheetEl.classList.contains('m3e-dialog-surface') ||

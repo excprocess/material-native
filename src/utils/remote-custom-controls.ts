@@ -1,4 +1,5 @@
 import { css, html, nothing, TemplateResult } from 'lit';
+import { triggerHaptic } from './haptics';
 import type {
   HomeAssistant,
   M3ERemoteButtonsConfig,
@@ -366,7 +367,7 @@ export function renderRemoteCustomControls(
                     class="custom-remote-btn ${active ? 'is-active' : ''}"
                     aria-pressed=${String(active)}
                     @click=${() => {
-                      navigator.vibrate?.(10);
+                      triggerHaptic('light');
                       executeCustomRemoteAction(
                         hass,
                         primaryEntityId,
@@ -393,7 +394,7 @@ export function renderRemoteCustomControls(
               type="button"
               class="custom-selector-card"
               @click=${() => {
-                navigator.vibrate?.(10);
+                triggerHaptic('light');
                 if (resolved.request && onOpenSelector) {
                   onOpenSelector(resolved.request);
                 } else if (resolved.entityId && onFallbackMoreInfo) {
@@ -434,7 +435,7 @@ export function renderRemoteCustomControls(
                   aria-pressed=${String(selected)}
                   @pointerdown=${onM3EGhSegPointerDown}
                   @click=${(e: MouseEvent) => {
-                    navigator.vibrate?.(10);
+                    triggerHaptic('light');
                     if (!hasActive) {
                       pulseM3EGhSeg(e.currentTarget as HTMLElement, 650);
                     }

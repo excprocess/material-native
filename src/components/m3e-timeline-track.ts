@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing, PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { HassEntity, HomeAssistant } from '../types/home-assistant';
+import { triggerHaptic } from '../utils/haptics';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
 import { m3ePress } from '../utils/m3e-press';
 import './m3e-loading-indicator';
@@ -484,14 +485,14 @@ export class M3ETimelineTrack extends LitElement {
   private _stepOffset(delta: number): void {
     const next = Math.min(0, this._offset + delta);
     if (next === this._offset) return;
-    navigator.vibrate?.(4);
+    triggerHaptic('selection', { throttleMs: 40 });
     this._setActiveIndex(null);
     this._offset = next;
   }
 
   private _resetToPresent(): void {
     if (this._offset === 0) return;
-    navigator.vibrate?.(5);
+    triggerHaptic('selection');
     this._setActiveIndex(null);
     this._offset = 0;
   }
@@ -588,7 +589,7 @@ export class M3ETimelineTrack extends LitElement {
                           aria-label=${isIt ? 'Chiudi selezione' : 'Clear selection'}
                           @pointerdown=${m3ePress}
                           @click=${() => {
-                            navigator.vibrate?.(4);
+                            triggerHaptic('selection', { throttleMs: 40 });
                             this._setActiveIndex(null);
                           }}
                         >
