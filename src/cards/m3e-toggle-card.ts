@@ -449,10 +449,12 @@ export class M3EToggleCard extends LitElement {
         .open=${this._popupOpen}
         .originRect=${this._popupOriginRect}
         .archetype=${this._config?.popup_fullscreen ? 'fullscreen' : 'single'}
-        @m3e-close=${() => {
+        @m3e-close=${(e: Event) => {
+          if (e.target !== e.currentTarget) return;
           this._popupOpen = false;
         }}
-        @m3e-closed=${() => {
+        @m3e-closed=${(e: Event) => {
+          if (e.target !== e.currentTarget) return;
           this._popupOpen = false;
         }}
       >

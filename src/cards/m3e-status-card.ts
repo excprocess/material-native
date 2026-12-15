@@ -3096,7 +3096,7 @@ export class M3EStatusCard extends LitElement {
         @m3e-close=${() => {
           this._activeSheetClosing = true;
         }}
-        @m3e-closed=${() => {
+        @m3e-sub-closed=${() => {
           this._finishCloseActiveSheet();
         }}
       >
@@ -3144,7 +3144,7 @@ export class M3EStatusCard extends LitElement {
         @m3e-close=${() => {
           this._remoteSheetClosing = true;
         }}
-        @m3e-closed=${() => {
+        @m3e-sub-closed=${() => {
           this._finishCloseRemoteSelectorSheet();
         }}
       >
@@ -3342,7 +3342,7 @@ export class M3EStatusCard extends LitElement {
         @m3e-close=${() => {
           this._socketPaneClosing = true;
         }}
-        @m3e-closed=${() => {
+        @m3e-sub-closed=${() => {
           this._resetSocketPane();
         }}
       >
@@ -4638,8 +4638,12 @@ export class M3EStatusCard extends LitElement {
             .hasSidePane=${Boolean(
               this._activeSheet || this._remoteSelectorSheet || this._inspectedSocketId,
             )}
-            @m3e-close=${() => this.closePopup()}
-            @m3e-closed=${() => {
+            @m3e-close=${(e: Event) => {
+              if (e.target !== e.currentTarget) return;
+              this.closePopup();
+            }}
+            @m3e-closed=${(e: Event) => {
+              if (e.target !== e.currentTarget) return;
               this._resetSocketPane();
               this._activeSheet = null;
               this._remoteSelectorSheet = null;

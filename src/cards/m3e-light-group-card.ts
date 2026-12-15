@@ -552,7 +552,7 @@ export class M3ELightGroupCard extends LitElement {
         @m3e-close=${() => {
           this._pickerClosing = true;
         }}
-        @m3e-closed=${() => {
+        @m3e-sub-closed=${() => {
           this._resetPicker();
         }}
       >
@@ -586,7 +586,7 @@ export class M3ELightGroupCard extends LitElement {
         @m3e-close=${() => {
           this._childPaneClosing = true;
         }}
-        @m3e-closed=${() => {
+        @m3e-sub-closed=${() => {
           this._resetChildPane();
         }}
       >
@@ -833,12 +833,14 @@ export class M3ELightGroupCard extends LitElement {
                   : 'two-pane'}
               .hasSidePane=${Boolean(this._inspectedChildId || this._pickerTarget)}
               style="${accentCss}; --m3e-pane-cols: 280px 1fr; --m3e-pane-gap: 28px;"
-              @m3e-close=${() => {
+              @m3e-close=${(e: Event) => {
+                if (e.target !== e.currentTarget) return;
                 this._resetChildPane();
                 this._resetPicker();
                 this._popupOpen = false;
               }}
-              @m3e-closed=${() => {
+              @m3e-closed=${(e: Event) => {
+                if (e.target !== e.currentTarget) return;
                 this._resetChildPane();
                 this._resetPicker();
                 this._popupOpen = false;

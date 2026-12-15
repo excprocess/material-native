@@ -769,6 +769,28 @@ export function clearSubSheet(token: number | null | undefined): void {
 }
 
 /**
+ * Closes only the topmost active sub-sheet in LIFO order (e.g. on Escape).
+ * Returns true if a sub-sheet was closed, false if the stack was empty.
+ */
+export function closeTopSubSheet(): boolean {
+  const topSub = activeSubSheets[activeSubSheets.length - 1];
+  if (!topSub) return false;
+  activeSubSheets.pop();
+  if (topSub.pushedHistory && !topSub.historyPopped && getHistoryDialogId() === topSub.id) {
+    topSub.historyPopped = true;
+    ignoreNextPopState++;
+    scheduleIgnorePopReset();
+    try {
+      window.history.back();
+    } catch {
+      stripHistorySentinel(topSub.id);
+    }
+  }
+  topSub.onRequestClose();
+  return true;
+}
+
+/**
  * Animates a nested sub-sheet / sub-popup opening on mobile (< 768px).
  * On desktop (>= 768px) the Right Supporting Pane uses its unified horizontal CSS transition.
  */

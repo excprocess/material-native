@@ -218,6 +218,25 @@ for (const file of walkTs(SRC_DIR)) {
   }
 }
 
+// Check 14: <m3e-sub-sheet> must emit 'm3e-sub-closed' (never 'm3e-closed') and callers must bind @m3e-sub-closed=
+const subSheetPath = path.join(SRC_DIR, 'components', 'm3e-sub-sheet.ts');
+if (fs.existsSync(subSheetPath)) {
+  const subSheetSrc = fs.readFileSync(subSheetPath, 'utf8');
+  if (/new\s+CustomEvent(?:<[^>]+>)?\s*\(\s*['"]m3e-closed['"]/.test(subSheetSrc)) {
+    violations.push('[sub-sheet-event-name] src/components/m3e-sub-sheet.ts must emit "m3e-sub-closed", not "m3e-closed"');
+  }
+}
+for (const file of walkTs(SRC_DIR)) {
+  const content = fs.readFileSync(file, 'utf8');
+  const re = /<m3e-sub-sheet\b[^>]*>/gs;
+  let m;
+  while ((m = re.exec(content)) !== null) {
+    if (/@m3e-closed\s*=/.test(m[0])) {
+      violations.push(`[sub-sheet-event-name] ${rel(file)} binds @m3e-closed= on <m3e-sub-sheet> (use @m3e-sub-closed=)`);
+    }
+  }
+}
+
 // Check 5: Warn on legacy manual .m3e-side-pane-backdrop outside m3e-sub-sheet.ts
 const warnings = [...rawDialogWarnings];
 for (const file of walkTs(SRC_DIR)) {

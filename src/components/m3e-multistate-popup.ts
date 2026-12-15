@@ -266,10 +266,12 @@ export class M3EMultistatePopup extends LitElement {
         .open=${this._open}
         .originRect=${this._originRect}
         archetype="single"
-        @m3e-close=${() => {
+        @m3e-close=${(e: Event) => {
+          if (e.target !== e.currentTarget) return;
           this._open = false;
         }}
-        @m3e-closed=${() => {
+        @m3e-closed=${(e: Event) => {
+          if (e.target !== e.currentTarget) return;
           this._open = false;
         }}
       >

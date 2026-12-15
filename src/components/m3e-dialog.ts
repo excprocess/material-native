@@ -5,6 +5,7 @@ import { guardDialogTouchMove } from '../utils/scroll-lock';
 import { startSheetDrag } from '../utils/sheet-drag';
 import {
   closeModalDialog,
+  closeTopSubSheet,
   forceCloseDialog,
   handoffToNativeDialog,
   openModalDialog,
@@ -36,7 +37,6 @@ export class M3EDialog extends LitElement {
 
   @state() private _rendered = false;
   @state() private _hasSecondary = false;
-  @state() private _sidePaneClosing = false;
 
   @query('dialog.m3e-dialog') private _dialogEl?: HTMLDialogElement;
   @query('.m3e-dialog-surface') private _surfaceEl?: HTMLElement;
@@ -76,7 +76,6 @@ export class M3EDialog extends LitElement {
     if (changedProps.has('open') && this.open) {
       this._closing = false;
       this._rendered = true;
-      this._sidePaneClosing = false;
     }
   }
 
@@ -109,7 +108,7 @@ export class M3EDialog extends LitElement {
       onForceReset: () => {
         this._closing = false;
         this._rendered = false;
-        this.dispatchEvent(new CustomEvent('m3e-closed', { bubbles: true, composed: true }));
+        this.dispatchEvent(new CustomEvent('m3e-closed', { bubbles: false, composed: false }));
       },
     });
   }
@@ -118,8 +117,8 @@ export class M3EDialog extends LitElement {
     if (this._closing) return;
     this.dispatchEvent(
       new CustomEvent<{ fromY: number }>('m3e-close', {
-        bubbles: true,
-        composed: true,
+        bubbles: false,
+        composed: false,
         detail: { fromY },
       }),
     );
@@ -137,20 +136,21 @@ export class M3EDialog extends LitElement {
       () => {
         this._closing = false;
         this._rendered = false;
-        this.dispatchEvent(new CustomEvent('m3e-closed', { bubbles: true, composed: true }));
+        this.dispatchEvent(new CustomEvent('m3e-closed', { bubbles: false, composed: false }));
       },
       { fromY },
     );
   }
 
   private _onBackdropClick(e: MouseEvent): void {
-    if (e.target === this._dialogEl) {
-      this._requestClose(0);
-    }
+    if (e.target !== e.currentTarget) return;
+    this._requestClose(0);
   }
 
   private _onCancel(e: Event): void {
+    if (e.target !== e.currentTarget) return;
     e.preventDefault();
+    if (closeTopSubSheet()) return;
     this._requestClose(0);
   }
 
@@ -164,14 +164,6 @@ export class M3EDialog extends LitElement {
   private _onSecondarySlotChange = (e: Event): void => {
     const slot = e.target as HTMLSlotElement;
     this._hasSecondary = slot.assignedElements({ flatten: true }).length > 0;
-  };
-
-  private _onSidePaneClose = (): void => {
-    this._sidePaneClosing = true;
-  };
-
-  private _onSidePaneClosed = (): void => {
-    this._sidePaneClosing = false;
   };
 
   protected render() {
@@ -190,7 +182,6 @@ export class M3EDialog extends LitElement {
       'm3e-dialog',
       archClass,
       this.hasSidePane ? 'has-side-pane' : '',
-      this._sidePaneClosing ? 'is-side-pane-closing' : '',
     ]
       .filter(Boolean)
       .join(' ');
@@ -231,11 +222,7 @@ export class M3EDialog extends LitElement {
                   </div>
                 </div>
               </div>
-              <slot
-                name="side-pane"
-                @m3e-close=${this._onSidePaneClose}
-                @m3e-closed=${this._onSidePaneClosed}
-              ></slot>
+              <slot name="side-pane"></slot>
             `
           : nothing}
       </dialog>
@@ -333,24 +320,6 @@ export class M3EDialog extends LitElement {
           --m3e-dialog-max-width: min(680px, 94vw);
           width: min(var(--m3e-dialog-max-width), calc(100vw - 32px));
           max-width: min(var(--m3e-dialog-max-width), calc(100vw - 32px));
-        }
-
-        dialog.m3e-dialog[open].has-side-pane.is-side-pane-closing:not(.is-fullscreen):not(.is-side-sheet):not(.is-wide-2pane) {
-          --m3e-dialog-max-width: 440px;
-          transition-duration: 240ms;
-          transition-timing-function: cubic-bezier(0.3, 0, 0.8, 0.15);
-        }
-
-        dialog.m3e-dialog[open].is-wide-2pane.has-side-pane.is-side-pane-closing:not(.is-fullscreen) {
-          --m3e-dialog-max-width: var(--m3e-dialog-wide-width, 840px);
-          transition-duration: 240ms;
-          transition-timing-function: cubic-bezier(0.3, 0, 0.8, 0.15);
-        }
-
-        dialog.m3e-dialog[open].is-side-sheet.has-side-pane.is-side-pane-closing:not(.is-fullscreen) {
-          --m3e-side-sheet-width: 420px;
-          transition-duration: 240ms;
-          transition-timing-function: cubic-bezier(0.3, 0, 0.8, 0.15);
         }
       }
 

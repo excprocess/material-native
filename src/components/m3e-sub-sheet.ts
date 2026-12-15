@@ -132,8 +132,8 @@ export class M3ESubSheet extends LitElement {
 
     this.dispatchEvent(
       new CustomEvent<{ fromY: number }>('m3e-close', {
-        bubbles: true,
-        composed: true,
+        bubbles: false,
+        composed: false,
         detail: { fromY },
       }),
     );
@@ -158,9 +158,9 @@ export class M3ESubSheet extends LitElement {
         this.closing = false;
         this._rendered = false;
         this.dispatchEvent(
-          new CustomEvent('m3e-closed', {
-            bubbles: true,
-            composed: true,
+          new CustomEvent('m3e-sub-closed', {
+            bubbles: false,
+            composed: false,
           }),
         );
       },
@@ -179,6 +179,7 @@ export class M3ESubSheet extends LitElement {
 
   private _onBackdropClick(e: Event): void {
     if (e.target !== e.currentTarget) return;
+    e.stopPropagation();
     this._requestClose(0);
   }
 
@@ -222,7 +223,10 @@ export class M3ESubSheet extends LitElement {
                     class="header-btn close-btn"
                     aria-label=${isBack ? 'Back' : 'Close'}
                     @pointerdown=${m3ePress}
-                    @click=${() => this._requestClose(0)}
+                    @click=${(e: Event) => {
+                      e.stopPropagation();
+                      this._requestClose(0);
+                    }}
                   >
                     ${isBack
                       ? BACK_SVG

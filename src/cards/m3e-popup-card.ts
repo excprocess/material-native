@@ -1150,8 +1150,14 @@ export class M3EPopupCard extends LitElement {
         .open=${this._isOpen}
         .archetype=${this._config?.fullscreen ? 'fullscreen' : isTwoPane ? 'two-pane' : 'single'}
         style=${isTwoPane ? '--m3e-dialog-wide-width: min(1040px, 94vw);' : ''}
-        @m3e-close=${() => this.closePopup(true)}
-        @m3e-closed=${() => this._onDialogClosed()}
+        @m3e-close=${(e: Event) => {
+          if (e.target !== e.currentTarget) return;
+          this.closePopup(true);
+        }}
+        @m3e-closed=${(e: Event) => {
+          if (e.target !== e.currentTarget) return;
+          this._onDialogClosed();
+        }}
       >
         <div slot="header">${this._renderHeaderBar(false)}</div>
 

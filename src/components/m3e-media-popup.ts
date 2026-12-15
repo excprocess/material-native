@@ -480,13 +480,15 @@ export class M3EMediaPopup extends LitElement {
         .archetype=${this.fullscreen ? 'fullscreen' : 'two-pane'}
         .hasSidePane=${this._castSheetOpen}
         style=${paletteVars}
-        @m3e-close=${() => {
+        @m3e-close=${(e: Event) => {
+          if (e.target !== e.currentTarget) return;
           this._stopTicker();
           this._clearPendingSource();
           this._open = false;
           this._castSheetOpen = false;
         }}
-        @m3e-closed=${() => {
+        @m3e-closed=${(e: Event) => {
+          if (e.target !== e.currentTarget) return;
           this._stopTicker();
           this._clearPendingSource();
           this._open = false;
