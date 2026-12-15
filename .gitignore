@@ -8,3 +8,5 @@ Thumbs.db
 .projectmem/watch.pid
 .projectmem/watch.log
 .projectmem/structure.json
+playwright-report/
+test-results/

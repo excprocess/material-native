@@ -252,6 +252,7 @@ for (const file of walkTs(SRC_DIR)) {
 if (fs.existsSync(DIST_DIR)) {
   const files = fs.readdirSync(DIST_DIR).filter((f) => f.endsWith('.js'));
   const mainFile =
+    files.find((f) => f === 'index.js') ??
     files.find((f) => /^index-.*\.js$/.test(f)) ??
     files.find((f) => f === 'm3e-cards.js');
   if (mainFile) {

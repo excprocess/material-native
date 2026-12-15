@@ -202,5 +202,7 @@ Do NOT write custom desktop media queries or open/close keyframes inside individ
    - Implement `getStubConfig(hass)` on all cards and `getEntitySuggestion(hass, entityId)` on all entity-bound cards/badges in `src/index.ts` (pure container cards like `m3e-popup-card` omit it).
    - Localize all user-facing strings via `src/utils/i18n.ts` / `getLocale(this.hass)` (EN default, IT when `it`).
 4. **Pre-Release Verification Gate:**
-   - Run `npm run build` and `npm run audit:m3e` (zero violations, within bundle budget).
+   - Run `npm run build`, `npm run audit:m3e` (zero violations, within bundle budget), and `npm run test:ui` (Playwright Chromium suite across `390×844`, `900×700`, `1280×800`).
+   - Build output uses fixed non-hashed chunk names (`dist/m3e-cards.js`, `[name].js`) via `vite.config.ts`; keep `dist/**` excluded in `.geminiignore` and `.vscode/settings.json` while keeping `dist/` tracked in git for Home Assistant.
+   - `tests/harness.html` + `tests/layout.spec.ts` assert 7 invariants: zero `pageerror`, zero horizontal overflow, visible header / safe-area, zero `header`/`body`/`footer` overlap, real `scrollTop` scrolling on long lists, sub-sheet close isolation & DOM uniqueness (1 `<m3e-option-selector>` on `climate`, `.m3e-sheet-handle` visible only `< 768px`), and `m3e-popup-header-editor` event isolation (`actions` preserved). Update `tests/harness.html` and `tests/layout.spec.ts` whenever adding a new popup archetype or sub-sheet flow.
    - Grep `src/` to confirm zero occurrences of `.showModal(`, `animateDialogOpen(`, or `animateDialogClose(` outside `src/utils/dialog-motion.ts`.

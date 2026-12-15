@@ -8,13 +8,15 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "audit:m3e": "node scripts/audit-m3e.mjs"
+    "audit:m3e": "node scripts/audit-m3e.mjs",
+    "test:ui": "playwright test"
   },
   "dependencies": {
     "lit": "^3.3.3"
   },
   "devDependencies": {
     "@material/material-color-utilities": "npm:@poupe/material-color-utilities@^0.4.1",
+    "@playwright/test": "^1.66.0",
     "typescript": "^5.8.3",
     "vite": "^6.3.5"
   }

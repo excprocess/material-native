@@ -114,6 +114,13 @@ export default defineConfig({
       formats: ['es'],
       fileName: () => 'm3e-cards.js',
     },
+    rollupOptions: {
+      output: {
+        entryFileNames: 'm3e-cards.js',
+        chunkFileNames: '[name].js',
+        assetFileNames: '[name][extname]',
+      },
+    },
     target: 'es2022',
     minify: 'esbuild',
     sourcemap: false,

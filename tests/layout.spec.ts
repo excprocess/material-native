@@ -1,0 +1,377 @@
+import { test, expect, type Page } from '@playwright/test';
+
+const VIEWPORTS = [
+  { name: 'mobile', width: 390, height: 844 },
+  { name: 'desktop-mid', width: 900, height: 700 },
+  { name: 'desktop-wide', width: 1280, height: 800 },
+];
+
+const POPUP_CARDS = [
+  'card-light',
+  'card-light-group',
+  'card-climate',
+  'card-media',
+  'card-power-strip',
+  'card-select',
+  'card-multistate',
+];
+
+async function waitHarnessReady(page: Page): Promise<void> {
+  await page.goto('/tests/harness.html', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => Boolean((window as unknown as { __m3eHarnessReady?: boolean }).__m3eHarnessReady));
+  await page.waitForTimeout(150);
+}
+
+async function openCardPopup(page: Page, testId: string): Promise<void> {
+  await page.evaluate((id) => {
+    const card = document.querySelector(`[data-testid="${id}"]`) as (HTMLElement & {
+      openPopup?: () => void;
+      shadowRoot: ShadowRoot | null;
+    }) | null;
+    if (!card) throw new Error(`Card not found: ${id}`);
+    if (typeof card.openPopup === 'function') {
+      card.openPopup();
+      return;
+    }
+    const trigger = card.shadowRoot?.querySelector('ha-card, button, .tile, .card, .media-card') as HTMLElement | null;
+    trigger?.click();
+  }, testId);
+  await page.waitForTimeout(350);
+}
+
+async function closeAllDialogs(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const visit = (root: Document | ShadowRoot) => {
+      for (const el of Array.from(root.querySelectorAll('m3e-dialog'))) {
+        const d = el as HTMLElement & { open?: boolean; forceClose?: () => void };
+        if (d.open) {
+          d.open = false;
+          d.forceClose?.();
+        }
+      }
+      for (const el of Array.from(root.querySelectorAll('*'))) {
+        if (el.shadowRoot) visit(el.shadowRoot);
+      }
+    };
+    visit(document);
+  });
+  await page.waitForTimeout(150);
+}
+
+async function inspectOpenDialogs(page: Page) {
+  return page.evaluate(() => {
+    const results: Array<{
+      kind: 'dialog' | 'sub-sheet';
+      hostTag: string;
+      overflowX: boolean;
+      scrollWidth: number;
+      clientWidth: number;
+      headerTop: number | null;
+      headerOverlapBody: boolean;
+      bodyOverlapFooter: boolean;
+    }> = [];
+
+    const checkRectOverlap = (a: DOMRect | null, b: DOMRect | null): boolean => {
+      if (!a || !b || a.width === 0 || a.height === 0 || b.width === 0 || b.height === 0) return false;
+      const verticalOverlap = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+      const horizontalOverlap = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+      return verticalOverlap > 2 && horizontalOverlap > 2;
+    };
+
+    const visit = (root: Document | ShadowRoot, hostTag: string) => {
+      for (const dlg of Array.from(root.querySelectorAll('m3e-dialog'))) {
+        const d = dlg as HTMLElement & { open?: boolean; shadowRoot: ShadowRoot | null };
+        if (!d.open || !d.shadowRoot) continue;
+        const surface = d.shadowRoot.querySelector('.m3e-dialog-surface') as HTMLElement | null;
+        if (!surface) continue;
+        const header = d.shadowRoot.querySelector('.m3e-dialog-header-slot') as HTMLElement | null;
+        const body = d.shadowRoot.querySelector('.m3e-dialog-body') as HTMLElement | null;
+        const hRect = header?.getBoundingClientRect() ?? null;
+        const bRect = body?.getBoundingClientRect() ?? null;
+        results.push({
+          kind: 'dialog',
+          hostTag,
+          overflowX: surface.scrollWidth > surface.clientWidth + 2,
+          scrollWidth: surface.scrollWidth,
+          clientWidth: surface.clientWidth,
+          headerTop: hRect ? hRect.top : null,
+          headerOverlapBody: checkRectOverlap(hRect, bRect),
+          bodyOverlapFooter: false,
+        });
+      }
+
+      for (const sub of Array.from(root.querySelectorAll('m3e-sub-sheet'))) {
+        const s = sub as HTMLElement & { open?: boolean; shadowRoot: ShadowRoot | null };
+        if (!s.open || !s.shadowRoot) continue;
+        const sheet = s.shadowRoot.querySelector('.sheet') as HTMLElement | null;
+        if (!sheet) continue;
+        const header = s.shadowRoot.querySelector('.sheet-header') as HTMLElement | null;
+        const body = s.shadowRoot.querySelector('.sub-sheet-body') as HTMLElement | null;
+        const footer = s.shadowRoot.querySelector('.sheet-footer') as HTMLElement | null;
+        const hRect = header?.getBoundingClientRect() ?? null;
+        const bRect = body?.getBoundingClientRect() ?? null;
+        const fRect = footer?.getBoundingClientRect() ?? null;
+        results.push({
+          kind: 'sub-sheet',
+          hostTag,
+          overflowX: sheet.scrollWidth > sheet.clientWidth + 2,
+          scrollWidth: sheet.scrollWidth,
+          clientWidth: sheet.clientWidth,
+          headerTop: hRect ? hRect.top : null,
+          headerOverlapBody: checkRectOverlap(hRect, bRect),
+          bodyOverlapFooter: checkRectOverlap(bRect, fRect),
+        });
+      }
+
+      for (const el of Array.from(root.querySelectorAll('*'))) {
+        if (el.shadowRoot) visit(el.shadowRoot, el.tagName.toLowerCase());
+      }
+    };
+
+    visit(document, 'document');
+    return results;
+  });
+}
+
+for (const vp of VIEWPORTS) {
+  test.describe(`viewport ${vp.name} (${vp.width}x${vp.height})`, () => {
+    test.use({ viewport: { width: vp.width, height: vp.height } });
+
+    test('open/close popups: zero runtime errors, zero overflow, valid header & no overlaps', async ({
+      page,
+    }) => {
+      const pageErrors: string[] = [];
+      page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+      await waitHarnessReady(page);
+
+      for (const id of POPUP_CARDS) {
+        await openCardPopup(page, id);
+        const dialogs = await inspectOpenDialogs(page);
+        for (const d of dialogs) {
+          expect(d.overflowX, `${id} (${d.kind}) horizontal overflow ${d.scrollWidth}>${d.clientWidth}`).toBe(false);
+          if (d.headerTop !== null) {
+            expect(d.headerTop, `${id} (${d.kind}) header clipped above viewport`).toBeGreaterThanOrEqual(-1);
+          }
+          expect(d.headerOverlapBody, `${id} (${d.kind}) header overlaps body`).toBe(false);
+          expect(d.bodyOverlapFooter, `${id} (${d.kind}) body overlaps footer`).toBe(false);
+        }
+        await closeAllDialogs(page);
+      }
+
+      expect(pageErrors, `pageerror events: ${pageErrors.join('\n')}`).toEqual([]);
+    });
+
+    test('long lists scroll & sub-sheet close isolation on light + climate', async ({ page }) => {
+      const pageErrors: string[] = [];
+      page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+      await waitHarnessReady(page);
+
+      // Light card -> open scenes sub-sheet -> check scroll + Escape isolation
+      await openCardPopup(page, 'card-light');
+      const openedScenes = await page.evaluate(() => {
+        const card = document.querySelector('[data-testid="card-light"]');
+        const ctrl = card?.shadowRoot?.querySelector('m3e-light-control');
+        const btn = ctrl?.shadowRoot?.querySelector('.picker-btn, .palette-btn, button') as HTMLElement | null;
+        if (!btn) return false;
+        btn.click();
+        return true;
+      });
+      if (openedScenes) {
+        await page.waitForTimeout(350);
+        const lightCheck = await page.evaluate(() => {
+          const card = document.querySelector('[data-testid="card-light"]');
+          const sub = card?.shadowRoot?.querySelector('m3e-sub-sheet') as (HTMLElement & {
+            open?: boolean;
+            shadowRoot: ShadowRoot | null;
+          }) | null;
+          const body = sub?.shadowRoot?.querySelector('.sub-sheet-body') as HTMLElement | null;
+          let scrolled = false;
+          if (body && body.scrollHeight > body.clientHeight) {
+            body.scrollTop = 120;
+            scrolled = body.scrollTop > 0;
+          }
+          return { subOpen: Boolean(sub?.open), scrollable: Boolean(body && body.scrollHeight > body.clientHeight), scrolled };
+        });
+        if (lightCheck.subOpen && lightCheck.scrollable) {
+          expect(lightCheck.scrolled, 'light scenes sub-sheet did not scroll').toBe(true);
+        }
+
+        // Press Escape: sub-sheet closes, parent dialog stays open
+        if (lightCheck.subOpen) {
+          await page.keyboard.press('Escape');
+          await page.waitForTimeout(300);
+          const afterEsc = await page.evaluate(() => {
+            const card = document.querySelector('[data-testid="card-light"]');
+            const dlg = card?.shadowRoot?.querySelector('m3e-dialog') as (HTMLElement & { open?: boolean }) | null;
+            const sub = card?.shadowRoot?.querySelector('m3e-sub-sheet') as (HTMLElement & { open?: boolean }) | null;
+            return { dialogOpen: Boolean(dlg?.open), subOpen: Boolean(sub?.open) };
+          });
+          expect(afterEsc.subOpen, 'Escape should close sub-sheet').toBe(false);
+          expect(afterEsc.dialogOpen, 'Escape on sub-sheet must NOT close parent dialog').toBe(true);
+        }
+      }
+      await closeAllDialogs(page);
+
+      // Climate card -> open selector sub-sheet -> verify unique option-selector & handle visibility
+      await openCardPopup(page, 'card-climate');
+      const openedClimateSheet = await page.evaluate(() => {
+        const card = document.querySelector('[data-testid="card-climate"]');
+        const tile = card?.shadowRoot?.querySelector('.climate-tile, [data-sheet="preset"], button.trait-tile') as HTMLElement | null;
+        if (!tile) return false;
+        tile.click();
+        return true;
+      });
+      if (openedClimateSheet) {
+        await page.waitForTimeout(350);
+        const climateState = await page.evaluate(() => {
+          const card = document.querySelector('[data-testid="card-climate"]');
+          const selectors = card?.shadowRoot?.querySelectorAll('m3e-option-selector') ?? [];
+          const sub = card?.shadowRoot?.querySelector('m3e-sub-sheet') as (HTMLElement & {
+            open?: boolean;
+            shadowRoot: ShadowRoot | null;
+          }) | null;
+          const handle = sub?.shadowRoot?.querySelector('.m3e-sheet-handle') as HTMLElement | null;
+          const handleDisplay = handle ? getComputedStyle(handle).display : 'none';
+          const closeBtn = sub?.shadowRoot?.querySelector('.close-btn') as HTMLElement | null;
+          return {
+            selectorCount: selectors.length,
+            subOpen: Boolean(sub?.open),
+            handleVisible: handleDisplay !== 'none',
+            hasCloseBtn: Boolean(closeBtn),
+          };
+        });
+        if (climateState.subOpen) {
+          expect(climateState.selectorCount, 'exactly 1 option-selector on climate').toBe(1);
+          if (vp.width < 768) {
+            expect(climateState.handleVisible, 'drag handle visible on mobile').toBe(true);
+          } else {
+            expect(climateState.handleVisible, 'drag handle hidden on desktop').toBe(false);
+          }
+          if (climateState.hasCloseBtn) {
+            await page.evaluate(() => {
+              const card = document.querySelector('[data-testid="card-climate"]');
+              const sub = card?.shadowRoot?.querySelector('m3e-sub-sheet');
+              (sub?.shadowRoot?.querySelector('.close-btn') as HTMLElement | null)?.click();
+            });
+            await page.waitForTimeout(300);
+            const afterClose = await page.evaluate(() => {
+              const card = document.querySelector('[data-testid="card-climate"]');
+              const dlg = card?.shadowRoot?.querySelector('m3e-dialog') as (HTMLElement & { open?: boolean }) | null;
+              const sub = card?.shadowRoot?.querySelector('m3e-sub-sheet') as (HTMLElement & { open?: boolean }) | null;
+              return { dialogOpen: Boolean(dlg?.open), subOpen: Boolean(sub?.open) };
+            });
+            expect(afterClose.subOpen).toBe(false);
+            expect(afterClose.dialogOpen, 'closing climate sub-sheet must NOT close parent dialog').toBe(true);
+          }
+        }
+      }
+      await closeAllDialogs(page);
+
+      expect(pageErrors, `pageerror events: ${pageErrors.join('\n')}`).toEqual([]);
+    });
+  });
+}
+
+test('sub-editor integrity: m3e-popup-header-editor isolates value-changed and preserves actions', async ({
+  page,
+}) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await waitHarnessReady(page);
+
+  const result = await page.evaluate(async () => {
+    const win = window as unknown as {
+      __m3eHass: unknown;
+      __loadHeaderEditor: () => Promise<unknown>;
+    };
+    await win.__loadHeaderEditor();
+    const editor = document.createElement('m3e-popup-header-editor') as HTMLElement & {
+      hass: unknown;
+      value: { format: string; actions: Array<Record<string, unknown>> };
+      updateComplete: Promise<boolean>;
+    };
+    editor.hass = win.__m3eHass;
+    editor.value = { format: 'small', actions: [] };
+
+    let leakedValueChanged = 0;
+    const emitted: Array<{ format?: string; actions?: Array<Record<string, unknown>> }> = [];
+    document.body.addEventListener('value-changed', () => {
+      leakedValueChanged++;
+    });
+    editor.addEventListener('m3e-header-changed', (ev: Event) => {
+      const detail = (ev as CustomEvent<{ value: { format?: string; actions?: Array<Record<string, unknown>> } }>).detail;
+      emitted.push(detail.value);
+      editor.value = detail.value as typeof editor.value;
+    });
+
+    document.body.appendChild(editor);
+    await editor.updateComplete;
+
+    const addBtn = Array.from(editor.shadowRoot?.querySelectorAll('ha-button') ?? []).find((b) =>
+      b.textContent?.toLowerCase().includes('add'),
+    ) as HTMLElement | undefined;
+    addBtn?.click();
+    await editor.updateComplete;
+
+    const countAfterAdd = editor.value.actions?.length ?? 0;
+
+    // Dispatch a nested ha-form value-changed event changing shape + tap_entity
+    const forms = Array.from(editor.shadowRoot?.querySelectorAll('ha-form') ?? []);
+    const actionForm = forms[forms.length - 1];
+    if (actionForm) {
+      actionForm.dispatchEvent(
+        new CustomEvent('value-changed', {
+          bubbles: true,
+          composed: true,
+          detail: {
+            value: {
+              shape: 'pill_text',
+              icon: 'mdi:lightbulb',
+              label: 'Light',
+              aria_label: '',
+              state_entity: '',
+              tap_action_type: 'toggle',
+              tap_entity: 'light.bedroom',
+              tap_navigation_path: '',
+              tap_url_path: '',
+              tap_service: '',
+              tap_service_entity: '',
+              tap_card_action: '',
+              hold_action_type: 'none',
+              hold_entity: '',
+              hold_navigation_path: '',
+              hold_url_path: '',
+              hold_service: '',
+              hold_service_entity: '',
+              hold_card_action: '',
+            },
+          },
+        }),
+      );
+      await editor.updateComplete;
+    }
+
+    const finalAction = editor.value.actions?.[0] as
+      | { shape?: string; tap_action?: { entity?: string } }
+      | undefined;
+
+    return {
+      leakedValueChanged,
+      countAfterAdd,
+      finalCount: editor.value.actions?.length ?? 0,
+      finalShape: finalAction?.shape ?? null,
+      finalTapEntity: finalAction?.tap_action?.entity ?? null,
+      emittedCount: emitted.length,
+    };
+  });
+
+  expect(result.leakedValueChanged, 'nested value-changed must never leak outside m3e-popup-header-editor').toBe(0);
+  expect(result.countAfterAdd).toBe(1);
+  expect(result.finalCount, 'editing action must preserve header.actions').toBe(1);
+  expect(result.finalShape).toBe('pill_text');
+  expect(result.finalTapEntity).toBe('light.bedroom');
+  expect(pageErrors).toEqual([]);
+});

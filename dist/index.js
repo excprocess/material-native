@@ -2727,7 +2727,7 @@ let pt = class extends q {
     };
   }
   static async getConfigElement() {
-    return await import("./m3e-alarm-card-editor-CAjwJTIm.js"), document.createElement("m3e-alarm-card-editor");
+    return await import("./m3e-alarm-card-editor.js"), document.createElement("m3e-alarm-card-editor");
   }
   disconnectedCallback() {
     super.disconnectedCallback(), $t(this._dialogEl, this._surfaceEl ?? null, () => {
@@ -3884,7 +3884,7 @@ let _t = class extends q {
     };
   }
   static async getConfigElement() {
-    return await import("./m3e-calendar-card-editor-BP5ncXvZ.js"), document.createElement("m3e-calendar-card-editor");
+    return await import("./m3e-calendar-card-editor.js"), document.createElement("m3e-calendar-card-editor");
   }
   static getStubConfig(t) {
     return {
@@ -4750,7 +4750,7 @@ let we = class extends q {
     super(...arguments), this._pressed = !1, this._popupOpen = !1, this._isClosing = !1, this._activeSegKey = null, this._sortMode = "desc", this._prevStates = {};
   }
   static async getConfigElement() {
-    return await import("./m3e-distribution-card-editor-B0lwn-YY.js"), document.createElement("m3e-distribution-card-editor");
+    return await import("./m3e-distribution-card-editor.js"), document.createElement("m3e-distribution-card-editor");
   }
   static getStubConfig(t) {
     const e = t ? Object.keys(t.states).filter((i) => i.startsWith("sensor.") && Gr(t.states[i]?.state) !== null).slice(0, 3) : [];
@@ -8870,7 +8870,7 @@ let ue = class extends q {
     };
   }
   static async getConfigElement() {
-    return await import("./m3e-remote-card-editor-CFgVRyZM.js"), document.createElement("m3e-remote-card-editor");
+    return await import("./m3e-remote-card-editor.js"), document.createElement("m3e-remote-card-editor");
   }
   setConfig(t) {
     if (!t || !t.entity)
@@ -13527,7 +13527,7 @@ let et = class extends q {
     };
   }
   static async getConfigElement() {
-    return await import("./m3e-status-card-editor-BSRH12ez.js"), document.createElement("m3e-status-card-editor");
+    return await import("./m3e-status-card-editor.js"), document.createElement("m3e-status-card-editor");
   }
   setConfig(t) {
     if (!t || !t.entity)
@@ -16286,7 +16286,7 @@ let Ci = class extends q {
     };
   }
   static async getConfigElement() {
-    return await import("./m3e-glance-card-editor-DxWZ6qXS.js"), document.createElement("m3e-glance-card-editor");
+    return await import("./m3e-glance-card-editor.js"), document.createElement("m3e-glance-card-editor");
   }
   static getStubConfig(t) {
     const e = t?.states ?? {}, i = Object.keys(e), s = [], r = i.find((l) => l.startsWith("weather."));
@@ -20460,7 +20460,7 @@ let fe = class extends q {
     };
   }
   static async getConfigElement() {
-    return await import("./m3e-people-card-editor-2wXkDuWq.js"), document.createElement("m3e-people-card-editor");
+    return await import("./m3e-people-card-editor.js"), document.createElement("m3e-people-card-editor");
   }
   static getStubConfig(t) {
     const e = t?.states ?? {}, i = Object.keys(e).filter((r) => r.startsWith("person.")).slice(0, 6);
@@ -20901,7 +20901,7 @@ let ei = class extends q {
     super(...arguments), this._expanded = !1, this._pressed = !1, this._prevStates = {};
   }
   static async getConfigElement() {
-    return await import("./m3e-plant-card-editor-X5lLF9NU.js"), document.createElement("m3e-plant-card-editor");
+    return await import("./m3e-plant-card-editor.js"), document.createElement("m3e-plant-card-editor");
   }
   static getStubConfig(t) {
     return {
@@ -21391,7 +21391,7 @@ let ge = class extends q {
     };
   }
   static async getConfigElement() {
-    return await import("./m3e-popup-card-editor-hLX3swrE.js"), document.createElement("m3e-popup-card-editor");
+    return await import("./m3e-popup-card-editor.js"), document.createElement("m3e-popup-card-editor");
   }
   setConfig(t) {
     if (!t)
@@ -22221,7 +22221,7 @@ let Yi = class extends q {
     };
   }
   static async getConfigElement() {
-    return await import("./m3e-stack-card-editor-DQnR1G6h.js"), document.createElement("m3e-stack-card-editor");
+    return await import("./m3e-stack-card-editor.js"), document.createElement("m3e-stack-card-editor");
   }
   static getStubConfig(t) {
     const e = t?.states ?? {}, i = Object.keys(e).filter(
@@ -23102,7 +23102,7 @@ let Et = class extends q {
     };
   }
   static async getConfigElement() {
-    return await import("./m3e-gallery-card-editor-CQj7CrWu.js"), document.createElement("m3e-gallery-card-editor");
+    return await import("./m3e-gallery-card-editor.js"), document.createElement("m3e-gallery-card-editor");
   }
   static getStubConfig(t) {
     const e = t?.states ?? {}, i = Object.keys(e).find((r) => {
@@ -24039,7 +24039,7 @@ let Mi = class extends q {
     };
   }
   static async getConfigElement() {
-    return await import("./m3e-tabs-card-editor-DcIa9cnp.js"), document.createElement("m3e-tabs-card-editor");
+    return await import("./m3e-tabs-card-editor.js"), document.createElement("m3e-tabs-card-editor");
   }
   setConfig(t) {
     if (!t || !Array.isArray(t.tabs))
@@ -24794,7 +24794,7 @@ let Ei = class extends q {
     };
   }
   static async getConfigElement() {
-    return await import("./m3e-timeline-card-editor-DkdDSIJy.js"), document.createElement("m3e-timeline-card-editor");
+    return await import("./m3e-timeline-card-editor.js"), document.createElement("m3e-timeline-card-editor");
   }
   setConfig(t) {
     if (!t || !t.entity)
@@ -25053,7 +25053,7 @@ let ui = class extends q {
     };
   }
   static async getConfigElement() {
-    return await import("./m3e-multistate-timeline-card-editor-DNif498s.js"), document.createElement("m3e-multistate-timeline-card-editor");
+    return await import("./m3e-multistate-timeline-card-editor.js"), document.createElement("m3e-multistate-timeline-card-editor");
   }
   setConfig(t) {
     if (!t?.entity)
@@ -25381,7 +25381,7 @@ let vt = class extends q {
     };
   }
   static async getConfigElement() {
-    return await import("./m3e-timer-card-editor-BFIhh03d.js"), document.createElement("m3e-timer-card-editor");
+    return await import("./m3e-timer-card-editor.js"), document.createElement("m3e-timer-card-editor");
   }
   connectedCallback() {
     super.connectedCallback(), this._syncTicker(), this._syncWaveAnimation();
@@ -26504,7 +26504,7 @@ let zt = class extends q {
     super(...arguments), this._itemsByList = {}, this._completedByList = {}, this._expandedLists = {}, this._expandedCompleted = {}, this._togglingKey = null, this._loading = !1, this._popupOpen = !1, this._isClosing = !1, this._draft = null, this._saving = !1, this._popupError = "", this._lastStateSignature = "", this._fetchInFlight = !1, this._completeTimer = null, this._swipe = new yo(this);
   }
   static async getConfigElement() {
-    return await import("./m3e-todo-card-editor-pjfedJV7.js"), document.createElement("m3e-todo-card-editor");
+    return await import("./m3e-todo-card-editor.js"), document.createElement("m3e-todo-card-editor");
   }
   static getStubConfig(t) {
     return {
@@ -27070,7 +27070,7 @@ let ii = class extends q {
     };
   }
   static async getConfigElement() {
-    return await import("./m3e-toggle-card-editor-CNsdGR8a.js"), document.createElement("m3e-toggle-card-editor");
+    return await import("./m3e-toggle-card-editor.js"), document.createElement("m3e-toggle-card-editor");
   }
   setConfig(t) {
     if (!t || !t.entity)
@@ -27533,7 +27533,7 @@ let qt = class extends q {
     };
   }
   static async getConfigElement() {
-    return await import("./m3e-train-card-editor-CronuAeF.js"), document.createElement("m3e-train-card-editor");
+    return await import("./m3e-train-card-editor.js"), document.createElement("m3e-train-card-editor");
   }
   static getStubConfig(t) {
     return {
@@ -28505,7 +28505,7 @@ let ct = class extends q {
     };
   }
   static async getConfigElement() {
-    return await import("./m3e-transit-card-editor-CIYqsrpn.js"), document.createElement("m3e-transit-card-editor");
+    return await import("./m3e-transit-card-editor.js"), document.createElement("m3e-transit-card-editor");
   }
   static getStubConfig(t) {
     const e = t ? Object.keys(t.states).filter((i) => ro(i, t.states[i])).slice(0, 3) : [];

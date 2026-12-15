@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>m3e-cards Playwright Test Harness</title>
+    <style>
+      :root {
+        --md-sys-color-primary: #a8c7fa;
+        --md-sys-color-on-primary: #062e6f;
+        --md-sys-color-primary-container: #004a77;
+        --md-sys-color-on-primary-container: #c2e7ff;
+        --md-sys-color-secondary: #bec6dc;
+        --md-sys-color-on-secondary: #283041;
+        --md-sys-color-secondary-container: #3e4759;
+        --md-sys-color-on-secondary-container: #dae2f9;
+        --md-sys-color-tertiary: #ddbce0;
+        --md-sys-color-tertiary-container: #563e5c;
+        --md-sys-color-on-tertiary-container: #fad8fd;
+        --md-sys-color-error: #ffb4ab;
+        --md-sys-color-error-container: #93000a;
+        --md-sys-color-on-error-container: #ffdad6;
+        --md-sys-color-surface: #131316;
+        --md-sys-color-surface-dim: #131316;
+        --md-sys-color-surface-bright: #39393c;
+        --md-sys-color-surface-container-lowest: #0e0e11;
+        --md-sys-color-surface-container-low: #1b1b1e;
+        --md-sys-color-surface-container: #1f1f23;
+        --md-sys-color-surface-container-high: #28292e;
+        --md-sys-color-surface-container-highest: #343438;
+        --md-sys-color-on-surface: #e3e2e6;
+        --md-sys-color-on-surface-variant: #c4c6d0;
+        --md-sys-color-outline: #8e9099;
+        --md-sys-color-outline-variant: #44474e;
+        --md-sys-color-scrim: #000000;
+        --safe-area-inset-top: 24px;
+        --safe-area-inset-bottom: 16px;
+        --ha-card-border-radius: 28px;
+        --primary-background-color: #131316;
+        --card-background-color: #1f1f23;
+        --primary-text-color: #e3e2e6;
+        --secondary-text-color: #c4c6d0;
+        --state-climate-heat-color: #ff8a65;
+        --state-climate-cool-color: #64b5f6;
+        --state-climate-auto-color: #81c784;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 16px;
+        background: var(--md-sys-color-surface);
+        color: var(--md-sys-color-on-surface);
+        font-family: system-ui, -apple-system, sans-serif;
+      }
+
+      #grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+        gap: 12px;
+        max-width: 1200px;
+        margin: 0 auto;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="grid"></main>
+
+    <script type="module">
+      // Minimal HA Web Component stubs for isolated browser testing
+      const defineStub = (tag, ctor) => {
+        if (!customElements.get(tag)) customElements.define(tag, ctor);
+      };
+
+      defineStub(
+        'ha-card',
+        class extends HTMLElement {
+          connectedCallback() {
+            if (!this.shadowRoot) {
+              const s = this.attachShadow({ mode: 'open' });
+              s.innerHTML = `<style>:host{display:block;border-radius:var(--ha-card-border-radius,28px);background:var(--md-sys-color-surface-container);}</style><slot></slot>`;
+            }
+          }
+        },
+      );
+
+      defineStub(
+        'ha-icon',
+        class extends HTMLElement {
+          static get observedAttributes() {
+            return ['icon'];
+          }
+          connectedCallback() {
+            this.style.display = 'inline-block';
+            this.style.width = '1em';
+            this.style.height = '1em';
+          }
+        },
+      );
+
+      defineStub(
+        'ha-button',
+        class extends HTMLElement {
+          connectedCallback() {
+            this.setAttribute('role', 'button');
+            this.tabIndex = 0;
+            this.style.display = 'inline-flex';
+            this.style.alignItems = 'center';
+            this.style.cursor = 'pointer';
+          }
+        },
+      );
+
+      defineStub(
+        'ha-icon-button',
+        class extends HTMLElement {
+          connectedCallback() {
+            this.setAttribute('role', 'button');
+            this.tabIndex = 0;
+            this.style.display = 'inline-flex';
+            this.style.cursor = 'pointer';
+          }
+        },
+      );
+
+      defineStub(
+        'ha-expansion-panel',
+        class extends HTMLElement {
+          constructor() {
+            super();
+            this._expanded = false;
+            this._header = '';
+          }
+          get expanded() {
+            return this._expanded;
+          }
+          set expanded(v) {
+            this._expanded = Boolean(v);
+            this.toggleAttribute('expanded', this._expanded);
+          }
+          get header() {
+            return this._header;
+          }
+          set header(v) {
+            this._header = String(v ?? '');
+          }
+          connectedCallback() {
+            if (!this.shadowRoot) {
+              const s = this.attachShadow({ mode: 'open' });
+              s.innerHTML = `<div class="hdr"><slot name="leading-icon"></slot><slot name="icons"></slot></div><div class="body"><slot></slot></div>`;
+            }
+          }
+        },
+      );
+
+      defineStub(
+        'ha-form',
+        class extends HTMLElement {
+          constructor() {
+            super();
+            this.hass = undefined;
+            this.data = {};
+            this.schema = [];
+            this.computeLabel = undefined;
+          }
+          connectedCallback() {
+            this.style.display = 'block';
+          }
+        },
+      );
+
+      await import('../dist/m3e-cards.js');
+
+      const nowIso = new Date().toISOString();
+      const EFFECTS = [
+        'Aurora',
+        'Candle',
+        'Fireplace',
+        'Forest',
+        'Ocean',
+        'Party',
+        'Reading',
+        'Relax',
+        'Romance',
+        'Savanna',
+        'Spring',
+        'Sunset',
+        'Tropical',
+        'Winter',
+      ];
+      const SOURCES = Array.from({ length: 14 }, (_, i) => `Cast Speaker ${i + 1}`);
+      const SELECT_OPTS = Array.from({ length: 12 }, (_, i) => `Option ${i + 1}`);
+
+      const states = {
+        'light.bedroom': {
+          entity_id: 'light.bedroom',
+          state: 'on',
+          last_changed: nowIso,
+          last_updated: nowIso,
+          attributes: {
+            friendly_name: 'Bedroom Light',
+            brightness: 180,
+            supported_color_modes: ['rgb', 'color_temp'],
+            color_mode: 'rgb',
+            rgb_color: [255, 200, 120],
+            min_color_temp_kelvin: 2200,
+            max_color_temp_kelvin: 6500,
+            effect_list: EFFECTS,
+            effect: 'Aurora',
+          },
+        },
+        'light.living_group': {
+          entity_id: 'light.living_group',
+          state: 'on',
+          last_changed: nowIso,
+          last_updated: nowIso,
+          attributes: {
+            friendly_name: 'Living Group',
+            brightness: 200,
+            supported_color_modes: ['rgb', 'color_temp'],
+            color_mode: 'rgb',
+            rgb_color: [255, 224, 102],
+            entity_id: ['light.lamp_1', 'light.lamp_2', 'light.lamp_3', 'light.lamp_4'],
+            effect_list: EFFECTS,
+          },
+        },
+        ...Object.fromEntries(
+          [1, 2, 3, 4].map((n) => [
+            `light.lamp_${n}`,
+            {
+              entity_id: `light.lamp_${n}`,
+              state: n <= 3 ? 'on' : 'off',
+              last_changed: nowIso,
+              last_updated: nowIso,
+              attributes: {
+                friendly_name: `Lamp ${n}`,
+                brightness: n <= 3 ? 190 : undefined,
+                supported_color_modes: ['rgb', 'color_temp'],
+                color_mode: 'rgb',
+                rgb_color: [255, 210, 120],
+                effect_list: EFFECTS,
+              },
+            },
+          ]),
+        ),
+        'climate.salone': {
+          entity_id: 'climate.salone',
+          state: 'heat',
+          last_changed: nowIso,
+          last_updated: nowIso,
+          attributes: {
+            friendly_name: 'Living Thermostat',
+            current_temperature: 20.5,
+            temperature: 22,
+            min_temp: 7,
+            max_temp: 30,
+            target_temp_step: 0.5,
+            hvac_modes: ['off', 'heat', 'cool', 'auto'],
+            hvac_action: 'heating',
+            preset_mode: 'eco',
+            preset_modes: ['none', 'eco', 'boost', 'away', 'comfort', 'sleep'],
+            fan_mode: 'auto',
+            fan_modes: ['auto', 'low', 'medium', 'high'],
+            swing_mode: 'off',
+            swing_modes: ['off', 'vertical', 'horizontal', 'both'],
+          },
+        },
+        'media_player.salone': {
+          entity_id: 'media_player.salone',
+          state: 'playing',
+          last_changed: nowIso,
+          last_updated: nowIso,
+          attributes: {
+            friendly_name: 'Living Media',
+            media_title: 'Test Track',
+            media_artist: 'Test Artist',
+            volume_level: 0.45,
+            is_volume_muted: false,
+            source: SOURCES[0],
+            source_list: SOURCES,
+            supported_features: 152511,
+          },
+        },
+        'remote.tv': {
+          entity_id: 'remote.tv',
+          state: 'on',
+          last_changed: nowIso,
+          last_updated: nowIso,
+          attributes: {
+            friendly_name: 'Living TV Remote',
+          },
+        },
+        'switch.ciabatta': {
+          entity_id: 'switch.ciabatta',
+          state: 'on',
+          last_changed: nowIso,
+          last_updated: nowIso,
+          attributes: {
+            friendly_name: 'Desk Power Strip',
+            device_class: 'outlet',
+          },
+        },
+        ...Object.fromEntries(
+          [1, 2, 3, 4].map((n) => [
+            `switch.presa_${n}`,
+            {
+              entity_id: `switch.presa_${n}`,
+              state: n % 2 === 1 ? 'on' : 'off',
+              last_changed: nowIso,
+              last_updated: nowIso,
+              attributes: {
+                friendly_name: `Socket ${n}`,
+                device_class: 'outlet',
+              },
+            },
+          ]),
+        ),
+        'select.modalita_lunga': {
+          entity_id: 'select.modalita_lunga',
+          state: SELECT_OPTS[0],
+          last_changed: nowIso,
+          last_updated: nowIso,
+          attributes: {
+            friendly_name: 'Long Selector',
+            options: SELECT_OPTS,
+          },
+        },
+        'sensor.lavatrice_stato': {
+          entity_id: 'sensor.lavatrice_stato',
+          state: 'washing',
+          last_changed: nowIso,
+          last_updated: nowIso,
+          attributes: {
+            friendly_name: 'Washer State',
+            device_class: 'enum',
+            options: ['idle', 'washing', 'rinsing', 'spinning', 'done'],
+          },
+        },
+      };
+
+      const hass = {
+        states,
+        entities: Object.fromEntries(
+          Object.keys(states).map((id) => [id, { entity_id: id, device_id: `dev_${id}` }]),
+        ),
+        devices: {},
+        areas: {},
+        language: 'en',
+        locale: { language: 'en', number_format: 'language', time_format: '24' },
+        config: { unit_system: { temperature: '°C' } },
+        callService: async () => {},
+        callWS: async () => ({}),
+        formatEntityState: (s) => (s ? String(s.state) : ''),
+        formatEntityAttributeValue: (s, attr) => String(s?.attributes?.[attr] ?? ''),
+        localize: (key) => key,
+      };
+
+      const cards = [
+        {
+          testId: 'card-light',
+          tag: 'm3e-light-card',
+          config: { type: 'custom:m3e-light-card', entity: 'light.bedroom' },
+        },
+        {
+          testId: 'card-light-group',
+          tag: 'm3e-light-group-card',
+          config: {
+            type: 'custom:m3e-light-group-card',
+            entity: 'light.living_group',
+            entities: ['light.lamp_1', 'light.lamp_2', 'light.lamp_3', 'light.lamp_4'],
+          },
+        },
+        {
+          testId: 'card-climate',
+          tag: 'm3e-status-card',
+          config: {
+            type: 'custom:m3e-status-card',
+            entity: 'climate.salone',
+            popup_type: 'climate',
+          },
+        },
+        {
+          testId: 'card-media',
+          tag: 'm3e-media-player-card',
+          config: { type: 'custom:m3e-media-player-card', entity: 'media_player.salone' },
+        },
+        {
+          testId: 'card-remote',
+          tag: 'm3e-remote-card',
+          config: {
+            type: 'custom:m3e-remote-card',
+            entity: 'media_player.salone',
+            remote_entity: 'remote.tv',
+          },
+        },
+        {
+          testId: 'card-power-strip',
+          tag: 'm3e-status-card',
+          config: {
+            type: 'custom:m3e-status-card',
+            entity: 'switch.ciabatta',
+            popup_type: 'power_strip',
+            extra_entities: [
+              'switch.presa_1',
+              'switch.presa_2',
+              'switch.presa_3',
+              'switch.presa_4',
+            ],
+          },
+        },
+        {
+          testId: 'card-select',
+          tag: 'm3e-status-card',
+          config: {
+            type: 'custom:m3e-status-card',
+            entity: 'select.modalita_lunga',
+            popup_type: 'selector',
+          },
+        },
+        {
+          testId: 'card-multistate',
+          tag: 'm3e-status-card',
+          config: {
+            type: 'custom:m3e-status-card',
+            entity: 'sensor.lavatrice_stato',
+          },
+        },
+      ];
+
+      const grid = document.getElementById('grid');
+      for (const item of cards) {
+        const el = document.createElement(item.tag);
+        el.setAttribute('data-testid', item.testId);
+        if (typeof el.setConfig === 'function') el.setConfig(item.config);
+        el.hass = hass;
+        grid.appendChild(el);
+      }
+
+      window.__m3eHass = hass;
+      window.__loadHeaderEditor = () => import('../dist/m3e-popup-header-editor.js');
+      window.__m3eHarnessReady = true;
+    </script>
+  </body>
+</html>
