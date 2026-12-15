@@ -835,8 +835,6 @@ export class M3ELightGroupCard extends LitElement {
               style="${accentCss}; --m3e-pane-cols: 280px 1fr; --m3e-pane-gap: 28px;"
               @m3e-close=${(e: Event) => {
                 if (e.target !== e.currentTarget) return;
-                this._resetChildPane();
-                this._resetPicker();
                 this._popupOpen = false;
               }}
               @m3e-closed=${(e: Event) => {

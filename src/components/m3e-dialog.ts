@@ -42,12 +42,21 @@ export class M3EDialog extends LitElement {
   @query('.m3e-dialog-surface') private _surfaceEl?: HTMLElement;
 
   private _closing = false;
+  private _frozenArchetype: M3EDialogArchetype | null = null;
+  private _frozenHasSidePane: boolean | null = null;
+
+  private _clearFreeze(): void {
+    this._frozenArchetype = null;
+    this._frozenHasSidePane = null;
+    if (this._dialogEl) this._dialogEl.style.width = '';
+  }
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
     forceCloseDialog(this._dialogEl, this._surfaceEl, () => {
       this._closing = false;
       this._rendered = false;
+      this._clearFreeze();
     });
   }
 
@@ -58,6 +67,7 @@ export class M3EDialog extends LitElement {
       () => {
         this._closing = false;
         this._rendered = false;
+        this._clearFreeze();
         onReset();
       },
       onOpenNative,
@@ -68,6 +78,7 @@ export class M3EDialog extends LitElement {
     forceCloseDialog(this._dialogEl, this._surfaceEl, () => {
       this._closing = false;
       this._rendered = false;
+      this._clearFreeze();
       onReset?.();
     });
   }
@@ -76,6 +87,7 @@ export class M3EDialog extends LitElement {
     if (changedProps.has('open') && this.open) {
       this._closing = false;
       this._rendered = true;
+      this._clearFreeze();
     }
   }
 
@@ -108,6 +120,7 @@ export class M3EDialog extends LitElement {
       onForceReset: () => {
         this._closing = false;
         this._rendered = false;
+        this._clearFreeze();
         this.dispatchEvent(new CustomEvent('m3e-closed', { bubbles: false, composed: false }));
       },
     });
@@ -130,12 +143,26 @@ export class M3EDialog extends LitElement {
   private _runClose(fromY = 0): void {
     if (this._closing) return;
     this._closing = true;
+    this._frozenArchetype = this.archetype;
+    this._frozenHasSidePane = this.hasSidePane;
+    if (
+      this._dialogEl &&
+      typeof window !== 'undefined' &&
+      window.matchMedia('(min-width: 768px)').matches &&
+      this._dialogEl.open
+    ) {
+      const rect = this._dialogEl.getBoundingClientRect();
+      if (rect.width > 0) {
+        this._dialogEl.style.width = `${Math.round(rect.width)}px`;
+      }
+    }
     closeModalDialog(
       this._dialogEl,
       this._surfaceEl,
       () => {
         this._closing = false;
         this._rendered = false;
+        this._clearFreeze();
         this.dispatchEvent(new CustomEvent('m3e-closed', { bubbles: false, composed: false }));
       },
       { fromY },
@@ -166,27 +193,41 @@ export class M3EDialog extends LitElement {
     this._hasSecondary = slot.assignedElements({ flatten: true }).length > 0;
   };
 
+  private _onHeaderSlotChange = (e: Event): void => {
+    const slot = e.target as HTMLSlotElement;
+    const elements = slot.assignedElements({ flatten: true });
+    for (const el of elements) {
+      const header =
+        el.tagName === 'M3E-POPUP-HEADER'
+          ? el
+          : el.querySelector?.('m3e-popup-header');
+      (header as (HTMLElement & { syncScrollListener?: () => void }) | null)?.syncScrollListener?.();
+    }
+  };
+
   protected render() {
+    const effectiveArchetype = this._frozenArchetype ?? this.archetype;
+    const effectiveHasSidePane = this._frozenHasSidePane ?? this.hasSidePane;
     const archClass =
-      this.archetype === 'fullscreen'
+      effectiveArchetype === 'fullscreen'
         ? 'is-fullscreen'
-        : this.archetype === 'two-pane'
+        : effectiveArchetype === 'two-pane'
           ? 'is-wide-2pane'
-          : this.archetype === 'wide-grid'
+          : effectiveArchetype === 'wide-grid'
             ? 'is-wide-grid'
-            : this.archetype === 'side-sheet'
+            : effectiveArchetype === 'side-sheet'
               ? 'is-side-sheet'
               : '';
 
     const classes = [
       'm3e-dialog',
       archClass,
-      this.hasSidePane ? 'has-side-pane' : '',
+      effectiveHasSidePane ? 'has-side-pane' : '',
     ]
       .filter(Boolean)
       .join(' ');
 
-    const isTwoPane = this.archetype === 'two-pane' && this._hasSecondary;
+    const isTwoPane = effectiveArchetype === 'two-pane' && this._hasSecondary;
 
     return html`
       <dialog
@@ -210,7 +251,7 @@ export class M3EDialog extends LitElement {
                     `
                   : nothing}
                 <div class="m3e-dialog-header-slot">
-                  <slot name="header"></slot>
+                  <slot name="header" @slotchange=${this._onHeaderSlotChange}></slot>
                 </div>
                 <div class="m3e-dialog-body ${isTwoPane ? 'is-two-pane' : ''}">
                   <div class="m3e-dialog-primary">
@@ -275,8 +316,7 @@ export class M3EDialog extends LitElement {
       }
 
       .m3e-dialog-header-slot {
-        flex: 0 0 auto;
-        min-width: 0;
+        display: contents;
       }
 
       .m3e-dialog-body {

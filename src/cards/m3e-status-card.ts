@@ -230,6 +230,7 @@ export class M3EStatusCard extends LitElement {
   @state() private _updateNotesLoading = false;
   @state() private _tsCalWeekOffset = 0;
   @state() private _popupOpen = false;
+  @state() private _popupRendered = false;
   @state() private _activeSheet: ClimateSheetKind = null;
   @state() private _activeSheetClosing = false;
   @state() private _pendingClimateOpt: string | null = null;
@@ -348,6 +349,7 @@ export class M3EStatusCard extends LitElement {
     this._remoteSheetClosing = false;
     this._dialogEl?.forceClose(() => {
       this._popupOpen = false;
+      this._popupRendered = false;
       this._activeSheet = null;
       this._remoteSelectorSheet = null;
     });
@@ -1253,22 +1255,11 @@ export class M3EStatusCard extends LitElement {
     } else if (this._resolvedPopupType === 'update') {
       void this._loadUpdateReleaseNotes();
     }
+    this._popupRendered = true;
     this._popupOpen = true;
   }
 
   public closePopup(): void {
-    if (this._socketPaneToken !== null) {
-      clearSubSheet(this._socketPaneToken);
-      this._socketPaneToken = null;
-    }
-    this._clearSheetCloseTimers();
-    this._clearPendingOptionTimers();
-    this._activeSheetClosing = false;
-    this._remoteSheetClosing = false;
-    this._resetSocketPane();
-    this._activeSheet = null;
-    this._remoteSelectorSheet = null;
-    this._clearContainerTimers();
     this._popupOpen = false;
   }
 
@@ -1784,7 +1775,7 @@ export class M3EStatusCard extends LitElement {
   }
 
   private _renderHistoryChart() {
-    if (!this._popupOpen) return nothing;
+    if (!this._popupRendered) return nothing;
     const entity = this._entity;
     const isBinaryLike = Boolean(
       entity &&
@@ -4644,14 +4635,23 @@ export class M3EStatusCard extends LitElement {
             }}
             @m3e-closed=${(e: Event) => {
               if (e.target !== e.currentTarget) return;
+              if (this._socketPaneToken !== null) {
+                clearSubSheet(this._socketPaneToken);
+                this._socketPaneToken = null;
+              }
+              this._clearSheetCloseTimers();
+              this._clearPendingOptionTimers();
+              this._activeSheetClosing = false;
+              this._remoteSheetClosing = false;
               this._resetSocketPane();
               this._activeSheet = null;
               this._remoteSelectorSheet = null;
               this._clearContainerTimers();
               this._popupOpen = false;
+              this._popupRendered = false;
             }}
           >
-            <div slot="header">
+            <div slot="header" style="display: contents;">
               ${isContainer
                 ? html`<header class="dialog-header is-container-header">${closeBtn}</header>`
                 : html`

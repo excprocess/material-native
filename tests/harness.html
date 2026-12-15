@@ -172,6 +172,39 @@
         },
       );
 
+      defineStub(
+        'ha-map',
+        class extends HTMLElement {
+          connectedCallback() {
+            if (!this.shadowRoot) {
+              const s = this.attachShadow({ mode: 'open' });
+              s.innerHTML = `<div class="leaflet-container" style="position:relative;width:100%;height:100%;background:#1b1d22;"><div class="leaflet-tile-loaded" style="width:100%;height:100%;"></div><div class="leaflet-control-zoom" style="position:absolute;top:12px;left:12px;width:30px;height:60px;background:#fff;">+-</div></div>`;
+            }
+            this.leafletMap = {
+              invalidateSize() {},
+              zoomControl: {
+                remove: () => {
+                  this.shadowRoot?.querySelector('.leaflet-control-zoom')?.remove();
+                },
+              },
+            };
+          }
+        },
+      );
+
+      window.loadCardHelpers = async () => ({
+        createCardElement: (cfg) => {
+          const el = document.createElement('div');
+          el.setAttribute('data-mock-card', cfg.type || 'card');
+          el.style.minHeight = '96px';
+          el.style.width = '100%';
+          el.style.background = 'var(--md-sys-color-surface-container-high)';
+          el.style.borderRadius = '24px';
+          el.textContent = cfg.title || cfg.entity || cfg.type || 'Mock Card';
+          return el;
+        },
+      });
+
       await import('../dist/m3e-cards.js');
 
       const nowIso = new Date().toISOString();
@@ -339,6 +372,18 @@
             options: ['idle', 'washing', 'rinsing', 'spinning', 'done'],
           },
         },
+        'person.emiliano': {
+          entity_id: 'person.emiliano',
+          state: 'home',
+          last_changed: nowIso,
+          last_updated: nowIso,
+          attributes: {
+            friendly_name: 'Emiliano',
+            latitude: 41.9028,
+            longitude: 12.4964,
+            gps_accuracy: 12,
+          },
+        },
       };
 
       const hass = {
@@ -426,6 +471,45 @@
           config: {
             type: 'custom:m3e-status-card',
             entity: 'sensor.lavatrice_stato',
+          },
+        },
+        {
+          testId: 'card-popup-2pane',
+          tag: 'm3e-popup-card',
+          config: {
+            type: 'custom:m3e-popup-card',
+            title: 'Collegamento 2-pane',
+            fullscreen: false,
+            cards: [
+              { type: 'heading', heading: 'Section A' },
+              { type: 'markdown', title: 'Card 1' },
+              { type: 'markdown', title: 'Card 2' },
+              { type: 'heading', heading: 'Section B' },
+              { type: 'markdown', title: 'Card 3' },
+              { type: 'markdown', title: 'Card 4' },
+            ],
+          },
+        },
+        {
+          testId: 'card-popup-collapsing',
+          tag: 'm3e-popup-card',
+          config: {
+            type: 'custom:m3e-popup-card',
+            title: 'Collegamento',
+            fullscreen: true,
+            header: { format: 'fullscreen_tonal', title: 'Collegamento' },
+            cards: Array.from({ length: 12 }, (_, i) => ({
+              type: 'markdown',
+              title: `Scrollable item ${i + 1}`,
+            })),
+          },
+        },
+        {
+          testId: 'card-people',
+          tag: 'm3e-people-card',
+          config: {
+            type: 'custom:m3e-people-card',
+            items: [{ entity: 'person.emiliano', name: 'Emiliano', tap_action: 'popup' }],
           },
         },
       ];

@@ -1126,8 +1126,6 @@ export class M3ELightCard extends LitElement {
         @m3e-close=${(e: Event) => {
           if (e.target !== e.currentTarget) return;
           this._popupOpen = false;
-          this._scenesSheetOpen = false;
-          this._scenesSheetClosing = false;
         }}
         @m3e-closed=${(e: Event) => {
           if (e.target !== e.currentTarget) return;

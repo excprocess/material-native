@@ -46,6 +46,7 @@ export class M3EMediaPopup extends LitElement {
 
   @state() private _open = false;
   @state() private _castSheetOpen = false;
+  @state() private _castSheetRendered = false;
   @state() private _pendingSource: string | null = null;
   @state() private _nowTick = Date.now();
   @state() private _scrubbing = false;
@@ -80,6 +81,7 @@ export class M3EMediaPopup extends LitElement {
   }
 
   private _openCastSheet(): void {
+    this._castSheetRendered = true;
     this._castSheetOpen = true;
   }
 
@@ -94,6 +96,7 @@ export class M3EMediaPopup extends LitElement {
     }
     window.getSelection()?.removeAllRanges();
     this._originRect = originRect ?? null;
+    this._castSheetRendered = openCastSheet;
     this._castSheetOpen = openCastSheet;
     this._open = true;
     this._nowTick = Date.now();
@@ -102,7 +105,6 @@ export class M3EMediaPopup extends LitElement {
   public close(): void {
     this._stopTicker();
     this._clearPendingSource();
-    this._castSheetOpen = false;
     this._open = false;
   }
 
@@ -112,6 +114,7 @@ export class M3EMediaPopup extends LitElement {
     this._dialogEl?.forceClose(() => {
       this._open = false;
       this._castSheetOpen = false;
+      this._castSheetRendered = false;
     });
   }
 
@@ -475,17 +478,17 @@ export class M3EMediaPopup extends LitElement {
 
     return html`
       <m3e-dialog
+        class="is-media-2pane ${this._castSheetRendered ? 'has-cast-pane' : ''}"
         .open=${this._open}
         .originRect=${this._originRect}
         .archetype=${this.fullscreen ? 'fullscreen' : 'two-pane'}
-        .hasSidePane=${this._castSheetOpen}
-        style=${paletteVars}
+        .hasSidePane=${this._castSheetRendered}
+        style="--m3e-pane-cols: 300px 1fr; --m3e-pane-gap: 32px; --m3e-dialog-wide-width: 820px; ${paletteVars}"
         @m3e-close=${(e: Event) => {
           if (e.target !== e.currentTarget) return;
           this._stopTicker();
           this._clearPendingSource();
           this._open = false;
-          this._castSheetOpen = false;
         }}
         @m3e-closed=${(e: Event) => {
           if (e.target !== e.currentTarget) return;
@@ -493,6 +496,7 @@ export class M3EMediaPopup extends LitElement {
           this._clearPendingSource();
           this._open = false;
           this._castSheetOpen = false;
+          this._castSheetRendered = false;
         }}
       >
                 <m3e-popup-header
@@ -788,6 +792,9 @@ export class M3EMediaPopup extends LitElement {
                 body-mode="list"
                 @m3e-close=${() => {
                   this._castSheetOpen = false;
+                }}
+                @m3e-sub-closed=${() => {
+                  this._castSheetRendered = false;
                 }}
               >
                 <div class="cast-sheet-body">
@@ -1191,6 +1198,14 @@ export class M3EMediaPopup extends LitElement {
       }
 
       /* Meta */
+      .media-controls-pane {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        min-width: 0;
+        width: 100%;
+      }
+
       .meta-block {
         text-align: center;
         display: flex;
@@ -1217,7 +1232,8 @@ export class M3EMediaPopup extends LitElement {
       .progress-block {
         display: flex;
         flex-direction: column;
-        gap: 4px;
+        gap: 6px;
+        margin-top: 2px;
       }
 
       .wavy-slider {
@@ -1532,59 +1548,66 @@ export class M3EMediaPopup extends LitElement {
           min-width: 0;
         }
 
-        dialog.media-dialog.is-wide-2pane .media-controls-pane {
+        m3e-dialog.is-media-2pane .media-controls-pane {
           align-self: center;
+          gap: 20px;
         }
 
-        dialog.media-dialog.is-wide-2pane .artwork-frame {
+        m3e-dialog.is-media-2pane .artwork-frame {
           width: 300px;
           height: 300px;
           border-radius: 40px;
         }
 
-        dialog.media-dialog.is-wide-2pane .meta-block {
+        m3e-dialog.is-media-2pane.has-cast-pane .artwork-frame {
+          width: 220px;
+          height: 220px;
+          border-radius: 32px;
+        }
+
+        m3e-dialog.is-media-2pane .meta-block {
           text-align: left;
           padding: 0;
         }
 
-        dialog.media-dialog.is-wide-2pane .meta-title {
+        m3e-dialog.is-media-2pane .meta-title {
           font-size: 28px;
         }
 
-        dialog.media-dialog.is-wide-2pane .ctrl-btn.toggle-ctrl {
+        m3e-dialog.is-media-2pane .ctrl-btn.toggle-ctrl {
           width: 48px;
           height: 48px;
         }
 
-        dialog.media-dialog.is-wide-2pane .ctrl-btn.skip-ctrl {
+        m3e-dialog.is-media-2pane .ctrl-btn.skip-ctrl {
           width: 58px;
           height: 58px;
         }
 
-        dialog.media-dialog.is-wide-2pane .play-hero {
+        m3e-dialog.is-media-2pane .play-hero {
           width: 82px;
           height: 82px;
           border-radius: 24px;
         }
 
-        dialog.media-dialog.is-wide-2pane .vol-cast-row {
+        m3e-dialog.is-media-2pane .vol-cast-row {
           display: flex;
           align-items: center;
           gap: 12px;
           width: 100%;
         }
 
-        dialog.media-dialog.is-wide-2pane .gh-vol-pill {
+        m3e-dialog.is-media-2pane .gh-vol-pill {
           flex: 1;
           height: 56px;
         }
 
-        dialog.media-dialog.is-wide-2pane .cast-pill-wrap {
+        m3e-dialog.is-media-2pane .cast-pill-wrap {
           width: auto;
           flex: 0 0 auto;
         }
 
-        dialog.media-dialog.is-wide-2pane .cast-pill-btn {
+        m3e-dialog.is-media-2pane .cast-pill-btn {
           width: fit-content;
           height: 56px;
         }

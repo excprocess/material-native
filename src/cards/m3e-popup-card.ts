@@ -1147,6 +1147,9 @@ export class M3EPopupCard extends LitElement {
         : nothing}
 
       <m3e-dialog
+        class=${[isTwoPane ? 'is-wide-2pane' : '', this._config?.fullscreen ? 'is-fullscreen' : '']
+          .filter(Boolean)
+          .join(' ')}
         .open=${this._isOpen}
         .archetype=${this._config?.fullscreen ? 'fullscreen' : isTwoPane ? 'two-pane' : 'single'}
         style=${isTwoPane ? '--m3e-dialog-wide-width: min(1040px, 94vw);' : ''}
@@ -1159,7 +1162,7 @@ export class M3EPopupCard extends LitElement {
           this._onDialogClosed();
         }}
       >
-        <div slot="header">${this._renderHeaderBar(false)}</div>
+        <div slot="header" style="display: contents;">${this._renderHeaderBar(false)}</div>
 
         <div slot="primary" class="popup-body">
           ${primaryToggleId
@@ -1210,7 +1213,7 @@ export class M3EPopupCard extends LitElement {
         width: 100%;
       }
 
-      dialog.m3e-popup-dialog {
+      m3e-dialog {
         --m3e-dialog-mobile-max-height: 100dvh;
       }
 
@@ -1252,7 +1255,7 @@ export class M3EPopupCard extends LitElement {
       }
 
       @media (min-width: 768px) {
-        dialog.m3e-popup-dialog:not(.is-wide-2pane):not(.is-fullscreen) {
+        m3e-dialog:not(.is-wide-2pane):not(.is-fullscreen) {
           --m3e-dialog-max-width: min(520px, 92vw);
         }
 
@@ -1274,26 +1277,23 @@ export class M3EPopupCard extends LitElement {
       }
 
       @media (min-width: 768px) and (max-width: 899px) {
-        dialog.m3e-popup-dialog.is-wide-2pane:not(.is-fullscreen) {
+        m3e-dialog.is-wide-2pane:not(.is-fullscreen) {
           --m3e-dialog-max-width: min(680px, 92vw);
-          width: min(680px, calc(100vw - 32px));
-          max-width: min(680px, calc(100vw - 32px));
+          --m3e-dialog-wide-width: min(680px, 92vw);
         }
       }
 
       @media (min-width: 900px) {
-        dialog.m3e-popup-dialog.is-wide-2pane:not(.is-fullscreen) {
+        m3e-dialog.is-wide-2pane:not(.is-fullscreen) {
           --m3e-dialog-wide-width: min(1040px, 94vw);
           --m3e-dialog-max-width: min(1040px, 94vw);
-          width: min(1040px, 94vw);
-          max-width: min(1040px, 94vw);
         }
 
-        dialog.m3e-popup-dialog.is-wide-2pane.is-fullscreen {
+        m3e-dialog.is-wide-2pane.is-fullscreen {
           --m3e-fullscreen-content-max-width: 1120px;
         }
 
-        dialog.m3e-popup-dialog.is-wide-2pane .popup-panes {
+        m3e-dialog.is-wide-2pane .popup-panes {
           display: grid;
           grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
           gap: 28px;

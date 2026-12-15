@@ -239,6 +239,10 @@ export class M3EPopupHeader extends LitElement {
     }
   }
 
+  public syncScrollListener(): void {
+    this._syncScrollListener();
+  }
+
   private _findScrollContainer(): HTMLElement | null {
     let node: Node | null = this;
     while (node) {
@@ -248,6 +252,10 @@ export class M3EPopupHeader extends LitElement {
           node.classList.contains('dialog-surface')
         ) {
           return node;
+        }
+        if (node.assignedSlot) {
+          node = node.assignedSlot;
+          continue;
         }
       }
       if (node instanceof ShadowRoot) {
@@ -302,7 +310,8 @@ export class M3EPopupHeader extends LitElement {
     if (fmt === 'small') return;
     const scrollTop = this._scrollEl?.scrollTop ?? 0;
     const p = Math.max(0, Math.min(1, scrollTop / COLLAPSE_DISTANCE));
-    const largeOpacity = Math.max(0, Math.min(1, 1 - p / 0.55));
+    const barT = Math.max(0, Math.min(1, p / 0.55));
+    const largeOpacity = 1 - barT;
     const t = Math.max(0, Math.min(1, (p - 0.55) / 0.45));
 
     if (this._largeBlockEl) {
@@ -315,9 +324,9 @@ export class M3EPopupHeader extends LitElement {
     }
     if (this._stickyBarEl) {
       this._stickyBarEl.style.background =
-        t <= 0.001
+        barT <= 0.001
           ? 'var(--md-sys-color-surface, #131316)'
-          : `color-mix(in srgb, var(--md-sys-color-surface-container, #1e1f23) ${(t * 100).toFixed(1)}%, var(--md-sys-color-surface, #131316))`;
+          : `color-mix(in srgb, var(--md-sys-color-surface-container, #1e1f23) ${(barT * 100).toFixed(1)}%, var(--md-sys-color-surface, #131316))`;
     }
   }
 

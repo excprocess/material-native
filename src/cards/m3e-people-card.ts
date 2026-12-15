@@ -3,12 +3,12 @@ import { customElement, property, query, state } from 'lit/decorators.js';
 import type {
   HassEntity,
   HomeAssistant,
-  M3EHeaderActionConfig,
   M3EPeopleCardConfig,
   M3EPeopleItemConfig,
 } from '../types/home-assistant';
 import { m3eBaseStyles, m3eDialogStyles } from '../styles/m3e-tokens';
 import { executeNavigationTarget } from '../utils/navigation';
+import { m3ePress } from '../utils/m3e-press';
 import {
   closeModalDialog,
   forceCloseDialog,
@@ -17,7 +17,6 @@ import {
 import { guardDialogTouchMove } from '../utils/scroll-lock';
 import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
 import '../components/m3e-loading-indicator';
-import '../components/m3e-popup-header';
 
 interface ResolvedPersonCoords {
   lat: number;
@@ -105,6 +104,20 @@ export class M3EPeopleCard extends LitElement {
       show_presence_indicator: true,
       items,
     };
+  }
+
+  public connectedCallback(): void {
+    super.connectedCallback();
+    if (typeof document !== 'undefined') {
+      for (const href of ['https://basemaps.cartocdn.com', 'https://tile.openstreetmap.org']) {
+        if (!document.head.querySelector(`link[rel="preconnect"][href="${href}"]`)) {
+          const link = document.createElement('link');
+          link.rel = 'preconnect';
+          link.href = href;
+          document.head.appendChild(link);
+        }
+      }
+    }
   }
 
   public disconnectedCallback(): void {
@@ -260,6 +273,35 @@ export class M3EPeopleCard extends LitElement {
     }
   }
 
+  private _hideHaMapZoomControls(): void {
+    const haMap = this.renderRoot.querySelector('ha-map') as
+      | (HTMLElement & {
+          leafletMap?: { zoomControl?: { remove?: () => void } };
+          shadowRoot: ShadowRoot | null;
+        })
+      | null;
+    if (!haMap) return;
+    try {
+      haMap.leafletMap?.zoomControl?.remove?.();
+    } catch {
+      // ignore if zoomControl already removed
+    }
+    const root = haMap.shadowRoot;
+    if (!root || root.querySelector('style[data-m3e-hide-zoom]')) return;
+    const style = document.createElement('style');
+    style.setAttribute('data-m3e-hide-zoom', 'true');
+    style.textContent = `
+      .leaflet-control-zoom,
+      .maplibregl-ctrl-zoom-in,
+      .maplibregl-ctrl-zoom-out,
+      .maplibregl-ctrl-compass,
+      .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) {
+        display: none !important;
+      }
+    `;
+    root.appendChild(style);
+  }
+
   private _nudgeHaMap(): void {
     window.dispatchEvent(new Event('resize'));
     const haMap = this.renderRoot.querySelector('ha-map') as
@@ -274,6 +316,7 @@ export class M3EPeopleCard extends LitElement {
     } catch {
       // ignore internal Leaflet timing errors
     }
+    this._hideHaMapZoomControls();
   }
 
   private _watchMapReady(): void {
@@ -281,6 +324,7 @@ export class M3EPeopleCard extends LitElement {
     this._mapTilesLoaded = false;
 
     const checkLoaded = (): boolean => {
+      this._hideHaMapZoomControls();
       const haMap = this.renderRoot.querySelector('ha-map');
       const root = haMap?.shadowRoot;
       if (root) {
@@ -626,11 +670,11 @@ export class M3EPeopleCard extends LitElement {
         ${this._popupOpen && item && coords
           ? html`
               <div class="m3e-dialog-surface people-dialog-surface">
-                <div class="map-stage">
+                <div class="map-stage ${darkMode ? 'is-dark' : 'is-light'}">
                   ${this._haMapReady
                     ? html`
                         <ha-map
-                          class="native-ha-map"
+                          class="native-ha-map ${this._mapTilesLoaded ? 'is-loaded' : ''}"
                           .hass=${this.hass}
                           .entities=${[coords.mapEntityId]}
                           .zoom=${15}
@@ -643,7 +687,7 @@ export class M3EPeopleCard extends LitElement {
                     : this._haMapChecked
                       ? html`
                           <iframe
-                            class="fallback-map-frame"
+                            class="fallback-map-frame ${this._mapTilesLoaded ? 'is-loaded' : ''}"
                             src=${osmUrl}
                             title=${name}
                             loading="lazy"
@@ -655,40 +699,43 @@ export class M3EPeopleCard extends LitElement {
                           ></iframe>
                         `
                       : nothing}
-                  ${!this._mapTilesLoaded
-                    ? html`
-                        <div class="map-loading-overlay" aria-hidden="true">
-                          <m3e-loading-indicator size="42" variant="contained"></m3e-loading-indicator>
-                        </div>
-                      `
-                    : nothing}
+                  <div
+                    class="map-loading-overlay ${this._mapTilesLoaded ? 'is-hidden' : ''}"
+                    aria-hidden="true"
+                  >
+                    <m3e-loading-indicator size="42" variant="contained"></m3e-loading-indicator>
+                  </div>
                 </div>
 
-                <m3e-popup-header
-                  .hass=${this.hass}
-                  .config=${this._config?.header}
-                  .fullscreen=${false}
-                  .defaultTitle=${name}
-                  .defaultSubtitle=${location}
-                  .entityId=${item.entity}
-                  .defaultActions=${([
-                    {
-                      id: 'more_info',
-                      shape: 'icon_transparent',
-                      icon: 'mdi:information-outline',
-                      aria_label: isIt ? 'Dettagli' : 'More info',
-                      tap_action: { action: 'card-action', card_action: 'more_info' },
-                    },
-                  ] as M3EHeaderActionConfig[])}
-                  @m3e-close=${() => this._closeMapPopup()}
-                  @m3e-header-card-action=${(e: CustomEvent<{ action: string }>) => {
-                    if (e.detail.action === 'more_info') {
+                <div class="map-overlay-header">
+                  <button
+                    type="button"
+                    class="map-overlay-btn close-btn"
+                    aria-label=${isIt ? 'Chiudi' : 'Close'}
+                    @pointerdown=${m3ePress}
+                    @click=${() => this._closeMapPopup()}
+                  >
+                    <ha-icon icon="mdi:close"></ha-icon>
+                  </button>
+
+                  <div class="map-person-pill">
+                    ${name}${location ? ` · ${location}` : ''}
+                  </div>
+
+                  <button
+                    type="button"
+                    class="map-overlay-btn info-btn"
+                    aria-label=${isIt ? 'Dettagli' : 'More info'}
+                    @pointerdown=${m3ePress}
+                    @click=${() => {
                       const id = item.entity;
                       this._closeMapPopup();
                       window.setTimeout(() => this._dispatchMoreInfo(id), 180);
-                    }
-                  }}
-                ></m3e-popup-header>
+                    }}
+                  >
+                    <ha-icon icon="mdi:information-outline"></ha-icon>
+                  </button>
+                </div>
 
                 ${this._toastMsg || hasAction
                   ? html`
@@ -1033,6 +1080,11 @@ export class M3EPeopleCard extends LitElement {
         height: 100%;
         overflow: hidden;
         z-index: 0;
+        background: #eef1f6;
+      }
+
+      .map-stage.is-dark {
+        background: #1b1d22;
       }
 
       .native-ha-map,
@@ -1041,6 +1093,13 @@ export class M3EPeopleCard extends LitElement {
         width: 100%;
         height: 100%;
         border: 0;
+        opacity: 0;
+        transition: opacity 280ms cubic-bezier(0.2, 0, 0, 1);
+      }
+
+      .native-ha-map.is-loaded,
+      .fallback-map-frame.is-loaded {
+        opacity: 1;
       }
 
       .map-loading-overlay {
@@ -1055,6 +1114,82 @@ export class M3EPeopleCard extends LitElement {
           transparent
         );
         pointer-events: none;
+        opacity: 1;
+        transform: scale(1);
+        transition:
+          opacity 240ms cubic-bezier(0.2, 0, 0, 1),
+          transform 240ms cubic-bezier(0.2, 0, 0, 1);
+      }
+
+      .map-loading-overlay.is-hidden {
+        opacity: 0;
+        transform: scale(0.92);
+      }
+
+      .map-overlay-header {
+        position: absolute;
+        top: max(16px, env(safe-area-inset-top, 0px));
+        left: 16px;
+        right: 16px;
+        z-index: 4;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        pointer-events: none;
+      }
+
+      .map-overlay-btn {
+        pointer-events: auto;
+        flex: 0 0 40px;
+        width: 40px;
+        height: 40px;
+        border: 0;
+        border-radius: 50%;
+        background: color-mix(
+          in srgb,
+          var(--md-sys-color-surface-container-high, #28292e) 88%,
+          transparent
+        );
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+        color: var(--md-sys-color-on-surface, #e3e2e6);
+        display: grid;
+        place-items: center;
+        padding: 0;
+        cursor: pointer;
+        position: relative;
+        overflow: hidden;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      .map-overlay-btn ha-icon {
+        --mdc-icon-size: 20px;
+      }
+
+      .map-person-pill {
+        flex: 0 1 auto;
+        min-width: 0;
+        max-width: calc(100% - 104px);
+        padding: 8px 16px;
+        border-radius: 9999px;
+        background: color-mix(
+          in srgb,
+          var(--md-sys-color-surface-container-high, #28292e) 88%,
+          transparent
+        );
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+        color: var(--md-sys-color-on-surface, #e3e2e6);
+        font-size: 14px;
+        font-weight: 500;
+        line-height: 20px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        text-align: center;
       }
 
       .popup-header {

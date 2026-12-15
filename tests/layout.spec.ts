@@ -375,3 +375,122 @@ test('sub-editor integrity: m3e-popup-header-editor isolates value-changed and p
   expect(result.finalTapEntity).toBe('light.bedroom');
   expect(pageErrors).toEqual([]);
 });
+
+test('m3e-popup-card renders multi-pane on 1280px desktop', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await waitHarnessReady(page);
+  await openCardPopup(page, 'card-popup-2pane');
+  await page.waitForTimeout(300);
+
+  const paneCheck = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-popup-2pane"]');
+    const panes = Array.from(card?.shadowRoot?.querySelectorAll('.popup-pane') ?? []);
+    if (panes.length < 2) return { count: panes.length, sideBySide: false };
+    const r0 = panes[0].getBoundingClientRect();
+    const r1 = panes[1].getBoundingClientRect();
+    return { count: panes.length, sideBySide: r1.left > r0.left + 100 };
+  });
+
+  expect(paneCheck.count).toBeGreaterThanOrEqual(2);
+  expect(paneCheck.sideBySide, 'm3e-popup-card panes must sit side-by-side at 1280px').toBe(true);
+  expect(pageErrors).toEqual([]);
+});
+
+test('collapsing header keeps tonal back button visible after scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await waitHarnessReady(page);
+  await openCardPopup(page, 'card-popup-collapsing');
+  await page.waitForTimeout(350);
+
+  const state = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-popup-collapsing"]');
+    const dlg = card?.shadowRoot?.querySelector('m3e-dialog');
+    const surface = dlg?.shadowRoot?.querySelector('.m3e-dialog-surface') as HTMLElement | null;
+    const header = card?.shadowRoot?.querySelector('m3e-popup-header') as (HTMLElement & {
+      syncScrollListener?: () => void;
+      shadowRoot: ShadowRoot | null;
+    }) | null;
+    header?.syncScrollListener?.();
+    if (surface) {
+      surface.scrollTop = 220;
+      surface.dispatchEvent(new Event('scroll'));
+    }
+    return new Promise<{ backTop: number; backHeight: number; scrolled: number }>((resolve) => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          const backBtn = header?.shadowRoot?.querySelector('.m3e-ph-lead-btn.is-tonal-back') as HTMLElement | null;
+          const rect = backBtn?.getBoundingClientRect() ?? null;
+          resolve({
+            backTop: rect ? rect.top : -1,
+            backHeight: rect ? rect.height : 0,
+            scrolled: surface?.scrollTop ?? 0,
+          });
+        });
+      });
+    });
+  });
+
+  expect(state.backHeight, 'tonal back button must exist').toBeGreaterThan(0);
+  expect(state.backTop, 'tonal back button must remain inside viewport after scroll').toBeGreaterThanOrEqual(0);
+  expect(pageErrors).toEqual([]);
+});
+
+test('map popup hides zoom controls and keeps overlay buttons non-overlapping', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await waitHarnessReady(page);
+  await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-people"]');
+    const btn = card?.shadowRoot?.querySelector('.person-item, button') as HTMLElement | null;
+    btn?.click();
+  });
+  await page.waitForTimeout(450);
+
+  const mapCheck = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-people"]');
+    const root = card?.shadowRoot;
+    const closeBtn = root?.querySelector('.map-overlay-btn.close-btn') as HTMLElement | null;
+    const infoBtn = root?.querySelector('.map-overlay-btn.info-btn') as HTMLElement | null;
+    const pill = root?.querySelector('.map-person-pill') as HTMLElement | null;
+    const haMap = root?.querySelector('ha-map');
+    const zoomCtrl = haMap?.shadowRoot?.querySelector('.leaflet-control-zoom') as HTMLElement | null;
+    const zoomVisible = zoomCtrl ? getComputedStyle(zoomCtrl).display !== 'none' : false;
+
+    const overlap = (a: DOMRect | undefined, b: DOMRect | undefined): boolean => {
+      if (!a || !b) return false;
+      return Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2 &&
+        Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2;
+    };
+
+    const cr = closeBtn?.getBoundingClientRect();
+    const ir = infoBtn?.getBoundingClientRect();
+    const pr = pill?.getBoundingClientRect();
+
+    return {
+      hasClose: Boolean(closeBtn),
+      hasInfo: Boolean(infoBtn),
+      hasPill: Boolean(pill),
+      zoomVisible,
+      closeOverlapsPill: overlap(cr, pr),
+      infoOverlapsPill: overlap(ir, pr),
+      closeOverlapsInfo: overlap(cr, ir),
+    };
+  });
+
+  expect(mapCheck.hasClose).toBe(true);
+  expect(mapCheck.hasInfo).toBe(true);
+  expect(mapCheck.hasPill).toBe(true);
+  expect(mapCheck.zoomVisible, 'zoom +/- controls must be hidden or removed').toBe(false);
+  expect(mapCheck.closeOverlapsPill).toBe(false);
+  expect(mapCheck.infoOverlapsPill).toBe(false);
+  expect(mapCheck.closeOverlapsInfo).toBe(false);
+  expect(pageErrors).toEqual([]);
+});

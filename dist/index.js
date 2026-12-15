@@ -815,12 +815,12 @@ function bo() {
       const s = ci[ci.length - 1];
       if (!s) return;
       if (s.pushedHistory && e !== s.id) {
-        s.historyPopped = !0, t.stopImmediatePropagation(), t.stopPropagation(), s.dialog.isConnected ? s.onRequestClose() : $t(s.dialog, s.surface, s.onForceReset);
+        s.historyPopped = !0, t.stopImmediatePropagation(), t.stopPropagation(), s.dialog.isConnected ? s.onRequestClose() : kt(s.dialog, s.surface, s.onForceReset);
         return;
       }
       const r = window.location.pathname + window.location.search, n = ci.filter((a) => a.originPath !== r);
       for (const a of n)
-        $t(a.dialog, a.surface, a.onForceReset);
+        kt(a.dialog, a.surface, a.onForceReset);
     },
     !0
   ), window.addEventListener(
@@ -828,7 +828,7 @@ function bo() {
     () => {
       const t = window.location.pathname + window.location.search, e = ci.filter((i) => i.originPath !== t);
       for (const i of e)
-        $t(i.dialog, i.surface, i.onForceReset);
+        kt(i.dialog, i.surface, i.onForceReset);
     },
     !0
   ));
@@ -990,7 +990,7 @@ function le(t, e, i) {
       n = !1;
     }
   const a = performance.now(), l = () => {
-    $t(t, e, i.onForceReset);
+    kt(t, e, i.onForceReset);
   }, o = (d) => {
     d.target === t && performance.now() - a < 320 && (d.stopImmediatePropagation(), d.preventDefault());
   }, c = {
@@ -1026,7 +1026,7 @@ function ce(t, e, i, s) {
   }
   $l(t, e, i, s);
 }
-function $t(t, e, i) {
+function kt(t, e, i) {
   const s = t ? zn(t) : void 0;
   if (s?.pushedHistory && !s.historyPopped && vs(s.id), e) {
     for (const r of e.getAnimations())
@@ -1048,7 +1048,7 @@ function Fr(t, e, i, s) {
     const r = ye.pop();
     r?.pushedHistory && !r.historyPopped && vs(r.id);
   }
-  $t(t, e, i), window.requestAnimationFrame(() => {
+  kt(t, e, i), window.requestAnimationFrame(() => {
     s();
   });
 }
@@ -1395,7 +1395,7 @@ function di(t, e) {
     t.removeEventListener("pointerup", f), t.removeEventListener("pointerleave", m), t.removeEventListener("pointercancel", m), window.removeEventListener("pointerup", f), window.removeEventListener("pointercancel", m);
   }, Ts.set(t, p);
 }
-function K(t) {
+function j(t) {
   di(t.currentTarget, t);
 }
 const Es = /* @__PURE__ */ new WeakMap();
@@ -1923,7 +1923,7 @@ let xe = class extends q {
               class="opt-row ${t ? "is-climate" : "is-standard"} ${i ? "is-selected" : ""} ${s ? "is-pending" : ""} ${n}"
               role="radio"
               aria-checked=${String(i)}
-              @pointerdown=${K}
+              @pointerdown=${j}
               @click=${() => this._onSelect(e.value)}
             >
               <span class="opt-leading">
@@ -2220,7 +2220,7 @@ function Hs(t, e) {
   const c = dt(e) === "it" ? "g" : "d", d = Math.floor(a / 24), p = a % 24;
   return p > 0 ? `${d}${c} ${p}h` : `${d}${c}`;
 }
-function kt(t, e, i, s) {
+function St(t, e, i, s) {
   if (typeof i == "string") {
     const r = i.trim();
     if (r) return r;
@@ -2338,7 +2338,7 @@ let Wt = class extends q {
     }
     if (e === "entity_name") {
       const i = t?.title_entity || this.entityId, s = i ? this.hass?.states[i] : void 0;
-      return kt(this.hass, s, t?.title, this.defaultTitle || "");
+      return St(this.hass, s, t?.title, this.defaultTitle || "");
     }
     return this.defaultTitle || "";
   }
@@ -2398,11 +2398,20 @@ let Wt = class extends q {
   updated(t) {
     super.updated(t), (t.has("config") || t.has("fullscreen") || t.has("preview")) && this._syncScrollListener(), (t.has("config") || t.has("hass")) && this._syncTemplateSubscriptions();
   }
+  syncScrollListener() {
+    this._syncScrollListener();
+  }
   _findScrollContainer() {
     let t = this;
     for (; t; ) {
-      if (t instanceof HTMLElement && (t.classList.contains("m3e-dialog-surface") || t.classList.contains("dialog-surface")))
-        return t;
+      if (t instanceof HTMLElement) {
+        if (t.classList.contains("m3e-dialog-surface") || t.classList.contains("dialog-surface"))
+          return t;
+        if (t.assignedSlot) {
+          t = t.assignedSlot;
+          continue;
+        }
+      }
       t instanceof ShadowRoot ? t = t.host : t = t.parentNode;
     }
     return null;
@@ -2424,8 +2433,8 @@ let Wt = class extends q {
   }
   _applyCollapseProgress() {
     if (this._effectiveFormat === "small") return;
-    const e = this._scrollEl?.scrollTop ?? 0, i = Math.max(0, Math.min(1, e / ec)), s = Math.max(0, Math.min(1, 1 - i / 0.55)), r = Math.max(0, Math.min(1, (i - 0.55) / 0.45));
-    this._largeBlockEl && (this._largeBlockEl.style.opacity = s.toFixed(3)), this._compactTitleEl && (this._compactTitleEl.style.opacity = r.toFixed(3), this._compactTitleEl.style.transform = `translateY(${((1 - r) * 4).toFixed(2)}px)`, this._compactTitleEl.style.pointerEvents = r > 0.05 ? "auto" : "none"), this._stickyBarEl && (this._stickyBarEl.style.background = r <= 1e-3 ? "var(--md-sys-color-surface, #131316)" : `color-mix(in srgb, var(--md-sys-color-surface-container, #1e1f23) ${(r * 100).toFixed(1)}%, var(--md-sys-color-surface, #131316))`);
+    const e = this._scrollEl?.scrollTop ?? 0, i = Math.max(0, Math.min(1, e / ec)), s = Math.max(0, Math.min(1, i / 0.55)), r = 1 - s, n = Math.max(0, Math.min(1, (i - 0.55) / 0.45));
+    this._largeBlockEl && (this._largeBlockEl.style.opacity = r.toFixed(3)), this._compactTitleEl && (this._compactTitleEl.style.opacity = n.toFixed(3), this._compactTitleEl.style.transform = `translateY(${((1 - n) * 4).toFixed(2)}px)`, this._compactTitleEl.style.pointerEvents = n > 0.05 ? "auto" : "none"), this._stickyBarEl && (this._stickyBarEl.style.background = s <= 1e-3 ? "var(--md-sys-color-surface, #131316)" : `color-mix(in srgb, var(--md-sys-color-surface-container, #1e1f23) ${(s * 100).toFixed(1)}%, var(--md-sys-color-surface, #131316))`);
   }
   _clearHoldTimer() {
     this._holdTimer !== null && (window.clearTimeout(this._holdTimer), this._holdTimer = null);
@@ -2439,7 +2448,7 @@ let Wt = class extends q {
     return typeof e == "string" && e !== "none";
   }
   _onActionPointerDown(t, e) {
-    K(e), this._holdFired = !1, this._clearHoldTimer(), !(this.preview || !this._hasExecutableAction(t.hold_action)) && (this._holdTimer = window.setTimeout(() => {
+    j(e), this._holdFired = !1, this._clearHoldTimer(), !(this.preview || !this._hasExecutableAction(t.hold_action)) && (this._holdTimer = window.setTimeout(() => {
       this._holdTimer = null, this._holdFired = !0, la(this, this.hass, t.hold_action, this.entityId);
     }, ic));
   }
@@ -2527,7 +2536,7 @@ let Wt = class extends q {
                 type="button"
                 class="m3e-ph-lead-btn ${i ? "is-tonal-back" : "is-close"}"
                 aria-label=${a}
-                @pointerdown=${K}
+                @pointerdown=${j}
                 @click=${() => this._emitClose()}
               >
                 <ha-icon .icon=${i ? "mdi:arrow-left" : "mdi:close"}></ha-icon>
@@ -2730,7 +2739,7 @@ let pt = class extends q {
     return await import("./m3e-alarm-card-editor.js"), document.createElement("m3e-alarm-card-editor");
   }
   disconnectedCallback() {
-    super.disconnectedCallback(), $t(this._dialogEl, this._surfaceEl ?? null, () => {
+    super.disconnectedCallback(), kt(this._dialogEl, this._surfaceEl ?? null, () => {
       this._popupOpen = !1, this._isClosing = !1;
     });
   }
@@ -3163,7 +3172,7 @@ let pt = class extends q {
                           <button
                             type="button"
                             class="seg-btn m3e-connected-btn ${d ? "is-selected" : ""}"
-                            @pointerdown=${K}
+                            @pointerdown=${j}
                             @click=${() => {
         this._createDays = c.id ? [c.id] : [];
       }}
@@ -3189,7 +3198,7 @@ let pt = class extends q {
                           <button
                             type="button"
                             class="day-pill m3e-icon-btn ${d ? "is-selected" : ""}"
-                            @pointerdown=${K}
+                            @pointerdown=${j}
                             @click=${() => this._toggleCreateDay(c.id)}
                           >
                             <span>${t ? c.it : c.en}</span>
@@ -3211,7 +3220,7 @@ let pt = class extends q {
                                   type="button"
                                   class="m3e-filter-chip ${d ? "selected" : ""}"
                                   aria-pressed=${String(d)}
-                                  @pointerdown=${K}
+                                  @pointerdown=${j}
                                   @click=${() => {
         this._createTargetPlayer = c.entityId;
       }}
@@ -3606,7 +3615,7 @@ let hi = class extends q {
     );
   }
   disconnectedCallback() {
-    super.disconnectedCallback(), $t(this._dialogEl, this._dialogSurfaceEl, () => {
+    super.disconnectedCallback(), kt(this._dialogEl, this._dialogSurfaceEl, () => {
       this._selectorOpen = !1;
     });
   }
@@ -3915,7 +3924,7 @@ let _t = class extends q {
     };
   }
   disconnectedCallback() {
-    super.disconnectedCallback(), $t(this._dialogEl, this._surfaceEl ?? null, () => {
+    super.disconnectedCallback(), kt(this._dialogEl, this._surfaceEl ?? null, () => {
       this._popupOpen = !1, this._isClosing = !1;
     });
   }
@@ -4241,7 +4250,7 @@ let _t = class extends q {
                     type="button"
                     class="add-fab-btn"
                     aria-label=${t ? "Nuovo evento" : "New event"}
-                    @pointerdown=${K}
+                    @pointerdown=${j}
                     @click=${(l) => this._openCreatePopup(l.currentTarget.getBoundingClientRect())}
                   >
                     <ha-icon icon="mdi:plus"></ha-icon>
@@ -4270,7 +4279,7 @@ let _t = class extends q {
                 type="button"
                 class="m3e-seg-option ${this._groupByCalendar ? "active" : ""}"
                 aria-pressed=${String(this._groupByCalendar)}
-                @pointerdown=${K}
+                @pointerdown=${j}
                 @click=${() => {
       this._groupByCalendar = !0;
     }}
@@ -4284,7 +4293,7 @@ let _t = class extends q {
                 type="button"
                 class="m3e-seg-option ${this._groupByCalendar ? "" : "active"}"
                 aria-pressed=${String(!this._groupByCalendar)}
-                @pointerdown=${K}
+                @pointerdown=${j}
                 @click=${() => {
       this._groupByCalendar = !1;
     }}
@@ -4685,7 +4694,7 @@ _t = Pt([
  * Copyright 2018 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const xo = "important", gc = " !" + xo, wt = An(class extends In {
+const xo = "important", gc = " !" + xo, $t = An(class extends In {
   constructor(t) {
     if (super(t), t.type !== Pn.ATTRIBUTE || t.name !== "style" || t.strings?.length > 2) throw Error("The `styleMap` directive must be used in the `style` attribute and must be the only part in the attribute.");
   }
@@ -4784,7 +4793,7 @@ let we = class extends q {
     return { rows: "auto", min_rows: 2, columns: 12, min_columns: 6 };
   }
   disconnectedCallback() {
-    super.disconnectedCallback(), $t(this._dialogEl, this._surfaceEl ?? null, () => {
+    super.disconnectedCallback(), kt(this._dialogEl, this._surfaceEl ?? null, () => {
       this._popupOpen = !1, this._isClosing = !1, this._activeSegKey = null;
     });
   }
@@ -5002,7 +5011,7 @@ let we = class extends q {
       (a) => h`
                   <div
                     class="seg-slice ${a.isFree ? "is-free" : ""}"
-                    style=${wt({
+                    style=${$t({
         width: `${a.pct.toFixed(2)}%`,
         backgroundColor: a.color
       })}
@@ -5020,7 +5029,7 @@ let we = class extends q {
                     <div class="legend-item ${a.isFree ? "is-free" : ""}">
                       <span
                         class="legend-dot"
-                        style=${wt({ backgroundColor: a.color })}
+                        style=${$t({ backgroundColor: a.color })}
                         aria-hidden="true"
                       ></span>
                       <span class="legend-name">${a.name}</span>
@@ -5137,7 +5146,7 @@ let we = class extends q {
                                 <div class="energy-row-top">
                                   <span
                                     class="energy-icon-circle"
-                                    style=${wt({
+                                    style=${$t({
           backgroundColor: `color-mix(in srgb, ${f.color} 18%, transparent)`,
           color: f.color
         })}
@@ -5158,7 +5167,7 @@ let we = class extends q {
                                 <div class="energy-track" aria-hidden="true">
                                   <div
                                     class="energy-fill"
-                                    style=${wt({
+                                    style=${$t({
           width: `${Math.max(2, f.pct).toFixed(1)}%`,
           backgroundColor: f.color
         })}
@@ -5205,7 +5214,7 @@ let we = class extends q {
       (a) => h`
                               <div
                                 class="seg-slice ${a.isFree ? "is-free" : ""}"
-                                style=${wt({
+                                style=${$t({
         width: `${a.pct.toFixed(2)}%`,
         backgroundColor: a.color
       })}
@@ -5231,7 +5240,7 @@ let we = class extends q {
                               <div class="seg-row-main">
                                 <span
                                   class="seg-row-dot"
-                                  style=${wt({ backgroundColor: a.color })}
+                                  style=${$t({ backgroundColor: a.color })}
                                   aria-hidden="true"
                                 ></span>
                                 <ha-icon .icon=${a.icon}></ha-icon>
@@ -5925,7 +5934,7 @@ let Zt = class extends q {
                             type="button"
                             class="rocker-btn m3e-connected-btn"
                             aria-label=${e ? "Alza volume" : "Volume up"}
-                            @pointerdown=${K}
+                            @pointerdown=${j}
                             @click=${() => void this._stepVolume("up")}
                           >
                             <ha-icon icon=${t.volume_icon?.trim() || "mdi:volume-high"}></ha-icon>
@@ -5934,7 +5943,7 @@ let Zt = class extends q {
                             type="button"
                             class="rocker-btn m3e-connected-btn"
                             aria-label=${e ? "Abbassa volume" : "Volume down"}
-                            @pointerdown=${K}
+                            @pointerdown=${j}
                             @click=${() => void this._stepVolume("down")}
                           >
                             <ha-icon icon="mdi:volume-medium"></ha-icon>
@@ -6018,7 +6027,7 @@ let Zt = class extends q {
                           type="button"
                           class="player-icon-btn m3e-icon-btn"
                           aria-label=${e ? "Precedente" : "Previous"}
-                          @pointerdown=${K}
+                          @pointerdown=${j}
                           @click=${() => void this._triggerMediaButton("prev")}
                         >
                           <ha-icon icon="mdi:skip-previous"></ha-icon>
@@ -6028,7 +6037,7 @@ let Zt = class extends q {
                           class="player-circle-btn m3e-icon-btn"
                           aria-label=${e ? "Riproduci" : "Play"}
                           aria-pressed=${String($)}
-                          @pointerdown=${K}
+                          @pointerdown=${j}
                           @click=${() => void this._triggerMediaButton("play")}
                         >
                           <ha-icon icon="mdi:play"></ha-icon>
@@ -6038,7 +6047,7 @@ let Zt = class extends q {
                           class="player-circle-btn m3e-icon-btn"
                           aria-label=${e ? "Pausa" : "Pause"}
                           aria-pressed=${String(!$ && !!y)}
-                          @pointerdown=${K}
+                          @pointerdown=${j}
                           @click=${() => void this._triggerMediaButton("pause")}
                         >
                           <ha-icon icon="mdi:pause"></ha-icon>
@@ -6047,7 +6056,7 @@ let Zt = class extends q {
                           type="button"
                           class="player-icon-btn m3e-icon-btn"
                           aria-label=${e ? "Successivo" : "Next"}
-                          @pointerdown=${K}
+                          @pointerdown=${j}
                           @click=${() => void this._triggerMediaButton("next")}
                         >
                           <ha-icon icon="mdi:skip-next"></ha-icon>
@@ -6388,7 +6397,7 @@ let pe = class extends q {
                     type="button"
                     class="header-btn close-btn"
                     aria-label=${e ? "Back" : "Close"}
-                    @pointerdown=${K}
+                    @pointerdown=${j}
                     @click=${(i) => {
       i.stopPropagation(), this._requestClose(0);
     }}
@@ -6469,14 +6478,21 @@ var Dc = Object.defineProperty, zc = Object.getOwnPropertyDescriptor, si = (t, e
 };
 let Te = class extends q {
   constructor() {
-    super(...arguments), this.open = !1, this.archetype = "single", this.draggable = !1, this.hasSidePane = !1, this._rendered = !1, this._hasSecondary = !1, this._closing = !1, this._onSecondarySlotChange = (t) => {
+    super(...arguments), this.open = !1, this.archetype = "single", this.draggable = !1, this.hasSidePane = !1, this._rendered = !1, this._hasSecondary = !1, this._closing = !1, this._frozenArchetype = null, this._frozenHasSidePane = null, this._onSecondarySlotChange = (t) => {
       const e = t.target;
       this._hasSecondary = e.assignedElements({ flatten: !0 }).length > 0;
+    }, this._onHeaderSlotChange = (t) => {
+      const i = t.target.assignedElements({ flatten: !0 });
+      for (const s of i)
+        (s.tagName === "M3E-POPUP-HEADER" ? s : s.querySelector?.("m3e-popup-header"))?.syncScrollListener?.();
     };
   }
+  _clearFreeze() {
+    this._frozenArchetype = null, this._frozenHasSidePane = null, this._dialogEl && (this._dialogEl.style.width = "");
+  }
   disconnectedCallback() {
-    super.disconnectedCallback(), $t(this._dialogEl, this._surfaceEl, () => {
-      this._closing = !1, this._rendered = !1;
+    super.disconnectedCallback(), kt(this._dialogEl, this._surfaceEl, () => {
+      this._closing = !1, this._rendered = !1, this._clearFreeze();
     });
   }
   handoffToNative(t, e) {
@@ -6484,18 +6500,18 @@ let Te = class extends q {
       this._dialogEl,
       this._surfaceEl,
       () => {
-        this._closing = !1, this._rendered = !1, t();
+        this._closing = !1, this._rendered = !1, this._clearFreeze(), t();
       },
       e
     );
   }
   forceClose(t) {
-    $t(this._dialogEl, this._surfaceEl, () => {
-      this._closing = !1, this._rendered = !1, t?.();
+    kt(this._dialogEl, this._surfaceEl, () => {
+      this._closing = !1, this._rendered = !1, this._clearFreeze(), t?.();
     });
   }
   willUpdate(t) {
-    t.has("open") && this.open && (this._closing = !1, this._rendered = !0);
+    t.has("open") && this.open && (this._closing = !1, this._rendered = !0, this._clearFreeze());
   }
   updated(t) {
     if (!t.has("open")) return;
@@ -6516,7 +6532,7 @@ let Te = class extends q {
       originRect: this.originRect ?? void 0,
       onRequestClose: () => this._requestClose(0),
       onForceReset: () => {
-        this._closing = !1, this._rendered = !1, this.dispatchEvent(new CustomEvent("m3e-closed", { bubbles: !1, composed: !1 }));
+        this._closing = !1, this._rendered = !1, this._clearFreeze(), this.dispatchEvent(new CustomEvent("m3e-closed", { bubbles: !1, composed: !1 }));
       }
     });
   }
@@ -6530,14 +6546,20 @@ let Te = class extends q {
     ), this._rendered && this._runClose(t));
   }
   _runClose(t = 0) {
-    this._closing || (this._closing = !0, ce(
-      this._dialogEl,
-      this._surfaceEl,
-      () => {
-        this._closing = !1, this._rendered = !1, this.dispatchEvent(new CustomEvent("m3e-closed", { bubbles: !1, composed: !1 }));
-      },
-      { fromY: t }
-    ));
+    if (!this._closing) {
+      if (this._closing = !0, this._frozenArchetype = this.archetype, this._frozenHasSidePane = this.hasSidePane, this._dialogEl && typeof window < "u" && window.matchMedia("(min-width: 768px)").matches && this._dialogEl.open) {
+        const e = this._dialogEl.getBoundingClientRect();
+        e.width > 0 && (this._dialogEl.style.width = `${Math.round(e.width)}px`);
+      }
+      ce(
+        this._dialogEl,
+        this._surfaceEl,
+        () => {
+          this._closing = !1, this._rendered = !1, this._clearFreeze(), this.dispatchEvent(new CustomEvent("m3e-closed", { bubbles: !1, composed: !1 }));
+        },
+        { fromY: t }
+      );
+    }
   }
   _onBackdropClick(t) {
     t.target === t.currentTarget && this._requestClose(0);
@@ -6551,17 +6573,17 @@ let Te = class extends q {
     });
   }
   render() {
-    const e = [
+    const t = this._frozenArchetype ?? this.archetype, e = this._frozenHasSidePane ?? this.hasSidePane, s = [
       "m3e-dialog",
-      this.archetype === "fullscreen" ? "is-fullscreen" : this.archetype === "two-pane" ? "is-wide-2pane" : this.archetype === "wide-grid" ? "is-wide-grid" : this.archetype === "side-sheet" ? "is-side-sheet" : "",
-      this.hasSidePane ? "has-side-pane" : ""
-    ].filter(Boolean).join(" "), i = this.archetype === "two-pane" && this._hasSecondary;
+      t === "fullscreen" ? "is-fullscreen" : t === "two-pane" ? "is-wide-2pane" : t === "wide-grid" ? "is-wide-grid" : t === "side-sheet" ? "is-side-sheet" : "",
+      e ? "has-side-pane" : ""
+    ].filter(Boolean).join(" "), r = t === "two-pane" && this._hasSecondary;
     return h`
       <dialog
-        class=${e}
-        @click=${(s) => this._onBackdropClick(s)}
-        @cancel=${(s) => this._onCancel(s)}
-        @touchmove=${(s) => de(s, this._dialogEl)}
+        class=${s}
+        @click=${(n) => this._onBackdropClick(n)}
+        @cancel=${(n) => this._onCancel(n)}
+        @touchmove=${(n) => de(n, this._dialogEl)}
       >
         ${this._rendered ? h`
               <div class="m3e-dialog-surface">
@@ -6569,15 +6591,15 @@ let Te = class extends q {
                       <div
                         class="m3e-sheet-handle-zone"
                         role="presentation"
-                        @pointerdown=${(s) => this._onHandlePointerDown(s)}
+                        @pointerdown=${(n) => this._onHandlePointerDown(n)}
                       >
                         <div class="m3e-sheet-handle" aria-hidden="true"></div>
                       </div>
                     ` : _}
                 <div class="m3e-dialog-header-slot">
-                  <slot name="header"></slot>
+                  <slot name="header" @slotchange=${this._onHeaderSlotChange}></slot>
                 </div>
-                <div class="m3e-dialog-body ${i ? "is-two-pane" : ""}">
+                <div class="m3e-dialog-body ${r ? "is-two-pane" : ""}">
                   <div class="m3e-dialog-primary">
                     <slot name="primary"></slot>
                     <slot></slot>
@@ -6596,7 +6618,7 @@ let Te = class extends q {
 Te.styles = [
   tt,
   Ae,
-  G`:host{display:contents}.m3e-dialog-surface{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}::slotted(input),::slotted(textarea),input,textarea{user-select:text;-webkit-user-select:text}.m3e-sheet-handle-zone{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:100%;min-height:24px;padding:4px 0 4px;touch-action:none;cursor:grab}.m3e-sheet-handle{width:36px;height:4px;border-radius:9999px;background:color-mix( in srgb,var(--md-sys-color-on-surface-variant,#c4c6d0) 42%,transparent )}.m3e-dialog-header-slot{flex:0 0 auto;min-width:0}.m3e-dialog-body{display:flex;flex-direction:column;gap:16px;flex:1 0 auto;min-height:0;min-width:0;justify-content:flex-start;overflow:visible}.m3e-dialog-primary{display:flex;flex-direction:column;gap:16px;min-width:0;overflow:visible}.m3e-dialog-secondary{display:flex;flex-direction:column;gap:16px;min-width:0;overflow:visible}.m3e-dialog-secondary.is-empty{display:none}@media (min-width:768px){.m3e-sheet-handle-zone,.m3e-sheet-handle{display:none !important}dialog.m3e-dialog.is-wide-grid:not(.is-fullscreen){--m3e-dialog-max-width:min(680px,94vw);width:min(var(--m3e-dialog-max-width),calc(100vw - 32px));max-width:min(var(--m3e-dialog-max-width),calc(100vw - 32px))}}@media (min-width:840px){.m3e-dialog-body.is-two-pane{display:grid;grid-template-columns:var(--m3e-pane-cols,minmax(0,1fr) minmax(0,1fr));gap:var(--m3e-pane-gap,28px);align-items:start}dialog.m3e-dialog[open].is-wide-2pane.has-side-pane .m3e-dialog-body.is-two-pane{grid-template-columns:1fr}}`
+  G`:host{display:contents}.m3e-dialog-surface{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}::slotted(input),::slotted(textarea),input,textarea{user-select:text;-webkit-user-select:text}.m3e-sheet-handle-zone{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:100%;min-height:24px;padding:4px 0 4px;touch-action:none;cursor:grab}.m3e-sheet-handle{width:36px;height:4px;border-radius:9999px;background:color-mix( in srgb,var(--md-sys-color-on-surface-variant,#c4c6d0) 42%,transparent )}.m3e-dialog-header-slot{display:contents}.m3e-dialog-body{display:flex;flex-direction:column;gap:16px;flex:1 0 auto;min-height:0;min-width:0;justify-content:flex-start;overflow:visible}.m3e-dialog-primary{display:flex;flex-direction:column;gap:16px;min-width:0;overflow:visible}.m3e-dialog-secondary{display:flex;flex-direction:column;gap:16px;min-width:0;overflow:visible}.m3e-dialog-secondary.is-empty{display:none}@media (min-width:768px){.m3e-sheet-handle-zone,.m3e-sheet-handle{display:none !important}dialog.m3e-dialog.is-wide-grid:not(.is-fullscreen){--m3e-dialog-max-width:min(680px,94vw);width:min(var(--m3e-dialog-max-width),calc(100vw - 32px));max-width:min(var(--m3e-dialog-max-width),calc(100vw - 32px))}}@media (min-width:840px){.m3e-dialog-body.is-two-pane{display:grid;grid-template-columns:var(--m3e-pane-cols,minmax(0,1fr) minmax(0,1fr));gap:var(--m3e-pane-gap,28px);align-items:start}dialog.m3e-dialog[open].is-wide-2pane.has-side-pane .m3e-dialog-body.is-two-pane{grid-template-columns:1fr}}`
 ];
 si([
   M({ type: Boolean, reflect: !0 })
@@ -7675,7 +7697,7 @@ ve([
 Yt = ve([
   J("m3e-slider")
 ], Yt);
-var Zc = Object.defineProperty, Yc = Object.getOwnPropertyDescriptor, Bt = (t, e, i, s) => {
+var Zc = Object.defineProperty, Yc = Object.getOwnPropertyDescriptor, Lt = (t, e, i, s) => {
   for (var r = s > 1 ? void 0 : s ? Yc(e, i) : e, n = t.length - 1, a; n >= 0; n--)
     (a = t[n]) && (r = (s ? a(e, i, r) : a(r)) || r);
   return s && r && Zc(e, i, r), r;
@@ -7690,9 +7712,9 @@ function ba(t) {
   }
   return `${s}:${n}`;
 }
-let St = class extends q {
+let yt = class extends q {
   constructor() {
-    super(...arguments), this.entityId = "", this.playerIds = [], this.fullscreen = !1, this._open = !1, this._castSheetOpen = !1, this._pendingSource = null, this._nowTick = Date.now(), this._scrubbing = !1, this._scrubPct = null, this._volDragging = !1, this._volPct = null, this._palette = null, this._tickTimer = null, this._volPendingTimer = null, this._seekPendingTimer = null, this._pendingSourceTimer = null, this._volBaseline = void 0, this._seekBaseline = void 0, this._lastArtworkUrl = "", this._lastTrackKey = "", this._pendingTrackDir = "next", this._pending = new se(this), this._onSeekDown = (t) => {
+    super(...arguments), this.entityId = "", this.playerIds = [], this.fullscreen = !1, this._open = !1, this._castSheetOpen = !1, this._castSheetRendered = !1, this._pendingSource = null, this._nowTick = Date.now(), this._scrubbing = !1, this._scrubPct = null, this._volDragging = !1, this._volPct = null, this._palette = null, this._tickTimer = null, this._volPendingTimer = null, this._seekPendingTimer = null, this._pendingSourceTimer = null, this._volBaseline = void 0, this._seekBaseline = void 0, this._lastArtworkUrl = "", this._lastTrackKey = "", this._pendingTrackDir = "next", this._pending = new se(this), this._onSeekDown = (t) => {
       if (this._duration <= 0 || t.pointerType === "mouse" && t.button !== 0) return;
       t.preventDefault(), this._seekPendingTimer !== null && (window.clearTimeout(this._seekPendingTimer), this._seekPendingTimer = null);
       const e = t.currentTarget;
@@ -7732,7 +7754,7 @@ let St = class extends q {
     this._pendingSourceTimer !== null && (window.clearTimeout(this._pendingSourceTimer), this._pendingSourceTimer = null), this._pendingSource = null;
   }
   _openCastSheet() {
-    this._castSheetOpen = !0;
+    this._castSheetRendered = !0, this._castSheetOpen = !0;
   }
   _closeCastSheet() {
     this._castSheetOpen = !1;
@@ -7742,14 +7764,14 @@ let St = class extends q {
       e && this._openCastSheet();
       return;
     }
-    window.getSelection()?.removeAllRanges(), this._originRect = t ?? null, this._castSheetOpen = e, this._open = !0, this._nowTick = Date.now();
+    window.getSelection()?.removeAllRanges(), this._originRect = t ?? null, this._castSheetRendered = e, this._castSheetOpen = e, this._open = !0, this._nowTick = Date.now();
   }
   close() {
-    this._stopTicker(), this._clearPendingSource(), this._castSheetOpen = !1, this._open = !1;
+    this._stopTicker(), this._clearPendingSource(), this._open = !1;
   }
   forceClose() {
     this._stopTicker(), this._clearPendingSource(), this._dialogEl?.forceClose(() => {
-      this._open = !1, this._castSheetOpen = !1;
+      this._open = !1, this._castSheetOpen = !1, this._castSheetRendered = !1;
     });
   }
   disconnectedCallback() {
@@ -7889,16 +7911,17 @@ let St = class extends q {
     ) : [], y = String(t?.attributes.source ?? ""), $ = !t || e === "unavailable" || e === "unknown", x = Number(t?.attributes.supported_features ?? 0), k = !$ && (x === 0 || (x & qc) !== 0 || typeof t?.attributes.volume_level == "number"), S = v.length > 0 || g.length > 1, w = s ? 0 : u, C = this._palette ? `--mp-accent: ${this._palette.accent}; --mp-on-accent: ${this._palette.onAccent};` : "";
     return h`
       <m3e-dialog
+        class="is-media-2pane ${this._castSheetRendered ? "has-cast-pane" : ""}"
         .open=${this._open}
         .originRect=${this._originRect}
         .archetype=${this.fullscreen ? "fullscreen" : "two-pane"}
-        .hasSidePane=${this._castSheetOpen}
-        style=${C}
+        .hasSidePane=${this._castSheetRendered}
+        style="--m3e-pane-cols: 300px 1fr; --m3e-pane-gap: 32px; --m3e-dialog-wide-width: 820px; ${C}"
         @m3e-close=${(T) => {
-      T.target === T.currentTarget && (this._stopTicker(), this._clearPendingSource(), this._open = !1, this._castSheetOpen = !1);
+      T.target === T.currentTarget && (this._stopTicker(), this._clearPendingSource(), this._open = !1);
     }}
         @m3e-closed=${(T) => {
-      T.target === T.currentTarget && (this._stopTicker(), this._clearPendingSource(), this._open = !1, this._castSheetOpen = !1);
+      T.target === T.currentTarget && (this._stopTicker(), this._clearPendingSource(), this._open = !1, this._castSheetOpen = !1, this._castSheetRendered = !1);
     }}
       >
                 <m3e-popup-header
@@ -8013,7 +8036,7 @@ let St = class extends q {
                     aria-label=${X(this.hass, "shuffle")}
                     aria-pressed=${String(f)}
                     title=${f ? "Casuale attivo" : "Attiva casuale"}
-                    @pointerdown=${K}
+                    @pointerdown=${j}
                     @click=${() => this._toggleShuffle()}
                   >
                     ${this._pending.isPending("shuffle") ? h`<m3e-loading-indicator size="20"></m3e-loading-indicator>` : h`
@@ -8030,7 +8053,7 @@ let St = class extends q {
                     type="button"
                     class="ctrl-btn m3e-icon-btn skip-ctrl is-prev"
                     aria-label=${X(this.hass, "previous")}
-                    @pointerdown=${K}
+                    @pointerdown=${j}
                     @click=${() => this._skipTrack("prev")}
                   >
                     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -8042,7 +8065,7 @@ let St = class extends q {
                     type="button"
                     class="play-hero m3e-icon-btn ${i ? "is-playing" : "is-paused"}"
                     aria-label=${i ? X(this.hass, "pause") : X(this.hass, "play")}
-                    @pointerdown=${K}
+                    @pointerdown=${j}
                     @click=${() => {
       this._pending.start("play", String(t?.state ?? "")), this._call("media_play_pause");
     }}
@@ -8066,7 +8089,7 @@ let St = class extends q {
                     type="button"
                     class="ctrl-btn m3e-icon-btn skip-ctrl is-next"
                     aria-label=${X(this.hass, "next")}
-                    @pointerdown=${K}
+                    @pointerdown=${j}
                     @click=${() => this._skipTrack("next")}
                   >
                     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -8080,7 +8103,7 @@ let St = class extends q {
                     aria-label=${X(this.hass, "repeat")}
                     aria-pressed=${String(m !== "off")}
                     title=${m === "one" ? "Ripeti brano" : m === "all" ? "Ripeti tutto" : "Ripetizione spenta"}
-                    @pointerdown=${K}
+                    @pointerdown=${j}
                     @click=${() => this._cycleRepeat()}
                   >
                     ${this._pending.isPending("repeat") ? h`<m3e-loading-indicator size="20"></m3e-loading-indicator>` : h`
@@ -8160,6 +8183,9 @@ let St = class extends q {
                 body-mode="list"
                 @m3e-close=${() => {
       this._castSheetOpen = !1;
+    }}
+                @m3e-sub-closed=${() => {
+      this._castSheetRendered = !1;
     }}
               >
                 <div class="cast-sheet-body">
@@ -8303,64 +8329,67 @@ let St = class extends q {
     `;
   }
 };
-St.styles = [
+yt.styles = [
   tt,
-  G`:host{display:contents;--m3e-spring-bouncy:520ms linear( 0,0.168 7%,0.618 18%,0.962 31%,1.072 43%,1.038 56%,0.992 71%,1.005 86%,1 )}dialog.media-dialog{margin:auto;padding:0;border:0;border-radius:0;background:transparent;overflow:visible;max-width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 24px);width:100%;overscroll-behavior:contain;touch-action:none;color:var(--md-sys-color-on-surface,#e3e2e6)}dialog.media-dialog::backdrop{background:color-mix(in srgb,var(--md-sys-color-scrim,#000000) 58%,transparent)}.dialog-surface{position:relative;isolation:isolate;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;max-height:calc(100dvh - 24px);background:var(--md-sys-color-surface,#131316);color:var(--md-sys-color-on-surface,#e3e2e6);border-radius:32px;clip-path:inset(0 round 32px);padding:18px 20px 24px;display:flex;flex-direction:column;gap:18px;box-shadow:0 24px 48px rgba(0,0,0,0.36)}@media (max-width:600px){dialog.media-dialog{position:fixed;inset:auto 0 0 0;margin:auto 0 0 0;max-width:100vw;max-height:100dvh;border-radius:0;overflow:visible}.dialog-surface{border-radius:28px 28px 0 0;clip-path:inset(0 round 28px 28px 0 0);max-height:100dvh;box-shadow:none;--m3e-header-bleed-x:18px;--m3e-header-bleed-top:16px;padding:16px 18px calc(24px + env(safe-area-inset-bottom,0px))}dialog.media-dialog.is-fullscreen-sheet .dialog-surface{border-radius:0;clip-path:none;--m3e-header-bleed-top:calc(16px + env(safe-area-inset-top,0px));padding-top:var(--m3e-header-bleed-top)}}dialog.media-dialog.is-fullscreen{position:fixed;inset:0;margin:0;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0}dialog.media-dialog.is-fullscreen .dialog-surface{width:100%;height:100%;max-height:100dvh;border-radius:0;clip-path:none;box-shadow:none;--m3e-header-bleed-top:calc(16px + env(safe-area-inset-top,0px));padding-top:var(--m3e-header-bleed-top)}@media (min-width:768px){dialog.media-dialog.is-fullscreen .dialog-surface>*{width:100%;max-width:var(--m3e-fullscreen-content-max-width,880px);margin-inline:auto;box-sizing:border-box}}.dialog-header{display:flex;align-items:center;gap:10px}.dialog-title{flex:1 1 auto;font-size:19px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.header-right{display:flex;align-items:center;gap:6px;flex-shrink:0}.icon-btn{flex:0 0 42px;width:42px;height:42px;border:0;border-radius:50%;background:transparent;color:var(--md-sys-color-on-surface,#e3e2e6);display:grid;place-items:center;cursor:pointer;padding:0}.icon-btn:hover{background:color-mix(in srgb,currentColor 8%,transparent)}.icon-btn svg{width:22px;height:22px}.app-badge{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;overflow:hidden}.app-badge .brand-icon-img{width:24px;height:24px;object-fit:contain;display:block;border-radius:6px}.app-badge .brand-fallback-svg{width:16px;height:16px}.app-badge svg{width:24px;height:24px}.app-badge.is-tonal{background:var(--md-sys-color-primary-container,#364067);color:var(--md-sys-color-on-primary-container,#dce2ff)}.app-badge.is-tonal svg{width:16px;height:16px}.artwork-stage{display:flex;justify-content:center;padding:4px 0}.artwork-frame{width:clamp(168px,48vw,204px);height:clamp(168px,48vw,204px);border-radius:36px;overflow:hidden;background:var(--md-sys-color-surface-container-highest,#2a2b34);color:var(--md-sys-color-on-surface-variant,#c4c6d0);display:grid;place-items:center;box-shadow:0 10px 28px rgba(0,0,0,0.22)}.artwork-img{width:100%;height:100%;object-fit:cover;display:block}.artwork-fallback{width:64px;height:64px}.meta-block{text-align:center;display:flex;flex-direction:column;gap:4px;padding:0 8px}.meta-title{font-size:24px;font-weight:600;line-height:1.2;letter-spacing:-0.02em;color:var(--md-sys-color-on-surface,#e3e2e6)}.meta-artist{font-size:15px;font-weight:400;color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.progress-block{display:flex;flex-direction:column;gap:4px}.wavy-slider{position:relative;height:28px;display:flex;align-items:center;touch-action:none;user-select:none}.wavy-slider.is-seekable{cursor:pointer}.wavy-active-wrap{position:absolute;left:0;top:50%;transform:translateY(-50%);height:14px;overflow:hidden;pointer-events:none}.wavy-svg-scroller{position:absolute;inset:0;opacity:0;transform:scaleY(0.15);transition:opacity 220ms ease,transform 360ms var(--m3e-spring-spatial-default)}.wavy-slider.is-wavy .wavy-svg-scroller{opacity:1;transform:scaleY(1)}.wavy-svg{width:calc(100% + 28px);height:14px;display:block;will-change:transform;animation:m3e-wave-flow 1.4s linear infinite}.wavy-slider.is-flat .wavy-svg{animation-play-state:paused}.wavy-path{fill:none;stroke:var(--md-sys-color-primary,#4285f4);stroke-width:3.2;stroke-linecap:round}@keyframes m3e-wave-flow{from{transform:translateX(0px)}to{transform:translateX(-28px)}}.flat-active-line{position:absolute;left:0;right:0;top:50%;height:4px;border-radius:9999px;transform:translateY(-50%);background:var(--md-sys-color-primary,#4285f4);opacity:1;transition:opacity 200ms ease}.wavy-slider.is-wavy .flat-active-line{opacity:0}.wavy-thumb{position:absolute;top:50%;width:4px;height:18px;border-radius:9999px;transform:translate(-50%,-50%);background:var(--md-sys-color-primary,#4285f4);pointer-events:none;transition:height var(--m3e-spring-spatial-fast)}.wavy-slider.is-scrubbing .wavy-thumb{height:24px}.wavy-inactive-line{position:absolute;right:0;top:50%;height:4px;border-radius:9999px;transform:translateY(-50%);background:var(--md-sys-color-surface-container-highest,rgba(128,128,128,0.28));pointer-events:none}.time-row{display:flex;justify-content:space-between;font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.transport-row{display:flex;align-items:center;justify-content:space-between;padding:4px 6px}.ctrl-btn{width:44px;height:44px;border:0;background:var(--md-sys-color-surface-container-high,#24252d);color:var(--md-sys-color-on-surface-variant,#c4c6d0);display:grid;place-items:center;cursor:pointer;padding:0;--m3e-icon-btn-pressed-radius:12px}.ctrl-btn::before{content:'';position:absolute;inset:0;background:currentColor;opacity:0;pointer-events:none;transition:opacity var(--m3e-spring-effects-fast)}.ctrl-btn:hover::before{opacity:0.08}.ctrl-btn svg{position:relative;z-index:1;width:22px;height:22px}.ctrl-btn.toggle-ctrl.is-active{border-radius:12px;background:var(--md-sys-color-tertiary-container,#573e5c);color:var(--md-sys-color-on-tertiary-container,#fad8fd)}.ctrl-btn.toggle-ctrl.is-pressed{border-radius:10px}.ctrl-btn.skip-ctrl{width:52px;height:52px;--m3e-icon-btn-pressed-radius:14px;background:var(--md-sys-color-secondary-container,#3b4858);color:var(--md-sys-color-on-secondary-container,#d7e3f7)}.ctrl-btn.skip-ctrl svg{width:24px;height:24px}.play-hero{width:72px;height:72px;border:0;--m3e-icon-btn-pressed-radius:16px;background:var(--mp-accent,var(--md-sys-color-primary,#a8c7fa));color:var(--mp-on-accent,var(--md-sys-color-on-primary,#062e6f));display:grid;place-items:center;cursor:pointer}.play-hero.is-playing{border-radius:22px}.play-hero.is-pressed{border-radius:16px}.play-hero svg{width:30px;height:30px}.gh-vol-pill{width:100%;--m3e-slider-height:60px;--m3e-slider-track-color:color-mix( in srgb,var(--md-sys-color-primary-container,#284777) 42%,var(--md-sys-color-surface-container-high,#24252d) );--m3e-slider-active-color:var(--md-sys-color-primary-container,#284777)}.gh-vol-pill.is-muted{--m3e-slider-track-color:var(--md-sys-color-surface-container-high,#24252d)}.gh-vol-mute-btn{pointer-events:auto;width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:inherit;display:grid;place-items:center;cursor:pointer;padding:0;flex-shrink:0;transition:background-color var(--m3e-spring-effects-fast),transform var(--m3e-spring-spatial-fast)}.gh-vol-mute-btn:hover{background:color-mix(in srgb,currentColor 12%,transparent)}.gh-vol-mute-btn:active{transform:scale(0.9)}.gh-vol-mute-btn.is-muted{color:var(--md-sys-color-error,#ffb4ab)}.gh-vol-mute-btn svg{width:22px;height:22px}.gh-vol-readout{font-size:15px;font-weight:500;font-variant-numeric:tabular-nums;color:inherit}.cast-pill-wrap{display:flex;justify-content:center;width:100%}.m3e-adaptive-panes,.m3e-pane,.vol-cast-row{display:contents}@media (min-width:768px){dialog.media-dialog.is-wide-2pane:not(.is-fullscreen){--m3e-dialog-wide-width:820px;--m3e-pane-cols:300px 1fr;--m3e-pane-gap:32px;width:min(var(--m3e-dialog-wide-width,820px),calc(100vw - 24px));max-width:min(var(--m3e-dialog-wide-width,820px),calc(100vw - 24px))}dialog.media-dialog.is-wide-2pane .m3e-adaptive-panes{display:grid;grid-template-columns:var(--m3e-pane-cols,300px 1fr);gap:var(--m3e-pane-gap,32px);align-items:start}dialog.media-dialog.is-wide-2pane .m3e-pane{display:flex;flex-direction:column;gap:16px;min-width:0}dialog.media-dialog.is-wide-2pane .media-controls-pane{align-self:center}dialog.media-dialog.is-wide-2pane .artwork-frame{width:300px;height:300px;border-radius:40px}dialog.media-dialog.is-wide-2pane .meta-block{text-align:left;padding:0}dialog.media-dialog.is-wide-2pane .meta-title{font-size:28px}dialog.media-dialog.is-wide-2pane .ctrl-btn.toggle-ctrl{width:48px;height:48px}dialog.media-dialog.is-wide-2pane .ctrl-btn.skip-ctrl{width:58px;height:58px}dialog.media-dialog.is-wide-2pane .play-hero{width:82px;height:82px;border-radius:24px}dialog.media-dialog.is-wide-2pane .vol-cast-row{display:flex;align-items:center;gap:12px;width:100%}dialog.media-dialog.is-wide-2pane .gh-vol-pill{flex:1;height:56px}dialog.media-dialog.is-wide-2pane .cast-pill-wrap{width:auto;flex:0 0 auto}dialog.media-dialog.is-wide-2pane .cast-pill-btn{width:fit-content;height:56px}dialog.media-dialog:not(.is-fullscreen){transition:width 360ms cubic-bezier(0.2,0,0,1),max-width 360ms cubic-bezier(0.2,0,0,1)}dialog.media-dialog[open].has-side-pane{display:flex;flex-direction:row;align-items:stretch;background:var(--md-sys-color-surface,#131316);border-radius:32px;overflow:hidden;box-shadow:0 24px 48px rgba(0,0,0,0.36)}dialog.media-dialog[open].is-wide-2pane.has-side-pane:not(.is-fullscreen){--m3e-dialog-wide-width:min(860px,94vw);width:min(860px,94vw);max-width:min(860px,94vw)}dialog.media-dialog[open].is-fullscreen.has-side-pane{border-radius:0;box-shadow:none}dialog.media-dialog[open].has-side-pane .dialog-surface{flex:1 1 auto;min-width:0;border-radius:0;clip-path:none;box-shadow:none;max-height:100%}dialog.media-dialog[open].has-side-pane .m3e-adaptive-panes{grid-template-columns:1fr;gap:16px}dialog.media-dialog[open].has-side-pane .artwork-frame{width:190px;height:190px;border-radius:32px}dialog.media-dialog[open].has-side-pane .meta-block{text-align:center}dialog.media-dialog[open].has-side-pane .meta-title{font-size:22px}dialog.media-dialog[open].has-side-pane .cast-sheet-backdrop.m3e-side-pane-backdrop{display:contents;animation:none}dialog.media-dialog[open].has-side-pane:not(.is-fullscreen){max-height:min(86dvh,740px)}dialog.media-dialog[open].has-side-pane .cast-sheet.m3e-side-pane{position:static;width:360px;flex:0 0 360px;max-width:360px;min-height:0;max-height:100%;height:auto;margin:0;padding:20px 24px 24px 20px;border-radius:0;clip-path:none;box-shadow:none;background:var(--md-sys-color-surface,#131316);box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;animation:m3eMediaSidePaneIn 360ms cubic-bezier(0.05,0.7,0.1,1) both}dialog.media-dialog[open].has-side-pane .cast-sheet.m3e-side-pane>*{min-width:316px;animation:m3eMediaSidePaneContentIn 280ms cubic-bezier(0.2,0,0,1) both}dialog.media-dialog[open].has-side-pane .cast-sheet-body{flex:1 1 0;min-height:220px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}dialog.media-dialog[open].has-side-pane .cast-sheet.m3e-side-pane.is-closing{animation:m3eMediaSidePaneOut 240ms cubic-bezier(0.3,0,0.8,0.15) forwards}dialog.media-dialog[open].has-side-pane .cast-sheet.m3e-side-pane.is-closing>*{animation:m3eMediaSidePaneContentOut 180ms cubic-bezier(0.3,0,0.8,0.15) forwards}dialog.media-dialog[open].is-wide-2pane.has-side-pane:has(.m3e-side-pane.is-closing):not(.is-fullscreen){width:min(820px,calc(100vw - 32px));max-width:min(820px,calc(100vw - 32px));transition-duration:240ms;transition-timing-function:cubic-bezier(0.3,0,0.8,0.15)}dialog.media-dialog.is-closing .cast-sheet.m3e-side-pane,dialog.media-dialog.is-closing .cast-sheet.m3e-side-pane>*{animation:none}dialog.media-dialog[open].has-side-pane .cast-sheet.m3e-side-pane .sheet-handle-zone{display:none}}.cast-sheet-header .icon-btn .icon-desktop{display:none}@media (min-width:768px){.cast-sheet-header .icon-btn .icon-mobile{display:none}.cast-sheet-header .icon-btn .icon-desktop{display:block}}@keyframes m3eMediaSidePaneIn{from{width:0;flex-basis:0;max-width:0;padding-left:0;padding-right:0;opacity:0}to{width:360px;flex-basis:360px;max-width:360px;padding-left:20px;padding-right:24px;opacity:1}}@keyframes m3eMediaSidePaneOut{from{width:360px;flex-basis:360px;max-width:360px;padding-left:20px;padding-right:24px;opacity:1}to{width:0;flex-basis:0;max-width:0;padding-left:0;padding-right:0;opacity:0}}@keyframes m3eMediaSidePaneContentIn{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:translateX(0)}}@keyframes m3eMediaSidePaneContentOut{from{opacity:1;transform:translateX(0)}to{opacity:0;transform:translateX(12px)}}.cast-pill-btn{width:fit-content;max-width:100%;height:52px;padding:0 22px;border:0;border-radius:26px;background:var(--md-sys-color-surface-container-high,#24252d);color:var(--md-sys-color-on-surface,#e3e2e6);font:inherit;font-size:15px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;transition:background-color var(--m3e-spring-effects-fast),border-radius var(--m3e-spring-spatial-fast),transform var(--m3e-spring-spatial-fast)}.cast-pill-btn:hover:not(:disabled){background:color-mix(in srgb,currentColor 8%,var(--md-sys-color-surface-container-high,#24252d))}.cast-pill-btn:active:not(:disabled){border-radius:14px;transform:scale(0.97)}.cast-pill-btn.is-disabled{opacity:0.45;cursor:not-allowed}.cast-pill-icon{width:20px;height:20px;flex-shrink:0;color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.cast-pill-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cast-sheet-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.48);display:flex;align-items:flex-end;justify-content:center;z-index:20;animation:m3e-fade-in 180ms cubic-bezier(0.2,0,0,1)}.cast-sheet-backdrop.is-closing{pointer-events:none;animation:m3e-fade-out 280ms cubic-bezier(0.2,0,0,1) forwards}.cast-sheet{width:100%;max-width:460px;max-height:85dvh;overflow:hidden;isolation:isolate;background:var(--md-sys-color-surface-container-low,#1b1c22);color:var(--md-sys-color-on-surface,#e3e2e6);border-radius:28px 28px 0 0;clip-path:inset(0 round 28px 28px 0 0);padding:12px 18px calc(22px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:12px;touch-action:pan-y;animation:m3e-sheet-up 260ms cubic-bezier(0.05,0.7,0.1,1)}@media (max-width:600px){.cast-sheet{max-width:100%}}.cast-sheet.is-closing{animation:m3e-sheet-down 320ms cubic-bezier(0.2,0,0,1) forwards}.sheet-handle-zone{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:100%;padding:4px 0 8px;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent}.sheet-handle-zone:active{cursor:grabbing}.sheet-handle{width:36px;height:4px;border-radius:9999px;background:var(--md-sys-color-outline-variant,#44464f)}.cast-sheet-header{flex:0 0 auto;display:flex;align-items:center;gap:8px}.cast-sheet-body{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;display:flex;flex-direction:column;gap:14px;padding-bottom:4px}.cast-sheet-body m3e-option-selector{max-height:none;overflow:visible}@keyframes m3e-fade-out{from{opacity:1}to{opacity:0}}@keyframes m3e-sheet-down{from{transform:translate3d(0,0,0);opacity:1}to{transform:translate3d(0,100%,0);opacity:0}}.cast-sheet-title{font-size:20px;font-weight:500}.cast-now-preview{display:flex;align-items:center;gap:14px}.cast-mini-art{width:56px;height:56px;border-radius:16px;overflow:hidden;flex-shrink:0;background:var(--md-sys-color-surface-container-highest,#2d2e38);display:grid;place-items:center}.cast-mini-art img{width:100%;height:100%;object-fit:cover}.cast-mini-art svg{width:24px;height:24px}.cast-mini-meta{min-width:0;display:flex;flex-direction:column;gap:2px}.cast-mini-top .app-badge{width:18px;height:18px}.cast-mini-top .app-badge .brand-icon-img,.cast-mini-top .app-badge svg{width:18px;height:18px}.cast-pill-btn .app-badge{width:20px;height:20px}.cast-pill-btn .app-badge .brand-icon-img,.cast-pill-btn .app-badge svg{width:20px;height:20px}.cast-pill-btn .app-badge.is-tonal svg{width:13px;height:13px}.cast-mini-title{font-size:15.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cast-mini-artist{font-size:13.5px;color:var(--md-sys-color-on-surface-variant,#c4c6d0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cast-list{display:flex;flex-direction:column;gap:10px}.cast-row{position:relative;width:100%;min-height:66px;padding:0;border:0;border-radius:20px;overflow:hidden;background:var(--md-sys-color-surface-container-high,#25262e);color:var(--md-sys-color-on-surface,#e3e2e6);font:inherit;cursor:pointer;text-align:left;transition:border-radius var(--m3e-spring-bouncy),background-color var(--m3e-spring-effects-default),transform var(--m3e-spring-spatial-fast)}.cast-row.is-selected{border-radius:9999px;background:color-mix( in srgb,var(--md-sys-color-primary-container,#364067) 42%,var(--md-sys-color-surface-container-high,#25262e) );color:var(--md-sys-color-on-primary-container,#dce2ff)}.cast-row.is-vol-slider{cursor:ew-resize;touch-action:pan-y;user-select:none;-webkit-tap-highlight-color:transparent}.cast-row:not(.is-vol-slider):active{transform:scale(0.98)}.cast-row-fill{position:absolute;inset:0;background:var(--md-sys-color-primary-container,#364067);transform-origin:left center;will-change:transform;pointer-events:none;transition:transform var(--m3e-spring-effects-fast)}.cast-row.is-dragging .cast-row-fill{transition:none}.cast-row-inner{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px}.cast-row-left{display:flex;align-items:center;gap:14px;min-width:0}.cast-dev-icon{width:22px;height:22px;flex-shrink:0}.cast-row-text{display:flex;flex-direction:column;gap:1px;min-width:0}.cast-row-name{font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cast-row.is-selected .cast-row-name{font-weight:600}.cast-row-sub{font-size:13px;opacity:0.8;font-variant-numeric:tabular-nums}.cast-check{flex:0 0 24px;width:24px;height:24px;border-radius:50%;border:2px solid var(--md-sys-color-on-surface-variant,#8e9099);display:grid;place-items:center}.cast-check.checked{border-color:transparent;background:var(--md-sys-color-on-primary-container,#1b1b1f);color:var(--md-sys-color-primary-container,#dce2ff)}.cast-check svg{width:15px;height:15px}.cast-section-label{font-size:12px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.source-chips{display:flex;flex-wrap:wrap;gap:8px}.source-chip{height:38px;padding:0 14px;border-radius:12px;border:1px solid var(--md-sys-color-outline-variant,#44464f);background:transparent;color:var(--md-sys-color-on-surface,#e3e2e6);font:inherit;font-size:13.5px;font-weight:500;display:inline-flex;align-items:center;gap:6px;cursor:pointer;transition:border-radius var(--m3e-spring-bouncy),background-color 180ms cubic-bezier(0.2,0,0,1),border-color 180ms cubic-bezier(0.2,0,0,1),transform var(--m3e-spring-spatial-fast)}.source-chip.is-selected{border-radius:9999px;border-color:transparent;background:var(--md-sys-color-secondary-container,#364067);color:var(--md-sys-color-on-secondary-container,#dce2ff)}.source-chip:active{transform:scale(0.95)}.chip-check{width:16px;height:16px;flex-shrink:0}.cast-sheet-footer{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;padding-top:6px}.stop-cast-btn{border:0;background:transparent;color:var(--md-sys-color-primary,#8ab4f8);font:inherit;font-size:14.5px;font-weight:600;padding:10px 14px;border-radius:9999px;cursor:pointer}.stop-cast-btn:hover{background:color-mix(in srgb,currentColor 10%,transparent)}.done-cast-btn{border:0;background:var(--md-sys-color-primary,#4285f4);color:var(--md-sys-color-on-primary,#ffffff);font:inherit;font-size:14.5px;font-weight:600;padding:11px 26px;border-radius:9999px;cursor:pointer;transition:transform var(--m3e-spring-spatial-fast)}.done-cast-btn:active{transform:scale(0.95)}`
+  G`:host{display:contents;--m3e-spring-bouncy:520ms linear( 0,0.168 7%,0.618 18%,0.962 31%,1.072 43%,1.038 56%,0.992 71%,1.005 86%,1 )}dialog.media-dialog{margin:auto;padding:0;border:0;border-radius:0;background:transparent;overflow:visible;max-width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 24px);width:100%;overscroll-behavior:contain;touch-action:none;color:var(--md-sys-color-on-surface,#e3e2e6)}dialog.media-dialog::backdrop{background:color-mix(in srgb,var(--md-sys-color-scrim,#000000) 58%,transparent)}.dialog-surface{position:relative;isolation:isolate;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;max-height:calc(100dvh - 24px);background:var(--md-sys-color-surface,#131316);color:var(--md-sys-color-on-surface,#e3e2e6);border-radius:32px;clip-path:inset(0 round 32px);padding:18px 20px 24px;display:flex;flex-direction:column;gap:18px;box-shadow:0 24px 48px rgba(0,0,0,0.36)}@media (max-width:600px){dialog.media-dialog{position:fixed;inset:auto 0 0 0;margin:auto 0 0 0;max-width:100vw;max-height:100dvh;border-radius:0;overflow:visible}.dialog-surface{border-radius:28px 28px 0 0;clip-path:inset(0 round 28px 28px 0 0);max-height:100dvh;box-shadow:none;--m3e-header-bleed-x:18px;--m3e-header-bleed-top:16px;padding:16px 18px calc(24px + env(safe-area-inset-bottom,0px))}dialog.media-dialog.is-fullscreen-sheet .dialog-surface{border-radius:0;clip-path:none;--m3e-header-bleed-top:calc(16px + env(safe-area-inset-top,0px));padding-top:var(--m3e-header-bleed-top)}}dialog.media-dialog.is-fullscreen{position:fixed;inset:0;margin:0;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0}dialog.media-dialog.is-fullscreen .dialog-surface{width:100%;height:100%;max-height:100dvh;border-radius:0;clip-path:none;box-shadow:none;--m3e-header-bleed-top:calc(16px + env(safe-area-inset-top,0px));padding-top:var(--m3e-header-bleed-top)}@media (min-width:768px){dialog.media-dialog.is-fullscreen .dialog-surface>*{width:100%;max-width:var(--m3e-fullscreen-content-max-width,880px);margin-inline:auto;box-sizing:border-box}}.dialog-header{display:flex;align-items:center;gap:10px}.dialog-title{flex:1 1 auto;font-size:19px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.header-right{display:flex;align-items:center;gap:6px;flex-shrink:0}.icon-btn{flex:0 0 42px;width:42px;height:42px;border:0;border-radius:50%;background:transparent;color:var(--md-sys-color-on-surface,#e3e2e6);display:grid;place-items:center;cursor:pointer;padding:0}.icon-btn:hover{background:color-mix(in srgb,currentColor 8%,transparent)}.icon-btn svg{width:22px;height:22px}.app-badge{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;overflow:hidden}.app-badge .brand-icon-img{width:24px;height:24px;object-fit:contain;display:block;border-radius:6px}.app-badge .brand-fallback-svg{width:16px;height:16px}.app-badge svg{width:24px;height:24px}.app-badge.is-tonal{background:var(--md-sys-color-primary-container,#364067);color:var(--md-sys-color-on-primary-container,#dce2ff)}.app-badge.is-tonal svg{width:16px;height:16px}.artwork-stage{display:flex;justify-content:center;padding:4px 0}.artwork-frame{width:clamp(168px,48vw,204px);height:clamp(168px,48vw,204px);border-radius:36px;overflow:hidden;background:var(--md-sys-color-surface-container-highest,#2a2b34);color:var(--md-sys-color-on-surface-variant,#c4c6d0);display:grid;place-items:center;box-shadow:0 10px 28px rgba(0,0,0,0.22)}.artwork-img{width:100%;height:100%;object-fit:cover;display:block}.artwork-fallback{width:64px;height:64px}.media-controls-pane{display:flex;flex-direction:column;gap:18px;min-width:0;width:100%}.meta-block{text-align:center;display:flex;flex-direction:column;gap:4px;padding:0 8px}.meta-title{font-size:24px;font-weight:600;line-height:1.2;letter-spacing:-0.02em;color:var(--md-sys-color-on-surface,#e3e2e6)}.meta-artist{font-size:15px;font-weight:400;color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.progress-block{display:flex;flex-direction:column;gap:6px;margin-top:2px}.wavy-slider{position:relative;height:28px;display:flex;align-items:center;touch-action:none;user-select:none}.wavy-slider.is-seekable{cursor:pointer}.wavy-active-wrap{position:absolute;left:0;top:50%;transform:translateY(-50%);height:14px;overflow:hidden;pointer-events:none}.wavy-svg-scroller{position:absolute;inset:0;opacity:0;transform:scaleY(0.15);transition:opacity 220ms ease,transform 360ms var(--m3e-spring-spatial-default)}.wavy-slider.is-wavy .wavy-svg-scroller{opacity:1;transform:scaleY(1)}.wavy-svg{width:calc(100% + 28px);height:14px;display:block;will-change:transform;animation:m3e-wave-flow 1.4s linear infinite}.wavy-slider.is-flat .wavy-svg{animation-play-state:paused}.wavy-path{fill:none;stroke:var(--md-sys-color-primary,#4285f4);stroke-width:3.2;stroke-linecap:round}@keyframes m3e-wave-flow{from{transform:translateX(0px)}to{transform:translateX(-28px)}}.flat-active-line{position:absolute;left:0;right:0;top:50%;height:4px;border-radius:9999px;transform:translateY(-50%);background:var(--md-sys-color-primary,#4285f4);opacity:1;transition:opacity 200ms ease}.wavy-slider.is-wavy .flat-active-line{opacity:0}.wavy-thumb{position:absolute;top:50%;width:4px;height:18px;border-radius:9999px;transform:translate(-50%,-50%);background:var(--md-sys-color-primary,#4285f4);pointer-events:none;transition:height var(--m3e-spring-spatial-fast)}.wavy-slider.is-scrubbing .wavy-thumb{height:24px}.wavy-inactive-line{position:absolute;right:0;top:50%;height:4px;border-radius:9999px;transform:translateY(-50%);background:var(--md-sys-color-surface-container-highest,rgba(128,128,128,0.28));pointer-events:none}.time-row{display:flex;justify-content:space-between;font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.transport-row{display:flex;align-items:center;justify-content:space-between;padding:4px 6px}.ctrl-btn{width:44px;height:44px;border:0;background:var(--md-sys-color-surface-container-high,#24252d);color:var(--md-sys-color-on-surface-variant,#c4c6d0);display:grid;place-items:center;cursor:pointer;padding:0;--m3e-icon-btn-pressed-radius:12px}.ctrl-btn::before{content:'';position:absolute;inset:0;background:currentColor;opacity:0;pointer-events:none;transition:opacity var(--m3e-spring-effects-fast)}.ctrl-btn:hover::before{opacity:0.08}.ctrl-btn svg{position:relative;z-index:1;width:22px;height:22px}.ctrl-btn.toggle-ctrl.is-active{border-radius:12px;background:var(--md-sys-color-tertiary-container,#573e5c);color:var(--md-sys-color-on-tertiary-container,#fad8fd)}.ctrl-btn.toggle-ctrl.is-pressed{border-radius:10px}.ctrl-btn.skip-ctrl{width:52px;height:52px;--m3e-icon-btn-pressed-radius:14px;background:var(--md-sys-color-secondary-container,#3b4858);color:var(--md-sys-color-on-secondary-container,#d7e3f7)}.ctrl-btn.skip-ctrl svg{width:24px;height:24px}.play-hero{width:72px;height:72px;border:0;--m3e-icon-btn-pressed-radius:16px;background:var(--mp-accent,var(--md-sys-color-primary,#a8c7fa));color:var(--mp-on-accent,var(--md-sys-color-on-primary,#062e6f));display:grid;place-items:center;cursor:pointer}.play-hero.is-playing{border-radius:22px}.play-hero.is-pressed{border-radius:16px}.play-hero svg{width:30px;height:30px}.gh-vol-pill{width:100%;--m3e-slider-height:60px;--m3e-slider-track-color:color-mix( in srgb,var(--md-sys-color-primary-container,#284777) 42%,var(--md-sys-color-surface-container-high,#24252d) );--m3e-slider-active-color:var(--md-sys-color-primary-container,#284777)}.gh-vol-pill.is-muted{--m3e-slider-track-color:var(--md-sys-color-surface-container-high,#24252d)}.gh-vol-mute-btn{pointer-events:auto;width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:inherit;display:grid;place-items:center;cursor:pointer;padding:0;flex-shrink:0;transition:background-color var(--m3e-spring-effects-fast),transform var(--m3e-spring-spatial-fast)}.gh-vol-mute-btn:hover{background:color-mix(in srgb,currentColor 12%,transparent)}.gh-vol-mute-btn:active{transform:scale(0.9)}.gh-vol-mute-btn.is-muted{color:var(--md-sys-color-error,#ffb4ab)}.gh-vol-mute-btn svg{width:22px;height:22px}.gh-vol-readout{font-size:15px;font-weight:500;font-variant-numeric:tabular-nums;color:inherit}.cast-pill-wrap{display:flex;justify-content:center;width:100%}.m3e-adaptive-panes,.m3e-pane,.vol-cast-row{display:contents}@media (min-width:768px){dialog.media-dialog.is-wide-2pane:not(.is-fullscreen){--m3e-dialog-wide-width:820px;--m3e-pane-cols:300px 1fr;--m3e-pane-gap:32px;width:min(var(--m3e-dialog-wide-width,820px),calc(100vw - 24px));max-width:min(var(--m3e-dialog-wide-width,820px),calc(100vw - 24px))}dialog.media-dialog.is-wide-2pane .m3e-adaptive-panes{display:grid;grid-template-columns:var(--m3e-pane-cols,300px 1fr);gap:var(--m3e-pane-gap,32px);align-items:start}dialog.media-dialog.is-wide-2pane .m3e-pane{display:flex;flex-direction:column;gap:16px;min-width:0}m3e-dialog.is-media-2pane .media-controls-pane{align-self:center;gap:20px}m3e-dialog.is-media-2pane .artwork-frame{width:300px;height:300px;border-radius:40px}m3e-dialog.is-media-2pane.has-cast-pane .artwork-frame{width:220px;height:220px;border-radius:32px}m3e-dialog.is-media-2pane .meta-block{text-align:left;padding:0}m3e-dialog.is-media-2pane .meta-title{font-size:28px}m3e-dialog.is-media-2pane .ctrl-btn.toggle-ctrl{width:48px;height:48px}m3e-dialog.is-media-2pane .ctrl-btn.skip-ctrl{width:58px;height:58px}m3e-dialog.is-media-2pane .play-hero{width:82px;height:82px;border-radius:24px}m3e-dialog.is-media-2pane .vol-cast-row{display:flex;align-items:center;gap:12px;width:100%}m3e-dialog.is-media-2pane .gh-vol-pill{flex:1;height:56px}m3e-dialog.is-media-2pane .cast-pill-wrap{width:auto;flex:0 0 auto}m3e-dialog.is-media-2pane .cast-pill-btn{width:fit-content;height:56px}dialog.media-dialog:not(.is-fullscreen){transition:width 360ms cubic-bezier(0.2,0,0,1),max-width 360ms cubic-bezier(0.2,0,0,1)}dialog.media-dialog[open].has-side-pane{display:flex;flex-direction:row;align-items:stretch;background:var(--md-sys-color-surface,#131316);border-radius:32px;overflow:hidden;box-shadow:0 24px 48px rgba(0,0,0,0.36)}dialog.media-dialog[open].is-wide-2pane.has-side-pane:not(.is-fullscreen){--m3e-dialog-wide-width:min(860px,94vw);width:min(860px,94vw);max-width:min(860px,94vw)}dialog.media-dialog[open].is-fullscreen.has-side-pane{border-radius:0;box-shadow:none}dialog.media-dialog[open].has-side-pane .dialog-surface{flex:1 1 auto;min-width:0;border-radius:0;clip-path:none;box-shadow:none;max-height:100%}dialog.media-dialog[open].has-side-pane .m3e-adaptive-panes{grid-template-columns:1fr;gap:16px}dialog.media-dialog[open].has-side-pane .artwork-frame{width:190px;height:190px;border-radius:32px}dialog.media-dialog[open].has-side-pane .meta-block{text-align:center}dialog.media-dialog[open].has-side-pane .meta-title{font-size:22px}dialog.media-dialog[open].has-side-pane .cast-sheet-backdrop.m3e-side-pane-backdrop{display:contents;animation:none}dialog.media-dialog[open].has-side-pane:not(.is-fullscreen){max-height:min(86dvh,740px)}dialog.media-dialog[open].has-side-pane .cast-sheet.m3e-side-pane{position:static;width:360px;flex:0 0 360px;max-width:360px;min-height:0;max-height:100%;height:auto;margin:0;padding:20px 24px 24px 20px;border-radius:0;clip-path:none;box-shadow:none;background:var(--md-sys-color-surface,#131316);box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;animation:m3eMediaSidePaneIn 360ms cubic-bezier(0.05,0.7,0.1,1) both}dialog.media-dialog[open].has-side-pane .cast-sheet.m3e-side-pane>*{min-width:316px;animation:m3eMediaSidePaneContentIn 280ms cubic-bezier(0.2,0,0,1) both}dialog.media-dialog[open].has-side-pane .cast-sheet-body{flex:1 1 0;min-height:220px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}dialog.media-dialog[open].has-side-pane .cast-sheet.m3e-side-pane.is-closing{animation:m3eMediaSidePaneOut 240ms cubic-bezier(0.3,0,0.8,0.15) forwards}dialog.media-dialog[open].has-side-pane .cast-sheet.m3e-side-pane.is-closing>*{animation:m3eMediaSidePaneContentOut 180ms cubic-bezier(0.3,0,0.8,0.15) forwards}dialog.media-dialog[open].is-wide-2pane.has-side-pane:has(.m3e-side-pane.is-closing):not(.is-fullscreen){width:min(820px,calc(100vw - 32px));max-width:min(820px,calc(100vw - 32px));transition-duration:240ms;transition-timing-function:cubic-bezier(0.3,0,0.8,0.15)}dialog.media-dialog.is-closing .cast-sheet.m3e-side-pane,dialog.media-dialog.is-closing .cast-sheet.m3e-side-pane>*{animation:none}dialog.media-dialog[open].has-side-pane .cast-sheet.m3e-side-pane .sheet-handle-zone{display:none}}.cast-sheet-header .icon-btn .icon-desktop{display:none}@media (min-width:768px){.cast-sheet-header .icon-btn .icon-mobile{display:none}.cast-sheet-header .icon-btn .icon-desktop{display:block}}@keyframes m3eMediaSidePaneIn{from{width:0;flex-basis:0;max-width:0;padding-left:0;padding-right:0;opacity:0}to{width:360px;flex-basis:360px;max-width:360px;padding-left:20px;padding-right:24px;opacity:1}}@keyframes m3eMediaSidePaneOut{from{width:360px;flex-basis:360px;max-width:360px;padding-left:20px;padding-right:24px;opacity:1}to{width:0;flex-basis:0;max-width:0;padding-left:0;padding-right:0;opacity:0}}@keyframes m3eMediaSidePaneContentIn{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:translateX(0)}}@keyframes m3eMediaSidePaneContentOut{from{opacity:1;transform:translateX(0)}to{opacity:0;transform:translateX(12px)}}.cast-pill-btn{width:fit-content;max-width:100%;height:52px;padding:0 22px;border:0;border-radius:26px;background:var(--md-sys-color-surface-container-high,#24252d);color:var(--md-sys-color-on-surface,#e3e2e6);font:inherit;font-size:15px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;transition:background-color var(--m3e-spring-effects-fast),border-radius var(--m3e-spring-spatial-fast),transform var(--m3e-spring-spatial-fast)}.cast-pill-btn:hover:not(:disabled){background:color-mix(in srgb,currentColor 8%,var(--md-sys-color-surface-container-high,#24252d))}.cast-pill-btn:active:not(:disabled){border-radius:14px;transform:scale(0.97)}.cast-pill-btn.is-disabled{opacity:0.45;cursor:not-allowed}.cast-pill-icon{width:20px;height:20px;flex-shrink:0;color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.cast-pill-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cast-sheet-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.48);display:flex;align-items:flex-end;justify-content:center;z-index:20;animation:m3e-fade-in 180ms cubic-bezier(0.2,0,0,1)}.cast-sheet-backdrop.is-closing{pointer-events:none;animation:m3e-fade-out 280ms cubic-bezier(0.2,0,0,1) forwards}.cast-sheet{width:100%;max-width:460px;max-height:85dvh;overflow:hidden;isolation:isolate;background:var(--md-sys-color-surface-container-low,#1b1c22);color:var(--md-sys-color-on-surface,#e3e2e6);border-radius:28px 28px 0 0;clip-path:inset(0 round 28px 28px 0 0);padding:12px 18px calc(22px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:12px;touch-action:pan-y;animation:m3e-sheet-up 260ms cubic-bezier(0.05,0.7,0.1,1)}@media (max-width:600px){.cast-sheet{max-width:100%}}.cast-sheet.is-closing{animation:m3e-sheet-down 320ms cubic-bezier(0.2,0,0,1) forwards}.sheet-handle-zone{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:100%;padding:4px 0 8px;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent}.sheet-handle-zone:active{cursor:grabbing}.sheet-handle{width:36px;height:4px;border-radius:9999px;background:var(--md-sys-color-outline-variant,#44464f)}.cast-sheet-header{flex:0 0 auto;display:flex;align-items:center;gap:8px}.cast-sheet-body{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;display:flex;flex-direction:column;gap:14px;padding-bottom:4px}.cast-sheet-body m3e-option-selector{max-height:none;overflow:visible}@keyframes m3e-fade-out{from{opacity:1}to{opacity:0}}@keyframes m3e-sheet-down{from{transform:translate3d(0,0,0);opacity:1}to{transform:translate3d(0,100%,0);opacity:0}}.cast-sheet-title{font-size:20px;font-weight:500}.cast-now-preview{display:flex;align-items:center;gap:14px}.cast-mini-art{width:56px;height:56px;border-radius:16px;overflow:hidden;flex-shrink:0;background:var(--md-sys-color-surface-container-highest,#2d2e38);display:grid;place-items:center}.cast-mini-art img{width:100%;height:100%;object-fit:cover}.cast-mini-art svg{width:24px;height:24px}.cast-mini-meta{min-width:0;display:flex;flex-direction:column;gap:2px}.cast-mini-top .app-badge{width:18px;height:18px}.cast-mini-top .app-badge .brand-icon-img,.cast-mini-top .app-badge svg{width:18px;height:18px}.cast-pill-btn .app-badge{width:20px;height:20px}.cast-pill-btn .app-badge .brand-icon-img,.cast-pill-btn .app-badge svg{width:20px;height:20px}.cast-pill-btn .app-badge.is-tonal svg{width:13px;height:13px}.cast-mini-title{font-size:15.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cast-mini-artist{font-size:13.5px;color:var(--md-sys-color-on-surface-variant,#c4c6d0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cast-list{display:flex;flex-direction:column;gap:10px}.cast-row{position:relative;width:100%;min-height:66px;padding:0;border:0;border-radius:20px;overflow:hidden;background:var(--md-sys-color-surface-container-high,#25262e);color:var(--md-sys-color-on-surface,#e3e2e6);font:inherit;cursor:pointer;text-align:left;transition:border-radius var(--m3e-spring-bouncy),background-color var(--m3e-spring-effects-default),transform var(--m3e-spring-spatial-fast)}.cast-row.is-selected{border-radius:9999px;background:color-mix( in srgb,var(--md-sys-color-primary-container,#364067) 42%,var(--md-sys-color-surface-container-high,#25262e) );color:var(--md-sys-color-on-primary-container,#dce2ff)}.cast-row.is-vol-slider{cursor:ew-resize;touch-action:pan-y;user-select:none;-webkit-tap-highlight-color:transparent}.cast-row:not(.is-vol-slider):active{transform:scale(0.98)}.cast-row-fill{position:absolute;inset:0;background:var(--md-sys-color-primary-container,#364067);transform-origin:left center;will-change:transform;pointer-events:none;transition:transform var(--m3e-spring-effects-fast)}.cast-row.is-dragging .cast-row-fill{transition:none}.cast-row-inner{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px}.cast-row-left{display:flex;align-items:center;gap:14px;min-width:0}.cast-dev-icon{width:22px;height:22px;flex-shrink:0}.cast-row-text{display:flex;flex-direction:column;gap:1px;min-width:0}.cast-row-name{font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cast-row.is-selected .cast-row-name{font-weight:600}.cast-row-sub{font-size:13px;opacity:0.8;font-variant-numeric:tabular-nums}.cast-check{flex:0 0 24px;width:24px;height:24px;border-radius:50%;border:2px solid var(--md-sys-color-on-surface-variant,#8e9099);display:grid;place-items:center}.cast-check.checked{border-color:transparent;background:var(--md-sys-color-on-primary-container,#1b1b1f);color:var(--md-sys-color-primary-container,#dce2ff)}.cast-check svg{width:15px;height:15px}.cast-section-label{font-size:12px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.source-chips{display:flex;flex-wrap:wrap;gap:8px}.source-chip{height:38px;padding:0 14px;border-radius:12px;border:1px solid var(--md-sys-color-outline-variant,#44464f);background:transparent;color:var(--md-sys-color-on-surface,#e3e2e6);font:inherit;font-size:13.5px;font-weight:500;display:inline-flex;align-items:center;gap:6px;cursor:pointer;transition:border-radius var(--m3e-spring-bouncy),background-color 180ms cubic-bezier(0.2,0,0,1),border-color 180ms cubic-bezier(0.2,0,0,1),transform var(--m3e-spring-spatial-fast)}.source-chip.is-selected{border-radius:9999px;border-color:transparent;background:var(--md-sys-color-secondary-container,#364067);color:var(--md-sys-color-on-secondary-container,#dce2ff)}.source-chip:active{transform:scale(0.95)}.chip-check{width:16px;height:16px;flex-shrink:0}.cast-sheet-footer{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;padding-top:6px}.stop-cast-btn{border:0;background:transparent;color:var(--md-sys-color-primary,#8ab4f8);font:inherit;font-size:14.5px;font-weight:600;padding:10px 14px;border-radius:9999px;cursor:pointer}.stop-cast-btn:hover{background:color-mix(in srgb,currentColor 10%,transparent)}.done-cast-btn{border:0;background:var(--md-sys-color-primary,#4285f4);color:var(--md-sys-color-on-primary,#ffffff);font:inherit;font-size:14.5px;font-weight:600;padding:11px 26px;border-radius:9999px;cursor:pointer;transition:transform var(--m3e-spring-spatial-fast)}.done-cast-btn:active{transform:scale(0.95)}`
 ];
-Bt([
+Lt([
   M({ attribute: !1 })
-], St.prototype, "hass", 2);
-Bt([
+], yt.prototype, "hass", 2);
+Lt([
   M({ type: String })
-], St.prototype, "entityId", 2);
-Bt([
+], yt.prototype, "entityId", 2);
+Lt([
   M({ attribute: !1 })
-], St.prototype, "playerIds", 2);
-Bt([
+], yt.prototype, "playerIds", 2);
+Lt([
   M({ attribute: !1 })
-], St.prototype, "headerConfig", 2);
-Bt([
+], yt.prototype, "headerConfig", 2);
+Lt([
   M({ type: Boolean })
-], St.prototype, "fullscreen", 2);
-Bt([
+], yt.prototype, "fullscreen", 2);
+Lt([
   b()
-], St.prototype, "_open", 2);
-Bt([
+], yt.prototype, "_open", 2);
+Lt([
   b()
-], St.prototype, "_castSheetOpen", 2);
-Bt([
+], yt.prototype, "_castSheetOpen", 2);
+Lt([
   b()
-], St.prototype, "_pendingSource", 2);
-Bt([
+], yt.prototype, "_castSheetRendered", 2);
+Lt([
   b()
-], St.prototype, "_nowTick", 2);
-Bt([
+], yt.prototype, "_pendingSource", 2);
+Lt([
   b()
-], St.prototype, "_scrubbing", 2);
-Bt([
+], yt.prototype, "_nowTick", 2);
+Lt([
   b()
-], St.prototype, "_scrubPct", 2);
-Bt([
+], yt.prototype, "_scrubbing", 2);
+Lt([
   b()
-], St.prototype, "_volDragging", 2);
-Bt([
+], yt.prototype, "_scrubPct", 2);
+Lt([
   b()
-], St.prototype, "_volPct", 2);
-Bt([
+], yt.prototype, "_volDragging", 2);
+Lt([
   b()
-], St.prototype, "_palette", 2);
-Bt([
+], yt.prototype, "_volPct", 2);
+Lt([
+  b()
+], yt.prototype, "_palette", 2);
+Lt([
   B("m3e-dialog")
-], St.prototype, "_dialogEl", 2);
-Bt([
+], yt.prototype, "_dialogEl", 2);
+Lt([
   B(".artwork-frame")
-], St.prototype, "_artworkFrameEl", 2);
-Bt([
+], yt.prototype, "_artworkFrameEl", 2);
+Lt([
   B(".meta-block")
-], St.prototype, "_metaBlockEl", 2);
-St = Bt([
+], yt.prototype, "_metaBlockEl", 2);
+yt = Lt([
   J("m3e-media-popup")
-], St);
+], yt);
 var Gc = Object.defineProperty, Xc = Object.getOwnPropertyDescriptor, De = (t, e, i, s) => {
   for (var r = s > 1 ? void 0 : s ? Xc(e, i) : e, n = t.length - 1, a; n >= 0; n--)
     (a = t[n]) && (r = (s ? a(e, i, r) : a(r)) || r);
@@ -9066,7 +9095,7 @@ let ue = class extends q {
       new Set(
         i.attributes.sound_mode_list.map((D) => String(D ?? "").trim()).filter(Boolean)
       )
-    ) : [], g = kt(this.hass, t, this._config.name) || this._config.entity, v = this.hass && s?.state && typeof this.hass.formatEntityState == "function" ? this.hass.formatEntityState(s) : r ? r.charAt(0).toUpperCase() + r.slice(1) : X(this.hass, "off"), y = n && (p || d) ? `${v} · ${p || d}` : v, $ = Number(e?.attributes.supported_features ?? 0), x = this._config.remote_buttons ?? {}, k = !!(this._config.remote_entity || this._config.entity.startsWith("remote.")), S = !!e, w = this._config.show_touchpad ?? (k || S || !!(x.dpad_up || x.dpad_center)), C = this._config.show_volume !== !1 && (k || !!(x.volume_up || x.volume_down || $ & 1024 || $ & 4 || !S)), T = this._config.show_essentials ?? (k || S), P = this._config.show_assistant !== !1 && (k || !!x.assist), I = (this._config.show_media_controls ?? this._config.show_transport) !== !1 && (!S || !!(x.play || x.pause || x.prev || x.next || $ & 16433)), F = (this._config.show_channel_rocker ?? this._config.show_channels) === !0 || !!(x.ch_up || x.ch_down), U = (this._config.show_source_chips ?? this._config.show_source) !== !1, N = this._config.show_power !== !1, A = this._config.extra_buttons ?? [], O = this._config.toggles ?? [], L = (this._config.selectors ?? []).map((D) => typeof D == "string" ? { entity: D } : D).filter((D) => !!D.entity);
+    ) : [], g = St(this.hass, t, this._config.name) || this._config.entity, v = this.hass && s?.state && typeof this.hass.formatEntityState == "function" ? this.hass.formatEntityState(s) : r ? r.charAt(0).toUpperCase() + r.slice(1) : X(this.hass, "off"), y = n && (p || d) ? `${v} · ${p || d}` : v, $ = Number(e?.attributes.supported_features ?? 0), x = this._config.remote_buttons ?? {}, k = !!(this._config.remote_entity || this._config.entity.startsWith("remote.")), S = !!e, w = this._config.show_touchpad ?? (k || S || !!(x.dpad_up || x.dpad_center)), C = this._config.show_volume !== !1 && (k || !!(x.volume_up || x.volume_down || $ & 1024 || $ & 4 || !S)), T = this._config.show_essentials ?? (k || S), P = this._config.show_assistant !== !1 && (k || !!x.assist), I = (this._config.show_media_controls ?? this._config.show_transport) !== !1 && (!S || !!(x.play || x.pause || x.prev || x.next || $ & 16433)), F = (this._config.show_channel_rocker ?? this._config.show_channels) === !0 || !!(x.ch_up || x.ch_down), U = (this._config.show_source_chips ?? this._config.show_source) !== !1, N = this._config.show_power !== !1, A = this._config.extra_buttons ?? [], O = this._config.toggles ?? [], L = (this._config.selectors ?? []).map((D) => typeof D == "string" ? { entity: D } : D).filter((D) => !!D.entity);
     return h`
       <ha-card
         class="remote-card is-wide-card ${this._config.transparent ? "is-transparent" : ""}"
@@ -9183,7 +9212,7 @@ let ue = class extends q {
                           type="button"
                           class="vol-btn m3e-connected-btn"
                           aria-label="Volume up"
-                          @pointerdown=${K}
+                          @pointerdown=${j}
                           @click=${() => this._triggerKey("volume_up")}
                         >
                           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -9195,7 +9224,7 @@ let ue = class extends q {
                           class="vol-btn m3e-connected-btn is-mute ${a ? "is-muted is-selected" : ""}"
                           aria-label=${a ? X(this.hass, "unmute") : X(this.hass, "mute")}
                           aria-pressed=${String(a)}
-                          @pointerdown=${K}
+                          @pointerdown=${j}
                           @click=${() => {
       this._pending.start("mute", String(a)), this._triggerKey(a ? "unmute" : "mute");
     }}
@@ -9220,7 +9249,7 @@ let ue = class extends q {
                           type="button"
                           class="vol-btn m3e-connected-btn"
                           aria-label="Volume down"
-                          @pointerdown=${K}
+                          @pointerdown=${j}
                           @click=${() => this._triggerKey("volume_down")}
                         >
                           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -9239,7 +9268,7 @@ let ue = class extends q {
                     type="button"
                     class="popup-circle-btn is-back"
                     aria-label="Back"
-                    @pointerdown=${K}
+                    @pointerdown=${j}
                     @click=${() => this._triggerKey("back")}
                   >
                     <ha-icon icon="mdi:arrow-left"></ha-icon>
@@ -9249,7 +9278,7 @@ let ue = class extends q {
                     type="button"
                     class="popup-circle-btn is-home"
                     aria-label="Home"
-                    @pointerdown=${K}
+                    @pointerdown=${j}
                     @click=${() => this._triggerKey("home")}
                   >
                     <ha-icon icon="mdi:home-outline"></ha-icon>
@@ -9260,7 +9289,7 @@ let ue = class extends q {
                           type="button"
                           class="popup-circle-btn is-assist"
                           aria-label="Assistant"
-                          @pointerdown=${K}
+                          @pointerdown=${j}
                           @click=${() => this._triggerKey("assist")}
                         >
                           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -9278,7 +9307,7 @@ let ue = class extends q {
                   type="button"
                   class="essential-btn m3e-connected-btn"
                   aria-label="Back"
-                  @pointerdown=${K}
+                  @pointerdown=${j}
                   @click=${() => this._triggerKey("back")}
                 >
                   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -9293,7 +9322,7 @@ let ue = class extends q {
                   type="button"
                   class="essential-btn m3e-connected-btn is-home"
                   aria-label="Home"
-                  @pointerdown=${K}
+                  @pointerdown=${j}
                   @click=${() => this._triggerKey("home")}
                 >
                   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -9309,7 +9338,7 @@ let ue = class extends q {
                         type="button"
                         class="essential-btn m3e-connected-btn is-assist"
                         aria-label="Assistant"
-                        @pointerdown=${K}
+                        @pointerdown=${j}
                         @click=${() => this._triggerKey("assist")}
                       >
                         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -9330,7 +9359,7 @@ let ue = class extends q {
                   class="popup-circle-btn popup-mute-btn ${a ? "is-muted" : ""}"
                   aria-label=${a ? X(this.hass, "unmute") : X(this.hass, "mute")}
                   aria-pressed=${String(a)}
-                  @pointerdown=${K}
+                  @pointerdown=${j}
                   @click=${() => {
       this._pending.start("mute", String(a)), this._triggerKey(a ? "unmute" : "mute");
     }}
@@ -9343,7 +9372,7 @@ let ue = class extends q {
                     type="button"
                     class="popup-vol-half is-down"
                     aria-label="Volume down"
-                    @pointerdown=${K}
+                    @pointerdown=${j}
                     @click=${() => this._triggerKey("volume_down")}
                   >
                     <ha-icon icon="mdi:volume-medium"></ha-icon>
@@ -9352,7 +9381,7 @@ let ue = class extends q {
                     type="button"
                     class="popup-vol-half is-up"
                     aria-label="Volume up"
-                    @pointerdown=${K}
+                    @pointerdown=${j}
                     @click=${() => this._triggerKey("volume_up")}
                   >
                     <ha-icon icon="mdi:volume-high"></ha-icon>
@@ -9368,7 +9397,7 @@ let ue = class extends q {
                   type="button"
                   class="transport-icon m3e-connected-btn is-prev"
                   aria-label=${X(this.hass, "previous")}
-                  @pointerdown=${K}
+                  @pointerdown=${j}
                   @click=${() => this._triggerKey("prev")}
                 >
                   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -9381,7 +9410,7 @@ let ue = class extends q {
                   class="transport-circle m3e-connected-btn ${o ? "is-active is-selected" : ""}"
                   aria-label=${X(this.hass, "play")}
                   aria-pressed=${String(o)}
-                  @pointerdown=${K}
+                  @pointerdown=${j}
                   @click=${() => {
       this._pending.start("play", String(e?.state ?? "")), this._triggerKey("play");
     }}
@@ -9401,7 +9430,7 @@ let ue = class extends q {
                   class="transport-circle m3e-connected-btn ${c ? "is-active is-selected" : ""}"
                   aria-label=${X(this.hass, "pause")}
                   aria-pressed=${String(c)}
-                  @pointerdown=${K}
+                  @pointerdown=${j}
                   @click=${() => {
       this._pending.start("pause", String(e?.state ?? "")), this._triggerKey("pause");
     }}
@@ -9418,7 +9447,7 @@ let ue = class extends q {
                   type="button"
                   class="transport-icon m3e-connected-btn is-next"
                   aria-label=${X(this.hass, "next")}
-                  @pointerdown=${K}
+                  @pointerdown=${j}
                   @click=${() => this._triggerKey("next")}
                 >
                   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -9576,7 +9605,7 @@ let ue = class extends q {
                   ` : _}
 
               ${L.map((W) => {
-        const E = this.hass?.states[W.entity], z = Array.isArray(E?.attributes.options) ? E.attributes.options.map((Q) => String(Q)) : [], H = String(E?.state ?? ""), j = W.name || String(E?.attributes.friendly_name || W.entity);
+        const E = this.hass?.states[W.entity], z = Array.isArray(E?.attributes.options) ? E.attributes.options.map((Q) => String(Q)) : [], H = String(E?.state ?? ""), K = W.name || String(E?.attributes.friendly_name || W.entity);
         return h`
                   <button
                     type="button"
@@ -9585,7 +9614,7 @@ let ue = class extends q {
                     @click=${() => {
           z.length && this._openSelectorDialog(
             {
-              title: j,
+              title: K,
               options: z,
               current: H,
               onSelect: (Q) => {
@@ -9601,7 +9630,7 @@ let ue = class extends q {
         }}
                   >
                     <ha-icon icon=${W.icon || "mdi:tune-variant"}></ha-icon>
-                    <span class="bottom-sel-label">${H && H !== "unknown" ? H : j}</span>
+                    <span class="bottom-sel-label">${H && H !== "unknown" ? H : K}</span>
                     <span class="source-chip-chevron">${Ps}</span>
                   </button>
                 `;
@@ -9727,8 +9756,8 @@ function Pr(t, e) {
   if (l && t?.entities) {
     for (const [z, H] of Object.entries(t.entities))
       if (H.device_id === l && z !== s) {
-        const j = t.states[z];
-        j && (o.push(j), n.add(z));
+        const K = t.states[z];
+        K && (o.push(K), n.add(z));
       }
   }
   const c = [
@@ -9743,26 +9772,26 @@ function Pr(t, e) {
     e.next_watering_entity
   ].map((z) => z?.trim()).filter(Boolean);
   c.forEach((z) => n.add(z));
-  const d = o.some((z) => z.entity_id.startsWith("number.")), p = a ? d || o.length > 0 ? "olen" : "native" : "generic", u = r?.attributes ?? {}, f = u.sensors && typeof u.sensors == "object" ? u.sensors : {}, m = (z, H) => o.find((j) => {
-    if (!j.entity_id.startsWith(`${z}.`)) return !1;
-    const Q = `${j.entity_id} ${String(j.attributes.friendly_name ?? "")}`.toLowerCase();
-    return H(j, Q);
-  }), g = (z, H, j, Q) => {
+  const d = o.some((z) => z.entity_id.startsWith("number.")), p = a ? d || o.length > 0 ? "olen" : "native" : "generic", u = r?.attributes ?? {}, f = u.sensors && typeof u.sensors == "object" ? u.sensors : {}, m = (z, H) => o.find((K) => {
+    if (!K.entity_id.startsWith(`${z}.`)) return !1;
+    const Q = `${K.entity_id} ${String(K.attributes.friendly_name ?? "")}`.toLowerCase();
+    return H(K, Q);
+  }), g = (z, H, K, Q) => {
     const st = z?.trim();
     if (st && t?.states[st]) return t.states[st];
     if (!a) {
       if (r && c.length === 0) {
         const ht = String(r.attributes.device_class ?? "").toLowerCase(), at = `${r.entity_id} ${String(r.attributes.friendly_name ?? "")}`.toLowerCase();
-        if (ht === j || Q.some((Lt) => at.includes(Lt))) return r;
+        if (ht === K || Q.some((Ot) => at.includes(Ot))) return r;
       }
       return;
     }
     const lt = f[H];
     return lt && t?.states[lt] ? (n.add(lt), t.states[lt]) : m("sensor", (ht, at) => {
-      const Lt = String(ht.attributes.device_class ?? "").toLowerCase();
-      return j && Lt === j ? !0 : Q.some((Jt) => at.includes(Jt));
+      const Ot = String(ht.attributes.device_class ?? "").toLowerCase();
+      return K && Ot === K ? !0 : Q.some((Jt) => at.includes(Jt));
     });
-  }, v = /(?:^|[_\s-])min(?:$|[_\s-]|im)/i, y = /(?:^|[_\s-])max(?:$|[_\s-]|im)|massim/i, $ = (z, H) => a ? m("number", (j, Q) => (z === "min" ? v.test(Q) && !y.test(Q) : y.test(Q) && !v.test(Q)) && H.some((lt) => Q.includes(lt))) : void 0, x = (z) => a ? m("switch", (H, j) => z.some((Q) => j.includes(Q))) : void 0, k = [
+  }, v = /(?:^|[_\s-])min(?:$|[_\s-]|im)/i, y = /(?:^|[_\s-])max(?:$|[_\s-]|im)|massim/i, $ = (z, H) => a ? m("number", (K, Q) => (z === "min" ? v.test(Q) && !y.test(Q) : y.test(Q) && !v.test(Q)) && H.some((lt) => Q.includes(lt))) : void 0, x = (z) => a ? m("switch", (H, K) => z.some((Q) => K.includes(Q))) : void 0, k = [
     {
       key: "moisture",
       label: i ? "Terreno" : "Moisture",
@@ -9831,25 +9860,25 @@ function Pr(t, e) {
   for (const z of k) {
     const H = g(z.explicit, z.nativeKey, z.dc, z.keywords);
     if (!H) continue;
-    const j = te(H.state), Q = String(H.attributes.unit_of_measurement ?? z.defaultUnit).trim();
-    let st, lt, ht, at = null, Lt = null, Jt = z.absMin, ae = z.absMax, oe = !1, Dt;
+    const K = te(H.state), Q = String(H.attributes.unit_of_measurement ?? z.defaultUnit).trim();
+    let st, lt, ht, at = null, Ot = null, Jt = z.absMin, ae = z.absMax, oe = !1, Dt;
     if (a) {
-      st = $("min", z.threshKeys), lt = $("max", z.threshKeys), st && lt && st.entity_id === lt.entity_id && (lt = void 0), ht = x(z.threshKeys), at = te(st?.state) ?? te(u[`min_${z.key}`]) ?? te(u[`min_${z.nativeKey}`]), Lt = te(lt?.state) ?? te(u[`max_${z.key}`]) ?? te(u[`max_${z.nativeKey}`]), Jt = te(st?.attributes.min) ?? z.absMin, ae = te(lt?.attributes.max) ?? z.absMax;
+      st = $("min", z.threshKeys), lt = $("max", z.threshKeys), st && lt && st.entity_id === lt.entity_id && (lt = void 0), ht = x(z.threshKeys), at = te(st?.state) ?? te(u[`min_${z.key}`]) ?? te(u[`min_${z.nativeKey}`]), Ot = te(lt?.state) ?? te(u[`max_${z.key}`]) ?? te(u[`max_${z.nativeKey}`]), Jt = te(st?.attributes.min) ?? z.absMin, ae = te(lt?.attributes.max) ?? z.absMax;
       const ni = !ht || ht.state === "on", Fe = String(u[`${z.key}_status`] ?? "").toLowerCase();
-      Fe === "low" ? (oe = !0, Dt = "low") : Fe === "high" ? (oe = !0, Dt = "high") : ni && j !== null && (at !== null && j < at ? (oe = !0, Dt = "low") : Lt !== null && j > Lt && (oe = !0, Dt = "high")), oe && j !== null && (z.key === "moisture" ? w.push(
-        Dt === "low" ? `${i ? "Terreno secco" : "Dry soil"} · ${ai(j, Q)}` : `${i ? "Troppo umido" : "Overwatered"} · ${ai(j, Q)}`
+      Fe === "low" ? (oe = !0, Dt = "low") : Fe === "high" ? (oe = !0, Dt = "high") : ni && K !== null && (at !== null && K < at ? (oe = !0, Dt = "low") : Ot !== null && K > Ot && (oe = !0, Dt = "high")), oe && K !== null && (z.key === "moisture" ? w.push(
+        Dt === "low" ? `${i ? "Terreno secco" : "Dry soil"} · ${ai(K, Q)}` : `${i ? "Troppo umido" : "Overwatered"} · ${ai(K, Q)}`
       ) : w.push(
-        `${z.label} ${Dt === "low" ? i ? "bassa" : "low" : i ? "alta" : "high"} · ${ai(j, Q)}`
+        `${z.label} ${Dt === "low" ? i ? "bassa" : "low" : i ? "alta" : "high"} · ${ai(K, Q)}`
       ));
     }
     S.push({
       key: z.key,
       entity: H,
       label: z.label,
-      value: j,
+      value: K,
       unit: Q,
       min: at,
-      max: Lt,
+      max: Ot,
       absMin: Jt,
       absMax: ae,
       minEntity: st,
@@ -9906,24 +9935,24 @@ function Pr(t, e) {
   if (A && A.state && !["unavailable", "unknown", "none", ""].includes(A.state.toLowerCase())) {
     const z = new Date(A.state);
     if (!Number.isNaN(z.getTime())) {
-      const H = /* @__PURE__ */ new Date(), j = new Date(H.getFullYear(), H.getMonth(), H.getDate()), Q = new Date(
+      const H = /* @__PURE__ */ new Date(), K = new Date(H.getFullYear(), H.getMonth(), H.getDate()), Q = new Date(
         z.getFullYear(),
         z.getMonth(),
         z.getDate()
       ), st = Math.round(
-        (Q.getTime() - j.getTime()) / (1440 * 60 * 1e3)
+        (Q.getTime() - K.getTime()) / (1440 * 60 * 1e3)
       ), lt = t?.language || (i ? "it-IT" : "en-US"), ht = z.getFullYear() === H.getFullYear(), at = new Intl.DateTimeFormat(lt, {
         weekday: "short",
         day: "numeric",
         month: "short",
         ...ht ? {} : { year: "numeric" }
       }).format(z);
-      let Lt = "";
-      st === 0 ? Lt = i ? "Oggi · " : "Today · " : st === 1 && (Lt = i ? "Domani · " : "Tomorrow · "), F = {
+      let Ot = "";
+      st === 0 ? Ot = i ? "Oggi · " : "Today · " : st === 1 && (Ot = i ? "Domani · " : "Tomorrow · "), F = {
         entity: A,
         date: z,
-        dateText: `${Lt}${at}`,
-        isOverdue: z.getTime() < j.getTime()
+        dateText: `${Ot}${at}`,
+        isOverdue: z.getTime() < K.getTime()
       };
     }
   }
@@ -10616,7 +10645,7 @@ let ut = class extends q {
                 role="tab"
                 class="range-btn m3e-connected-btn ${O ? "is-selected" : ""}"
                 aria-selected=${String(O)}
-                @pointerdown=${K}
+                @pointerdown=${j}
                 @click=${() => this._setRange(A)}
               >
                 <span class="range-btn-label">${A}</span>
@@ -10775,12 +10804,12 @@ let ut = class extends q {
       const L = a ? i.cumulative[O % i.cumulative.length] : i.singleLine, V = a && this._isolatedEntityId !== null && this._isolatedEntityId !== A.entityId ? 0.16 : 1;
       let W = "", E = !1;
       const z = [];
-      return A.buckets.forEach((H, j) => {
+      return A.buckets.forEach((H, K) => {
         if (H.v === null) {
           E = !1;
           return;
         }
-        const Q = k(j), st = S(H.v);
+        const Q = k(K), st = S(H.v);
         z.push({ cx: Q, cy: st }), W += `${E ? "L" : "M"} ${Q.toFixed(1)} ${st.toFixed(1)} `, E = !0;
       }), rt`
                   <g style="opacity: ${V}; transition: opacity 200ms ease;">
@@ -11013,7 +11042,7 @@ let Ct = class extends q {
     }));
   }
   forceClose() {
-    this._subSheetTimer !== null && (window.clearTimeout(this._subSheetTimer), this._subSheetTimer = null), Ve(this._subSheetToken), this._subSheetToken = null, $t(this._dialogEl, this._surfaceEl ?? null, () => {
+    this._subSheetTimer !== null && (window.clearTimeout(this._subSheetTimer), this._subSheetTimer = null), Ve(this._subSheetToken), this._subSheetToken = null, kt(this._dialogEl, this._surfaceEl ?? null, () => {
       this._resetState();
     });
   }
@@ -11451,7 +11480,7 @@ function Ca(t, e, i) {
 function _d(t, e, i) {
   return e === "D" ? new Intl.DateTimeFormat(i, { hour: "2-digit", minute: "2-digit" }).format(t) : e === "Y" ? new Intl.DateTimeFormat(i, { month: "short" }).format(t) : new Intl.DateTimeFormat(i, { day: "numeric", month: "short" }).format(t);
 }
-let Nt = class extends q {
+let Ft = class extends q {
   constructor() {
     super(...arguments), this.entityId = "", this.defaultRange = "D", this.headerTitle = "", this.compact = !1, this.showHeader = !0, this.showLegend = !0, this._range = "D", this._offset = 0, this._points = [], this._windowStart = Date.now() - 24 * 36e5, this._windowEnd = Date.now(), this._loading = !1, this._scrubIdx = null, this._lastFetchedKey = "", this._lastEntitySig = "", this._fetchId = 0, this._onChartPointer = (t) => {
       if (t.type === "pointermove" && t.buttons !== 1 && t.pointerType !== "mouse") return;
@@ -11591,7 +11620,7 @@ let Nt = class extends q {
     });
   }
   render() {
-    const t = dt(this.hass) === "it", e = t ? "it-IT" : "en-US", i = this._entity, s = this.headerTitle || kt(this.hass, i, void 0, this.entityId), r = Number(i?.state), n = Number.isFinite(r), a = this._buildCoords(), l = this._scrubIdx !== null && a[this._scrubIdx] ? a[this._scrubIdx] : null, o = l ? `${l.pct}%` : n ? `${Math.round(r)}%` : "--%", c = l ? l.label : t ? "attuale" : "current", d = this._points.map((S) => S.pct), p = d.length ? Math.min(...d) : null, u = d.length ? Math.max(...d) : null, f = this._points.length >= 2 ? this._points[this._points.length - 1].pct - this._points[0].pct : 0, m = this._points.length >= 2 ? Math.max(1, (this._points[this._points.length - 1].t - this._points[0].t) / 36e5) : Math.max(1, Sa(this._range)), g = (f / m).toFixed(1).replace(".", t ? "," : "."), v = p !== null && u !== null ? t ? `Scarica media ${g}%/h (min ${p}% – max ${u}%) nella finestra selezionata.` : `Average drain ${g}%/h (min ${p}% – max ${u}%) in the selected window.` : t ? "Nessun dato storico disponibile per questa finestra." : "No history data available for this window.";
+    const t = dt(this.hass) === "it", e = t ? "it-IT" : "en-US", i = this._entity, s = this.headerTitle || St(this.hass, i, void 0, this.entityId), r = Number(i?.state), n = Number.isFinite(r), a = this._buildCoords(), l = this._scrubIdx !== null && a[this._scrubIdx] ? a[this._scrubIdx] : null, o = l ? `${l.pct}%` : n ? `${Math.round(r)}%` : "--%", c = l ? l.label : t ? "attuale" : "current", d = this._points.map((S) => S.pct), p = d.length ? Math.min(...d) : null, u = d.length ? Math.max(...d) : null, f = this._points.length >= 2 ? this._points[this._points.length - 1].pct - this._points[0].pct : 0, m = this._points.length >= 2 ? Math.max(1, (this._points[this._points.length - 1].t - this._points[0].t) / 36e5) : Math.max(1, Sa(this._range)), g = (f / m).toFixed(1).replace(".", t ? "," : "."), v = p !== null && u !== null ? t ? `Scarica media ${g}%/h (min ${p}% – max ${u}%) nella finestra selezionata.` : `Average drain ${g}%/h (min ${p}% – max ${u}%) in the selected window.` : t ? "Nessun dato storico disponibile per questa finestra." : "No history data available for this window.";
     let y = "", $ = "";
     if (a.length >= 2) {
       y = `M ${a[0].x.toFixed(1)} ${a[0].y.toFixed(1)}`;
@@ -11615,7 +11644,7 @@ let Nt = class extends q {
                 role="tab"
                 class="range-pill m3e-connected-btn ${w ? "is-active is-selected" : ""}"
                 aria-selected=${String(w)}
-                @pointerdown=${K}
+                @pointerdown=${j}
                 @click=${() => this._selectRange(S.key)}
               >
                 <span>${t ? S.labelIt : S.labelEn}</span>
@@ -11632,7 +11661,7 @@ let Nt = class extends q {
                     type="button"
                     class="nav-btn m3e-icon-btn"
                     aria-label=${t ? "Periodo precedente" : "Previous period"}
-                    @pointerdown=${K}
+                    @pointerdown=${j}
                     @click=${() => this._shiftPeriod(-1)}
                   >
                     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -11647,7 +11676,7 @@ let Nt = class extends q {
                     class="nav-btn m3e-icon-btn"
                     ?disabled=${this._offset >= 0}
                     aria-label=${t ? "Periodo successivo" : "Next period"}
-                    @pointerdown=${K}
+                    @pointerdown=${j}
                     @click=${() => this._shiftPeriod(1)}
                   >
                     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -11662,7 +11691,7 @@ let Nt = class extends q {
                     class="nav-btn m3e-icon-btn ${this._offset < 0 ? "is-highlighted" : ""}"
                     ?disabled=${this._offset === 0 && this._scrubIdx === null}
                     aria-label=${this._scrubIdx !== null ? t ? "Cancella selezione" : "Clear selection" : t ? "Torna a oggi" : "Reset to now"}
-                    @pointerdown=${K}
+                    @pointerdown=${j}
                     @click=${() => this._resetPeriod()}
                   >
                     ${this._scrubIdx !== null ? h`
@@ -11768,58 +11797,58 @@ let Nt = class extends q {
     `;
   }
 };
-Nt.styles = [
+Ft.styles = [
   tt,
   G`:host{display:block;width:100%}.battery-chart-root{display:flex;flex-direction:column;gap:14px;width:100%;user-select:none;-webkit-tap-highlight-color:transparent}.battery-chart-root.is-compact{gap:10px}.range-bar{width:100%}.range-pill{flex:1 1 0;height:40px;--m3e-connected-outer-radius:20px;border:0;background:var(--md-sys-color-surface-container-high,#292a2e);color:var(--md-sys-color-on-surface,#e4e2e7);font-family:inherit;font-size:14px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}.range-pill.is-active{background:var(--md-sys-color-primary-container,#4c5c92);color:var(--md-sys-color-on-primary-container,#ced7ff)}.chart-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:2px}.chart-title{margin:0;font-size:18px;line-height:22px;font-weight:500;color:var(--md-sys-color-on-surface,#e4e2e7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nav-group{display:flex;align-items:center;gap:6px;flex-shrink:0}.nav-btn{width:36px;height:36px;border:0;padding:0;--m3e-icon-btn-pressed-radius:12px;background:var(--md-sys-color-surface-container-high,#292a2e);color:var(--md-sys-color-on-surface,#e4e2e7);display:grid;place-items:center;cursor:pointer}.nav-btn:disabled{opacity:0.35;cursor:default}.nav-btn.is-highlighted{background:color-mix( in srgb,var(--md-sys-color-primary,#a8c7fa) 22%,var(--md-sys-color-surface-container-high,#292a2e) );color:var(--md-sys-color-primary,#a8c7fa)}.nav-btn svg{width:20px;height:20px}.hero-block{display:flex;flex-direction:column;gap:4px}.hero-row{display:flex;align-items:baseline;gap:8px}.hero-value{font-size:32px;line-height:40px;font-weight:500;letter-spacing:-0.25px;font-variant-numeric:tabular-nums;color:var(--md-sys-color-on-surface,#e4e2e7)}.hero-unit,.summary-text{margin:0;font-size:13.5px;line-height:19px;color:var(--md-sys-color-on-surface-variant,#c5c6d1);font-variant-numeric:tabular-nums}.chart-wrap{width:100%;padding-top:4px;transition:opacity 180ms ease}.chart-wrap.is-loading{opacity:0.6}.chart-loading{height:160px;display:grid;place-items:center}.chart-svg{width:100%;height:auto;display:block;overflow:visible;touch-action:pan-y;cursor:crosshair}.axis-baseline{stroke:var(--md-sys-color-outline-variant,#45464f);stroke-width:1}.axis-label{fill:var(--md-sys-color-outline,#8e918f);font-family:inherit;font-size:0.75rem;font-weight:500;font-variant-numeric:tabular-nums}.axis-label.is-x{font-size:0.72rem}.chart-line{fill:none;stroke:var(--md-sys-color-primary,#b5c4ff);stroke-width:2.25;stroke-linecap:round;stroke-linejoin:round}.scrub-line{stroke:var(--md-sys-color-on-surface,#ffffff);stroke-width:1.75;stroke-linecap:round}.scrub-dot{fill:var(--scrubber-anchor-fill,var(--md-sys-color-surface-container-low,var(--card-background-color,#111315)));stroke:var(--md-sys-color-on-surface,#ffffff);stroke-width:2}.legend{display:flex;align-items:center;justify-content:center;gap:8px;padding-top:2px}.legend-swatch{width:12px;height:4px;border-radius:9999px;background:var(--md-sys-color-primary,#b5c4ff)}.legend-label{font-size:13.5px;font-weight:500;color:var(--md-sys-color-on-surface,#e4e2e7)}`
 ];
 Gt([
   M({ attribute: !1 })
-], Nt.prototype, "hass", 2);
+], Ft.prototype, "hass", 2);
 Gt([
   M({ type: String })
-], Nt.prototype, "entityId", 2);
+], Ft.prototype, "entityId", 2);
 Gt([
   M({ type: String })
-], Nt.prototype, "defaultRange", 2);
+], Ft.prototype, "defaultRange", 2);
 Gt([
   M({ type: String })
-], Nt.prototype, "headerTitle", 2);
+], Ft.prototype, "headerTitle", 2);
 Gt([
   M({ type: Boolean })
-], Nt.prototype, "compact", 2);
+], Ft.prototype, "compact", 2);
 Gt([
   M({ type: Boolean })
-], Nt.prototype, "showHeader", 2);
+], Ft.prototype, "showHeader", 2);
 Gt([
   M({ type: Boolean })
-], Nt.prototype, "showLegend", 2);
+], Ft.prototype, "showLegend", 2);
 Gt([
   b()
-], Nt.prototype, "_range", 2);
+], Ft.prototype, "_range", 2);
 Gt([
   b()
-], Nt.prototype, "_offset", 2);
+], Ft.prototype, "_offset", 2);
 Gt([
   b()
-], Nt.prototype, "_points", 2);
+], Ft.prototype, "_points", 2);
 Gt([
   b()
-], Nt.prototype, "_windowStart", 2);
+], Ft.prototype, "_windowStart", 2);
 Gt([
   b()
-], Nt.prototype, "_windowEnd", 2);
+], Ft.prototype, "_windowEnd", 2);
 Gt([
   b()
-], Nt.prototype, "_loading", 2);
+], Ft.prototype, "_loading", 2);
 Gt([
   b()
-], Nt.prototype, "_scrubIdx", 2);
+], Ft.prototype, "_scrubIdx", 2);
 Gt([
   B("#discharge-chart")
-], Nt.prototype, "_svgEl", 2);
-Nt = Gt([
+], Ft.prototype, "_svgEl", 2);
+Ft = Gt([
   J("m3e-battery-chart")
-], Nt);
+], Ft);
 var vd = Object.defineProperty, bd = Object.getOwnPropertyDescriptor, Ht = (t, e, i, s) => {
   for (var r = s > 1 ? void 0 : s ? bd(e, i) : e, n = t.length - 1, a; n >= 0; n--)
     (a = t[n]) && (r = (s ? a(e, i, r) : a(r)) || r);
@@ -12129,7 +12158,7 @@ let Mt = class extends q {
                           type="button"
                           class="nav-btn m3e-icon-btn"
                           aria-label=${a ? "Chiudi selezione" : "Clear selection"}
-                          @pointerdown=${K}
+                          @pointerdown=${j}
                           @click=${() => {
       Z("selection", { throttleMs: 40 }), this._setActiveIndex(null);
     }}
@@ -12146,7 +12175,7 @@ let Mt = class extends q {
                           type="button"
                           class="nav-btn m3e-icon-btn"
                           aria-label=${a ? "Periodo precedente" : "Previous period"}
-                          @pointerdown=${K}
+                          @pointerdown=${j}
                           @click=${() => this._stepOffset(-1)}
                         >
                           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -12161,7 +12190,7 @@ let Mt = class extends q {
                           class="nav-btn m3e-icon-btn"
                           ?disabled=${this._offset === 0}
                           aria-label=${a ? "Periodo successivo" : "Next period"}
-                          @pointerdown=${K}
+                          @pointerdown=${j}
                           @click=${() => this._stepOffset(1)}
                         >
                           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -12176,7 +12205,7 @@ let Mt = class extends q {
                           class="nav-btn m3e-icon-btn ${this._offset < 0 ? "is-highlighted" : ""}"
                           ?disabled=${this._offset === 0}
                           aria-label=${a ? "Torna al presente" : "Jump to present"}
-                          @pointerdown=${K}
+                          @pointerdown=${j}
                           @click=${() => this._resetToPresent()}
                         >
                           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -12580,7 +12609,7 @@ let Ee = class extends q {
   render() {
     if (this.inline)
       return h`<div class="ms-inline-wrap">${this._renderBody()}</div>`;
-    const t = this._entity, e = kt(this.hass, t, void 0, this.entityId), i = this._isIt ? "Cronologia multi-stato" : "Multi-state history", s = Ar(this.hass, t, String(t?.state ?? ""));
+    const t = this._entity, e = St(this.hass, t, void 0, this.entityId), i = this._isIt ? "Cronologia multi-stato" : "Multi-state history", s = Ar(this.hass, t, String(t?.state ?? ""));
     return h`
       <m3e-dialog
         .open=${this._open}
@@ -12967,7 +12996,7 @@ let me = class extends q {
                 type="button"
                 class="dial-step-btn m3e-icon-btn"
                 aria-label="Decrease temperature"
-                @pointerdown=${K}
+                @pointerdown=${j}
                 @click=${() => this._commitTemp(i - this._step)}
               >
                 −
@@ -12976,7 +13005,7 @@ let me = class extends q {
                 type="button"
                 class="dial-step-btn m3e-icon-btn"
                 aria-label="Increase temperature"
-                @pointerdown=${K}
+                @pointerdown=${j}
                 @click=${() => this._commitTemp(i + this._step)}
               >
                 +
@@ -13268,7 +13297,7 @@ let Pe = class extends q {
     };
   }
   disconnectedCallback() {
-    super.disconnectedCallback(), $t(this._dialogEl, this._surfaceEl, () => {
+    super.disconnectedCallback(), kt(this._dialogEl, this._surfaceEl, () => {
       this._popupOpen = !1, this._pendingValue = "";
     });
   }
@@ -13472,7 +13501,7 @@ function Eo(t, e, i, s, r = 12, n = 144) {
 const Ia = Eo(68, 68, 60, 4.5, 12, 144), Vd = Eo(34, 34, 30.5, 2.8, 12, 144);
 let et = class extends q {
   constructor() {
-    super(...arguments), this.popupOnly = !1, this._pressed = !1, this._dtHour = 7, this._dtMinute = 30, this._dtDate = "", this._dtMode = "h", this._dtSaving = !1, this._updateBackup = !1, this._updateReleaseNotes = null, this._updateNotesLoading = !1, this._tsCalWeekOffset = 0, this._popupOpen = !1, this._activeSheet = null, this._activeSheetClosing = !1, this._pendingClimateOpt = null, this._pendingSelectorOpt = null, this._remoteSelectorSheet = null, this._remoteSheetClosing = !1, this._activeSheetCloseTimer = null, this._remoteSheetCloseTimer = null, this._pendingClimateTimer = null, this._pendingSelectorTimer = null, this._activeSheetToken = null, this._remoteSheetToken = null, this._volDragging = !1, this._volPct = null, this._volPendingTimer = null, this._volBaseline = void 0, this._numDragging = !1, this._numVal = null, this._numPendingTimer = null, this._numBaseline = void 0, this._lastAnimatedNumVal = null, this._pendingNumAnimDir = null, this._armedContainerAction = null, this._busyContainerAction = null, this._copiedImage = !1, this._armedContainerTimer = null, this._busyContainerTimer = null, this._copiedImageTimer = null, this._featuresLoaded = !1, this._artPalette = null, this._lastArtUrl = "", this._prevStates = {}, this._pending = new se(this), this._longPressTimer = null, this._longPressTriggered = !1, this._relativeTimer = null, this._relativeTick = 0, this._inspectedSocketId = null, this._socketPaneClosing = !1, this._socketPaneToken = null, this._socketGestures = new yc(this), this._onTilePointerDown = (t) => {
+    super(...arguments), this.popupOnly = !1, this._pressed = !1, this._dtHour = 7, this._dtMinute = 30, this._dtDate = "", this._dtMode = "h", this._dtSaving = !1, this._updateBackup = !1, this._updateReleaseNotes = null, this._updateNotesLoading = !1, this._tsCalWeekOffset = 0, this._popupOpen = !1, this._popupRendered = !1, this._activeSheet = null, this._activeSheetClosing = !1, this._pendingClimateOpt = null, this._pendingSelectorOpt = null, this._remoteSelectorSheet = null, this._remoteSheetClosing = !1, this._activeSheetCloseTimer = null, this._remoteSheetCloseTimer = null, this._pendingClimateTimer = null, this._pendingSelectorTimer = null, this._activeSheetToken = null, this._remoteSheetToken = null, this._volDragging = !1, this._volPct = null, this._volPendingTimer = null, this._volBaseline = void 0, this._numDragging = !1, this._numVal = null, this._numPendingTimer = null, this._numBaseline = void 0, this._lastAnimatedNumVal = null, this._pendingNumAnimDir = null, this._armedContainerAction = null, this._busyContainerAction = null, this._copiedImage = !1, this._armedContainerTimer = null, this._busyContainerTimer = null, this._copiedImageTimer = null, this._featuresLoaded = !1, this._artPalette = null, this._lastArtUrl = "", this._prevStates = {}, this._pending = new se(this), this._longPressTimer = null, this._longPressTriggered = !1, this._relativeTimer = null, this._relativeTick = 0, this._inspectedSocketId = null, this._socketPaneClosing = !1, this._socketPaneToken = null, this._socketGestures = new yc(this), this._onTilePointerDown = (t) => {
       t.button === 0 && (this._pressed = !0, this._longPressTriggered = !1, this._clearLongPress(), this._longPressTimer = window.setTimeout(() => {
         this._longPressTriggered = !0, this._pressed = !1, this._handleHoldAction();
       }, 420));
@@ -13550,7 +13579,7 @@ let et = class extends q {
   }
   disconnectedCallback() {
     super.disconnectedCallback(), this._resetSocketPane(), this._clearSheetCloseTimers(), this._clearPendingOptionTimers(), this._activeSheetClosing = !1, this._remoteSheetClosing = !1, this._dialogEl?.forceClose(() => {
-      this._popupOpen = !1, this._activeSheet = null, this._remoteSelectorSheet = null;
+      this._popupOpen = !1, this._popupRendered = !1, this._activeSheet = null, this._remoteSelectorSheet = null;
     }), this._mediaPopupEl?.forceClose(), this._plantPopupEl?.forceClose(), this._clearLongPress(), this._clearContainerTimers(), this._relativeTimer !== null && (window.clearInterval(this._relativeTimer), this._relativeTimer = null);
   }
   _clearContainerTimers() {
@@ -13980,10 +14009,10 @@ let et = class extends q {
       this._plantPopupEl?.open(t ?? this._tileEl?.getBoundingClientRect() ?? null);
       return;
     }
-    this._popupOpen || (window.getSelection()?.removeAllRanges(), this._popupOriginRect = t ?? this._tileEl?.getBoundingClientRect() ?? null, this._clearSheetCloseTimers(), this._clearPendingOptionTimers(), this._activeSheetClosing = !1, this._remoteSheetClosing = !1, this._activeSheet = null, this._remoteSelectorSheet = null, this._updateBackup = !1, this._updateReleaseNotes = null, this._updateNotesLoading = !1, this._tsCalWeekOffset = 0, this._clearContainerTimers(), this._resolvedPopupType === "input_datetime" ? this._syncDatetimeFromEntity() : this._resolvedPopupType === "update" && this._loadUpdateReleaseNotes(), this._popupOpen = !0);
+    this._popupOpen || (window.getSelection()?.removeAllRanges(), this._popupOriginRect = t ?? this._tileEl?.getBoundingClientRect() ?? null, this._clearSheetCloseTimers(), this._clearPendingOptionTimers(), this._activeSheetClosing = !1, this._remoteSheetClosing = !1, this._activeSheet = null, this._remoteSelectorSheet = null, this._updateBackup = !1, this._updateReleaseNotes = null, this._updateNotesLoading = !1, this._tsCalWeekOffset = 0, this._clearContainerTimers(), this._resolvedPopupType === "input_datetime" ? this._syncDatetimeFromEntity() : this._resolvedPopupType === "update" && this._loadUpdateReleaseNotes(), this._popupRendered = !0, this._popupOpen = !0);
   }
   closePopup() {
-    this._socketPaneToken !== null && (Ve(this._socketPaneToken), this._socketPaneToken = null), this._clearSheetCloseTimers(), this._clearPendingOptionTimers(), this._activeSheetClosing = !1, this._remoteSheetClosing = !1, this._resetSocketPane(), this._activeSheet = null, this._remoteSelectorSheet = null, this._clearContainerTimers(), this._popupOpen = !1;
+    this._popupOpen = !1;
   }
   _handleHoldAction() {
     if (!this._config) return;
@@ -14262,7 +14291,7 @@ let et = class extends q {
     `;
   }
   _renderHistoryChart() {
-    if (!this._popupOpen) return _;
+    if (!this._popupRendered) return _;
     const t = this._entity;
     if (!!!(t && (t.entity_id.startsWith("binary_sensor.") || t.entity_id.startsWith("lock.") || t.entity_id.startsWith("cover.")))) {
       if (String(t?.attributes.device_class ?? "").toLowerCase() === "battery")
@@ -14386,7 +14415,7 @@ let et = class extends q {
             type="button"
             class="counter-seg-btn m3e-connected-btn is-secondary"
             ?disabled=${l || o}
-            @pointerdown=${K}
+            @pointerdown=${j}
             @click=${() => this._callCounterService("decrement")}
           >
             ${this._pending.isPending("counter:decrement") ? h`<m3e-loading-indicator size="18"></m3e-loading-indicator>` : h`
@@ -14401,7 +14430,7 @@ let et = class extends q {
             type="button"
             class="counter-seg-btn m3e-connected-btn is-neutral"
             ?disabled=${l}
-            @pointerdown=${K}
+            @pointerdown=${j}
             @click=${() => this._callCounterService("reset")}
           >
             ${this._pending.isPending("counter:reset") ? h`<m3e-loading-indicator size="18"></m3e-loading-indicator>` : h`
@@ -14419,7 +14448,7 @@ let et = class extends q {
             type="button"
             class="counter-seg-btn m3e-connected-btn is-primary"
             ?disabled=${l || c}
-            @pointerdown=${K}
+            @pointerdown=${j}
             @click=${() => this._callCounterService("increment")}
           >
             ${this._pending.isPending("counter:increment") ? h`<m3e-loading-indicator size="18"></m3e-loading-indicator>` : h`
@@ -15455,7 +15484,7 @@ let et = class extends q {
     return Number.isFinite(s) ? Number(s.toFixed(e)) : null;
   }
   _renderContainerPopup(t) {
-    const e = this._discoverContainerDevice(), i = String(this.hass?.language ?? "").toLowerCase().startsWith("it"), s = kt(
+    const e = this._discoverContainerDevice(), i = String(this.hass?.language ?? "").toLowerCase().startsWith("it"), s = St(
       this.hass,
       this._entity,
       this._config?.name,
@@ -15488,7 +15517,7 @@ let et = class extends q {
     F === null && P !== null && I !== null && I > 0 && (F = Number((P / I * 100).toFixed(1)));
     const U = F !== null ? Math.max(0, Math.min(100, F)) : 0, N = String(
       e.memUsed?.attributes.unit_of_measurement ?? e.memLimit?.attributes.unit_of_measurement ?? "MB"
-    ).trim(), A = (N.toUpperCase() === "MB" || N.toUpperCase() === "MIB") && ((I ?? 0) >= 1024 || (P ?? 0) >= 1024), O = (Y) => A ? (Y / 1024).toFixed(1) : Y.toFixed(Y >= 100 ? 0 : 1), L = A ? "GB" : N, D = P !== null && I !== null ? `${O(P)} / ${O(I)} ${L}` : P !== null ? `${O(P)} ${L}` : "", V = (Y, Be, qe = !1) => c || !Be || !a && !l && Y === 0 ? "muted" : qe || Y >= 85 ? "error" : Y >= 60 ? "warn" : "normal", W = V(T, C !== null), E = V(U, F !== null || P !== null, k), z = Math.PI * 40, H = (Y) => (z * (1 - Y / 100)).toFixed(2), j = (Y) => !!(Y && Y.state !== "unavailable" && (Y.entity_id.startsWith("button.") || Y.state !== "unknown")), st = !a && !l && j(e.powerSwitch), lt = c || (st ? !1 : !j(e.btnRestart)), ht = l || !j(e.btnPause) && j(e.btnResume), at = ht ? e.btnResume ?? e.btnPause : e.btnPause ?? e.btnResume, Lt = c || !j(at), Jt = c || !j(e.btnRecreate), ae = j(e.btnKill) ? e.btnKill : e.powerSwitch, oe = c || !ae || (ae.entity_id.startsWith("switch.") ? ae.state !== "on" : !j(ae)), Dt = String(e.image?.state ?? "").trim(), ni = S(e.allRestartCount, e.restartCount, 0), Fe = ni !== null ? ni : Number(e.restartCount?.state ?? NaN), ks = Number.isFinite(Fe) && Fe > 0, Wr = Number.isFinite(Fe) ? String(Fe) : String(e.restartCount?.state ?? "0"), Ii = String(e.dockerEvent?.state ?? "").trim(), ar = !!e.dockerEvent && Ii !== "" && Ii.toLowerCase() !== "unknown" && Ii.toLowerCase() !== "unavailable", or = new Set(
+    ).trim(), A = (N.toUpperCase() === "MB" || N.toUpperCase() === "MIB") && ((I ?? 0) >= 1024 || (P ?? 0) >= 1024), O = (Y) => A ? (Y / 1024).toFixed(1) : Y.toFixed(Y >= 100 ? 0 : 1), L = A ? "GB" : N, D = P !== null && I !== null ? `${O(P)} / ${O(I)} ${L}` : P !== null ? `${O(P)} ${L}` : "", V = (Y, Be, qe = !1) => c || !Be || !a && !l && Y === 0 ? "muted" : qe || Y >= 85 ? "error" : Y >= 60 ? "warn" : "normal", W = V(T, C !== null), E = V(U, F !== null || P !== null, k), z = Math.PI * 40, H = (Y) => (z * (1 - Y / 100)).toFixed(2), K = (Y) => !!(Y && Y.state !== "unavailable" && (Y.entity_id.startsWith("button.") || Y.state !== "unknown")), st = !a && !l && K(e.powerSwitch), lt = c || (st ? !1 : !K(e.btnRestart)), ht = l || !K(e.btnPause) && K(e.btnResume), at = ht ? e.btnResume ?? e.btnPause : e.btnPause ?? e.btnResume, Ot = c || !K(at), Jt = c || !K(e.btnRecreate), ae = K(e.btnKill) ? e.btnKill : e.powerSwitch, oe = c || !ae || (ae.entity_id.startsWith("switch.") ? ae.state !== "on" : !K(ae)), Dt = String(e.image?.state ?? "").trim(), ni = S(e.allRestartCount, e.restartCount, 0), Fe = ni !== null ? ni : Number(e.restartCount?.state ?? NaN), ks = Number.isFinite(Fe) && Fe > 0, Wr = Number.isFinite(Fe) ? String(Fe) : String(e.restartCount?.state ?? "0"), Ii = String(e.dockerEvent?.state ?? "").trim(), ar = !!e.dockerEvent && Ii !== "" && Ii.toLowerCase() !== "unknown" && Ii.toLowerCase() !== "unavailable", or = new Set(
       [
         e.powerSwitch?.entity_id,
         e.status?.entity_id,
@@ -15698,7 +15727,7 @@ let et = class extends q {
                       <button
                         type="button"
                         class="c-act-item ${this._busyContainerAction === "pause_resume" ? "is-busy" : ""}"
-                        ?disabled=${Lt}
+                        ?disabled=${Ot}
                         @click=${() => this._pressContainerButton(at, "pause_resume")}
                       >
                         <span class="c-act-pill is-secondary">
@@ -15917,7 +15946,7 @@ let et = class extends q {
      ========================================================================= */
   render() {
     if (!this._config) return _;
-    const t = this._entity, e = kt(this.hass, t, this._config.name, this._config.entity), i = this._isActive, s = i ? this._config.icon_active?.trim() || void 0 : this._config.icon_inactive?.trim() || this._config.icon_active?.trim() || void 0, r = this._resolvedPopupType, n = this._config.tap_action === "navigate" || this._config.tap_action === "more-info" || this._config.tap_action !== "toggle" && this._config.tap_action !== "none" && this._config.popup_type !== "none", a = `style-${this._config.card_style ?? "default"}`, l = this._popupOpen ? ki(this._statusEntity?.last_changed) : null, o = this._config.features ?? [], c = o.length > 0, d = this._config.features_position ?? "bottom", p = !!this._config.hide_state, u = p ? null : Xi(this.hass, t, this._config.state_content, this._stateLabel), f = p ? "" : u ?? this._stateLabel, m = this._entityPictureUrl, g = !!m, v = this.hass?.themes?.darkMode !== !1, y = g && this._artPalette ? `--art-bg: ${v ? this._artPalette.containerDark : this._artPalette.containerLight}; --art-fg: ${v ? this._artPalette.onContainerDark : this._artPalette.onContainerLight};` : "";
+    const t = this._entity, e = St(this.hass, t, this._config.name, this._config.entity), i = this._isActive, s = i ? this._config.icon_active?.trim() || void 0 : this._config.icon_inactive?.trim() || this._config.icon_active?.trim() || void 0, r = this._resolvedPopupType, n = this._config.tap_action === "navigate" || this._config.tap_action === "more-info" || this._config.tap_action !== "toggle" && this._config.tap_action !== "none" && this._config.popup_type !== "none", a = `style-${this._config.card_style ?? "default"}`, l = this._popupOpen ? ki(this._statusEntity?.last_changed) : null, o = this._config.features ?? [], c = o.length > 0, d = this._config.features_position ?? "bottom", p = !!this._config.hide_state, u = p ? null : Xi(this.hass, t, this._config.state_content, this._stateLabel), f = p ? "" : u ?? this._stateLabel, m = this._entityPictureUrl, g = !!m, v = this.hass?.themes?.darkMode !== !1, y = g && this._artPalette ? `--art-bg: ${v ? this._artPalette.containerDark : this._artPalette.containerLight}; --art-fg: ${v ? this._artPalette.onContainerDark : this._artPalette.onContainerLight};` : "";
     return h`
       ${this.popupOnly ? _ : h`
             <ha-card
@@ -16017,10 +16046,10 @@ let et = class extends q {
         N.target === N.currentTarget && this.closePopup();
       }}
             @m3e-closed=${(N) => {
-        N.target === N.currentTarget && (this._resetSocketPane(), this._activeSheet = null, this._remoteSelectorSheet = null, this._clearContainerTimers(), this._popupOpen = !1);
+        N.target === N.currentTarget && (this._socketPaneToken !== null && (Ve(this._socketPaneToken), this._socketPaneToken = null), this._clearSheetCloseTimers(), this._clearPendingOptionTimers(), this._activeSheetClosing = !1, this._remoteSheetClosing = !1, this._resetSocketPane(), this._activeSheet = null, this._remoteSelectorSheet = null, this._clearContainerTimers(), this._popupOpen = !1, this._popupRendered = !1);
       }}
           >
-            <div slot="header">
+            <div slot="header" style="display: contents;">
               ${w ? h`<header class="dialog-header is-container-header">${U}</header>` : h`
                     <m3e-popup-header
                       .hass=${this.hass}
@@ -16170,6 +16199,9 @@ it([
 it([
   b()
 ], et.prototype, "_popupOpen", 2);
+it([
+  b()
+], et.prototype, "_popupRendered", 2);
 it([
   b()
 ], et.prototype, "_activeSheet", 2);
@@ -17234,7 +17266,7 @@ let jt = class extends q {
       isDuration: s,
       isAdditive: i,
       unit: r
-    }, m = t ? "Settimana" : "Week", g = t ? "Mese" : "Month", v = kt(
+    }, m = t ? "Settimana" : "Week", g = t ? "Mese" : "Month", v = St(
       this.hass,
       e,
       this._config?.name,
@@ -17259,7 +17291,7 @@ let jt = class extends q {
                 role="tab"
                 class="dual-tab m3e-connected-btn ${k ? "is-selected" : ""}"
                 aria-selected=${String(k)}
-                @pointerdown=${K}
+                @pointerdown=${j}
                 @click=${() => this._setRange(x)}
               >
                 <span class="dual-tab-label">${S}</span>
@@ -17381,7 +17413,7 @@ let jt = class extends q {
     i.length === 0 && i.push(t);
     for (const c of this._config?.entities ?? [])
       c && !i.includes(c) && i.push(c);
-    const r = this.hass.states[i[0]] ?? e, n = Qd(r), a = String(r?.attributes.unit_of_measurement ?? "").trim(), l = this._config?.accent_color ?? this._config?.bar_color, o = kt(this.hass, e, this._config?.name, t);
+    const r = this.hass.states[i[0]] ?? e, n = Qd(r), a = String(r?.attributes.unit_of_measurement ?? "").trim(), l = this._config?.accent_color ?? this._config?.bar_color, o = St(this.hass, e, this._config?.name, t);
     return h`
       <m3e-history-chart
         .hass=${this.hass}
@@ -17406,7 +17438,7 @@ let jt = class extends q {
   }
   _renderBatteryMode() {
     if (!this.hass || !this._config?.entity) return _;
-    const t = this._config.entity, e = this.hass.states[t], i = kt(this.hass, e, this._config?.name, t);
+    const t = this._config.entity, e = this.hass.states[t], i = St(this.hass, e, this._config?.name, t);
     return h`
       <m3e-battery-chart
         .hass=${this.hass}
@@ -17479,7 +17511,7 @@ ne([
 jt = ne([
   J("m3e-history-card")
 ], jt);
-var tp = Object.defineProperty, ep = Object.getOwnPropertyDescriptor, yt = (t, e, i, s) => {
+var tp = Object.defineProperty, ep = Object.getOwnPropertyDescriptor, xt = (t, e, i, s) => {
   for (var r = s > 1 ? void 0 : s ? ep(e, i) : e, n = t.length - 1, a; n >= 0; n--)
     (a = t[n]) && (r = (s ? a(e, i, r) : a(r)) || r);
   return s && r && tp(e, i, r), r;
@@ -17698,7 +17730,7 @@ let ft = class extends q {
                   role="tab"
                   class="mode-tab m3e-connected-btn ${this._tab === "color" ? "is-active is-selected" : ""}"
                   aria-selected=${String(this._tab === "color")}
-                  @pointerdown=${K}
+                  @pointerdown=${j}
                   @click=${() => {
       this._tab = "color";
     }}
@@ -17711,7 +17743,7 @@ let ft = class extends q {
                   role="tab"
                   class="mode-tab m3e-connected-btn ${this._tab === "temp" ? "is-active is-selected" : ""}"
                   aria-selected=${String(this._tab === "temp")}
-                  @pointerdown=${K}
+                  @pointerdown=${j}
                   @click=${() => {
       this._tab = "temp";
     }}
@@ -17801,67 +17833,67 @@ ft.styles = [
   tt,
   G`:host{display:block;width:100%;--m3e-spring-bouncy:520ms linear( 0,0.168 7%,0.618 18%,0.962 31%,1.072 43%,1.038 56%,0.992 71%,1.005 86%,1 )}.sheet-root{display:flex;flex-direction:column;gap:16px;width:100%;padding-bottom:4px}.sheet-handle-zone{display:flex;justify-content:center;padding:4px 0 6px;cursor:grab;touch-action:none}.sheet-handle{width:36px;height:4px;border-radius:9999px;background:color-mix(in srgb,var(--md-sys-color-on-surface-variant,#c4c6d0) 42%,transparent)}.sheet-header{flex:0 0 auto;display:flex;align-items:center;gap:12px}.close-btn{flex:0 0 44px;width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:var(--md-sys-color-on-surface,#e3e2e6);display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color 150ms cubic-bezier(0.2,0,0,1)}.close-btn:hover{background:color-mix(in srgb,currentColor 8%,transparent)}.close-btn svg{width:24px;height:24px}.close-btn .icon-mobile{display:grid;place-items:center}.close-btn .icon-desktop{display:none}@media (min-width:768px){.sheet-handle-zone{display:none}.close-btn .icon-mobile{display:none}.close-btn .icon-desktop{display:block}}.header-text{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}.header-title{margin:0;font-size:20px;line-height:24px;font-weight:500;color:var(--md-sys-color-on-surface,#e3e2e6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.readout-row{display:flex;align-items:center;gap:6px}.readout-dot{width:10px;height:10px;border-radius:9999px;flex-shrink:0;box-shadow:inset 0 0 0 1px rgba(0,0,0,0.14)}.readout-text{font-size:12px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--md-sys-color-on-surface-variant,#c4c6d0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.apply-btn{min-height:40px;padding:0 16px;border:0;border-radius:9999px;background:var(--md-sys-color-primary-container,#344479);color:var(--md-sys-color-on-primary-container,#dbe1ff);font-family:inherit;font-size:14px;font-weight:500;cursor:pointer;transition:transform var(--m3e-spring-spatial-fast)}.apply-btn:active{transform:scale(0.95)}.mode-tabs{width:100%}.mode-tab{flex:1 1 0;min-height:48px;--m3e-connected-outer-radius:24px;padding:0 16px;border:0;background:var(--md-sys-color-surface-container-high,#282930);color:var(--md-sys-color-on-surface-variant,#c4c6d0);font-family:inherit;font-size:14px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}.mode-tab.is-active{background:var(--md-sys-color-primary-container,#344479);color:var(--md-sys-color-on-primary-container,#dbe1ff)}.mode-tab svg{width:20px;height:20px;flex-shrink:0}.picker-stage{display:flex;flex-direction:column;align-items:center;gap:20px;padding-top:4px}.hs-wheel{position:relative;flex-shrink:0;width:224px;height:224px;border-radius:50%;cursor:crosshair;touch-action:none;background:radial-gradient(circle closest-side,#ffffff 0%,rgba(255,255,255,0) 90%),conic-gradient( from 90deg,#ff0000 0deg,#ffff00 60deg,#00ff00 120deg,#00ffff 180deg,#0000ff 240deg,#ff00ff 300deg,#ff0000 360deg )}.wheel-thumb{position:absolute;width:36px;height:36px;margin-left:-18px;margin-top:-18px;border-radius:50%;border:3px solid #ffffff;box-shadow:0 0 0 1px rgba(0,0,0,0.22),0 3px 10px rgba(0,0,0,0.28);pointer-events:none;transition:left var(--m3e-spring-spatial-fast),top var(--m3e-spring-spatial-fast),transform var(--m3e-spring-spatial-fast)}.wheel-thumb.is-dragging{transition:none;transform:scale(1.18)}.temp-capsule{position:relative;flex-shrink:0;width:128px;height:240px;border-radius:9999px;overflow:hidden;cursor:ns-resize;touch-action:none;background:linear-gradient(180deg,#ff9d3b 0%,#ffd59e 42%,#f4f6ff 72%,#b8d4ff 100%)}.temp-indicator{position:absolute;left:12px;right:12px;height:8px;margin-top:-4px;border-radius:9999px;background:var(--md-sys-color-surface,#131316);opacity:0.85;pointer-events:none;transition:top var(--m3e-spring-spatial-fast)}.temp-indicator.is-dragging{transition:none}.swatch-row{display:flex;align-items:center;justify-content:center;gap:12px}.swatch-btn{width:44px;height:44px;border:0;padding:0;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,0.12);cursor:pointer;transition:border-radius var(--m3e-spring-bouncy),transform var(--m3e-spring-spatial-fast)}.swatch-btn.is-selected{border-radius:16px;outline:2px solid var(--md-sys-color-primary,#adc6ff);outline-offset:2px}.swatch-btn:active{transform:scale(0.9)}`
 ];
-yt([
+xt([
   M({ type: Boolean })
 ], ft.prototype, "supportsColor", 2);
-yt([
+xt([
   M({ type: Boolean })
 ], ft.prototype, "supportsTemp", 2);
-yt([
+xt([
   M({ type: Number })
 ], ft.prototype, "minKelvin", 2);
-yt([
+xt([
   M({ type: Number })
 ], ft.prototype, "maxKelvin", 2);
-yt([
+xt([
   M({ attribute: !1 })
 ], ft.prototype, "rgbColor", 2);
-yt([
+xt([
   M({ type: Number })
 ], ft.prototype, "colorTempKelvin", 2);
-yt([
+xt([
   M({ type: String })
 ], ft.prototype, "language", 2);
-yt([
+xt([
   M({ type: Boolean })
 ], ft.prototype, "backMode", 2);
-yt([
+xt([
   M({ type: Boolean })
 ], ft.prototype, "showHandle", 2);
-yt([
+xt([
   b()
 ], ft.prototype, "_tab", 2);
-yt([
+xt([
   b()
 ], ft.prototype, "_draftRgb", 2);
-yt([
+xt([
   b()
 ], ft.prototype, "_draftKelvin", 2);
-yt([
+xt([
   b()
 ], ft.prototype, "_wheelX", 2);
-yt([
+xt([
   b()
 ], ft.prototype, "_wheelY", 2);
-yt([
+xt([
   b()
 ], ft.prototype, "_draggingWheel", 2);
-yt([
+xt([
   b()
 ], ft.prototype, "_draggingTemp", 2);
-yt([
+xt([
   b()
 ], ft.prototype, "_selectedPresetHex", 2);
-yt([
+xt([
   b()
 ], ft.prototype, "_activeColorName", 2);
-yt([
+xt([
   B("#color-wheel")
 ], ft.prototype, "_wheelEl", 2);
-yt([
+xt([
   B("#temp-capsule")
 ], ft.prototype, "_tempEl", 2);
-ft = yt([
+ft = xt([
   J("m3e-color-selector")
 ], ft);
 var cp = Object.defineProperty, dp = Object.getOwnPropertyDescriptor, Se = (t, e, i, s) => {
@@ -18117,7 +18149,7 @@ let ee = class extends q {
                         type="button"
                         class="swatch-item swatch-action-btn"
                         aria-label=${s.mode === "color" ? i ? "Selettore colore" : "Color picker" : i ? "Scene ed effetti" : "Scenes & effects"}
-                        @pointerdown=${K}
+                        @pointerdown=${j}
                         @click=${() => {
       this.dispatchEvent(
         new CustomEvent("m3e-open-light-picker", {
@@ -18258,7 +18290,7 @@ function yp([t, e, i]) {
   });
   return 0.2126 * s + 0.7152 * r + 0.0722 * n;
 }
-let Ft = class extends q {
+let Bt = class extends q {
   constructor() {
     super(...arguments), this._dragging = !1, this._pressed = !1, this._dragPct = null, this._optimisticPct = null, this._popupOpen = !1, this._popupDragging = !1, this._popupDragPct = null, this._scenesSheetOpen = !1, this._scenesSheetClosing = !1, this._activeSceneId = null, this._scenesSheetCloseTimer = null, this._optimisticTimer = null, this._pointerId = null, this._pointerStartX = 0, this._pointerStartY = 0, this._hasMoved = !1, this._longPressTriggered = !1, this._longPressTimer = null, this._suppressNextClick = !1, this._suppressClickTimer = null, this._pending = new se(this), this._onTilePointerDown = (t) => {
       if (this._isUnavailable || t.button !== 0) return;
@@ -18804,7 +18836,7 @@ let Ft = class extends q {
      ========================================================================= */
   render() {
     if (!this._config) return _;
-    const t = this._entity, e = kt(this.hass, t, this._config.name, this._config.entity), i = this._config.icon?.trim() || void 0, s = dt(this.hass) === "it", r = this._isLight, n = this._domain, a = this._isOn, l = this._supportsLevel, o = this._levelPct, c = a ? o / 100 : 0, d = r ? `${o}%` : this._formatNonLightValue(o);
+    const t = this._entity, e = St(this.hass, t, this._config.name, this._config.entity), i = this._config.icon?.trim() || void 0, s = dt(this.hass) === "it", r = this._isLight, n = this._domain, a = this._isOn, l = this._supportsLevel, o = this._levelPct, c = a ? o / 100 : 0, d = r ? `${o}%` : this._formatNonLightValue(o);
     let p;
     if (this._isUnavailable)
       p = "Offline";
@@ -18872,7 +18904,7 @@ let Ft = class extends q {
         .hasSidePane=${!!(this._scenesSheetOpen && v)}
         style="${g}"
         @m3e-close=${(x) => {
-      x.target === x.currentTarget && (this._popupOpen = !1, this._scenesSheetOpen = !1, this._scenesSheetClosing = !1);
+      x.target === x.currentTarget && (this._popupOpen = !1);
     }}
         @m3e-closed=${(x) => {
       x.target === x.currentTarget && (this._popupOpen = !1, this._scenesSheetOpen = !1, this._scenesSheetClosing = !1);
@@ -19108,56 +19140,56 @@ let Ft = class extends q {
     `;
   }
 };
-Ft.styles = [
+Bt.styles = [
   tt,
   G`:host{--m3e-spring-bouncy:480ms linear( 0,0.24 7%,0.78 17%,1.12 28%,1.16 34%,1.07 46%,0.98 59%,0.99 72%,1.01 84%,1 )}.tile-card{height:100%;min-height:84px;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y;outline:none;--ha-card-border-radius:var(--m3e-card-border-radius,28px);border-radius:var(--m3e-card-border-radius,28px);transition:border-radius var(--m3e-spring-bouncy),transform var(--m3e-spring-bouncy),background-color var(--m3e-spring-effects-default),border-color var(--m3e-spring-effects-default),box-shadow var(--m3e-spring-effects-default)}.tile-card.style-default.is-on,.tile-card.style-morph.is-on,.tile-card.style-expressive.is-on{--ha-card-border-radius:32px;border-radius:32px}.tile-card.style-pill{--ha-card-border-radius:42px;border-radius:42px}.tile-card.style-compact.is-on{--ha-card-border-radius:28px;border-radius:28px}.tile-card.is-pressed:not(.is-unavailable),.tile-card.is-dragging:not(.is-unavailable){--ha-card-border-radius:18px;border-radius:18px}.tile-card.style-expressive.is-pressed:not(.is-unavailable),.tile-card.style-expressive.is-dragging:not(.is-unavailable){--ha-card-border-radius:14px;border-radius:14px}.tile-card.style-compact.is-pressed:not(.is-unavailable),.tile-card.style-compact.is-dragging:not(.is-unavailable){--ha-card-border-radius:12px;border-radius:12px}.tile-card.is-on{background:color-mix( in srgb,var(--m3e-light-accent) 14%,var(--ha-card-background,var(--md-sys-color-surface-container-low,#1f1f24)) )}.tile-card.is-pressed:not(.is-dragging){transform:scale(var(--m3e-press-scale-tile,0.965))}.tile-card.is-dragging:not(.is-unavailable){transform:scale(0.985)}.header-actions{display:flex;align-items:center;gap:4px;flex-shrink:0}.tile-card:focus-visible{outline:2px solid var(--md-sys-color-primary,#4c5c92);outline-offset:2px}.tile-card.is-unavailable{opacity:0.5;cursor:not-allowed}.tile-track{position:absolute;inset:0;pointer-events:none}.tile-fill{position:absolute;inset:0;width:100%;transform-origin:left center;transform:scaleX(var(--fill-scale,0));will-change:transform;background:color-mix( in srgb,var(--m3e-light-accent) 30%,var(--ha-card-background,var(--md-sys-color-surface-container-low,#1f1f24)) );transition:transform 420ms cubic-bezier(0.05,0.7,0.1,1.0),background-color var(--m3e-spring-effects-default)}.tile-card.is-dragging .tile-fill{transition:background-color var(--m3e-spring-effects-default)}.state-layer{position:absolute;inset:0;pointer-events:none;background:currentColor;opacity:0;transition:opacity var(--m3e-spring-effects-fast)}.tile-card:hover .state-layer{opacity:0.05}.tile-card.is-pressed .state-layer{opacity:0.09}.tile-content{position:relative;z-index:1;height:100%;min-height:84px;padding:12px 12px 12px 14px;display:flex;align-items:center;gap:10px;pointer-events:none}.bulb-icon{flex:0 0 auto;width:24px;height:24px;display:grid;place-items:center;color:var(--md-sys-color-on-surface-variant,#c4c6d0);transition:color var(--m3e-spring-effects-default),transform var(--m3e-spring-spatial-fast)}.tile-card.is-on .bulb-icon{color:color-mix( in srgb,var(--m3e-light-accent) 65%,var(--md-sys-color-on-surface,#ffffff) )}.bulb-icon ha-icon,.bulb-icon svg{width:24px;height:24px;--mdc-icon-size:24px}.meta{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}.title{font-size:var(--md-sys-typescale-title-medium-size,14.5px);font-weight:var(--md-sys-typescale-title-medium-weight,600);line-height:18px;letter-spacing:0.05px;color:var(--md-sys-color-on-surface,#e3e2e6);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word;transition:color var(--m3e-spring-effects-default)}.subtitle{font-size:var(--md-sys-typescale-body-medium-size,13px);font-weight:500;line-height:17px;font-variant-numeric:tabular-nums;color:var(--md-sys-color-on-surface-variant,#c4c6d0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color var(--m3e-spring-effects-default)}.tile-card.is-on .title,.tile-card.is-on .subtitle{color:color-mix( in srgb,var(--m3e-light-accent) 55%,var(--md-sys-color-on-surface,#ffffff) )}.dialog-surface{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;gap:20px}.dialog-header{display:flex;align-items:center;gap:12px}.dialog-title-wrap{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}.dialog-title{font-size:20px;font-weight:500;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dialog-last-changed{font-size:12px;font-weight:500;color:var(--md-sys-color-on-surface-variant,#c4c6d0);opacity:0.85}.icon-btn,.scene-btn,.power-btn{flex:0 0 auto;width:44px;height:44px;border:0;border-radius:var(--m3e-corner-full);display:grid;place-items:center;cursor:pointer;background:transparent;color:var(--md-sys-color-on-surface,#e3e2e6);font-size:20px;transition:background-color 150ms cubic-bezier(0.2,0,0,1)}.scene-btn,.power-btn{transition:transform var(--m3e-spring-spatial-fast),background-color var(--m3e-spring-effects-default),color var(--m3e-spring-effects-default)}.icon-btn:hover{background:color-mix(in srgb,currentColor 8%,transparent)}.scene-btn,.power-btn{background:var(--md-sys-color-surface-container-highest,#35343a);color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.scene-btn.is-open,.power-btn.is-on{background:var(--md-sys-color-primary-container,#344479);color:var(--md-sys-color-on-primary-container,#dbe1ff)}.scene-btn:active,.power-btn:active{transform:scale(0.92)}.icon-btn svg,.scene-btn svg,.power-btn svg{width:22px;height:22px}.scene-option{width:100%;border:0;padding:15px 18px;border-radius:20px;display:flex;align-items:center;justify-content:space-between;gap:12px;font:inherit;font-size:15px;font-weight:500;cursor:pointer;background:var(--md-sys-color-surface-container-high,#282930);color:var(--md-sys-color-on-surface,#e3e2e6);transition:border-radius var(--m3e-spring-spatial-fast)}.scene-option.selected{border-radius:var(--m3e-corner-full);background:var(--md-sys-color-primary-container,#344479);color:var(--md-sys-color-on-primary-container,#dbe1ff)}.scene-option-left{display:flex;align-items:center;gap:12px;min-width:0}.scene-svg,.scene-ha-icon{width:20px;height:20px;--mdc-icon-size:20px;line-height:0;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}.cover-stage{display:flex;flex-direction:column;align-items:center;gap:18px;padding-block:8px 12px}.cover-pill-wrapper{position:relative;width:clamp(148px,44vw,180px);height:clamp(300px,50dvh,410px)}.cover-pill-slider{position:relative;width:100%;height:100%;border-radius:9999px;overflow:hidden;cursor:ns-resize;user-select:none;touch-action:none;outline:none;background:color-mix( in srgb,var(--md-sys-color-primary,#4c5c92) 8%,var(--md-sys-color-surface-container-low,#f4f3fa) );transition:transform var(--m3e-spring-spatial-fast)}.cover-pill-slider.is-binary{cursor:pointer}.cover-pill-slider:active{transform:scale(0.985)}.cover-pill-slider:focus-visible{outline:2px solid var(--md-sys-color-primary,#4c5c92);outline-offset:4px}.cover-pill-fill{position:absolute;inset:0;height:100%;transform-origin:bottom center;transform:scaleY(var(--fill-scale,0));will-change:transform;background:var(--md-sys-color-surface-container-high,#e3e2ea);transition:transform 420ms cubic-bezier(0.05,0.7,0.1,1.0)}.cover-pill-wrapper.is-dragging .cover-pill-fill{transition:none}.cover-pill-center{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;pointer-events:none;color:var(--md-sys-color-on-surface,#1b1b1f)}.cover-pill-icon{width:26px;height:26px;display:grid;place-items:center}.cover-pill-icon ha-icon,.cover-pill-icon ha-state-icon,.cover-pill-icon svg{width:26px;height:26px;--mdc-icon-size:26px}.cover-pill-val{font-size:16px;font-weight:600;line-height:20px;font-variant-numeric:tabular-nums}.cover-actions-row{display:flex;align-items:center;justify-content:center;gap:10px}.cover-action-btn{height:40px;padding:0 18px;border:0;border-radius:9999px;background:var(--md-sys-color-surface-container-high,#282930);color:var(--md-sys-color-on-surface,#e3e2e6);font:inherit;font-size:13.5px;font-weight:500;cursor:pointer;transition:transform var(--m3e-spring-spatial-fast),background-color var(--m3e-spring-effects-fast)}.cover-action-btn:active{transform:scale(0.95)}`
 ];
 Xt([
   M({ attribute: !1 })
-], Ft.prototype, "hass", 2);
+], Bt.prototype, "hass", 2);
 Xt([
   b()
-], Ft.prototype, "_config", 2);
+], Bt.prototype, "_config", 2);
 Xt([
   b()
-], Ft.prototype, "_dragging", 2);
+], Bt.prototype, "_dragging", 2);
 Xt([
   b()
-], Ft.prototype, "_pressed", 2);
+], Bt.prototype, "_pressed", 2);
 Xt([
   b()
-], Ft.prototype, "_dragPct", 2);
+], Bt.prototype, "_dragPct", 2);
 Xt([
   b()
-], Ft.prototype, "_optimisticPct", 2);
+], Bt.prototype, "_optimisticPct", 2);
 Xt([
   b()
-], Ft.prototype, "_popupOpen", 2);
+], Bt.prototype, "_popupOpen", 2);
 Xt([
   b()
-], Ft.prototype, "_popupDragging", 2);
+], Bt.prototype, "_popupDragging", 2);
 Xt([
   b()
-], Ft.prototype, "_popupDragPct", 2);
+], Bt.prototype, "_popupDragPct", 2);
 Xt([
   b()
-], Ft.prototype, "_scenesSheetOpen", 2);
+], Bt.prototype, "_scenesSheetOpen", 2);
 Xt([
   b()
-], Ft.prototype, "_scenesSheetClosing", 2);
+], Bt.prototype, "_scenesSheetClosing", 2);
 Xt([
   b()
-], Ft.prototype, "_activeSceneId", 2);
+], Bt.prototype, "_activeSceneId", 2);
 Xt([
   B("m3e-dialog")
-], Ft.prototype, "_dialogEl", 2);
+], Bt.prototype, "_dialogEl", 2);
 Xt([
   B(".tile-card")
-], Ft.prototype, "_tileEl", 2);
-Ft = Xt([
+], Bt.prototype, "_tileEl", 2);
+Bt = Xt([
   J("m3e-light-card")
-], Ft);
-let Ra = class extends Ft {
+], Bt);
+let Ra = class extends Bt {
   static getStubConfig(t) {
     const e = ["light.", "cover.", "fan.", "valve.", "humidifier.", "number.", "input_number."];
     return {
@@ -19716,7 +19748,7 @@ let Tt = class extends q {
     if (!this._inspectedChildId || !this.hass) return _;
     const t = this.hass.states[this._inspectedChildId];
     if (!t) return _;
-    const e = t.state === "on", i = kt(this.hass, t, void 0, t.entity_id), s = ki(t.last_changed) || (e ? "On" : "Off"), r = t.attributes.rgb_color, n = Array.isArray(r) && r.length === 3 ? `rgb(${r[0]}, ${r[1]}, ${r[2]})` : "var(--m3e-group-accent, #ffe066)", a = this._pickerTarget?.source === "child";
+    const e = t.state === "on", i = St(this.hass, t, void 0, t.entity_id), s = ki(t.last_changed) || (e ? "On" : "Off"), r = t.attributes.rgb_color, n = Array.isArray(r) && r.length === 3 ? `rgb(${r[0]}, ${r[1]}, ${r[2]})` : "var(--m3e-group-accent, #ffe066)", a = this._pickerTarget?.source === "child";
     return h`
       <m3e-sub-sheet
         slot="side-pane"
@@ -19818,7 +19850,7 @@ let Tt = class extends q {
   }
   render() {
     if (!this._config) return _;
-    const t = this._groupEntity, e = kt(this.hass, t, this._config.name, this._config.entity), i = this._config.icon?.trim() || void 0, s = this._childEntityIds, { onCount: r, totalCount: n, avgPct: a, isOn: l, isUnavailable: o } = this._aggregateStats, c = o ? "Offline" : this._dragging ? `${a}%` : l ? n > 1 ? `${r} on · ${a}%` : `On · ${a}%` : "Off", d = !!this._config.hide_state, p = !d && !this._dragging ? Xi(this.hass, t, this._config.state_content, c) : null, u = d && !this._dragging ? "" : p ?? c, f = `style-${this._config.card_style ?? "default"}`, m = this._computeAccentCss(), g = !!this._config.compact;
+    const t = this._groupEntity, e = St(this.hass, t, this._config.name, this._config.entity), i = this._config.icon?.trim() || void 0, s = this._childEntityIds, { onCount: r, totalCount: n, avgPct: a, isOn: l, isUnavailable: o } = this._aggregateStats, c = o ? "Offline" : this._dragging ? `${a}%` : l ? n > 1 ? `${r} on · ${a}%` : `On · ${a}%` : "Off", d = !!this._config.hide_state, p = !d && !this._dragging ? Xi(this.hass, t, this._config.state_content, c) : null, u = d && !this._dragging ? "" : p ?? c, f = `style-${this._config.card_style ?? "default"}`, m = this._computeAccentCss(), g = !!this._config.compact;
     return h`
       <div class="group-wrapper ${g ? "is-compact" : ""}">
         <ha-card
@@ -19916,7 +19948,7 @@ let Tt = class extends q {
               .hasSidePane=${!!(this._inspectedChildId || this._pickerTarget)}
               style="${m}; --m3e-pane-cols: 280px 1fr; --m3e-pane-gap: 28px;"
               @m3e-close=${(v) => {
-      v.target === v.currentTarget && (this._resetChildPane(), this._resetPicker(), this._popupOpen = !1);
+      v.target === v.currentTarget && (this._popupOpen = !1);
     }}
               @m3e-closed=${(v) => {
       v.target === v.currentTarget && (this._resetChildPane(), this._resetPicker(), this._popupOpen = !1);
@@ -20473,8 +20505,17 @@ let fe = class extends q {
       items: i.length > 0 ? i.map((r) => ({ entity: r, tap_action: "popup" })) : [{ entity: "person.home", tap_action: "popup" }]
     };
   }
+  connectedCallback() {
+    if (super.connectedCallback(), typeof document < "u") {
+      for (const t of ["https://basemaps.cartocdn.com", "https://tile.openstreetmap.org"])
+        if (!document.head.querySelector(`link[rel="preconnect"][href="${t}"]`)) {
+          const e = document.createElement("link");
+          e.rel = "preconnect", e.href = t, document.head.appendChild(e);
+        }
+    }
+  }
   disconnectedCallback() {
-    super.disconnectedCallback(), this._clearMapTimers(), this._toastTimer !== null && (window.clearTimeout(this._toastTimer), this._toastTimer = null), $t(this._dialogEl, this._dialogSurfaceEl ?? null, () => {
+    super.disconnectedCallback(), this._clearMapTimers(), this._toastTimer !== null && (window.clearTimeout(this._toastTimer), this._toastTimer = null), kt(this._dialogEl, this._dialogSurfaceEl ?? null, () => {
       this._popupOpen = !1, this._activeItem = null, this._mapTilesLoaded = !1;
     });
   }
@@ -20554,6 +20595,26 @@ let fe = class extends q {
   _clearMapTimers() {
     this._mapPollTimer !== null && (window.clearInterval(this._mapPollTimer), this._mapPollTimer = null), this._mapFallbackTimer !== null && (window.clearTimeout(this._mapFallbackTimer), this._mapFallbackTimer = null);
   }
+  _hideHaMapZoomControls() {
+    const t = this.renderRoot.querySelector("ha-map");
+    if (!t) return;
+    try {
+      t.leafletMap?.zoomControl?.remove?.();
+    } catch {
+    }
+    const e = t.shadowRoot;
+    if (!e || e.querySelector("style[data-m3e-hide-zoom]")) return;
+    const i = document.createElement("style");
+    i.setAttribute("data-m3e-hide-zoom", "true"), i.textContent = `
+      .leaflet-control-zoom,
+      .maplibregl-ctrl-zoom-in,
+      .maplibregl-ctrl-zoom-out,
+      .maplibregl-ctrl-compass,
+      .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) {
+        display: none !important;
+      }
+    `, e.appendChild(i);
+  }
   _nudgeHaMap() {
     window.dispatchEvent(new Event("resize"));
     const t = this.renderRoot.querySelector("ha-map");
@@ -20561,10 +20622,12 @@ let fe = class extends q {
       t?.leafletMap?.invalidateSize?.(!1), t?.fitMap?.();
     } catch {
     }
+    this._hideHaMapZoomControls();
   }
   _watchMapReady() {
     this._clearMapTimers(), this._mapTilesLoaded = !1;
     const t = () => {
+      this._hideHaMapZoomControls();
       const i = this.renderRoot.querySelector("ha-map")?.shadowRoot;
       return i && i.querySelector(".leaflet-tile-loaded") ? (this._mapTilesLoaded = !0, this._clearMapTimers(), !0) : !1;
     };
@@ -20763,10 +20826,10 @@ let fe = class extends q {
       >
         ${this._popupOpen && t && i ? h`
               <div class="m3e-dialog-surface people-dialog-surface">
-                <div class="map-stage">
+                <div class="map-stage ${l ? "is-dark" : "is-light"}">
                   ${this._haMapReady ? h`
                         <ha-map
-                          class="native-ha-map"
+                          class="native-ha-map ${this._mapTilesLoaded ? "is-loaded" : ""}"
                           .hass=${this.hass}
                           .entities=${[i.mapEntityId]}
                           .zoom=${15}
@@ -20777,7 +20840,7 @@ let fe = class extends q {
                         ></ha-map>
                       ` : this._haMapChecked ? h`
                           <iframe
-                            class="fallback-map-frame"
+                            class="fallback-map-frame ${this._mapTilesLoaded ? "is-loaded" : ""}"
                             src=${c}
                             title=${r}
                             loading="lazy"
@@ -20787,37 +20850,42 @@ let fe = class extends q {
     }}
                           ></iframe>
                         ` : _}
-                  ${this._mapTilesLoaded ? _ : h`
-                        <div class="map-loading-overlay" aria-hidden="true">
-                          <m3e-loading-indicator size="42" variant="contained"></m3e-loading-indicator>
-                        </div>
-                      `}
+                  <div
+                    class="map-loading-overlay ${this._mapTilesLoaded ? "is-hidden" : ""}"
+                    aria-hidden="true"
+                  >
+                    <m3e-loading-indicator size="42" variant="contained"></m3e-loading-indicator>
+                  </div>
                 </div>
 
-                <m3e-popup-header
-                  .hass=${this.hass}
-                  .config=${this._config?.header}
-                  .fullscreen=${!1}
-                  .defaultTitle=${r}
-                  .defaultSubtitle=${n}
-                  .entityId=${t.entity}
-                  .defaultActions=${[
-      {
-        id: "more_info",
-        shape: "icon_transparent",
-        icon: "mdi:information-outline",
-        aria_label: s ? "Dettagli" : "More info",
-        tap_action: { action: "card-action", card_action: "more_info" }
-      }
-    ]}
-                  @m3e-close=${() => this._closeMapPopup()}
-                  @m3e-header-card-action=${(d) => {
-      if (d.detail.action === "more_info") {
-        const p = t.entity;
-        this._closeMapPopup(), window.setTimeout(() => this._dispatchMoreInfo(p), 180);
-      }
+                <div class="map-overlay-header">
+                  <button
+                    type="button"
+                    class="map-overlay-btn close-btn"
+                    aria-label=${s ? "Chiudi" : "Close"}
+                    @pointerdown=${j}
+                    @click=${() => this._closeMapPopup()}
+                  >
+                    <ha-icon icon="mdi:close"></ha-icon>
+                  </button>
+
+                  <div class="map-person-pill">
+                    ${r}${n ? ` · ${n}` : ""}
+                  </div>
+
+                  <button
+                    type="button"
+                    class="map-overlay-btn info-btn"
+                    aria-label=${s ? "Dettagli" : "More info"}
+                    @pointerdown=${j}
+                    @click=${() => {
+      const d = t.entity;
+      this._closeMapPopup(), window.setTimeout(() => this._dispatchMoreInfo(d), 180);
     }}
-                ></m3e-popup-header>
+                  >
+                    <ha-icon icon="mdi:information-outline"></ha-icon>
+                  </button>
+                </div>
 
                 ${this._toastMsg || a ? h`
                       <footer class="popup-footer">
@@ -20853,7 +20921,7 @@ let fe = class extends q {
 fe.styles = [
   tt,
   Ae,
-  G`:host{display:block;width:100%}ha-card{border-radius:var(--m3e-shape-card,28px);overflow:hidden}.people-container.is-transparent{padding:4px 2px}.people-container.is-card{padding:14px 18px}.people-container.layout-scroll{display:flex;align-items:center;gap:26px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-ms-overflow-style:none;scroll-snap-type:x proximity;touch-action:pan-x;-webkit-overflow-scrolling:touch}.people-container.layout-scroll::-webkit-scrollbar{display:none}.people-container.layout-scroll.size-compact{gap:18px}.people-container.layout-scroll .person-item{flex:0 0 auto;scroll-snap-align:start}.people-container.layout-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:14px 16px;align-items:center}.people-container.layout-row.size-compact{grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:10px 12px}.people-container.layout-row .person-item{width:100%;min-width:0}.people-container.layout-list{display:flex;flex-direction:column;gap:10px}.people-container.layout-list.size-compact{gap:6px}.people-container.layout-list .person-item{width:100%;padding:8px 12px;border-radius:20px;background:var(--md-sys-color-surface-container-low,transparent)}.people-container.layout-list .person-item.is-clickable:hover{background:var(--md-sys-color-surface-container,rgba(128,128,128,0.1))}.person-item{display:inline-flex;align-items:center;gap:14px;border:none;background:transparent;padding:4px 6px 4px 2px;margin:0;border-radius:9999px;text-align:left;font-family:inherit;color:inherit;transition:transform 200ms var(--m3e-spring-fast,cubic-bezier(0.2,0,0,1)),background-color 180ms ease;-webkit-tap-highlight-color:transparent}.size-compact .person-item{gap:10px;padding:2px 4px 2px 2px}.person-item.is-clickable{cursor:pointer}.person-item.is-clickable:active{transform:scale(0.96)}.person-item.is-dimmed{opacity:0.6}.avatar-wrap{position:relative;flex-shrink:0;display:inline-flex}.avatar-circle{width:46px;height:46px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var( --md-sys-color-surface-container-highest,var(--secondary-background-color,rgba(128,128,128,0.16)) );color:var(--md-sys-color-on-surface-variant,var(--secondary-text-color,#444746));transition:background-color 180ms ease}.size-compact .avatar-circle{width:36px;height:36px}.avatar-circle.is-home{background:var( --md-sys-color-primary-container,var(--md-sys-color-surface-container-highest,rgba(128,128,128,0.2)) );color:var(--md-sys-color-on-primary-container,var(--primary-text-color))}.avatar-circle.has-picture.is-light{background:color-mix( in srgb,var(--md-sys-color-on-surface-variant,#444746) 72%,var(--md-sys-color-surface,#ffffff) )}.avatar-circle.has-picture.is-light.is-home{background:var(--md-sys-color-primary,#4285f4)}.avatar-img{width:100%;height:100%;object-fit:cover;display:block}.avatar-circle svg{width:24px;height:24px;display:block}.size-compact .avatar-circle svg{width:20px;height:20px}.avatar-circle ha-icon{--mdc-icon-size:23px;line-height:0;display:inline-flex;align-items:center;justify-content:center}.size-compact .avatar-circle ha-icon{--mdc-icon-size:19px}.presence-dot{position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;background:var(--md-sys-color-primary,#4285f4);border:2px solid var(--md-sys-color-surface,var(--lovelace-background,#141416));box-sizing:border-box}.size-compact .presence-dot{width:10px;height:10px}.text-col{display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0;flex:1 1 auto}.size-compact .text-col{gap:1px}.primary-name{font-size:16px;font-weight:500;line-height:1.2;letter-spacing:-0.005em;color:var(--md-sys-color-on-surface,var(--primary-text-color));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.size-compact .primary-name{font-size:14px}.secondary-location{font-size:13.5px;font-weight:400;line-height:1.22;letter-spacing:0.01em;color:var(--md-sys-color-on-surface-variant,var(--secondary-text-color));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.size-compact .secondary-location{font-size:12px}.empty-hint{font-size:13px;color:var(--md-sys-color-on-surface-variant,var(--secondary-text-color));padding:10px 6px}.m3e-dialog-surface.people-dialog-surface{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:0;padding:0;overflow:hidden;max-width:560px;width:100%;height:min(76dvh,620px);min-height:420px;background:var(--md-sys-color-surface-container,#1d2026);touch-action:none}.map-stage{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;z-index:0}.native-ha-map,.fallback-map-frame{display:block;width:100%;height:100%;border:0}.map-loading-overlay{position:absolute;inset:0;z-index:1;display:grid;place-items:center;background:color-mix( in srgb,var(--md-sys-color-surface-container,#1d2026) 72%,transparent );pointer-events:none}.popup-header{position:relative;z-index:2;display:flex;align-items:center;gap:10px;padding:16px 16px 30px;background:linear-gradient( to bottom,rgba(0,0,0,0.54) 0%,rgba(0,0,0,0.22) 62%,transparent 100% );pointer-events:none}.icon-btn{pointer-events:auto;width:42px;height:42px;border:0;border-radius:50%;background:rgba(18,20,24,0.52);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#ffffff;display:grid;place-items:center;cursor:pointer;flex-shrink:0;-webkit-tap-highlight-color:transparent;transition:background-color 150ms cubic-bezier(0.2,0,0,1)}.icon-btn svg{width:22px;height:22px}.popup-title-wrap{flex:1 1 auto;min-width:0;text-align:center;display:flex;flex-direction:column;gap:1px}.popup-title{font-size:16px;font-weight:600;color:#ffffff;text-shadow:0 1px 4px rgba(0,0,0,0.45);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.popup-sub{font-size:12.5px;color:rgba(255,255,255,0.88);text-shadow:0 1px 3px rgba(0,0,0,0.45)}.popup-footer{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:10px;padding:32px 18px calc(22px + env(safe-area-inset-bottom,0px));background:linear-gradient( to top,rgba(0,0,0,0.56) 0%,rgba(0,0,0,0.22) 62%,transparent 100% );pointer-events:none}.popup-toast{align-self:center;padding:6px 14px;border-radius:9999px;background:var(--md-sys-color-inverse-surface,#e2e2e9);color:var(--md-sys-color-inverse-on-surface,#1b1b1f);font-size:13px;font-weight:500}.popup-cta-row{display:flex;justify-content:center;width:100%}.m3-filled-btn{pointer-events:auto;height:48px;padding:0 24px;border:0;border-radius:24px;background:var(--md-sys-color-primary,#a8c7fa);color:var(--md-sys-color-on-primary,#062e6f);box-shadow:0 4px 16px rgba(0,0,0,0.28);font:inherit;font-size:14px;font-weight:500;letter-spacing:0.1px;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:border-radius var(--m3e-spring-spatial-fast),transform var(--m3e-spring-spatial-fast),opacity 150ms ease}.m3-filled-btn:active:not(:disabled){border-radius:12px;transform:scale(0.97)}.m3-filled-btn:disabled{opacity:0.65;cursor:default}.m3-filled-btn svg,.m3-filled-btn ha-icon{width:20px;height:20px;--mdc-icon-size:20px;flex-shrink:0}@media (max-width:600px){.m3e-dialog-surface.people-dialog-surface{padding:0;max-width:100%;height:min(78dvh,640px)}}`
+  G`:host{display:block;width:100%}ha-card{border-radius:var(--m3e-shape-card,28px);overflow:hidden}.people-container.is-transparent{padding:4px 2px}.people-container.is-card{padding:14px 18px}.people-container.layout-scroll{display:flex;align-items:center;gap:26px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-ms-overflow-style:none;scroll-snap-type:x proximity;touch-action:pan-x;-webkit-overflow-scrolling:touch}.people-container.layout-scroll::-webkit-scrollbar{display:none}.people-container.layout-scroll.size-compact{gap:18px}.people-container.layout-scroll .person-item{flex:0 0 auto;scroll-snap-align:start}.people-container.layout-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:14px 16px;align-items:center}.people-container.layout-row.size-compact{grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:10px 12px}.people-container.layout-row .person-item{width:100%;min-width:0}.people-container.layout-list{display:flex;flex-direction:column;gap:10px}.people-container.layout-list.size-compact{gap:6px}.people-container.layout-list .person-item{width:100%;padding:8px 12px;border-radius:20px;background:var(--md-sys-color-surface-container-low,transparent)}.people-container.layout-list .person-item.is-clickable:hover{background:var(--md-sys-color-surface-container,rgba(128,128,128,0.1))}.person-item{display:inline-flex;align-items:center;gap:14px;border:none;background:transparent;padding:4px 6px 4px 2px;margin:0;border-radius:9999px;text-align:left;font-family:inherit;color:inherit;transition:transform 200ms var(--m3e-spring-fast,cubic-bezier(0.2,0,0,1)),background-color 180ms ease;-webkit-tap-highlight-color:transparent}.size-compact .person-item{gap:10px;padding:2px 4px 2px 2px}.person-item.is-clickable{cursor:pointer}.person-item.is-clickable:active{transform:scale(0.96)}.person-item.is-dimmed{opacity:0.6}.avatar-wrap{position:relative;flex-shrink:0;display:inline-flex}.avatar-circle{width:46px;height:46px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var( --md-sys-color-surface-container-highest,var(--secondary-background-color,rgba(128,128,128,0.16)) );color:var(--md-sys-color-on-surface-variant,var(--secondary-text-color,#444746));transition:background-color 180ms ease}.size-compact .avatar-circle{width:36px;height:36px}.avatar-circle.is-home{background:var( --md-sys-color-primary-container,var(--md-sys-color-surface-container-highest,rgba(128,128,128,0.2)) );color:var(--md-sys-color-on-primary-container,var(--primary-text-color))}.avatar-circle.has-picture.is-light{background:color-mix( in srgb,var(--md-sys-color-on-surface-variant,#444746) 72%,var(--md-sys-color-surface,#ffffff) )}.avatar-circle.has-picture.is-light.is-home{background:var(--md-sys-color-primary,#4285f4)}.avatar-img{width:100%;height:100%;object-fit:cover;display:block}.avatar-circle svg{width:24px;height:24px;display:block}.size-compact .avatar-circle svg{width:20px;height:20px}.avatar-circle ha-icon{--mdc-icon-size:23px;line-height:0;display:inline-flex;align-items:center;justify-content:center}.size-compact .avatar-circle ha-icon{--mdc-icon-size:19px}.presence-dot{position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;background:var(--md-sys-color-primary,#4285f4);border:2px solid var(--md-sys-color-surface,var(--lovelace-background,#141416));box-sizing:border-box}.size-compact .presence-dot{width:10px;height:10px}.text-col{display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0;flex:1 1 auto}.size-compact .text-col{gap:1px}.primary-name{font-size:16px;font-weight:500;line-height:1.2;letter-spacing:-0.005em;color:var(--md-sys-color-on-surface,var(--primary-text-color));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.size-compact .primary-name{font-size:14px}.secondary-location{font-size:13.5px;font-weight:400;line-height:1.22;letter-spacing:0.01em;color:var(--md-sys-color-on-surface-variant,var(--secondary-text-color));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.size-compact .secondary-location{font-size:12px}.empty-hint{font-size:13px;color:var(--md-sys-color-on-surface-variant,var(--secondary-text-color));padding:10px 6px}.m3e-dialog-surface.people-dialog-surface{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:0;padding:0;overflow:hidden;max-width:560px;width:100%;height:min(76dvh,620px);min-height:420px;background:var(--md-sys-color-surface-container,#1d2026);touch-action:none}.map-stage{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;z-index:0;background:#eef1f6}.map-stage.is-dark{background:#1b1d22}.native-ha-map,.fallback-map-frame{display:block;width:100%;height:100%;border:0;opacity:0;transition:opacity 280ms cubic-bezier(0.2,0,0,1)}.native-ha-map.is-loaded,.fallback-map-frame.is-loaded{opacity:1}.map-loading-overlay{position:absolute;inset:0;z-index:1;display:grid;place-items:center;background:color-mix( in srgb,var(--md-sys-color-surface-container,#1d2026) 72%,transparent );pointer-events:none;opacity:1;transform:scale(1);transition:opacity 240ms cubic-bezier(0.2,0,0,1),transform 240ms cubic-bezier(0.2,0,0,1)}.map-loading-overlay.is-hidden{opacity:0;transform:scale(0.92)}.map-overlay-header{position:absolute;top:max(16px,env(safe-area-inset-top,0px));left:16px;right:16px;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:none}.map-overlay-btn{pointer-events:auto;flex:0 0 40px;width:40px;height:40px;border:0;border-radius:50%;background:color-mix( in srgb,var(--md-sys-color-surface-container-high,#28292e) 88%,transparent );backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 2px 8px rgba(0,0,0,0.28);color:var(--md-sys-color-on-surface,#e3e2e6);display:grid;place-items:center;padding:0;cursor:pointer;position:relative;overflow:hidden;-webkit-tap-highlight-color:transparent}.map-overlay-btn ha-icon{--mdc-icon-size:20px}.map-person-pill{flex:0 1 auto;min-width:0;max-width:calc(100% - 104px);padding:8px 16px;border-radius:9999px;background:color-mix( in srgb,var(--md-sys-color-surface-container-high,#28292e) 88%,transparent );backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 2px 8px rgba(0,0,0,0.28);color:var(--md-sys-color-on-surface,#e3e2e6);font-size:14px;font-weight:500;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}.popup-header{position:relative;z-index:2;display:flex;align-items:center;gap:10px;padding:16px 16px 30px;background:linear-gradient( to bottom,rgba(0,0,0,0.54) 0%,rgba(0,0,0,0.22) 62%,transparent 100% );pointer-events:none}.icon-btn{pointer-events:auto;width:42px;height:42px;border:0;border-radius:50%;background:rgba(18,20,24,0.52);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#ffffff;display:grid;place-items:center;cursor:pointer;flex-shrink:0;-webkit-tap-highlight-color:transparent;transition:background-color 150ms cubic-bezier(0.2,0,0,1)}.icon-btn svg{width:22px;height:22px}.popup-title-wrap{flex:1 1 auto;min-width:0;text-align:center;display:flex;flex-direction:column;gap:1px}.popup-title{font-size:16px;font-weight:600;color:#ffffff;text-shadow:0 1px 4px rgba(0,0,0,0.45);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.popup-sub{font-size:12.5px;color:rgba(255,255,255,0.88);text-shadow:0 1px 3px rgba(0,0,0,0.45)}.popup-footer{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:10px;padding:32px 18px calc(22px + env(safe-area-inset-bottom,0px));background:linear-gradient( to top,rgba(0,0,0,0.56) 0%,rgba(0,0,0,0.22) 62%,transparent 100% );pointer-events:none}.popup-toast{align-self:center;padding:6px 14px;border-radius:9999px;background:var(--md-sys-color-inverse-surface,#e2e2e9);color:var(--md-sys-color-inverse-on-surface,#1b1b1f);font-size:13px;font-weight:500}.popup-cta-row{display:flex;justify-content:center;width:100%}.m3-filled-btn{pointer-events:auto;height:48px;padding:0 24px;border:0;border-radius:24px;background:var(--md-sys-color-primary,#a8c7fa);color:var(--md-sys-color-on-primary,#062e6f);box-shadow:0 4px 16px rgba(0,0,0,0.28);font:inherit;font-size:14px;font-weight:500;letter-spacing:0.1px;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:border-radius var(--m3e-spring-spatial-fast),transform var(--m3e-spring-spatial-fast),opacity 150ms ease}.m3-filled-btn:active:not(:disabled){border-radius:12px;transform:scale(0.97)}.m3-filled-btn:disabled{opacity:0.65;cursor:default}.m3-filled-btn svg,.m3-filled-btn ha-icon{width:20px;height:20px;--mdc-icon-size:20px;flex-shrink:0}@media (max-width:600px){.m3e-dialog-surface.people-dialog-surface{padding:0;max-width:100%;height:min(78dvh,640px)}}`
 ];
 Oe([
   M({ attribute: !1 })
@@ -20974,7 +21042,7 @@ let ei = class extends q {
   }
   render() {
     if (!this._config) return _;
-    const t = dt(this.hass) === "it", e = Pr(this.hass, this._config), i = e.backend === "generic", s = e.primaryEntityId ? this.hass?.states[e.primaryEntityId] : void 0, r = kt(
+    const t = dt(this.hass) === "it", e = Pr(this.hass, this._config), i = e.backend === "generic", s = e.primaryEntityId ? this.hass?.states[e.primaryEntityId] : void 0, r = St(
       this.hass,
       s,
       this._config.name,
@@ -21447,7 +21515,7 @@ let ge = class extends q {
   _syncRegistration() {
     const t = Ue(this._config?.hash);
     t !== this._registeredTarget && (oa(this._registeredTarget), this._registeredTarget = ql(t));
-    const e = kt(this.hass, this._entity, this._config?.name);
+    const e = St(this.hass, this._entity, this._config?.name);
     Np(this, this._config?.hash, {
       name: e || void 0,
       icon: this._config?.icon
@@ -21826,7 +21894,7 @@ let ge = class extends q {
     );
   }
   _renderHeaderBar(t) {
-    const e = this._entity, i = kt(this.hass, e, this._config?.name) || this._config?.hash || "Pop-up", s = !!this._config?.entity && this._config?.show_header_button !== !1, n = !!e && this._config?.show_state !== !1 && e ? this.hass && typeof this.hass.formatEntityState == "function" ? this.hass.formatEntityState(e) : String(e.state ?? "") : "", a = n && t && !this._isDialogPreview ? `${n} · ${this._config?.hash || "#popup"}` : n || (t && !this._isDialogPreview ? this._config?.hash || "#popup" : ""), l = s ? [
+    const e = this._entity, i = St(this.hass, e, this._config?.name) || this._config?.hash || "Pop-up", s = !!this._config?.entity && this._config?.show_header_button !== !1, n = !!e && this._config?.show_state !== !1 && e ? this.hass && typeof this.hass.formatEntityState == "function" ? this.hass.formatEntityState(e) : String(e.state ?? "") : "", a = n && t && !this._isDialogPreview ? `${n} · ${this._config?.hash || "#popup"}` : n || (t && !this._isDialogPreview ? this._config?.hash || "#popup" : ""), l = s ? [
       {
         id: "header_action",
         shape: "power_circle",
@@ -21869,6 +21937,7 @@ let ge = class extends q {
       ${this._isEditMode ? h`<div class="edit-header-host">${this._renderHeaderBar(!0)}</div>` : _}
 
       <m3e-dialog
+        class=${[t ? "is-wide-2pane" : "", this._config?.fullscreen ? "is-fullscreen" : ""].filter(Boolean).join(" ")}
         .open=${this._isOpen}
         .archetype=${this._config?.fullscreen ? "fullscreen" : t ? "two-pane" : "single"}
         style=${t ? "--m3e-dialog-wide-width: min(1040px, 94vw);" : ""}
@@ -21879,7 +21948,7 @@ let ge = class extends q {
       i.target === i.currentTarget && this._onDialogClosed();
     }}
       >
-        <div slot="header">${this._renderHeaderBar(!1)}</div>
+        <div slot="header" style="display: contents;">${this._renderHeaderBar(!1)}</div>
 
         <div slot="primary" class="popup-body">
           ${e ? h`
@@ -21899,7 +21968,7 @@ let ge = class extends q {
 };
 ge.styles = [
   tt,
-  G`:host{display:block;height:auto}.editor-preview-surface{background:var(--md-sys-color-surface,#131316);color:var(--md-sys-color-on-surface,#e3e2e6);border-radius:28px;padding:18px 18px 20px;display:flex;flex-direction:column;gap:16px}.edit-header-host{display:flex;align-items:center;min-height:56px;height:100%;padding:4px 6px;box-sizing:border-box}.edit-header-host .dialog-header{width:100%}dialog.m3e-popup-dialog{--m3e-dialog-mobile-max-height:100dvh}.cards-host{width:100%;min-width:0}.popup-panes{display:flex;flex-direction:column;gap:12px;width:100%;min-width:0;box-sizing:border-box}.popup-pane{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:minmax(56px,auto);gap:10px;width:100%;min-width:0;max-width:100%;align-items:start;box-sizing:border-box}.popup-pane.is-stack-pane{display:flex;flex-direction:column;gap:12px}.popup-pane.is-section-grid>*{grid-column:span var(--column-size,12)}@media (min-width:768px){dialog.m3e-popup-dialog:not(.is-wide-2pane):not(.is-fullscreen){--m3e-dialog-max-width:min(520px,92vw)}.popup-body img,.popup-body canvas,.popup-body svg{max-width:100%;height:auto}.popup-body img,.popup-body canvas{max-height:280px;width:auto;max-width:100%;object-fit:contain;margin-inline:auto}}@media (min-width:768px) and (max-width:899px){dialog.m3e-popup-dialog.is-wide-2pane:not(.is-fullscreen){--m3e-dialog-max-width:min(680px,92vw);width:min(680px,calc(100vw - 32px));max-width:min(680px,calc(100vw - 32px))}}@media (min-width:900px){dialog.m3e-popup-dialog.is-wide-2pane:not(.is-fullscreen){--m3e-dialog-wide-width:min(1040px,94vw);--m3e-dialog-max-width:min(1040px,94vw);width:min(1040px,94vw);max-width:min(1040px,94vw)}dialog.m3e-popup-dialog.is-wide-2pane.is-fullscreen{--m3e-fullscreen-content-max-width:1120px}dialog.m3e-popup-dialog.is-wide-2pane .popup-panes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start;width:100%;min-width:0;max-width:100%}}.dialog-header{flex:0 0 auto;display:flex;align-items:center;gap:12px}.close-btn{flex:0 0 40px;width:40px;height:40px;border:0;padding:0;border-radius:50%;background:transparent;color:var(--md-sys-color-on-surface,#e3e2e6);display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color 150ms cubic-bezier(0.2,0,0,1)}.close-btn:hover{background:color-mix(in srgb,currentColor 8%,transparent)}.close-btn svg{width:22px;height:22px}.dialog-title-wrap{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}.dialog-title{font-size:20px;font-weight:500;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dialog-sub{font-size:12.5px;font-weight:500;color:var(--md-sys-color-on-surface-variant,#c4c6d0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.header-action-btn{flex:0 0 42px;width:42px;height:42px;border:0;padding:0;border-radius:50%;background:var(--md-sys-color-surface-container-high,#282930);color:var(--md-sys-color-on-surface-variant,#c4c6d0);display:grid;place-items:center;cursor:pointer;transition:transform var(--m3e-spring-spatial-fast),border-radius var(--m3e-spring-bouncy),background-color var(--m3e-spring-effects-default),color var(--m3e-spring-effects-default)}.header-action-btn.is-active{border-radius:14px;background:var(--md-sys-color-primary-container,#364067);color:var(--md-sys-color-on-primary-container,#dce2ff)}.header-action-btn:active{transform:scale(0.92)}.header-action-btn svg,.header-action-btn ha-icon,.header-action-btn ha-state-icon{width:21px;height:21px;--mdc-icon-size:21px}.popup-toggle-hero{display:flex;justify-content:center;align-items:center;padding:8px 0 16px;width:100%}.popup-body{display:flex;flex-direction:column;gap:12px;min-width:0;max-width:100%;box-sizing:border-box;--ha-card-background:var(--md-sys-color-surface-container-high,#24252d);--ha-card-box-shadow:none;--ha-card-border-width:0px;--m3e-card-border-radius:24px}.popup-cards-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:minmax(56px,auto);gap:10px;align-items:stretch;min-width:0;max-width:100%;box-sizing:border-box}.popup-cards-grid>.card{position:relative;min-width:0;max-width:100%;box-sizing:border-box;display:flex;flex-direction:column}.popup-cards-grid>.card.is-media-capped{max-width:300px;width:100%;margin-inline:auto;justify-self:center}.popup-cards-grid>.card>*,.popup-cards-grid hui-card-edit-mode,.popup-pane>*,.stack-portal>*{position:relative;display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}.popup-cards-grid>.card>*,.popup-cards-grid hui-card-edit-mode{height:100%}.add-card-pill{grid-column:1 / -1;width:100%;height:52px;margin-top:6px;border:0;border-radius:var(--m3e-corner-full);background:var(--md-sys-color-primary-container,#364067);color:var(--md-sys-color-on-primary-container,#dce2ff);font:inherit;font-size:14.5px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;transition:transform var(--m3e-spring-spatial-fast),border-radius var(--m3e-spring-bouncy),filter var(--m3e-spring-effects-fast);-webkit-tap-highlight-color:transparent}.add-card-pill:hover{filter:brightness(1.07)}.add-card-pill:active{transform:scale(0.97);border-radius:18px}.add-card-pill ha-svg-icon{--mdc-icon-size:20px;display:inline-flex}.stack-portal{display:flex;flex-direction:column;gap:12px}.stack-portal.is-section-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:10px;align-items:stretch}.stack-portal.is-section-grid>*{grid-column:span var(--column-size,12)}.cards-host:empty,.stack-portal:empty{display:none}`
+  G`:host{display:block;height:auto}.editor-preview-surface{background:var(--md-sys-color-surface,#131316);color:var(--md-sys-color-on-surface,#e3e2e6);border-radius:28px;padding:18px 18px 20px;display:flex;flex-direction:column;gap:16px}.edit-header-host{display:flex;align-items:center;min-height:56px;height:100%;padding:4px 6px;box-sizing:border-box}.edit-header-host .dialog-header{width:100%}m3e-dialog{--m3e-dialog-mobile-max-height:100dvh}.cards-host{width:100%;min-width:0}.popup-panes{display:flex;flex-direction:column;gap:12px;width:100%;min-width:0;box-sizing:border-box}.popup-pane{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:minmax(56px,auto);gap:10px;width:100%;min-width:0;max-width:100%;align-items:start;box-sizing:border-box}.popup-pane.is-stack-pane{display:flex;flex-direction:column;gap:12px}.popup-pane.is-section-grid>*{grid-column:span var(--column-size,12)}@media (min-width:768px){m3e-dialog:not(.is-wide-2pane):not(.is-fullscreen){--m3e-dialog-max-width:min(520px,92vw)}.popup-body img,.popup-body canvas,.popup-body svg{max-width:100%;height:auto}.popup-body img,.popup-body canvas{max-height:280px;width:auto;max-width:100%;object-fit:contain;margin-inline:auto}}@media (min-width:768px) and (max-width:899px){m3e-dialog.is-wide-2pane:not(.is-fullscreen){--m3e-dialog-max-width:min(680px,92vw);--m3e-dialog-wide-width:min(680px,92vw)}}@media (min-width:900px){m3e-dialog.is-wide-2pane:not(.is-fullscreen){--m3e-dialog-wide-width:min(1040px,94vw);--m3e-dialog-max-width:min(1040px,94vw)}m3e-dialog.is-wide-2pane.is-fullscreen{--m3e-fullscreen-content-max-width:1120px}m3e-dialog.is-wide-2pane .popup-panes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start;width:100%;min-width:0;max-width:100%}}.dialog-header{flex:0 0 auto;display:flex;align-items:center;gap:12px}.close-btn{flex:0 0 40px;width:40px;height:40px;border:0;padding:0;border-radius:50%;background:transparent;color:var(--md-sys-color-on-surface,#e3e2e6);display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color 150ms cubic-bezier(0.2,0,0,1)}.close-btn:hover{background:color-mix(in srgb,currentColor 8%,transparent)}.close-btn svg{width:22px;height:22px}.dialog-title-wrap{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}.dialog-title{font-size:20px;font-weight:500;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dialog-sub{font-size:12.5px;font-weight:500;color:var(--md-sys-color-on-surface-variant,#c4c6d0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.header-action-btn{flex:0 0 42px;width:42px;height:42px;border:0;padding:0;border-radius:50%;background:var(--md-sys-color-surface-container-high,#282930);color:var(--md-sys-color-on-surface-variant,#c4c6d0);display:grid;place-items:center;cursor:pointer;transition:transform var(--m3e-spring-spatial-fast),border-radius var(--m3e-spring-bouncy),background-color var(--m3e-spring-effects-default),color var(--m3e-spring-effects-default)}.header-action-btn.is-active{border-radius:14px;background:var(--md-sys-color-primary-container,#364067);color:var(--md-sys-color-on-primary-container,#dce2ff)}.header-action-btn:active{transform:scale(0.92)}.header-action-btn svg,.header-action-btn ha-icon,.header-action-btn ha-state-icon{width:21px;height:21px;--mdc-icon-size:21px}.popup-toggle-hero{display:flex;justify-content:center;align-items:center;padding:8px 0 16px;width:100%}.popup-body{display:flex;flex-direction:column;gap:12px;min-width:0;max-width:100%;box-sizing:border-box;--ha-card-background:var(--md-sys-color-surface-container-high,#24252d);--ha-card-box-shadow:none;--ha-card-border-width:0px;--m3e-card-border-radius:24px}.popup-cards-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:minmax(56px,auto);gap:10px;align-items:stretch;min-width:0;max-width:100%;box-sizing:border-box}.popup-cards-grid>.card{position:relative;min-width:0;max-width:100%;box-sizing:border-box;display:flex;flex-direction:column}.popup-cards-grid>.card.is-media-capped{max-width:300px;width:100%;margin-inline:auto;justify-self:center}.popup-cards-grid>.card>*,.popup-cards-grid hui-card-edit-mode,.popup-pane>*,.stack-portal>*{position:relative;display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}.popup-cards-grid>.card>*,.popup-cards-grid hui-card-edit-mode{height:100%}.add-card-pill{grid-column:1 / -1;width:100%;height:52px;margin-top:6px;border:0;border-radius:var(--m3e-corner-full);background:var(--md-sys-color-primary-container,#364067);color:var(--md-sys-color-on-primary-container,#dce2ff);font:inherit;font-size:14.5px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;transition:transform var(--m3e-spring-spatial-fast),border-radius var(--m3e-spring-bouncy),filter var(--m3e-spring-effects-fast);-webkit-tap-highlight-color:transparent}.add-card-pill:hover{filter:brightness(1.07)}.add-card-pill:active{transform:scale(0.97);border-radius:18px}.add-card-pill ha-svg-icon{--mdc-icon-size:20px;display:inline-flex}.stack-portal{display:flex;flex-direction:column;gap:12px}.stack-portal.is-section-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:10px;align-items:stretch}.stack-portal.is-section-grid>*{grid-column:span var(--column-size,12)}.cards-host:empty,.stack-portal:empty{display:none}`
 ];
 Ne([
   M({ attribute: !1 })
@@ -22114,7 +22183,7 @@ let Zi = class extends q {
   }
   render() {
     if (!this._config) return _;
-    const t = this._entity, e = kt(this.hass, t, this._config.name, this._config.entity), i = this._config.icon?.trim() || void 0, s = this._config.accent ?? "primary", r = `style-${this._config.card_style ?? "default"}`, n = this._config.subtitle?.trim() || "", a = this._isUnavailable ? X(this.hass, "offline") : this._activated ? X(this.hass, "started") : n, l = !!this._config.hide_state, o = !l && !this._activated ? Xi(this.hass, t, this._config.state_content, a) : null, c = l ? "" : o ?? a;
+    const t = this._entity, e = St(this.hass, t, this._config.name, this._config.entity), i = this._config.icon?.trim() || void 0, s = this._config.accent ?? "primary", r = `style-${this._config.card_style ?? "default"}`, n = this._config.subtitle?.trim() || "", a = this._isUnavailable ? X(this.hass, "offline") : this._activated ? X(this.hass, "started") : n, l = !!this._config.hide_state, o = !l && !this._activated ? Xi(this.hass, t, this._config.state_content, a) : null, c = l ? "" : o ?? a;
     return h`
       <ha-card
         class="scene-tile ${r} accent-${s} ${this._activated ? "is-on is-activated" : ""} ${this._pressed ? "is-pressed" : ""} ${this._isUnavailable ? "is-unavailable" : ""}"
@@ -22944,7 +23013,7 @@ let je = class extends q {
   }
   render() {
     if (!this._config) return _;
-    const t = this._entity, e = this._config.badge_style ?? "glance", i = e === "alert" ? "split" : e, s = this._isUnavailable, r = this._isActive, n = !s && this._isAlertTriggered(r, e), a = kt(this.hass, t, this._config.name, this._config.entity), l = this.hass?.themes?.darkMode !== !1, o = s ? null : n && this._config.alert_custom_color ? Qs(this._config.alert_custom_color, l) : !n && this._config.base_color ? Qs(this._config.base_color, l) : null, c = qa(this.hass, this._config), d = c.percent !== null, p = c.percent ?? 0, u = this._config.progress_enabled && this._config.progress_show_entity_state && this._config.progress_entity ? this.hass?.states[this._config.progress_entity] : void 0, f = u ?? t, m = c.liveRemainingText || this._formatEntityValue(f), g = !!this._config.hide_state, v = !g && !u ? Xi(this.hass, t, this._config.state_content, m) : null;
+    const t = this._entity, e = this._config.badge_style ?? "glance", i = e === "alert" ? "split" : e, s = this._isUnavailable, r = this._isActive, n = !s && this._isAlertTriggered(r, e), a = St(this.hass, t, this._config.name, this._config.entity), l = this.hass?.themes?.darkMode !== !1, o = s ? null : n && this._config.alert_custom_color ? Qs(this._config.alert_custom_color, l) : !n && this._config.base_color ? Qs(this._config.base_color, l) : null, c = qa(this.hass, this._config), d = c.percent !== null, p = c.percent ?? 0, u = this._config.progress_enabled && this._config.progress_show_entity_state && this._config.progress_entity ? this.hass?.states[this._config.progress_entity] : void 0, f = u ?? t, m = c.liveRemainingText || this._formatEntityValue(f), g = !!this._config.hide_state, v = !g && !u ? Xi(this.hass, t, this._config.state_content, m) : null;
     let y = g ? "" : v ?? m;
     if (!g && this._config.progress_show_percent && d) {
       const T = `${Math.round(p)}%`;
@@ -23148,9 +23217,9 @@ let Et = class extends q {
     };
   }
   disconnectedCallback() {
-    super.disconnectedCallback(), this._rafId !== null && (window.cancelAnimationFrame(this._rafId), this._rafId = null), this._resizeObserver?.disconnect(), this._resizeObserver = void 0, this._ctaFeedbackTimer !== null && (window.clearTimeout(this._ctaFeedbackTimer), this._ctaFeedbackTimer = null), this._targetSheetCloseTimer !== null && (window.clearTimeout(this._targetSheetCloseTimer), this._targetSheetCloseTimer = null), Ve(this._targetSheetToken), this._targetSheetToken = null, $t(this._dialogEl, this._dialogSurfaceEl, () => {
+    super.disconnectedCallback(), this._rafId !== null && (window.cancelAnimationFrame(this._rafId), this._rafId = null), this._resizeObserver?.disconnect(), this._resizeObserver = void 0, this._ctaFeedbackTimer !== null && (window.clearTimeout(this._ctaFeedbackTimer), this._ctaFeedbackTimer = null), this._targetSheetCloseTimer !== null && (window.clearTimeout(this._targetSheetCloseTimer), this._targetSheetCloseTimer = null), Ve(this._targetSheetToken), this._targetSheetToken = null, kt(this._dialogEl, this._dialogSurfaceEl, () => {
       this._popupOpen = !1, this._selectedIndex = null, this._targetSheetOpen = !1, this._targetSheetClosing = !1;
-    }), $t(this._folderDialogEl, this._folderSurfaceEl, () => {
+    }), kt(this._folderDialogEl, this._folderSurfaceEl, () => {
       this._folderSheetOpen = !1;
     });
   }
@@ -24939,7 +25008,7 @@ let Ei = class extends q {
   }
   render() {
     if (!this.hass || !this._config) return _;
-    const t = this.hass.states[this._config.entity], e = Xa(this.hass), i = e ? "it-IT" : "en-US", s = kt(
+    const t = this.hass.states[this._config.entity], e = Xa(this.hass), i = e ? "it-IT" : "en-US", s = St(
       this.hass,
       t,
       this._config.name,
@@ -25137,7 +25206,7 @@ let ui = class extends q {
   }
   render() {
     if (!this._config) return _;
-    const t = this._entity, e = this._isIt, i = this._lang, s = kt(this.hass, t, this._config.name, this._config.entity), r = String(t?.state ?? ""), n = Ar(this.hass, t, r), a = vn(t, r), l = Math.max(2, Math.min(12, Number(this._config.max_items) || 5)), o = this._segments.slice(0, l), c = o.reduce((u, f) => Math.max(u, f.durationMs), 1), d = this._selectedIdx !== null && o[this._selectedIdx] ? o[this._selectedIdx] : o[0], p = d ? `${Ws(d.startMs, i)} – ${d.isCurrent ? e ? "Ora" : "Now" : Ws(d.endMs, i)} • ${bn(d.durationMs)}` : e ? "Cronologia multi-stato" : "Multi-state history";
+    const t = this._entity, e = this._isIt, i = this._lang, s = St(this.hass, t, this._config.name, this._config.entity), r = String(t?.state ?? ""), n = Ar(this.hass, t, r), a = vn(t, r), l = Math.max(2, Math.min(12, Number(this._config.max_items) || 5)), o = this._segments.slice(0, l), c = o.reduce((u, f) => Math.max(u, f.durationMs), 1), d = this._selectedIdx !== null && o[this._selectedIdx] ? o[this._selectedIdx] : o[0], p = d ? `${Ws(d.startMs, i)} – ${d.isCurrent ? e ? "Ora" : "Now" : Ws(d.endMs, i)} • ${bn(d.durationMs)}` : e ? "Cronologia multi-stato" : "Multi-state history";
     return h`
       <ha-card class="ms-card ${this._config.transparent ? "is-transparent" : ""}">
         <button
@@ -25387,7 +25456,7 @@ let vt = class extends q {
     super.connectedCallback(), this._syncTicker(), this._syncWaveAnimation();
   }
   disconnectedCallback() {
-    super.disconnectedCallback(), this._stopTicker(), this._stopWaveAnimation(), this._ringCleanTimer && (window.clearTimeout(this._ringCleanTimer), this._ringCleanTimer = void 0), $t(this._dialogEl, this._surfaceEl ?? null, () => {
+    super.disconnectedCallback(), this._stopTicker(), this._stopWaveAnimation(), this._ringCleanTimer && (window.clearTimeout(this._ringCleanTimer), this._ringCleanTimer = void 0), kt(this._dialogEl, this._surfaceEl ?? null, () => {
       this._popupOpen = !1, this._isClosing = !1;
     });
   }
@@ -26530,7 +26599,7 @@ let zt = class extends q {
     };
   }
   disconnectedCallback() {
-    super.disconnectedCallback(), this._completeTimer !== null && (window.clearTimeout(this._completeTimer), this._completeTimer = null), $t(this._dialogEl, this._surfaceEl ?? null, () => {
+    super.disconnectedCallback(), this._completeTimer !== null && (window.clearTimeout(this._completeTimer), this._completeTimer = null), kt(this._dialogEl, this._surfaceEl ?? null, () => {
       this._popupOpen = !1, this._isClosing = !1;
     });
   }
@@ -26729,7 +26798,7 @@ let zt = class extends q {
                   type="button"
                   class="add-fab-btn"
                   aria-label=${t ? "Aggiungi attività" : "Add task"}
-                  @pointerdown=${K}
+                  @pointerdown=${j}
                   @click=${(l) => this._openCreatePopup(l.currentTarget.getBoundingClientRect())}
                 >
                   <ha-icon icon="mdi:plus"></ha-icon>
@@ -27242,7 +27311,7 @@ let ii = class extends q {
   }
   render() {
     if (!this._config) return _;
-    const t = this._entity, e = kt(this.hass, t, this._config.name, this._config.entity), i = this._isOn, s = i ? this._config.icon_on?.trim() || void 0 : this._config.icon_off?.trim() || this._config.icon_on?.trim() || void 0, r = this._isUnavailable ? "Offline" : i ? this._config.label_on || "On" : this._config.label_off || "Off", n = !!this._config.hide_state, a = n ? null : Xi(this.hass, t, this._config.state_content, r), l = n ? "" : a ?? r, o = `style-${this._config.card_style ?? "default"}`, c = this._popupOpen ? ki(t?.last_changed) : null, d = this._popupOpen ? this._getPowerSiblings() : [], p = this._config.features ?? [], u = p.length > 0, f = this._config.features_position ?? "bottom";
+    const t = this._entity, e = St(this.hass, t, this._config.name, this._config.entity), i = this._isOn, s = i ? this._config.icon_on?.trim() || void 0 : this._config.icon_off?.trim() || this._config.icon_on?.trim() || void 0, r = this._isUnavailable ? "Offline" : i ? this._config.label_on || "On" : this._config.label_off || "Off", n = !!this._config.hide_state, a = n ? null : Xi(this.hass, t, this._config.state_content, r), l = n ? "" : a ?? r, o = `style-${this._config.card_style ?? "default"}`, c = this._popupOpen ? ki(t?.last_changed) : null, d = this._popupOpen ? this._getPowerSiblings() : [], p = this._config.features ?? [], u = p.length > 0, f = this._config.features_position ?? "bottom";
     return h`
       <ha-card
         class="toggle-tile ${o} ${i ? "is-on" : "is-off"} ${this._pressed ? "is-pressed" : ""} ${this._isUnavailable ? "is-unavailable" : ""} ${u ? `has-features features-${f}` : ""}"
@@ -27456,7 +27525,7 @@ function Rh(t, e) {
 function hs(t) {
   return t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/gi, "").toLowerCase();
 }
-function xt(t) {
+function wt(t) {
   if (t == null) return "";
   const e = String(t).trim();
   return e.toLowerCase() === "null" || e.toLowerCase() === "none" ? "" : e;
@@ -27471,7 +27540,7 @@ function Hh(t) {
   return e || t;
 }
 function Uh(t, e) {
-  const i = xt(t.treno ?? t.compNumeroTreno);
+  const i = wt(t.treno ?? t.compNumeroTreno);
   if (i) {
     const n = i.match(/^([A-Za-z]+)\s*(\d+.*)$/);
     if (n)
@@ -27481,12 +27550,12 @@ function Uh(t, e) {
         displayTrain: `${n[1].toUpperCase()} ${n[2].trim()}`
       };
     if (/^\d+$/.test(i)) {
-      const a = xt(t.categoriaDescrizione ?? t.categoria ?? t.category) || "REG";
+      const a = wt(t.categoriaDescrizione ?? t.categoria ?? t.category) || "REG";
       return { category: a, number: i, displayTrain: `${a} ${i}` };
     }
     return { category: "", number: i, displayTrain: i };
   }
-  const s = xt(t.numeroTreno ?? t.train_number ?? t.number ?? t.numero ?? t.id) || `${e + 1}`, r = xt(t.categoriaDescrizione ?? t.categoria ?? t.category) || "REG";
+  const s = wt(t.numeroTreno ?? t.train_number ?? t.number ?? t.numero ?? t.id) || `${e + 1}`, r = wt(t.categoriaDescrizione ?? t.categoria ?? t.category) || "REG";
   return { category: r, number: s, displayTrain: `${r} ${s}`.trim() };
 }
 let qt = class extends q {
@@ -27567,7 +27636,7 @@ let qt = class extends q {
     }, 15e3);
   }
   disconnectedCallback() {
-    super.disconnectedCallback(), this._clockTimer && (window.clearInterval(this._clockTimer), this._clockTimer = void 0), this._refreshResetTimer && (window.clearTimeout(this._refreshResetTimer), this._refreshResetTimer = void 0), $t(this._dialogEl, this._surfaceEl, () => {
+    super.disconnectedCallback(), this._clockTimer && (window.clearInterval(this._clockTimer), this._clockTimer = void 0), this._refreshResetTimer && (window.clearTimeout(this._refreshResetTimer), this._refreshResetTimer = void 0), kt(this._dialogEl, this._surfaceEl, () => {
       this._popupOpen = !1, this._isClosing = !1, this._activeTrainId = null, this._loadingDetailForNumber = null;
     });
   }
@@ -27587,9 +27656,9 @@ let qt = class extends q {
   }
   _normalizeStops(t, e) {
     const i = hs(e), s = t.map((r) => {
-      const n = xt(r.stazione ?? r.station ?? r.name), a = rs(
+      const n = wt(r.stazione ?? r.station ?? r.name), a = rs(
         r.programmata ?? r.partenza_teorica ?? r.arrivo_teorico ?? r.scheduled_time ?? r.orario ?? r.time
-      ), l = r.effettiva ? rs(r.effettiva) : "", o = l && l !== "--:--" ? l : a === "--:--" ? "" : a, c = xt(
+      ), l = r.effettiva ? rs(r.effettiva) : "", o = l && l !== "--:--" ? l : a === "--:--" ? "" : a, c = wt(
         r.binarioEffettivoPartenzaDescrizione ?? r.binarioEffettivoArrivoDescrizione ?? r.binarioProgrammatoPartenzaDescrizione ?? r.binarioProgrammatoArrivoDescrizione ?? r.platform ?? r.binario
       ), d = typeof r.ritardo == "number" && Number.isFinite(r.ritardo) ? Math.round(r.ritardo) : null;
       let p = "upcoming";
@@ -27613,11 +27682,11 @@ let qt = class extends q {
   }
   _normalizeList(t, e, i, s) {
     return t.map((r, n) => {
-      const { category: a, number: l, displayTrain: o } = Uh(r, n), c = xt(r.provenienza ?? r.origine ?? r.origin), d = xt(r.destinazione ?? r.destination ?? r.headsign), p = i === "departures" ? d || c || o : c || d || o, u = i === "departures" ? r.orario ?? r.compOrarioPartenza ?? r.orarioPartenzaZero ?? r.orarioPartenza ?? r.departure_time ?? r.time ?? r.scheduled_time : r.orario ?? r.compOrarioArrivo ?? r.orarioArrivoZero ?? r.orarioArrivo ?? r.arrival_time ?? r.time ?? r.scheduled_time, f = rs(u), m = Rh(f, this._nowMs), g = r.ritardo !== void 0 ? r.ritardo : r.delay, v = g != null && g !== "" && Number.isFinite(Number(g)) ? Math.round(Number(g)) : null, y = xt(
+      const { category: a, number: l, displayTrain: o } = Uh(r, n), c = wt(r.provenienza ?? r.origine ?? r.origin), d = wt(r.destinazione ?? r.destination ?? r.headsign), p = i === "departures" ? d || c || o : c || d || o, u = i === "departures" ? r.orario ?? r.compOrarioPartenza ?? r.orarioPartenzaZero ?? r.orarioPartenza ?? r.departure_time ?? r.time ?? r.scheduled_time : r.orario ?? r.compOrarioArrivo ?? r.orarioArrivoZero ?? r.orarioArrivo ?? r.arrival_time ?? r.time ?? r.scheduled_time, f = rs(u), m = Rh(f, this._nowMs), g = r.ritardo !== void 0 ? r.ritardo : r.delay, v = g != null && g !== "" && Number.isFinite(Number(g)) ? Math.round(Number(g)) : null, y = wt(
         i === "departures" ? r.binario_effettivo ?? r.binarioEffettivoPartenzaDescrizione ?? r.binarioEffettivo : r.binario_effettivo ?? r.binarioEffettivoArrivoDescrizione ?? r.binarioEffettivo
-      ), $ = xt(
+      ), $ = wt(
         i === "departures" ? r.binario_previsto ?? r.binarioProgrammatoPartenzaDescrizione ?? r.binarioProgrammato ?? r.platform ?? r.binario : r.binario_previsto ?? r.binarioProgrammatoArrivoDescrizione ?? r.binarioProgrammato ?? r.platform ?? r.binario
-      ), x = y || $ || "—", k = !!y, S = !!(r.soppresso || r.cancelled || r.provvedimento === 1), w = !!(r.departed || r.arrived || r.partito || f !== "--:--" && m + Math.max(0, v ?? 0) < -1 && !S), C = Array.isArray(r.fermate) ? r.fermate : Array.isArray(r.stops) ? r.stops : [], T = this._normalizeStops(C, s), P = T.findIndex((N) => N.status === "current"), I = xt(
+      ), x = y || $ || "—", k = !!y, S = !!(r.soppresso || r.cancelled || r.provvedimento === 1), w = !!(r.departed || r.arrived || r.partito || f !== "--:--" && m + Math.max(0, v ?? 0) < -1 && !S), C = Array.isArray(r.fermate) ? r.fermate : Array.isArray(r.stops) ? r.stops : [], T = this._normalizeStops(C, s), P = T.findIndex((N) => N.status === "current"), I = wt(
         r.stazioneUltimoRilevamento ?? r.prossima_fermata ?? r.next_stop ?? r.current_location
       ) || (P >= 0 && T[P + 1] ? T[P + 1].name : p), F = r.oraUltimoRilevamento ? rs(r.oraUltimoRilevamento) : "";
       let U = typeof r.progress == "number" ? r.progress : 0;
@@ -27655,8 +27724,8 @@ let qt = class extends q {
         hasArrivalsSource: !1
       };
     const t = this._primaryEntityId, e = this.hass.states[t], i = this._config.arrivals_entity ? this.hass.states[this._config.arrivals_entity] : void 0, s = e?.attributes ?? {}, r = i?.attributes ?? {}, n = this._config.name || Hh(
-      xt(s.station_name ?? s.stazione ?? s.friendly_name) || t
-    ), a = this._config.subtitle || xt(s.line_name ?? s.linea) || (this._isItalian() ? "ViaggiaTreno · Orario live" : "ViaggiaTreno · Live timetable"), l = Array.isArray(s.partenze) ? s.partenze : Array.isArray(s.departures) ? s.departures : Array.isArray(s.treni) ? s.treni : Array.isArray(s.trains) ? s.trains : Array.isArray(s.next_departures) ? s.next_departures : Array.isArray(s.data) ? s.data : [], o = Array.isArray(r.arrivi) ? r.arrivi : Array.isArray(r.arrivals) ? r.arrivals : Array.isArray(r.trains) ? r.trains : Array.isArray(s.arrivi) ? s.arrivi : Array.isArray(s.arrivals) ? s.arrivals : [], c = this._normalizeList(l, t, "departures", n), d = this._normalizeList(
+      wt(s.station_name ?? s.stazione ?? s.friendly_name) || t
+    ), a = this._config.subtitle || wt(s.line_name ?? s.linea) || (this._isItalian() ? "ViaggiaTreno · Orario live" : "ViaggiaTreno · Live timetable"), l = Array.isArray(s.partenze) ? s.partenze : Array.isArray(s.departures) ? s.departures : Array.isArray(s.treni) ? s.treni : Array.isArray(s.trains) ? s.trains : Array.isArray(s.next_departures) ? s.next_departures : Array.isArray(s.data) ? s.data : [], o = Array.isArray(r.arrivi) ? r.arrivi : Array.isArray(r.arrivals) ? r.arrivals : Array.isArray(r.trains) ? r.trains : Array.isArray(s.arrivi) ? s.arrivi : Array.isArray(s.arrivals) ? s.arrivals : [], c = this._normalizeList(l, t, "departures", n), d = this._normalizeList(
       o,
       i?.entity_id || t,
       "arrivals",
@@ -27685,7 +27754,7 @@ let qt = class extends q {
       this._popupOpen = !1;
     }
     this._activeTrainId = t.id, this._refreshState = "idle", this._popupOpen = !0, this._isClosing = !1;
-    const e = this._findSelectedTrainEntity(), i = xt(e?.attributes?.train_number);
+    const e = this._findSelectedTrainEntity(), i = wt(e?.attributes?.train_number);
     this.hass && t.number && i !== t.number ? (this._loadingDetailForNumber = t.number, Promise.resolve(
       this.hass.callService("mytreno", "set_train", { train_number: t.number })
     ).catch(() => {
@@ -27730,7 +27799,7 @@ let qt = class extends q {
   _renderPopup(t, e) {
     const i = t.find((w) => w.id === this._activeTrainId);
     if (!i) return _;
-    const s = this._isItalian(), r = this._findSelectedTrainEntity(), n = r?.attributes ?? {}, a = !!(r && xt(n.train_number) === i.number), l = !a && this._loadingDetailForNumber === i.number, o = a && Array.isArray(n.fermate) ? this._normalizeStops(n.fermate, e) : i.stops, c = a && typeof n.ritardo == "number" ? Math.round(n.ritardo) : i.delayMin, d = a ? xt(n.ultima_stazione) : "", p = a ? xt(n.prossima_stazione) : "", u = a ? rs(n.ora_ultimo_rilevamento) : i.lastDetectionTime, f = a ? rs(n.orario_previsto_prossima) : "", m = a ? xt(n.stato) : "";
+    const s = this._isItalian(), r = this._findSelectedTrainEntity(), n = r?.attributes ?? {}, a = !!(r && wt(n.train_number) === i.number), l = !a && this._loadingDetailForNumber === i.number, o = a && Array.isArray(n.fermate) ? this._normalizeStops(n.fermate, e) : i.stops, c = a && typeof n.ritardo == "number" ? Math.round(n.ritardo) : i.delayMin, d = a ? wt(n.ultima_stazione) : "", p = a ? wt(n.prossima_stazione) : "", u = a ? rs(n.ora_ultimo_rilevamento) : i.lastDetectionTime, f = a ? rs(n.orario_previsto_prossima) : "", m = a ? wt(n.stato) : "";
     let g = i.progressPct;
     if (o.length > 1) {
       let w = -1;
@@ -27823,7 +27892,7 @@ let qt = class extends q {
             >
               <div
                 class="m3-linear-fill"
-                style=${wt({ width: `${g}%` })}
+                style=${$t({ width: `${g}%` })}
               ></div>
             </div>
           </div>
@@ -27922,7 +27991,7 @@ let qt = class extends q {
       selected: this._direction === "departures"
     })}
                   aria-pressed=${String(this._direction === "departures")}
-                  @pointerdown=${K}
+                  @pointerdown=${j}
                   @click=${() => this._setDirection("departures")}
                 >
                   <span class="m3e-seg-check-wrap ${this._direction === "departures" ? "is-shown" : ""}">
@@ -27938,7 +28007,7 @@ let qt = class extends q {
       selected: this._direction === "arrivals"
     })}
                   aria-pressed=${String(this._direction === "arrivals")}
-                  @pointerdown=${K}
+                  @pointerdown=${j}
                   @click=${() => this._setDirection("arrivals")}
                 >
                   <span class="m3e-seg-check-wrap ${this._direction === "arrivals" ? "is-shown" : ""}">
@@ -27959,7 +28028,7 @@ let qt = class extends q {
                           type="button"
                           class=${ot({ "m3e-filter-chip": !0, selected: g })}
                           aria-pressed=${String(g)}
-                          @pointerdown=${K}
+                          @pointerdown=${j}
                           @click=${() => this._toggleEndpoint(m)}
                         >
                           <span class="m3e-chip-check-wrap ${g ? "is-shown" : ""}">
@@ -28421,7 +28490,7 @@ function oo(t, e) {
       return e && e.startsWith("mdi:") ? e : "mdi:bus";
   }
 }
-function Ot(t, e = Date.now()) {
+function Nt(t, e = Date.now()) {
   if (!t || typeof t != "string") return null;
   const i = t.trim();
   if (!i) return null;
@@ -28540,7 +28609,7 @@ let ct = class extends q {
     }, 3e4), this._fetchGeoJsonFeeds(!1);
   }
   disconnectedCallback() {
-    super.disconnectedCallback(), this._clockTimer && (window.clearInterval(this._clockTimer), this._clockTimer = void 0), this._geoTimer && (window.clearInterval(this._geoTimer), this._geoTimer = void 0), this._refreshResetTimer && (window.clearTimeout(this._refreshResetTimer), this._refreshResetTimer = void 0), this._stopCreepTimer(), this._clearHaMapState(), $t(this._dialogEl, this._surfaceEl, () => {
+    super.disconnectedCallback(), this._clockTimer && (window.clearInterval(this._clockTimer), this._clockTimer = void 0), this._geoTimer && (window.clearInterval(this._geoTimer), this._geoTimer = void 0), this._refreshResetTimer && (window.clearTimeout(this._refreshResetTimer), this._refreshResetTimer = void 0), this._stopCreepTimer(), this._clearHaMapState(), kt(this._dialogEl, this._surfaceEl, () => {
       this._popupOpen = !1, this._isClosing = !1, this._activeDep = null, this._activeDepId = null, this._activeJourney = null, this._scrolledDepKey = null;
     });
   }
@@ -28696,7 +28765,7 @@ let ct = class extends q {
         else if (typeof a.delay == "number")
           p = a.delay;
         else if (o && l) {
-          const m = Ot(o, this._nowMs), g = Ot(l, this._nowMs);
+          const m = Nt(o, this._nowMs), g = Nt(l, this._nowMs);
           m !== null && g !== null && (p = Math.round((m - g) / 1e3));
         }
         const u = a.direction_id !== void 0 && a.direction_id !== null ? R(a.direction_id) : "", f = R(a.route_short_name ?? a.route ?? a.route_id) || e;
@@ -28733,10 +28802,10 @@ let ct = class extends q {
       ), l = n && Qt(n) !== Qt(r) ? n : a && Qt(a) !== Qt(r) ? a : n || a || e, o = Je(i.origin_station_stop_lat ?? i.latitude), c = Je(i.origin_station_stop_lon ?? i.longitude), d = Je(i.destination_station_stop_lat), p = Je(i.destination_station_stop_lon), u = Number(i.origin_stop_sequence), f = Number(i.destination_stop_sequence), m = Number.isFinite(u) && Number.isFinite(f) && f > u ? f - u : void 0;
       if (typeof s[0] == "object" && s[0] !== null)
         return s.filter((L) => !!(L && typeof L == "object"));
-      const g = Ot(R(i.gtfs_rt_updated_at), this._nowMs), y = g !== null && this._nowMs - g > 45 * 6e4 ? [] : Array.isArray(i.next_departures_realtime) ? i.next_departures_realtime : [], $ = Array.isArray(i.next_delays_realtime) ? i.next_delays_realtime : [], x = Array.isArray(i.next_departures_realtime_trips) ? i.next_departures_realtime_trips : [], k = Array.isArray(i.next_departures_destination_arrival_times) ? i.next_departures_destination_arrival_times : [], S = Array.isArray(i.next_departures_trips) ? i.next_departures_trips : [], w = Array.isArray(i.next_departures_headsign) ? i.next_departures_headsign : [], C = Array.isArray(i.next_departures_lines) ? i.next_departures_lines : [], T = R(i.route_route_short_name ?? i.route_short_name ?? i.route_route_id) || e, P = R(i.route_route_color ?? i.route_color) || void 0, I = R(i.route_route_text_color ?? i.route_text_color) || void 0, F = i.route_route_type ?? i.route_type ?? i.route_type_name, U = [];
+      const g = Nt(R(i.gtfs_rt_updated_at), this._nowMs), y = g !== null && this._nowMs - g > 45 * 6e4 ? [] : Array.isArray(i.next_departures_realtime) ? i.next_departures_realtime : [], $ = Array.isArray(i.next_delays_realtime) ? i.next_delays_realtime : [], x = Array.isArray(i.next_departures_realtime_trips) ? i.next_departures_realtime_trips : [], k = Array.isArray(i.next_departures_destination_arrival_times) ? i.next_departures_destination_arrival_times : [], S = Array.isArray(i.next_departures_trips) ? i.next_departures_trips : [], w = Array.isArray(i.next_departures_headsign) ? i.next_departures_headsign : [], C = Array.isArray(i.next_departures_lines) ? i.next_departures_lines : [], T = R(i.route_route_short_name ?? i.route_short_name ?? i.route_route_id) || e, P = R(i.route_route_color ?? i.route_color) || void 0, I = R(i.route_route_text_color ?? i.route_text_color) || void 0, F = i.route_route_type ?? i.route_type ?? i.route_type_name, U = [];
       s.forEach((L, D) => {
         if (typeof L != "string") return;
-        const V = Ot(L, this._nowMs);
+        const V = Nt(L, this._nowMs);
         if (V === null) return;
         let W = T;
         const z = R(C[D]).match(/\(([^/()]+)(?:\/[^)]*)?\)\s*$/);
@@ -28746,11 +28815,11 @@ let ct = class extends q {
           const at = R(w[D]).match(/\((.+)\)\s*$/);
           at && at[1] && Qt(at[1]) !== Qt(r) && (H = at[1].trim());
         }
-        const j = R(k[D]) || (D === 0 ? R(i.arrival) : ""), Q = Ot(j, this._nowMs), st = Q !== null && Q > V ? Math.round((Q - V) / 6e4) : void 0, lt = R(S[D]) || (D === 0 ? R(i.trip_trip_id) : "");
+        const K = R(k[D]) || (D === 0 ? R(i.arrival) : ""), Q = Nt(K, this._nowMs), st = Q !== null && Q > V ? Math.round((Q - V) / 6e4) : void 0, lt = R(S[D]) || (D === 0 ? R(i.trip_trip_id) : "");
         U.push({
           schedStr: L,
           schedMs: V,
-          arrStr: j,
+          arrStr: K,
           durationMin: st,
           tripId: lt,
           itemLine: W,
@@ -28759,7 +28828,7 @@ let ct = class extends q {
       });
       const N = [], A = /* @__PURE__ */ new Set(), O = x.length === y.length && U.some((L) => !!L.tripId);
       return y.forEach((L, D) => {
-        const V = R(L), W = Ot(V, this._nowMs);
+        const V = R(L), W = Nt(V, this._nowMs);
         if (W === null) return;
         const E = O ? R(x[D]) : "";
         let z = -1, H = 1 / 0;
@@ -28768,22 +28837,22 @@ let ct = class extends q {
           const at = Math.abs(lt.schedMs - W);
           at < H && (H = at, z = ht);
         }), z >= 0 && !O && H > 10 * 6e4 && (z = -1);
-        const j = z >= 0 ? U[z] : void 0;
+        const K = z >= 0 ? U[z] : void 0;
         z >= 0 && A.add(z);
-        const Q = typeof $[D] == "number" && Number.isFinite($[D]) && $[D] !== 0 ? $[D] : void 0, st = j ? Math.round((W - j.schedMs) / 1e3) : Q ?? 0;
+        const Q = typeof $[D] == "number" && Number.isFinite($[D]) && $[D] !== 0 ? $[D] : void 0, st = K ? Math.round((W - K.schedMs) / 1e3) : Q ?? 0;
         N.push({
-          trip_id: j?.tripId || E || void 0,
-          route_short_name: j?.itemLine || T,
+          trip_id: K?.tripId || E || void 0,
+          route_short_name: K?.itemLine || T,
           route_color: P,
           route_text_color: I,
           route_type: F,
           origin_stop: r,
-          headsign: j?.itemHeadsign || l,
+          headsign: K?.itemHeadsign || l,
           departure_time: V,
           departure_realtime: V,
-          scheduled_time: j?.schedStr || void 0,
-          arrival_time: j?.arrStr || void 0,
-          duration_min: j?.durationMin,
+          scheduled_time: K?.schedStr || void 0,
+          arrival_time: K?.arrStr || void 0,
+          duration_min: K?.durationMin,
           delay_realtime: st,
           real_time: !0,
           stops_count: m,
@@ -28850,7 +28919,7 @@ let ct = class extends q {
       }
       let A = 200;
       if (n !== null && c && P > S) {
-        let L = Ot(c, n);
+        let L = Nt(c, n);
         L !== null && L < n && (L += 864e5);
         const D = N[P] - N[S];
         L !== null && L > n && D > 0 && (A = (L - n) / D);
@@ -28952,7 +29021,7 @@ let ct = class extends q {
         routeUrl: c.route_url || R(p.route_url) || void 0
       })), !f && T.forEach((E, z) => {
         if (E.no_boarding) return;
-        const H = R(E.route_short_name ?? E.route ?? E.route_id) || m, j = E.route_id && E.route_id.includes(":") ? E.route_id : v, { bg: Q, fg: st } = this._resolveLineColor(
+        const H = R(E.route_short_name ?? E.route ?? E.route_id) || m, K = E.route_id && E.route_id.includes(":") ? E.route_id : v, { bg: Q, fg: st } = this._resolveLineColor(
           H,
           c.color,
           E.route_color,
@@ -28963,12 +29032,12 @@ let ct = class extends q {
         );
         if (I && !r.has(H)) {
           r.add(H);
-          const qe = this._findRouteFor(c.entity, H, j), Cs = pn(qe, {
+          const qe = this._findRouteFor(c.entity, H, K), Cs = pn(qe, {
             origin_station_stop_name: E.origin_stop || E.stop_name || k
           });
           e.push({
             entityId: c.entity,
-            routeKey: j,
+            routeKey: K,
             line: H,
             bg: Q,
             fg: st,
@@ -28987,8 +29056,8 @@ let ct = class extends q {
             routeUrl: c.route_url || R(p.route_url) || void 0
           });
         }
-        const ht = E.departure_realtime || E.departure_time || E.departure, at = Ot(ht, this._nowMs), Lt = typeof E.minutes == "number" && !Number.isNaN(E.minutes) ? Math.round(E.minutes) : at !== null ? Math.round((at - this._nowMs) / 6e4) : 0;
-        if ((E.cancelled || E.not_stopping) && Lt < -5) return;
+        const ht = E.departure_realtime || E.departure_time || E.departure, at = Nt(ht, this._nowMs), Ot = typeof E.minutes == "number" && !Number.isNaN(E.minutes) ? Math.round(E.minutes) : at !== null ? Math.round((at - this._nowMs) / 6e4) : 0;
+        if ((E.cancelled || E.not_stopping) && Ot < -5) return;
         let Jt = 0, ae = !1;
         typeof E.delay_minutes == "number" && Number.isFinite(E.delay_minutes) ? (Jt = Math.round(E.delay_minutes), ae = !0) : typeof E.delay_realtime == "number" && Number.isFinite(E.delay_realtime) ? (Jt = Math.round(E.delay_realtime / 60), ae = !0) : typeof E.delay_rt == "number" && Number.isFinite(E.delay_rt) ? (Jt = Math.abs(E.delay_rt) > 60 ? Math.round(E.delay_rt / 60) : Math.round(E.delay_rt), ae = !0) : typeof E.delay == "number" && Number.isFinite(E.delay) && (Jt = Math.abs(E.delay) > 60 ? Math.round(E.delay / 60) : Math.round(E.delay), ae = !0);
         const oe = !!(E.real_time || E.is_realtime || E.departure_realtime || ae);
@@ -29005,7 +29074,7 @@ let ct = class extends q {
           c.entity,
           p,
           H,
-          j,
+          K,
           E.trip_id,
           at,
           ar,
@@ -29019,7 +29088,7 @@ let ct = class extends q {
           E.stop_id
         ), Be = Y.stops;
         i.push({
-          id: `${c.entity}-${H}-${z}-${ks || Lt}`,
+          id: `${c.entity}-${H}-${z}-${ks || Ot}`,
           entityId: c.entity,
           tripId: E.trip_id,
           vehicleLabel: Ss,
@@ -29029,7 +29098,7 @@ let ct = class extends q {
           modeIcon: lt,
           origin: ar,
           headsign: or,
-          minutes: Lt,
+          minutes: Ot,
           departureClock: ks,
           scheduledClock: Wr,
           arrivalClock: Ii,
@@ -29152,9 +29221,9 @@ let ct = class extends q {
           u.getOn || m.origin,
           u.getOff || m.headsign,
           m.userOriginIdx
-        ), v = g[0]?.time || m.departureClock, y = g[g.length - 1]?.time || m.arrivalClock || "", $ = Ot(v, this._nowMs), x = $ !== null ? Math.round(($ - this._nowMs) / 6e4) : m.minutes;
+        ), v = g[0]?.time || m.departureClock, y = g[g.length - 1]?.time || m.arrivalClock || "", $ = Nt(v, this._nowMs), x = $ !== null ? Math.round(($ - this._nowMs) / 6e4) : m.minutes;
         if (x < -1) continue;
-        const k = Ot(y, this._nowMs), S = $ !== null && k !== null && k > $ ? Math.round((k - $) / 6e4) : m.durationMin ?? Math.max(5, g.length * 2), w = [
+        const k = Nt(y, this._nowMs), S = $ !== null && k !== null && k > $ ? Math.round((k - $) / 6e4) : m.durationMin ?? Math.max(5, g.length * 2), w = [
           {
             line: m.line,
             lineBg: m.lineBg,
@@ -29183,7 +29252,7 @@ let ct = class extends q {
               Q.stops,
               N.getOn || Q.origin,
               N.getOff || Q.headsign
-            ), lt = st[0]?.time || Q.departureClock, ht = Ot(lt, this._nowMs), at = ht !== null ? Math.round((ht - this._nowMs) / 6e4) : Q.minutes;
+            ), lt = st[0]?.time || Q.departureClock, ht = Nt(lt, this._nowMs), at = ht !== null ? Math.round((ht - this._nowMs) / 6e4) : Q.minutes;
             if (at >= C + 2 && at - C <= r) {
               O = Q, L = st, D = at;
               break;
@@ -29195,7 +29264,7 @@ let ct = class extends q {
           }
           const V = Math.max(0, D - C - 2);
           w[w.length - 1].walkMinAfter = 2, w[w.length - 1].waitMinAfter = V;
-          const W = L[0]?.time || O.departureClock, E = L[L.length - 1]?.time || O.arrivalClock || "", z = Ot(W, this._nowMs), H = Ot(E, this._nowMs), j = z !== null && H !== null && H > z ? Math.round((H - z) / 6e4) : O.durationMin ?? Math.max(5, L.length * 2);
+          const W = L[0]?.time || O.departureClock, E = L[L.length - 1]?.time || O.arrivalClock || "", z = Nt(W, this._nowMs), H = Nt(E, this._nowMs), K = z !== null && H !== null && H > z ? Math.round((H - z) / 6e4) : O.durationMin ?? Math.max(5, L.length * 2);
           w.push({
             line: O.line,
             lineBg: O.lineBg,
@@ -29211,7 +29280,7 @@ let ct = class extends q {
             vehicleLabel: O.vehicleLabel,
             stopsCount: L.length > 1 ? L.length - 1 : O.stopsCount,
             stops: L
-          }), C = D + j;
+          }), C = D + K;
         }
         if (T) continue;
         const P = w[0].fromStop, I = w[w.length - 1].toStop, F = Math.max(0, C - x);
@@ -29496,7 +29565,7 @@ let ct = class extends q {
     for (let u = n; u <= a; u++) {
       const f = t.stops[u];
       if (!f?.time) continue;
-      const m = Ot(f.time, this._nowMs);
+      const m = Nt(f.time, this._nowMs);
       m !== null && l.push({ idx: u, ms: m });
     }
     const o = Date.now(), c = this._liveVehicles.find(
@@ -29541,16 +29610,16 @@ let ct = class extends q {
           continue;
         const T = (w.lon - c.lon) * 111320 * g, P = (w.lat - c.lat) * 111320, I = (C.lon - c.lon) * 111320 * g, F = (C.lat - c.lat) * 111320, U = I - T, N = F - P, A = U * U + N * N, O = A > 1 ? Math.max(0, Math.min(1, -(T * U + P * N) / A)) : 0, L = T + O * U, D = P + O * N, V = Math.hypot(L, D);
         let W = 0;
-        const E = w.time ? Ot(w.time, this._nowMs) : null, z = C.time ? Ot(C.time, this._nowMs) : null;
+        const E = w.time ? Nt(w.time, this._nowMs) : null, z = C.time ? Nt(C.time, this._nowMs) : null;
         if (E !== null && z !== null) {
-          const j = E + O * (z - E), Q = Math.abs(o - j) / 6e4;
+          const K = E + O * (z - E), Q = Math.abs(o - K) / 6e4;
           if (p !== null && Q > 4)
             continue;
           W += Q * 120;
         }
         if (c.bearing !== void 0 && A > 25) {
-          const j = (Math.atan2(U, N) * 180 / Math.PI + 360) % 360;
-          Math.abs((c.bearing - j + 540) % 360 - 180) > 105 && (W += 1500);
+          const K = (Math.atan2(U, N) * 180 / Math.PI + 360) % 360;
+          Math.abs((c.bearing - K + 540) % 360 - 180) > 105 && (W += 1500);
         }
         const H = V + W;
         H < $ && ($ = H, x = V, v = S, y = O);
@@ -29563,7 +29632,7 @@ let ct = class extends q {
         ), C = this._gpsAnchorMap.get(S), T = C && Math.abs(C.lat - c.lat) < 1e-6 && Math.abs(C.lon - c.lon) < 1e-6;
         let P = w;
         if (T && C) {
-          const U = t.stops[Math.floor(C.pos)], N = t.stops[Math.min(e, Math.floor(C.pos) + 1)], A = U?.time ? Ot(U.time, this._nowMs) : null, O = N?.time ? Ot(N.time, this._nowMs) : null;
+          const U = t.stops[Math.floor(C.pos)], N = t.stops[Math.min(e, Math.floor(C.pos) + 1)], A = U?.time ? Nt(U.time, this._nowMs) : null, O = N?.time ? Nt(N.time, this._nowMs) : null;
           if (A !== null && o < A)
             P = Math.min(d, C.pos);
           else {
@@ -29684,7 +29753,7 @@ let ct = class extends q {
             ${this._sheetMode === "departure" && s ? h`
                   <span
                     class="line-monogram header-badge"
-                    style=${wt({ backgroundColor: s.lineBg, color: s.lineFg })}
+                    style=${$t({ backgroundColor: s.lineBg, color: s.lineFg })}
                   >
                     ${s.line}
                   </span>
@@ -29776,7 +29845,7 @@ let ct = class extends q {
                       >
                         <span
                           class="line-monogram"
-                          style=${wt({ backgroundColor: c.bg, color: c.fg })}
+                          style=${$t({ backgroundColor: c.bg, color: c.fg })}
                         >
                           ${c.line}
                         </span>
@@ -29804,15 +29873,15 @@ let ct = class extends q {
                         <div class="stepper-rail">
                           <span
                             class="rail-dot"
-                            style=${wt({ backgroundColor: p })}
+                            style=${$t({ backgroundColor: p })}
                           ></span>
                           <span
                             class="rail-line"
-                            style=${wt({ backgroundColor: p })}
+                            style=${$t({ backgroundColor: p })}
                           ></span>
                           <span
                             class="rail-dot hollow"
-                            style=${wt({ borderColor: p })}
+                            style=${$t({ borderColor: p })}
                           ></span>
                         </div>
                         <div class="stepper-content">
@@ -29823,7 +29892,7 @@ let ct = class extends q {
                           <div class="leg-badge-row">
                             <span
                               class="mini-plate"
-                              style=${wt({ backgroundColor: c.lineBg, color: c.lineFg })}
+                              style=${$t({ backgroundColor: c.lineBg, color: c.lineFg })}
                             >
                               <ha-icon .icon=${c.modeIcon}></ha-icon>
                               ${c.line}
@@ -29841,7 +29910,7 @@ let ct = class extends q {
                                       <div class="inter-stop-row">
                                         <span
                                           class="inter-dot"
-                                          style=${wt({ borderColor: p })}
+                                          style=${$t({ borderColor: p })}
                                         ></span>
                                         <span class="inter-name">${u.name}</span>
                                         ${u.time ? h`<span class="inter-time">${u.time}</span>` : _}
@@ -29899,12 +29968,12 @@ let ct = class extends q {
                                     <div class="dep-stop-rail">
                                       <span
                                         class="dep-rail-bar"
-                                        style=${wt({ background: S })}
+                                        style=${$t({ background: S })}
                                         aria-hidden="true"
                                       ></span>
                                       <span
                                         class="dep-rail-dot"
-                                        style=${wt({ "--rail-dot-border": w })}
+                                        style=${$t({ "--rail-dot-border": w })}
                                         aria-hidden="true"
                                       ></span>
                                     </div>
@@ -29918,7 +29987,7 @@ let ct = class extends q {
                               ${d !== null ? h`
                                     <span
                                       class="dep-bus-marker"
-                                      style=${wt({
+                                      style=${$t({
         top: `${d}px`,
         borderColor: c,
         color: c
@@ -30011,7 +30080,7 @@ let ct = class extends q {
             type="button"
             class=${ot({ "m3e-seg-option": !0, selected: this._viewMode === "lines" })}
             aria-pressed=${String(this._viewMode === "lines")}
-            @pointerdown=${K}
+            @pointerdown=${j}
             @click=${() => {
       this._viewMode = "lines";
     }}
@@ -30026,7 +30095,7 @@ let ct = class extends q {
             type="button"
             class=${ot({ "m3e-seg-option": !0, selected: this._viewMode === "journeys" })}
             aria-pressed=${String(this._viewMode === "journeys")}
-            @pointerdown=${K}
+            @pointerdown=${j}
             @click=${() => {
       this._viewMode = "journeys";
     }}
@@ -30058,7 +30127,7 @@ let ct = class extends q {
                       ${v ? h`<ha-icon class="chip-icon" icon="mdi:check"></ha-icon>` : this._config?.mode_icons !== !1 ? h`<ha-icon class="chip-icon" .icon=${g.modeIcon}></ha-icon>` : _}
                       <span
                         class="chip-dot"
-                        style=${wt({ backgroundColor: g.bg })}
+                        style=${$t({ backgroundColor: g.bg })}
                       ></span>
                       <span>${g.line}</span>
                       ${g.restingLabel ? h`<span class="chip-rest">· ${g.restingLabel}</span>` : _}
@@ -30132,7 +30201,7 @@ let ct = class extends q {
                         >
                           <span
                             class="line-monogram"
-                            style=${wt({ backgroundColor: g.lineBg, color: g.lineFg })}
+                            style=${$t({ backgroundColor: g.lineBg, color: g.lineFg })}
                           >
                             ${g.line}
                           </span>
@@ -30190,7 +30259,7 @@ let ct = class extends q {
                         >
                           <span
                             class="line-monogram"
-                            style=${wt({
+                            style=${$t({
         backgroundColor: g.legs[0].lineBg,
         color: g.legs[0].lineFg
       })}
@@ -30917,7 +30986,7 @@ export {
   Et as B,
   Ci as C,
   jt as D,
-  Ft as E,
+  Bt as E,
   _s as F,
   Tt as G,
   $e as H,
