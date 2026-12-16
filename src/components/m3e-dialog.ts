@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { m3eBaseStyles, m3eDialogStyles } from '../styles/m3e-tokens';
-import { guardDialogTouchMove } from '../utils/scroll-lock';
+import { guardDialogTouchMove, resetDialogTouch } from '../utils/scroll-lock';
 import { startSheetDrag } from '../utils/sheet-drag';
 import {
   closeModalDialog,
@@ -241,11 +241,14 @@ export class M3EDialog extends LitElement {
         class=${classes}
         @click=${(e: MouseEvent) => this._onBackdropClick(e)}
         @cancel=${(e: Event) => this._onCancel(e)}
+        @touchstart=${(e: TouchEvent) => resetDialogTouch(this._dialogEl, e)}
         @touchmove=${(e: TouchEvent) => guardDialogTouchMove(e, this._dialogEl)}
+        @touchend=${() => resetDialogTouch(this._dialogEl)}
+        @touchcancel=${() => resetDialogTouch(this._dialogEl)}
       >
         ${this._rendered
           ? html`
-              <div class="m3e-dialog-surface">
+              <div class="m3e-dialog-surface ${this._hasCollapsingHeader ? 'has-collapsing-header' : ''}">
                 ${this.draggable
                   ? html`
                       <div
@@ -331,14 +334,27 @@ export class M3EDialog extends LitElement {
         display: contents;
       }
 
+      .m3e-dialog-surface:not(.has-collapsing-header) {
+        overflow: hidden;
+      }
+
       .m3e-dialog-body {
         display: flex;
         flex-direction: column;
         gap: 20px;
-        flex: 1 0 auto;
+        flex: 1 1 auto;
         min-height: 0;
         min-width: 0;
         justify-content: flex-start;
+        overflow-y: auto;
+        overflow-x: hidden;
+        overscroll-behavior: contain;
+        touch-action: pan-y;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      .m3e-dialog-surface.has-collapsing-header .m3e-dialog-body {
+        flex: 1 0 auto;
         overflow: visible;
       }
 

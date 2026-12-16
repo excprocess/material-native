@@ -4281,6 +4281,7 @@ export class M3EStatusCard extends LitElement {
     return html`
       <m3e-option-selector
         variant="standard"
+        .headless=${true}
         ariaLabel="Seleziona opzione"
         .caseInsensitive=${false}
         .options=${options.map((opt) => {

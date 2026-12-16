@@ -669,3 +669,63 @@ test('sensor popup on 390x844 has >= 16px vertical gap between extra pills and h
   expect(gapCheck.gapPx, `expected >= 16px gap, got ${gapCheck.gapPx}px`).toBeGreaterThanOrEqual(16);
   expect(pageErrors).toEqual([]);
 });
+
+test('selector popup on 390x844 scrolls vertically to last option and does not block upward swipe', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await waitHarnessReady(page);
+  await openCardPopup(page, 'card-select');
+  await page.waitForTimeout(350);
+
+  const initial = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-select"]');
+    const dlg = card?.shadowRoot?.querySelector('m3e-dialog');
+    const body = dlg?.shadowRoot?.querySelector('.m3e-dialog-body') as HTMLElement | null;
+    const selector = card?.shadowRoot?.querySelector('m3e-option-selector');
+    const rows = Array.from(selector?.shadowRoot?.querySelectorAll('.opt-row') ?? []);
+    const lastRow = rows[rows.length - 1] as HTMLElement | undefined;
+    const style = body ? getComputedStyle(body) : null;
+
+    // Simulate touchstart -> touchmove (upward swipe at scrollTop === 0) on last visible row
+    const firstRow = rows[0] as HTMLElement | undefined;
+    let movePrevented = false;
+    if (firstRow && typeof Touch !== 'undefined' && typeof TouchEvent !== 'undefined') {
+      const t1 = new Touch({ identifier: 1, target: firstRow, clientX: 150, clientY: 500 });
+      firstRow.dispatchEvent(new TouchEvent('touchstart', { touches: [t1], bubbles: true, composed: true, cancelable: true }));
+      const t2 = new Touch({ identifier: 1, target: firstRow, clientX: 150, clientY: 420 });
+      const moveEv = new TouchEvent('touchmove', { touches: [t2], bubbles: true, composed: true, cancelable: true });
+      firstRow.dispatchEvent(moveEv);
+      movePrevented = moveEv.defaultPrevented;
+      firstRow.dispatchEvent(new TouchEvent('touchend', { touches: [], bubbles: true, composed: true }));
+    }
+
+    if (body) {
+      body.scrollTop = body.scrollHeight;
+    }
+
+    const lastRect = lastRow?.getBoundingClientRect();
+    return {
+      rowCount: rows.length,
+      overflowY: style?.overflowY ?? '',
+      scrollable: Boolean(body && body.scrollHeight > body.clientHeight),
+      scrollTopAfter: body?.scrollTop ?? 0,
+      movePrevented,
+      lastTop: lastRect?.top ?? -1,
+      lastBottom: lastRect?.bottom ?? 99999,
+      viewportH: window.innerHeight,
+    };
+  });
+
+  expect(initial.rowCount).toBe(12);
+  expect(['auto', 'scroll']).toContain(initial.overflowY);
+  expect(initial.scrollable, 'selector popup body must overflow vertically at 390x844').toBe(true);
+  expect(initial.movePrevented, 'upward swipe at scrollTop=0 must never be defaultPrevented').toBe(false);
+  expect(initial.scrollTopAfter, 'scrollTop must increase when scrolling down').toBeGreaterThan(0);
+  expect(initial.lastTop).toBeGreaterThanOrEqual(0);
+  expect(initial.lastBottom, 'Option 12 must be reachable in viewport').toBeLessThanOrEqual(initial.viewportH);
+  expect(pageErrors).toEqual([]);
+});

@@ -1,4 +1,18 @@
-const lastTouchYMap = new WeakMap<HTMLDialogElement, number>();
+const lastTouchMap = new WeakMap<HTMLDialogElement, { id: number; y: number }>();
+
+/**
+ * Resets or initializes touch tracking for a dialog on `touchstart`/`touchend`/`touchcancel`
+ * so a new swipe gesture never computes a stale `dy` against a previous gesture.
+ */
+export function resetDialogTouch(dialogEl?: HTMLDialogElement | null, e?: TouchEvent): void {
+  if (!dialogEl) return;
+  const touch = e?.touches?.[0];
+  if (touch) {
+    lastTouchMap.set(dialogEl, { id: touch.identifier, y: touch.clientY });
+  } else {
+    lastTouchMap.delete(dialogEl);
+  }
+}
 
 /**
  * Prevents touchmove events inside an open <dialog> from leaking through and
@@ -10,12 +24,16 @@ export function guardDialogTouchMove(e: TouchEvent, dialogEl?: HTMLDialogElement
   if (!dialogEl || !dialogEl.open) return;
 
   const touch = e.touches[0];
-  const currentY = touch ? touch.clientY : undefined;
-  const prevY = lastTouchYMap.get(dialogEl);
-  if (currentY !== undefined) {
-    lastTouchYMap.set(dialogEl, currentY);
+  let dy = 0;
+  let isFirstMove = true;
+  if (touch) {
+    const prev = lastTouchMap.get(dialogEl);
+    if (prev && prev.id === touch.identifier) {
+      dy = touch.clientY - prev.y;
+      isFirstMove = false;
+    }
+    lastTouchMap.set(dialogEl, { id: touch.identifier, y: touch.clientY });
   }
-  const dy = currentY !== undefined && prevY !== undefined ? currentY - prevY : 0;
 
   const path = e.composedPath();
   for (const node of path) {
@@ -27,7 +45,7 @@ export function guardDialogTouchMove(e: TouchEvent, dialogEl?: HTMLDialogElement
       (style.overflowY === 'auto' || style.overflowY === 'scroll') &&
       node.scrollHeight > node.clientHeight + 1;
     if (canScrollY) {
-      if (prevY === undefined || Math.abs(dy) < 0.5) {
+      if (isFirstMove || Math.abs(dy) < 0.5) {
         return;
       }
       const atTop = node.scrollTop <= 0;
