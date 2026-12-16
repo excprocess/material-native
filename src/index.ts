@@ -14,7 +14,9 @@ import './cards/m3e-people-card';
 import { M3EPlantCard } from './cards/m3e-plant-card';
 import './cards/m3e-popup-card';
 import './cards/m3e-remote-card';
+import './components/m3e-setting-button';
 import './cards/m3e-scene-card';
+import './cards/m3e-setting-button-card';
 import './cards/m3e-stack-card';
 import './cards/m3e-status-badge';
 import './cards/m3e-gallery-card';
@@ -57,6 +59,8 @@ export type { M3EPlantCardConfig } from './cards/m3e-plant-card';
 export { M3EPopupCard } from './cards/m3e-popup-card';
 export { M3ERemoteCard } from './cards/m3e-remote-card';
 export { M3ESceneCard } from './cards/m3e-scene-card';
+export { M3ESettingButton } from './components/m3e-setting-button';
+export { M3ESettingButtonCard } from './cards/m3e-setting-button-card';
 export { M3EStackCard } from './cards/m3e-stack-card';
 export { M3EStatusBadge } from './cards/m3e-status-badge';
 export { M3EStatusCard } from './cards/m3e-status-card';
@@ -93,6 +97,8 @@ export type {
   M3ERemoteCustomControl,
   M3ERemoteCustomSegment,
   M3ESceneCardConfig,
+  M3ESettingButtonCardConfig,
+  M3ESettingButtonVariant,
   M3EStackCardConfig,
   M3EStackItemConfig,
   M3EStatusCardConfig,
@@ -335,6 +341,29 @@ registerCard({
   getEntitySuggestion: (_hass, entityId) => {
     if (!TOGGLE_DOMAINS.has(getDomain(entityId))) return null;
     return { config: { type: 'custom:m3e-toggle-card', entity: entityId } };
+  },
+});
+
+const SETTING_BUTTON_DOMAINS = new Set([
+  'switch',
+  'input_boolean',
+  'light',
+  'fan',
+  'automation',
+  'script',
+]);
+
+registerCard({
+  type: 'm3e-setting-button-card',
+  name: 'Setting Button',
+  description:
+    'Material 3 Expressive Android Settings–style MainSwitchBar pill toggle with concentric press expansion and spring switch animation.',
+  preview: true,
+  getEntitySuggestion: (_hass, entityId) => {
+    if (!SETTING_BUTTON_DOMAINS.has(getDomain(entityId))) return null;
+    return {
+      config: { type: 'custom:m3e-setting-button-card', entity: entityId },
+    };
   },
 });
 

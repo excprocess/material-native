@@ -4777,14 +4777,26 @@ export class M3EStatusCard extends LitElement {
       })()}
 
       ${popupType === 'media' && this._mediaEntity
-        ? html`
-            <m3e-media-popup
-              .hass=${this.hass}
-              .entityId=${this._mediaEntity.entity_id}
-              .headerConfig=${this._config?.header}
-              .fullscreen=${Boolean(this._config?.popup_fullscreen)}
-            ></m3e-media-popup>
-          `
+        ? (() => {
+            const mediaPlayerIds = Array.from(
+              new Set([
+                this._mediaEntity.entity_id,
+                ...(this._config?.extra_entities ?? []).filter(
+                  (id) => typeof id === 'string' && id.startsWith('media_player.'),
+                ),
+              ]),
+            );
+            return html`
+              <m3e-media-popup
+                .hass=${this.hass}
+                .entityId=${this._mediaEntity.entity_id}
+                .playerIds=${mediaPlayerIds}
+                .hideCastToggle=${mediaPlayerIds.length <= 1}
+                .headerConfig=${this._config?.header}
+                .fullscreen=${Boolean(this._config?.popup_fullscreen)}
+              ></m3e-media-popup>
+            `;
+          })()
         : nothing}
 
       ${popupType === 'plant' && this._config

@@ -326,6 +326,20 @@
             supported_features: 152511,
           },
         },
+        'media_player.spotify': {
+          entity_id: 'media_player.spotify',
+          state: 'idle',
+          last_changed: nowIso,
+          last_updated: nowIso,
+          attributes: {
+            friendly_name: 'Spotify',
+            source: 'Echo dot',
+            source_list: ['Echo dot', 'Casa', 'Chromecast'],
+            volume_level: 0,
+            is_volume_muted: false,
+            supported_features: 51767,
+          },
+        },
         'remote.tv': {
           entity_id: 'remote.tv',
           state: 'on',
@@ -581,6 +595,34 @@
             entity: 'media_player.salone',
             popup_type: 'remote',
             remote_entity: 'remote.tv',
+          },
+        },
+        {
+          testId: 'card-setting-button',
+          tag: 'm3e-setting-button-card',
+          config: {
+            type: 'custom:m3e-setting-button-card',
+            entity: 'switch.presa_2',
+            name: 'Use cross-device services',
+          },
+        },
+        {
+          testId: 'card-status-media-single',
+          tag: 'm3e-status-card',
+          config: {
+            type: 'custom:m3e-status-card',
+            entity: 'media_player.spotify',
+            popup_type: 'media',
+          },
+        },
+        {
+          testId: 'card-status-media-multi',
+          tag: 'm3e-status-card',
+          config: {
+            type: 'custom:m3e-status-card',
+            entity: 'media_player.spotify',
+            popup_type: 'media',
+            extra_entities: ['media_player.salone'],
           },
         },
       ];

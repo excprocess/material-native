@@ -22,7 +22,6 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - Refactor: refactor: remove m3e-train-card-editor and m3e-transit-card-editor files [dist/m3e-cards.js]
 
 ## Notes
-- New feature: feat: add M3E Train Card and Transit Card editors with configuration options [dist/index-gLHavWvt.js]
 - New feature: feat: add M3E Train Card Editor and M3E Transit Card Editor components [dist/index-YL1i62uE.js]
 - New feature: feat: add Playwright test harness and initial layout tests [dist/ha-native-card-dialog.js]
 - New feature: feat: enhance m3e-option-selector and m3e-dialog for improved touch handling and scrolling [dist/m3e-cards.js]
@@ -32,6 +31,7 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - New feature: feat(dialog): add draggable header functionality and improve touch handling [dist/m3e-cards.js]
 - New feature: feat(dialog): enhance dialog functionality with split scroll and mobile fullscreen support [dist/m3e-cards.js]
 - New feature: feat(audit): add checks for overscroll behavior and touch actions in dialogs and sub-sheets [dist/m3e-cards.js]
+- New feature: feat(dialog): update media popup tests to use correct data-testid for card-media [tests/layout.spec.ts]
 
 ## Key files
 - `dist/m3e-cards.js`
@@ -48,11 +48,11 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - `src/cards/m3e-history-card.ts`
 - `src/cards/m3e-todo-card.ts`
 - `src/components/m3e-media-popup.ts`
+- `tests/layout.spec.ts`
 - `src/cards/m3e-distribution-card.ts`
 - `src/index.ts`
 - `src/cards/m3e-timer-card.ts`
 - `src/cards/m3e-gallery-card.ts`
-- `tests/layout.spec.ts`
 - `src/cards/m3e-train-card.ts`
 
 ## Open questions

@@ -21,6 +21,8 @@ import type { M3EDialog } from './m3e-dialog';
 import './m3e-slider';
 
 const SUPPORT_VOLUME_SET = 4;
+const SUPPORT_TURN_ON = 128;
+const SUPPORT_TURN_OFF = 256;
 
 function formatClock(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
@@ -43,6 +45,7 @@ export class M3EMediaPopup extends LitElement {
   @property({ attribute: false }) public playerIds: string[] = [];
   @property({ attribute: false }) public headerConfig?: M3EPopupHeaderConfig;
   @property({ type: Boolean }) public fullscreen = false;
+  @property({ type: Boolean }) public hideCastToggle = false;
 
   @state() private _open = false;
   @state() private _castSheetOpen = false;
@@ -81,6 +84,7 @@ export class M3EMediaPopup extends LitElement {
   }
 
   private _openCastSheet(): void {
+    if (this.hideCastToggle) return;
     this._castSheetRendered = true;
     this._castSheetOpen = true;
   }
@@ -90,14 +94,15 @@ export class M3EMediaPopup extends LitElement {
   }
 
   public open(originRect?: DOMRect, openCastSheet = false): void {
+    const allowCast = openCastSheet && !this.hideCastToggle;
     if (this._open) {
-      if (openCastSheet) this._openCastSheet();
+      if (allowCast) this._openCastSheet();
       return;
     }
     window.getSelection()?.removeAllRanges();
     this._originRect = originRect ?? null;
-    this._castSheetRendered = openCastSheet;
-    this._castSheetOpen = openCastSheet;
+    this._castSheetRendered = allowCast;
+    this._castSheetOpen = allowCast;
     this._open = true;
     this._nowTick = Date.now();
   }
@@ -470,7 +475,18 @@ export class M3EMediaPopup extends LitElement {
       (features === 0 ||
         (features & SUPPORT_VOLUME_SET) !== 0 ||
         typeof entity?.attributes.volume_level === 'number');
-    const hasCastOptions = sourceList.length > 0 || allPlayers.length > 1;
+    const hasCastOptions = !this.hideCastToggle && (sourceList.length > 0 || allPlayers.length > 1);
+    const canTurnOn = (features & SUPPORT_TURN_ON) !== 0;
+    const canTurnOff = (features & SUPPORT_TURN_OFF) !== 0;
+    const isPoweredOn =
+      stateStr !== 'off' &&
+      stateStr !== 'standby' &&
+      stateStr !== 'unavailable' &&
+      stateStr !== 'unknown';
+    const showPowerButton =
+      !isUnavailable &&
+      (canTurnOn || canTurnOff) &&
+      (isPoweredOn ? canTurnOff : canTurnOn);
     const displayVol = isMuted ? 0 : vol;
     const paletteVars = this._palette
       ? `--mp-accent: ${this._palette.accent}; --mp-on-accent: ${this._palette.onAccent};`
@@ -478,11 +494,11 @@ export class M3EMediaPopup extends LitElement {
 
     return html`
       <m3e-dialog
-        class="is-media-2pane ${this._castSheetRendered ? 'has-cast-pane' : ''}"
+        class="is-media-2pane ${!this.hideCastToggle && this._castSheetRendered ? 'has-cast-pane' : ''}"
         .open=${this._open}
         .originRect=${this._originRect}
         .archetype=${this.fullscreen ? 'fullscreen' : 'two-pane'}
-        .hasSidePane=${this._castSheetRendered}
+        .hasSidePane=${!this.hideCastToggle && this._castSheetRendered}
         style="--m3e-pane-cols: 300px 1fr; --m3e-pane-gap: 32px; --m3e-dialog-wide-width: 820px; ${paletteVars}"
         @m3e-close=${(e: Event) => {
           if (e.target !== e.currentTarget) return;
@@ -507,14 +523,18 @@ export class M3EMediaPopup extends LitElement {
                   .defaultTitle=${t(this.hass, 'now_playing')}
                   .entityId=${this.entityId}
                   .defaultActions=${([
-                    {
-                      id: 'toggle_power',
-                      shape: 'power_circle',
-                      icon: 'mdi:power',
-                      aria_label: 'Power',
-                      state_entity: this.entityId,
-                      tap_action: { action: 'card-action', card_action: 'toggle_power' },
-                    },
+                    ...(showPowerButton
+                      ? [
+                          {
+                            id: 'toggle_power',
+                            shape: 'power_circle',
+                            icon: 'mdi:power',
+                            aria_label: 'Power',
+                            state_entity: this.entityId,
+                            tap_action: { action: 'card-action', card_action: 'toggle_power' },
+                          } as M3EHeaderActionConfig,
+                        ]
+                      : []),
                     {
                       id: 'history',
                       shape: 'icon_transparent',
@@ -533,12 +553,20 @@ export class M3EMediaPopup extends LitElement {
                   @m3e-close=${() => this.close()}
                   @m3e-header-card-action=${(e: CustomEvent<{ action: string }>) => {
                     if (e.detail.action === 'toggle_power') {
-                      const st = String(this.hass?.states[this.entityId]?.state ?? '').toLowerCase();
+                      const ent = this.hass?.states[this.entityId];
+                      const st = String(ent?.state ?? '').toLowerCase();
+                      const f = Number(ent?.attributes?.supported_features ?? 0);
                       const isOn =
                         st !== 'off' && st !== 'standby' && st !== 'unavailable' && st !== 'unknown';
-                      this.hass?.callService('media_player', isOn ? 'turn_off' : 'turn_on', {
-                        entity_id: this.entityId,
-                      });
+                      if (isOn && (f & SUPPORT_TURN_OFF) !== 0) {
+                        this.hass?.callService('media_player', 'turn_off', {
+                          entity_id: this.entityId,
+                        });
+                      } else if (!isOn && (f & SUPPORT_TURN_ON) !== 0) {
+                        this.hass?.callService('media_player', 'turn_on', {
+                          entity_id: this.entityId,
+                        });
+                      }
                     } else if (e.detail.action === 'history') this._openMoreInfo('history');
                     else if (e.detail.action === 'more_info') this._openMoreInfo();
                   }}
@@ -761,42 +789,48 @@ export class M3EMediaPopup extends LitElement {
                   : nothing}
 
                   <!-- Google Home Native Centered Dynamic-Width Source / Output Pill -->
-                  <div class="cast-pill-wrap">
-                    <button
-                      type="button"
-                      class="cast-pill-btn ${isUnavailable ? 'is-disabled' : ''}"
-                      ?disabled=${isUnavailable}
-                      @click=${() => {
-                        if (hasCastOptions) {
-                          this._openCastSheet();
-                        } else {
-                          this._openMoreInfo();
-                        }
-                      }}
-                    >
-                      ${this._renderAppBadge(entity)}
-                      <span class="cast-pill-label">
-                        ${currentSource || deviceName}
-                      </span>
-                    </button>
-                  </div>
+                  ${!this.hideCastToggle
+                    ? html`
+                        <div class="cast-pill-wrap">
+                          <button
+                            type="button"
+                            class="cast-pill-btn ${isUnavailable ? 'is-disabled' : ''}"
+                            ?disabled=${isUnavailable}
+                            @click=${() => {
+                              if (hasCastOptions) {
+                                this._openCastSheet();
+                              } else {
+                                this._openMoreInfo();
+                              }
+                            }}
+                          >
+                            ${this._renderAppBadge(entity)}
+                            <span class="cast-pill-label">
+                              ${currentSource || deviceName}
+                            </span>
+                          </button>
+                        </div>
+                      `
+                    : nothing}
                 </div>
                   </div>
                 </div>
 
               <!-- Cast / Source Sub-Sheet / Right Supporting Pane -->
-              <m3e-sub-sheet
-                slot="side-pane"
-                .open=${this._castSheetOpen}
-                sheet-title="Cast"
-                body-mode="list"
-                @m3e-close=${() => {
-                  this._castSheetOpen = false;
-                }}
-                @m3e-sub-closed=${() => {
-                  this._castSheetRendered = false;
-                }}
-              >
+              ${!this.hideCastToggle
+                ? html`
+                    <m3e-sub-sheet
+                      slot="side-pane"
+                      .open=${this._castSheetOpen}
+                      sheet-title="Cast"
+                      body-mode="list"
+                      @m3e-close=${() => {
+                        this._castSheetOpen = false;
+                      }}
+                      @m3e-sub-closed=${() => {
+                        this._castSheetRendered = false;
+                      }}
+                    >
                 <div class="cast-sheet-body">
                             <!-- Mini Now Playing Preview -->
                             <div class="cast-now-preview">
@@ -826,8 +860,7 @@ export class M3EMediaPopup extends LitElement {
                               const selected = pid === this.entityId;
                               const friendlyName =
                                 (st?.attributes.friendly_name as string | undefined) || pid;
-                              const activeSrc = String(st?.attributes.source ?? '').trim();
-                              const name = activeSrc || friendlyName;
+                              const name = friendlyName;
                               const pVol =
                                 typeof st?.attributes.volume_level === 'number'
                                   ? Math.round(st.attributes.volume_level * 100)
@@ -836,8 +869,8 @@ export class M3EMediaPopup extends LitElement {
                                 st?.attributes.device_class === 'tv' ||
                                 pid.toLowerCase().includes('tv') ||
                                 pid.toLowerCase().includes('chromecast') ||
-                                activeSrc.toLowerCase().includes('tv') ||
-                                activeSrc.toLowerCase().includes('chromecast');
+                                friendlyName.toLowerCase().includes('tv') ||
+                                friendlyName.toLowerCase().includes('chromecast');
 
                               const displayVol =
                                 selected && this._volPct !== null ? this._volPct : pVol;
@@ -969,6 +1002,8 @@ export class M3EMediaPopup extends LitElement {
                             </button>
                           </div>
               </m3e-sub-sheet>
+                  `
+                : nothing}
       </m3e-dialog>
     `;
   }

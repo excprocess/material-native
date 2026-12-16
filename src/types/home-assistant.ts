@@ -381,6 +381,14 @@ export interface M3EToggleCardConfig extends LovelaceCardConfig {
   header?: M3EPopupHeaderConfig;
 }
 
+export type M3ESettingButtonVariant = 'primary' | 'surface';
+
+export interface M3ESettingButtonCardConfig extends LovelaceCardConfig {
+  entity: string;
+  name?: EntityNameConfig;
+  variant?: M3ESettingButtonVariant;
+}
+
 export interface M3ERemoteButtonsConfig {
   dpad_up?: string;
   dpad_down?: string;

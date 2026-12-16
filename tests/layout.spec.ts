@@ -1249,3 +1249,212 @@ test('real mouse click on m3e-popup-header close button inside draggable m3e-dia
   expect(isOpen, 'header close button click must close draggable dialog').toBe(false);
   expect(pageErrors).toEqual([]);
 });
+
+test('setting-button renders MainSwitchBar anatomy, concentric 28px pressed thumb, and toggles state', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await waitHarnessReady(page);
+
+  // Verify initial resting anatomy (OFF)
+  const initial = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-setting-button"]') as any;
+    const sb = card?.shadowRoot?.querySelector('m3e-setting-button');
+    const btn = sb?.shadowRoot?.querySelector('.setting-btn') as HTMLElement | null;
+    const sw = sb?.shadowRoot?.querySelector('.setting-switch') as HTMLElement | null;
+    const thumb = sb?.shadowRoot?.querySelector('.setting-thumb') as HTMLElement | null;
+    const btnRect = btn?.getBoundingClientRect();
+    const thumbRect = thumb?.getBoundingClientRect();
+    const csBtn = btn ? getComputedStyle(btn) : null;
+    return {
+      role: btn?.getAttribute('role'),
+      ariaChecked: btn?.getAttribute('aria-checked'),
+      btnHeight: btnRect?.height ?? 0,
+      borderRadius: csBtn ? parseFloat(csBtn.borderRadius) : 0,
+      thumbW: thumbRect?.width ?? 0,
+      thumbH: thumbRect?.height ?? 0,
+      hasSwitch: Boolean(sw),
+    };
+  });
+
+  expect(initial.role).toBe('switch');
+  expect(initial.ariaChecked).toBe('false');
+  expect(initial.btnHeight).toBeGreaterThanOrEqual(72);
+  expect(initial.borderRadius).toBeGreaterThanOrEqual(36);
+  expect(Math.round(initial.thumbW)).toBe(24);
+  expect(Math.round(initial.thumbH)).toBe(24);
+  expect(initial.hasSwitch).toBe(true);
+
+  // Spy on hass.callService and press the button
+  const btnCenter = await page.evaluate(() => {
+    const calls: Array<{ domain: string; service: string; entity_id?: string }> = [];
+    (window as any).__sbCalls = calls;
+    const origCall = (window as any).__m3eHass.callService;
+    (window as any).__m3eHass.callService = async (domain: string, service: string, data: any) => {
+      calls.push({ domain, service, entity_id: data?.entity_id });
+      return origCall(domain, service, data);
+    };
+    const card = document.querySelector('[data-testid="card-setting-button"]') as HTMLElement | null;
+    card?.scrollIntoView({ block: 'center' });
+    const btn = card?.shadowRoot?.querySelector('m3e-setting-button')?.shadowRoot?.querySelector('.setting-btn') as HTMLElement | null;
+    const r = btn?.getBoundingClientRect();
+    return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+  });
+
+  expect(btnCenter).not.toBeNull();
+  await page.mouse.move(btnCenter!.x, btnCenter!.y);
+  await page.mouse.down();
+  await page.waitForTimeout(180);
+
+  const duringPress = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-setting-button"]');
+    const sb = card?.shadowRoot?.querySelector('m3e-setting-button');
+    const btn = sb?.shadowRoot?.querySelector('.setting-btn') as HTMLElement | null;
+    const sw = sb?.shadowRoot?.querySelector('.setting-switch') as HTMLElement | null;
+    const thumb = sb?.shadowRoot?.querySelector('.setting-thumb') as HTMLElement | null;
+    const ripple = btn?.querySelector('.m3e-ripple');
+    const swRect = sw?.getBoundingClientRect();
+    const thumbRect = thumb?.getBoundingClientRect();
+    return {
+      isPressed: btn?.classList.contains('is-pressed') ?? false,
+      hasRipple: Boolean(ripple),
+      thumbW: thumbRect?.width ?? 0,
+      thumbH: thumbRect?.height ?? 0,
+      insideTrack: Boolean(
+        swRect &&
+          thumbRect &&
+          thumbRect.left >= swRect.left &&
+          thumbRect.right <= swRect.right &&
+          thumbRect.top >= swRect.top &&
+          thumbRect.bottom <= swRect.bottom,
+      ),
+    };
+  });
+
+  expect(duringPress.isPressed).toBe(true);
+  expect(duringPress.hasRipple).toBe(true);
+  expect(Math.round(duringPress.thumbW)).toBe(28);
+  expect(Math.round(duringPress.thumbH)).toBe(28);
+  expect(duringPress.insideTrack, 'pressed 28px thumb must stay inside 52x32 track').toBe(true);
+
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+
+  const afterClick = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-setting-button"]') as HTMLElement | null;
+    card?.scrollIntoView({ block: 'center' });
+    const btn = card?.shadowRoot?.querySelector('m3e-setting-button')?.shadowRoot?.querySelector('.setting-btn') as HTMLElement | null;
+    return {
+      ariaChecked: btn?.getAttribute('aria-checked'),
+      isChecked: btn?.classList.contains('is-checked') ?? false,
+      calls: (window as any).__sbCalls,
+    };
+  });
+
+  expect(afterClick.ariaChecked).toBe('true');
+  expect(afterClick.isChecked).toBe(true);
+  expect(afterClick.calls).toEqual([
+    { domain: 'switch', service: 'turn_on', entity_id: 'switch.presa_2' },
+  ]);
+  expect(pageErrors).toEqual([]);
+});
+
+test('media popup hides Cast on single-player status card, uses player friendly_name in Cast, and gates Power by supported_features', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await waitHarnessReady(page);
+
+  // 1. Single-player status card (media_player.spotify, no 128/256 bits) -> no Cast pill, no Power button
+  await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-status-media-single"]') as HTMLElement | null;
+    card?.scrollIntoView({ block: 'center' });
+    (card?.shadowRoot?.querySelector('ha-card') as HTMLElement | null)?.click();
+  });
+  await page.waitForTimeout(350);
+
+  const singleCheck = await page.evaluate(() => {
+    const popup = document
+      .querySelector('[data-testid="card-status-media-single"]')
+      ?.shadowRoot?.querySelector('m3e-media-popup');
+    const hdr = popup?.shadowRoot?.querySelector('m3e-popup-header');
+    return {
+      hasCastBtn: Boolean(popup?.shadowRoot?.querySelector('.cast-pill-btn')),
+      hasPowerBtn: Boolean(hdr?.shadowRoot?.querySelector('[aria-label="Power"]')),
+    };
+  });
+  expect(singleCheck.hasCastBtn, 'single-player status card must hide Cast button').toBe(false);
+  expect(singleCheck.hasPowerBtn, 'player without TURN_ON/TURN_OFF bits must hide Power button').toBe(false);
+
+  // Close single-player popup
+  await page.evaluate(() => {
+    const popup = document
+      .querySelector('[data-testid="card-status-media-single"]')
+      ?.shadowRoot?.querySelector('m3e-media-popup') as any;
+    popup?.close?.();
+  });
+  await page.waitForTimeout(350);
+
+  // 2. Multi-player status card -> Cast button visible; player row shows friendly_name ('Spotify'), not source ('Echo dot')
+  await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-status-media-multi"]') as HTMLElement | null;
+    card?.scrollIntoView({ block: 'center' });
+    (card?.shadowRoot?.querySelector('ha-card') as HTMLElement | null)?.click();
+  });
+  await page.waitForTimeout(350);
+
+  await page.evaluate(() => {
+    const popup = document
+      .querySelector('[data-testid="card-status-media-multi"]')
+      ?.shadowRoot?.querySelector('m3e-media-popup');
+    (popup?.shadowRoot?.querySelector('.cast-pill-btn') as HTMLElement | null)?.click();
+  });
+  await page.waitForTimeout(350);
+
+  const multiCheck = await page.evaluate(() => {
+    const popup = document
+      .querySelector('[data-testid="card-status-media-multi"]')
+      ?.shadowRoot?.querySelector('m3e-media-popup');
+    const selectedName =
+      popup?.shadowRoot?.querySelector('.cast-row.is-selected .cast-row-name')?.textContent?.trim() ?? '';
+    const optSel = popup?.shadowRoot?.querySelector('m3e-option-selector');
+    const sourceLabels = Array.from(optSel?.shadowRoot?.querySelectorAll('.opt-label') ?? []).map((el) =>
+      el.textContent?.trim(),
+    );
+    return { selectedName, sourceLabels };
+  });
+  expect(multiCheck.selectedName).toBe('Spotify');
+  expect(multiCheck.sourceLabels).toContain('Echo dot');
+
+  await page.evaluate(() => {
+    const popup = document
+      .querySelector('[data-testid="card-status-media-multi"]')
+      ?.shadowRoot?.querySelector('m3e-media-popup') as any;
+    popup?.close?.();
+  });
+  await page.waitForTimeout(350);
+
+  // 3. media_player.salone (supported_features 152511 includes 128 | 256) -> Power button rendered
+  await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-media"]') as HTMLElement | null;
+    card?.scrollIntoView({ block: 'center' });
+    (card?.shadowRoot?.querySelector('ha-card') as HTMLElement | null)?.click();
+  });
+  await page.waitForTimeout(350);
+
+  const salonePower = await page.evaluate(() => {
+    const popup = document
+      .querySelector('[data-testid="card-media"]')
+      ?.shadowRoot?.querySelector('m3e-media-popup');
+    const hdr = popup?.shadowRoot?.querySelector('m3e-popup-header');
+    return Boolean(hdr?.shadowRoot?.querySelector('[aria-label="Power"]'));
+  });
+  expect(salonePower, 'player with TURN_ON | TURN_OFF bits must render Power button').toBe(true);
+  expect(pageErrors).toEqual([]);
+});
