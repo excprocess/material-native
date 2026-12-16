@@ -136,7 +136,7 @@ export class M3EOptionSelector extends LitElement {
   @property({ type: String }) public variant: M3EOptionSelectorVariant = 'standard';
   @property({ type: String }) public sheetTitle = '';
   @property({ type: Boolean }) public showHandle = true;
-  @property({ type: Boolean, reflect: true }) public headless = false;
+  @property({ type: Boolean, reflect: true }) public headless = true;
   @property({ type: Boolean }) public backMode = false;
   @property({ type: Boolean }) public caseInsensitive = true;
   @property({ type: String }) public ariaLabel = 'Select option';
@@ -330,6 +330,8 @@ export class M3EOptionSelector extends LitElement {
       :host([headless]) .opt-list-wrap,
       :host([headless]) .opt-list {
         flex: 0 0 auto;
+        height: auto;
+        max-height: none;
         overflow: visible;
         touch-action: pan-y;
       }

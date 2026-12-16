@@ -5164,8 +5164,6 @@ export class M3EStatusCard extends LitElement {
         max-width: min(440px, calc(100vw - 24px));
         max-height: calc(100dvh - 24px);
         width: 100%;
-        overscroll-behavior: contain;
-        touch-action: none;
         color: var(--md-sys-color-on-surface, #e3e2e6);
       }
 
@@ -5178,7 +5176,6 @@ export class M3EStatusCard extends LitElement {
         isolation: isolate;
         overflow-y: auto;
         overflow-x: hidden;
-        overscroll-behavior: contain;
         touch-action: pan-y;
         max-height: calc(100dvh - 24px);
         user-select: none;
@@ -5219,7 +5216,7 @@ export class M3EStatusCard extends LitElement {
         dialog.status-dialog.is-fullscreen-sheet .dialog-surface {
           border-radius: 0;
           clip-path: none;
-          --m3e-header-bleed-top: calc(18px + env(safe-area-inset-top, 0px));
+          --m3e-header-bleed-top: calc(18px + var(--m3e-safe-top));
           padding-top: var(--m3e-header-bleed-top);
         }
       }
@@ -5242,7 +5239,7 @@ export class M3EStatusCard extends LitElement {
         border-radius: 0;
         clip-path: none;
         box-shadow: none;
-        --m3e-header-bleed-top: calc(18px + env(safe-area-inset-top, 0px));
+        --m3e-header-bleed-top: calc(18px + var(--m3e-safe-top));
         padding-top: var(--m3e-header-bleed-top);
       }
 
@@ -5433,7 +5430,6 @@ export class M3EStatusCard extends LitElement {
           flex: 1 1 0;
           min-height: 240px;
           overflow-y: auto;
-          overscroll-behavior: contain;
           touch-action: pan-y;
         }
 
@@ -5504,7 +5500,6 @@ export class M3EStatusCard extends LitElement {
         dialog.status-dialog.is-auto-2pane .is-extras-pane {
           max-height: min(560px, 76dvh);
           overflow-y: auto;
-          overscroll-behavior: contain;
         }
       }
 

@@ -510,6 +510,7 @@ export class M3ESelectorFeature extends LitElement {
               <div class="m3e-dialog-surface selector-dialog-surface">
                 <m3e-option-selector
                   variant="standard"
+                  .headless=${false}
                   .sheetTitle=${title}
                   .caseInsensitive=${false}
                   .options=${src.options.map((opt) => {

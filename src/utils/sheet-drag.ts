@@ -5,38 +5,34 @@ import { triggerHaptic } from './haptics';
  * Provides 1:1 downward drag-to-dismiss, subtle upward rubber-band resistance,
  * velocity/distance threshold dismissal, spring snap-back, and tap-to-dismiss.
  */
+export interface SheetDragOptions {
+  deadZonePx?: number;
+  allowTapDismiss?: boolean;
+}
+
 export function startSheetDrag(
   e: PointerEvent,
   sheetEl: HTMLElement | null,
   onDismiss: (dy?: number) => void,
+  options: SheetDragOptions = {},
 ): void {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   const handleEl = e.currentTarget as HTMLElement | null;
   if (!handleEl) return;
 
-  e.stopPropagation();
-  try {
-    handleEl.setPointerCapture(e.pointerId);
-  } catch {
-    // ignore pointer capture errors in synthetic events
-  }
+  const deadZonePx = options.deadZonePx ?? 6;
+  const allowTapDismiss = options.allowTapDismiss ?? true;
 
   const startY = e.clientY;
   const startTime = performance.now();
   let lastDy = 0;
+  let dragActivated = false;
   const backdropEl =
     sheetEl?.parentElement &&
     sheetEl.parentElement.className.toString().includes('backdrop')
       ? sheetEl.parentElement
       : null;
   const sheetH = sheetEl?.getBoundingClientRect().height || 360;
-
-  if (sheetEl) {
-    sheetEl.style.transition = 'none';
-  }
-  if (backdropEl) {
-    backdropEl.style.transition = 'none';
-  }
 
   const clearInlineStyles = () => {
     if (sheetEl) {
@@ -53,6 +49,17 @@ export function startSheetDrag(
     if (ev.pointerId !== e.pointerId) return;
     const dy = ev.clientY - startY;
     lastDy = dy;
+    if (!dragActivated) {
+      if (Math.abs(dy) < deadZonePx) return;
+      dragActivated = true;
+      try {
+        handleEl.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore pointer capture errors in synthetic events
+      }
+      if (sheetEl) sheetEl.style.transition = 'none';
+      if (backdropEl) backdropEl.style.transition = 'none';
+    }
     if (!sheetEl) return;
     if (dy >= 0) {
       sheetEl.style.transform = `translateY(${dy}px)`;
@@ -70,9 +77,9 @@ export function startSheetDrag(
 
   const onEnd = (ev: PointerEvent) => {
     if (ev.pointerId !== e.pointerId) return;
-    handleEl.removeEventListener('pointermove', onMove);
-    handleEl.removeEventListener('pointerup', onEnd);
-    handleEl.removeEventListener('pointercancel', onEnd);
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onEnd);
+    window.removeEventListener('pointercancel', onEnd);
     try {
       if (handleEl.hasPointerCapture(e.pointerId)) {
         handleEl.releasePointerCapture(e.pointerId);
@@ -82,12 +89,19 @@ export function startSheetDrag(
     }
 
     const elapsed = Math.max(1, performance.now() - startTime);
+    if (!dragActivated) {
+      if (allowTapDismiss && ev.type === 'pointerup' && Math.abs(lastDy) < deadZonePx && elapsed < 260) {
+        triggerHaptic('light');
+        onDismiss(0);
+      }
+      return;
+    }
+
     const velocity = lastDy / elapsed;
-    const sheetH = sheetEl?.getBoundingClientRect().height || 360;
-    const isTap = ev.type === 'pointerup' && Math.abs(lastDy) < 6 && elapsed < 260;
+    const finalSheetH = sheetEl?.getBoundingClientRect().height || 360;
     const shouldDismiss =
       ev.type === 'pointerup' &&
-      (isTap || lastDy > Math.min(100, sheetH * 0.26) || (lastDy > 28 && velocity > 0.45));
+      (lastDy > Math.min(100, finalSheetH * 0.26) || (lastDy > 28 && velocity > 0.45));
 
     if (shouldDismiss) {
       triggerHaptic('light');
@@ -191,7 +205,7 @@ export function startSheetDrag(
     }
   };
 
-  handleEl.addEventListener('pointermove', onMove);
-  handleEl.addEventListener('pointerup', onEnd);
-  handleEl.addEventListener('pointercancel', onEnd);
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onEnd);
+  window.addEventListener('pointercancel', onEnd);
 }

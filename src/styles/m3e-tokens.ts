@@ -35,6 +35,13 @@ export const m3eBaseStyles = css`
         var(--ha-font-family-body, 'Google Sans', 'Roboto Flex', Roboto, system-ui, sans-serif)
       );
 
+    --m3e-safe-top: max(
+      var(--app-safe-area-inset-top, 0px),
+      var(--safe-area-inset-top, 0px),
+      env(safe-area-inset-top, 0px),
+      var(--m3e-runtime-safe-top, 0px)
+    );
+
     /* M3 Expressive Motion Physics (falls back to CSS linear() spring approximations) */
     --m3e-spring-spatial-fast: var(
       --md-sys-motion-expressive-spatial-fast,
@@ -287,6 +294,12 @@ export const m3eBaseStyles = css`
  */
 export const m3eDialogStyles = css`
   dialog.m3e-dialog {
+    --m3e-safe-top: max(
+      var(--app-safe-area-inset-top, 0px),
+      var(--safe-area-inset-top, 0px),
+      env(safe-area-inset-top, 0px),
+      var(--m3e-runtime-safe-top, 0px)
+    );
     margin: auto;
     padding: 0;
     border: 0;
@@ -347,13 +360,8 @@ export const m3eDialogStyles = css`
     border-radius: 0;
     clip-path: none;
     box-shadow: none;
-    --_m3e-safe-top: max(
-      var(--safe-area-inset-top, 0px),
-      env(safe-area-inset-top, 0px),
-      var(--m3e-runtime-safe-top, 0px)
-    );
-    --m3e-header-bleed-top: calc(var(--_m3e-safe-top) + 12px);
-    padding-top: var(--m3e-header-bleed-top);
+    --m3e-header-bleed-top: calc(var(--m3e-safe-top) + 8px);
+    padding-top: calc(var(--m3e-safe-top) + 8px);
     padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
   }
 
@@ -400,13 +408,8 @@ export const m3eDialogStyles = css`
       max-height: 100dvh;
       border-radius: 0;
       clip-path: none;
-      --_m3e-safe-top: max(
-        var(--safe-area-inset-top, 0px),
-        env(safe-area-inset-top, 0px),
-        var(--m3e-runtime-safe-top, 0px)
-      );
-      --m3e-header-bleed-top: calc(var(--_m3e-safe-top) + 12px);
-      padding-top: var(--m3e-header-bleed-top);
+      --m3e-header-bleed-top: calc(var(--m3e-safe-top) + 8px);
+      padding-top: calc(var(--m3e-safe-top) + 8px);
     }
   }
 

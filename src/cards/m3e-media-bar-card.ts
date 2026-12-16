@@ -759,8 +759,6 @@ export class M3EMediaBarCard extends LitElement {
         max-width: min(410px, calc(100vw - 24px));
         max-height: calc(100dvh - 24px);
         width: 100%;
-        overscroll-behavior: contain;
-        touch-action: none;
         color: var(--md-sys-color-on-surface, #1b1b1f);
       }
 
@@ -778,7 +776,6 @@ export class M3EMediaBarCard extends LitElement {
         gap: 12px;
         max-height: calc(100dvh - 24px);
         overflow-y: auto;
-        overscroll-behavior: contain;
         touch-action: pan-y;
         box-shadow: 0 24px 48px rgba(0, 0, 0, 0.32);
       }

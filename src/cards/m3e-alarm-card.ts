@@ -1180,6 +1180,7 @@ export class M3EAlarmCard extends LitElement {
                 >
                   <m3e-option-selector
                     variant="standard"
+                    .headless=${false}
                     .sheetTitle=${it ? 'Suoneria sveglia' : 'Alarm sound'}
                     .options=${soundOptions.map((opt) => ({ value: opt, label: opt }))}
                     .selectedValue=${soundEntity.state || ''}

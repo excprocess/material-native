@@ -237,8 +237,72 @@ for (const file of walkTs(SRC_DIR)) {
   }
 }
 
+// Check 15: Single scroll owner (overscroll-behavior: contain only in dialog/sub-sheet/tokens + legacy allowlist)
+const singleScrollOwners = new Set([
+  path.resolve(SRC_DIR, 'components', 'm3e-dialog.ts'),
+  path.resolve(SRC_DIR, 'components', 'm3e-sub-sheet.ts'),
+  tokensFile,
+]);
+// Legacy allowlist: rimuovere a migrazione avvenuta
+const singleScrollLegacyAllowlist = legacyDialogFiles;
+const overscrollContainRe = /overscroll-behavior(?:-y)?\s*:\s*contain\b/;
+for (const file of walkTs(SRC_DIR)) {
+  const abs = path.resolve(file);
+  if (singleScrollOwners.has(abs) || singleScrollLegacyAllowlist.has(path.basename(file))) continue;
+  const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+  lines.forEach((line, idx) => {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('//') || trimmed.startsWith('*')) return;
+    if (overscrollContainRe.test(line)) {
+      violations.push(
+        `[single-scroll-owner] ${rel(file)}:${idx + 1} -> overscroll-behavior: contain su un contenitore interno blocca lo scroll-chaining in Chromium anche senza overflow. Delegalo a .m3e-dialog-body / .sub-sheet-body; NON usare preventDefault() su touchmove come workaround.`,
+      );
+    }
+  });
+}
+
+// Check 16: Forbid touch-action: none on dialog/surface/body/sub-sheet-body outside legacy allowlist
+const dialogTouchNoneRe = /((?:dialog\.m3e-dialog|\.m3e-dialog-surface|\.m3e-dialog-body|\.sub-sheet-body)[^{]*)\{([^}]*)\}/g;
+for (const file of walkTs(SRC_DIR)) {
+  if (legacyDialogFiles.has(path.basename(file))) continue;
+  const content = fs.readFileSync(file, 'utf8');
+  let m;
+  while ((m = dialogTouchNoneRe.exec(content)) !== null) {
+    const selector = m[1];
+    const body = m[2];
+    if (/\.m3e-dialog-header-slot|\.m3e-sheet-handle-zone|\.sheet-header/.test(selector)) continue;
+    if (/touch-action\s*:\s*none\b/.test(body)) {
+      const lineNo = content.slice(0, m.index).split(/\r?\n/).length;
+      violations.push(
+        `[no-dialog-touch-action-none] ${rel(file)}:${lineNo} -> ${selector.trim()} must not use touch-action: none (only allowed on drag handles and slider/dial controls)`,
+      );
+    }
+  }
+}
+
+// Check 17: Safe-area-inset-top must use var(--m3e-safe-top) outside src/styles/m3e-tokens.ts
+const envSafeTopRe = /env\(\s*safe-area-inset-top\b/;
+const safeAreaWarnings = [];
+for (const file of walkTs(SRC_DIR)) {
+  if (path.resolve(file) === tokensFile) continue;
+  const base = path.basename(file);
+  const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+  lines.forEach((line, idx) => {
+    if (!envSafeTopRe.test(line)) return;
+    if (legacyDialogFiles.has(base)) {
+      safeAreaWarnings.push(
+        `[safe-area-token-only] ${rel(file)}:${idx + 1} -> usa var(--m3e-safe-top) da src/styles/m3e-tokens.ts invece di env(safe-area-inset-top)`,
+      );
+    } else {
+      violations.push(
+        `[safe-area-token-only] ${rel(file)}:${idx + 1} -> usa var(--m3e-safe-top) da src/styles/m3e-tokens.ts invece di env(safe-area-inset-top)`,
+      );
+    }
+  });
+}
+
 // Check 5: Warn on legacy manual .m3e-side-pane-backdrop outside m3e-sub-sheet.ts
-const warnings = [...rawDialogWarnings];
+const warnings = [...rawDialogWarnings, ...safeAreaWarnings];
 for (const file of walkTs(SRC_DIR)) {
   const r = rel(file);
   if (r.endsWith('m3e-sub-sheet.ts') || r.endsWith('m3e-tokens.ts')) continue;

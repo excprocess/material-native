@@ -169,13 +169,26 @@ export class M3ESubSheet extends LitElement {
     );
   }
 
-  private _onHandlePointerDown(e: PointerEvent): void {
+  private _onHandlePointerDown(e: PointerEvent, allowTapDismiss = true): void {
     if (window.matchMedia('(min-width: 768px)').matches) return;
-    const target = e.target as HTMLElement | null;
-    if (target?.closest('button, a, input, select, textarea, [role="button"].header-btn')) return;
-    startSheetDrag(e, this._sheetEl ?? null, (dy) => {
-      this._requestClose(dy ?? 0);
-    });
+    const stopEl = e.currentTarget;
+    for (const node of e.composedPath()) {
+      if (node === stopEl) break;
+      if (
+        node instanceof HTMLElement &&
+        node.matches('button, a, input, select, textarea, ha-icon-button, [role="button"], [role="switch"]')
+      ) {
+        return;
+      }
+    }
+    startSheetDrag(
+      e,
+      this._sheetEl ?? null,
+      (dy) => {
+        this._requestClose(dy ?? 0);
+      },
+      { deadZonePx: 6, allowTapDismiss },
+    );
   }
 
   private _onBackdropClick(e: Event): void {
@@ -234,7 +247,7 @@ export class M3ESubSheet extends LitElement {
             : html`
                 <header
                   class="sheet-header"
-                  @pointerdown=${(e: PointerEvent) => this._onHandlePointerDown(e)}
+                  @pointerdown=${(e: PointerEvent) => this._onHandlePointerDown(e, false)}
                 >
                   <button
                     type="button"
@@ -326,7 +339,7 @@ export class M3ESubSheet extends LitElement {
         max-width: 100%;
         min-width: 0;
         height: auto;
-        max-height: min(88dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 16px));
+        max-height: min(88dvh, calc(100dvh - var(--m3e-safe-top, 0px) - 16px));
         background: var(--md-sys-color-surface, #131316);
         color: var(--md-sys-color-on-surface, #e3e2e6);
         border-radius: 28px 28px 0 0;

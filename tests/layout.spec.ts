@@ -1108,3 +1108,148 @@ test('light-group mobile 390x844 respects safe-top >= 40 and split-scroll keeps 
   });
   expect(pageErrors).toEqual([]);
 });
+
+test('media-popup and Cast sub-sheet execute two-phase close animation before unmount on 390x844', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await waitHarnessReady(page);
+  await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-media-player"]');
+    (card?.shadowRoot?.querySelector('ha-card') as HTMLElement | null)?.click();
+  });
+  await page.waitForTimeout(450);
+
+  await page.evaluate(() => {
+    const popup = document.querySelector('[data-testid="card-media-player"]')?.shadowRoot?.querySelector('m3e-media-popup');
+    (popup?.shadowRoot?.querySelector('.cast-pill-btn') as HTMLElement | null)?.click();
+  });
+  await page.waitForTimeout(450);
+
+  await page.evaluate(() => {
+    const popup = document.querySelector('[data-testid="card-media-player"]')?.shadowRoot?.querySelector('m3e-media-popup');
+    const subSheet = popup?.shadowRoot?.querySelector('m3e-sub-sheet');
+    (subSheet?.shadowRoot?.querySelector('.close-btn') as HTMLElement | null)?.click();
+  });
+  await page.waitForTimeout(30);
+
+  const duringSubClose = await page.evaluate(() => {
+    const popup = document.querySelector('[data-testid="card-media-player"]')?.shadowRoot?.querySelector('m3e-media-popup');
+    const subSheet = popup?.shadowRoot?.querySelector('m3e-sub-sheet');
+    const surface = subSheet?.shadowRoot?.querySelector('.m3e-sub-sheet-surface') as HTMLElement | null;
+    return {
+      rendered: subSheet?.hasAttribute('data-rendered') ?? false,
+      closing: subSheet?.hasAttribute('closing') ?? false,
+      surfaceClosing: surface?.classList.contains('is-closing') ?? false,
+      animCount: surface?.getAnimations().length ?? 0,
+    };
+  });
+  expect(duringSubClose.rendered, 'sub-sheet must stay rendered during exit animation').toBe(true);
+  expect(duringSubClose.closing, 'sub-sheet must set [closing] during exit').toBe(true);
+  expect(duringSubClose.surfaceClosing).toBe(true);
+  expect(duringSubClose.animCount).toBeGreaterThan(0);
+
+  await page.waitForTimeout(350);
+  const afterSubClose = await page.evaluate(() => {
+    const popup = document.querySelector('[data-testid="card-media-player"]')?.shadowRoot?.querySelector('m3e-media-popup');
+    const subSheet = popup?.shadowRoot?.querySelector('m3e-sub-sheet');
+    return subSheet?.hasAttribute('data-rendered') ?? false;
+  });
+  expect(afterSubClose, 'sub-sheet must unmount after exit animation').toBe(false);
+
+  await page.evaluate(() => {
+    const popup = document.querySelector('[data-testid="card-media-player"]')?.shadowRoot?.querySelector('m3e-media-popup');
+    const hdr = popup?.shadowRoot?.querySelector('m3e-popup-header');
+    (hdr?.shadowRoot?.querySelector('button') as HTMLElement | null)?.click();
+  });
+  await page.waitForTimeout(30);
+
+  const duringDlgClose = await page.evaluate(() => {
+    const popup = document.querySelector('[data-testid="card-media-player"]')?.shadowRoot?.querySelector('m3e-media-popup');
+    const dlg = popup?.shadowRoot?.querySelector('m3e-dialog');
+    const nativeDlg = dlg?.shadowRoot?.querySelector('dialog.m3e-dialog') as HTMLDialogElement | null;
+    return {
+      closing: dlg?.hasAttribute('closing') ?? false,
+      nativeOpen: nativeDlg?.open ?? false,
+    };
+  });
+  expect(duringDlgClose.closing, 'm3e-dialog must set [closing] during exit').toBe(true);
+  expect(duringDlgClose.nativeOpen, 'native dialog must stay open during exit animation').toBe(true);
+
+  await page.waitForTimeout(350);
+  const afterDlgClose = await page.evaluate(() => {
+    const popup = document.querySelector('[data-testid="card-media-player"]')?.shadowRoot?.querySelector('m3e-media-popup');
+    const nativeDlg = popup?.shadowRoot?.querySelector('m3e-dialog')?.shadowRoot?.querySelector('dialog.m3e-dialog') as HTMLDialogElement | null;
+    return nativeDlg?.open ?? false;
+  });
+  expect(afterDlgClose, 'native dialog must close after exit animation').toBe(false);
+  expect(pageErrors).toEqual([]);
+});
+
+test('light-group landscape 844x390 falls back to unified scrollable .m3e-dialog-body', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await waitHarnessReady(page);
+  await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-light-group"]');
+    (card?.shadowRoot?.querySelector('.expand-btn') as HTMLElement | null)?.click();
+  });
+  await page.waitForTimeout(450);
+
+  const metrics = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-light-group"]');
+    const body = card?.shadowRoot?.querySelector('m3e-dialog')?.shadowRoot?.querySelector('.m3e-dialog-body') as HTMLElement | null;
+    return {
+      overflowY: body ? getComputedStyle(body).overflowY : '',
+      scrollHeight: body?.scrollHeight ?? 0,
+      clientHeight: body?.clientHeight ?? 0,
+    };
+  });
+
+  expect(metrics.overflowY).toBe('auto');
+  expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight);
+  expect(pageErrors).toEqual([]);
+});
+
+test('real mouse click on m3e-popup-header close button inside draggable m3e-dialog is not stolen by drag', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await waitHarnessReady(page);
+  await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-select"]');
+    (card?.shadowRoot?.querySelector('ha-card') as HTMLElement | null)?.click();
+  });
+  await page.waitForTimeout(450);
+
+  const btnCenter = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-select"]');
+    const hdr = card?.shadowRoot?.querySelector('m3e-popup-header');
+    const btn = hdr?.shadowRoot?.querySelector('button') as HTMLElement | null;
+    const rect = btn?.getBoundingClientRect();
+    return rect ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : null;
+  });
+
+  expect(btnCenter).not.toBeNull();
+  await page.mouse.click(btnCenter!.x, btnCenter!.y);
+  await page.waitForTimeout(400);
+
+  const isOpen = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-select"]');
+    const nativeDlg = card?.shadowRoot?.querySelector('m3e-dialog')?.shadowRoot?.querySelector('dialog.m3e-dialog') as HTMLDialogElement | null;
+    return nativeDlg?.open ?? false;
+  });
+
+  expect(isOpen, 'header close button click must close draggable dialog').toBe(false);
+  expect(pageErrors).toEqual([]);
+});

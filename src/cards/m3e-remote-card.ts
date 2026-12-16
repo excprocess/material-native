@@ -1934,7 +1934,7 @@ export class M3ERemoteCard extends LitElement {
         }
 
         dialog.source-dialog.is-fullscreen-sheet .source-dialog-surface {
-          padding-top: calc(18px + env(safe-area-inset-top, 0px));
+          padding-top: calc(18px + var(--m3e-safe-top));
         }
       }
 

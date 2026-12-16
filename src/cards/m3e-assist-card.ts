@@ -328,6 +328,7 @@ export class M3EAssistCard extends LitElement {
               <div class="dialog-surface">
                 <m3e-option-selector
                   variant="standard"
+                  .headless=${false}
                   .caseInsensitive=${false}
                   .sheetTitle=${modeEntity!.attributes.friendly_name || 'Modalità casa'}
                   .options=${this._options.map((opt) => ({ value: opt, label: opt }))}

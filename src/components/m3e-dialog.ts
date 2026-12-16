@@ -44,7 +44,7 @@ export class M3EDialog extends LitElement {
   @query('dialog.m3e-dialog') private _dialogEl?: HTMLDialogElement;
   @query('.m3e-dialog-surface') private _surfaceEl?: HTMLElement;
 
-  private _closing = false;
+  @property({ type: Boolean, reflect: true }) public closing = false;
   private _frozenArchetype: M3EDialogArchetype | null = null;
   private _frozenHasSidePane: boolean | null = null;
 
@@ -57,7 +57,7 @@ export class M3EDialog extends LitElement {
   public disconnectedCallback(): void {
     super.disconnectedCallback();
     forceCloseDialog(this._dialogEl, this._surfaceEl, () => {
-      this._closing = false;
+      this.closing = false;
       this._rendered = false;
       this._clearFreeze();
     });
@@ -68,7 +68,7 @@ export class M3EDialog extends LitElement {
       this._dialogEl,
       this._surfaceEl,
       () => {
-        this._closing = false;
+        this.closing = false;
         this._rendered = false;
         this._clearFreeze();
         onReset();
@@ -79,7 +79,7 @@ export class M3EDialog extends LitElement {
 
   public forceClose(onReset?: () => void): void {
     forceCloseDialog(this._dialogEl, this._surfaceEl, () => {
-      this._closing = false;
+      this.closing = false;
       this._rendered = false;
       this._clearFreeze();
       onReset?.();
@@ -88,7 +88,7 @@ export class M3EDialog extends LitElement {
 
   protected willUpdate(changedProps: PropertyValues): void {
     if (changedProps.has('open') && this.open) {
-      this._closing = false;
+      this.closing = false;
       this._rendered = true;
       this._clearFreeze();
     }
@@ -100,7 +100,7 @@ export class M3EDialog extends LitElement {
 
     if (this.open && !wasOpen) {
       this._openNativeDialog();
-    } else if (!this.open && wasOpen && this._rendered && !this._closing) {
+    } else if (!this.open && wasOpen && this._rendered && !this.closing) {
       this._runClose(0);
     }
   }
@@ -121,7 +121,7 @@ export class M3EDialog extends LitElement {
       originRect: this.originRect ?? undefined,
       onRequestClose: () => this._requestClose(0),
       onForceReset: () => {
-        this._closing = false;
+        this.closing = false;
         this._rendered = false;
         this._clearFreeze();
         this.dispatchEvent(new CustomEvent('m3e-closed', { bubbles: false, composed: false }));
@@ -130,7 +130,7 @@ export class M3EDialog extends LitElement {
   }
 
   private _requestClose(fromY = 0): void {
-    if (this._closing) return;
+    if (this.closing) return;
     this.dispatchEvent(
       new CustomEvent<{ fromY: number }>('m3e-close', {
         bubbles: false,
@@ -144,8 +144,8 @@ export class M3EDialog extends LitElement {
   }
 
   private _runClose(fromY = 0): void {
-    if (this._closing) return;
-    this._closing = true;
+    if (this.closing) return;
+    this.closing = true;
     this._frozenArchetype = this.archetype;
     this._frozenHasSidePane = this.hasSidePane;
     if (
@@ -163,7 +163,7 @@ export class M3EDialog extends LitElement {
       this._dialogEl,
       this._surfaceEl,
       () => {
-        this._closing = false;
+        this.closing = false;
         this._rendered = false;
         this._clearFreeze();
         this.dispatchEvent(new CustomEvent('m3e-closed', { bubbles: false, composed: false }));
@@ -186,9 +186,14 @@ export class M3EDialog extends LitElement {
 
   private _onHandlePointerDown(e: PointerEvent): void {
     if (typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches) return;
-    startSheetDrag(e, this._surfaceEl ?? null, (dy) => {
-      this._requestClose(dy ?? 0);
-    });
+    startSheetDrag(
+      e,
+      this._surfaceEl ?? null,
+      (dy) => {
+        this._requestClose(dy ?? 0);
+      },
+      { deadZonePx: 6, allowTapDismiss: true },
+    );
   }
 
   private _onHeaderPointerDown(e: PointerEvent): void {
@@ -204,9 +209,14 @@ export class M3EDialog extends LitElement {
         return;
       }
     }
-    startSheetDrag(e, this._surfaceEl ?? null, (dy) => {
-      this._requestClose(dy ?? 0);
-    });
+    startSheetDrag(
+      e,
+      this._surfaceEl ?? null,
+      (dy) => {
+        this._requestClose(dy ?? 0);
+      },
+      { deadZonePx: 6, allowTapDismiss: false },
+    );
   }
 
   private _onSecondarySlotChange = (e: Event): void => {
@@ -251,6 +261,7 @@ export class M3EDialog extends LitElement {
       archClass,
       effectiveHasSidePane ? 'has-side-pane' : '',
       this.mobileFullscreen ? 'is-mobile-fullscreen' : '',
+      this.closing ? 'is-closing' : '',
     ]
       .filter(Boolean)
       .join(' ');
@@ -269,7 +280,7 @@ export class M3EDialog extends LitElement {
       >
         ${this._rendered
           ? html`
-              <div class="m3e-dialog-surface ${this._hasCollapsingHeader ? 'has-collapsing-header' : ''} ${this.draggable ? 'is-draggable' : ''}">
+              <div class="m3e-dialog-surface ${this._hasCollapsingHeader ? 'has-collapsing-header' : ''} ${this.draggable ? 'is-draggable' : ''} ${this.closing ? 'is-closing' : ''}">
                 ${this.draggable
                   ? html`
                       <div
@@ -425,12 +436,7 @@ export class M3EDialog extends LitElement {
         dialog.m3e-dialog.is-fullscreen .m3e-dialog-surface,
         dialog.m3e-dialog.is-fullscreen-sheet .m3e-dialog-surface,
         dialog.m3e-dialog.is-mobile-fullscreen .m3e-dialog-surface {
-          --_m3e-safe-top: max(
-            var(--safe-area-inset-top, 0px),
-            env(safe-area-inset-top, 0px),
-            var(--m3e-runtime-safe-top, 0px)
-          );
-          padding-top: calc(var(--_m3e-safe-top) + 8px);
+          padding-top: calc(var(--m3e-safe-top) + 8px);
         }
 
         dialog.m3e-dialog.is-mobile-fullscreen .m3e-dialog-surface {
@@ -449,7 +455,7 @@ export class M3EDialog extends LitElement {
         }
       }
 
-      @media (max-width: 839px) {
+      @media (max-width: 839px) and (min-height: 600px) {
         dialog.m3e-dialog .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body.is-split-scroll {
           overflow: hidden;
           padding-bottom: 0;

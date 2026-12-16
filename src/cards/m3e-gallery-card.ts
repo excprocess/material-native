@@ -1340,6 +1340,7 @@ export class M3EGalleryCard extends LitElement {
                       >
                         <m3e-option-selector
                           variant="standard"
+                          .headless=${false}
                           .sheetTitle=${isIt ? 'Trasmetti a' : 'Cast to'}
                           .options=${players.map((p) => ({
                             value: p.entity_id,
@@ -1377,6 +1378,7 @@ export class M3EGalleryCard extends LitElement {
               <div class="m3e-dialog-surface folder-dialog-surface">
                 <m3e-option-selector
                   variant="standard"
+                  .headless=${false}
                   .sheetTitle=${isIt ? 'Cartella' : 'Folder'}
                   .options=${this._folderSets.map((s) => ({
                     value: s.key,
