@@ -323,6 +323,10 @@ export class M3EDialog extends LitElement {
         display: contents;
       }
 
+      dialog.m3e-dialog:not([open]) {
+        display: none !important;
+      }
+
       .m3e-dialog-surface {
         user-select: none;
         -webkit-user-select: none;
@@ -433,13 +437,13 @@ export class M3EDialog extends LitElement {
           cursor: grab;
         }
 
-        dialog.m3e-dialog.is-fullscreen .m3e-dialog-surface,
-        dialog.m3e-dialog.is-fullscreen-sheet .m3e-dialog-surface,
-        dialog.m3e-dialog.is-mobile-fullscreen .m3e-dialog-surface {
+        dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface,
+        dialog.m3e-dialog[open].is-fullscreen-sheet .m3e-dialog-surface,
+        dialog.m3e-dialog[open].is-mobile-fullscreen .m3e-dialog-surface {
           padding-top: calc(var(--m3e-safe-top) + 8px);
         }
 
-        dialog.m3e-dialog.is-mobile-fullscreen .m3e-dialog-surface {
+        dialog.m3e-dialog[open].is-mobile-fullscreen .m3e-dialog-surface {
           height: 100dvh;
           max-height: 100dvh;
           border-radius: 0;
@@ -488,7 +492,7 @@ export class M3EDialog extends LitElement {
           display: none !important;
         }
 
-        dialog.m3e-dialog.is-wide-grid:not(.is-fullscreen) {
+        dialog.m3e-dialog[open].is-wide-grid:not(.is-fullscreen) {
           --m3e-dialog-max-width: min(680px, 94vw);
           width: min(var(--m3e-dialog-max-width), calc(100vw - 32px));
           max-width: min(var(--m3e-dialog-max-width), calc(100vw - 32px));

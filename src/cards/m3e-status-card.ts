@@ -48,6 +48,8 @@ import type { M3EMediaPopup } from '../components/m3e-media-popup';
 import '../components/m3e-media-popup';
 import type { M3EPlantPopup } from '../components/m3e-plant-popup';
 import '../components/m3e-plant-popup';
+import type { M3EAlarmoPopup } from '../components/m3e-alarmo-popup';
+import '../components/m3e-alarmo-popup';
 import type { HistoryMetricKind } from '../components/m3e-history-chart';
 import '../components/m3e-history-chart';
 import '../components/m3e-battery-chart';
@@ -274,6 +276,7 @@ export class M3EStatusCard extends LitElement {
   @query('.status-tile') private _tileEl?: HTMLElement;
   @query('m3e-media-popup') private _mediaPopupEl?: M3EMediaPopup;
   @query('m3e-plant-popup') private _plantPopupEl?: M3EPlantPopup;
+  @query('m3e-alarmo-popup') private _alarmoPopupEl?: M3EAlarmoPopup;
 
   private _popupOriginRect?: DOMRect | null;
 
@@ -874,6 +877,7 @@ export class M3EStatusCard extends LitElement {
     if (id.startsWith('input_datetime.') || id.startsWith('time.')) return 'input_datetime';
     if (id.startsWith('climate.')) return 'climate';
     if (id.startsWith('lock.')) return 'lock';
+    if (id.startsWith('alarm_control_panel.')) return 'alarm';
     if (id.startsWith('plant.')) return 'plant';
     if (id.startsWith('update.')) return 'update';
     if (id.startsWith('media_player.')) return 'media';
@@ -1234,6 +1238,10 @@ export class M3EStatusCard extends LitElement {
     }
     if (this._resolvedPopupType === 'plant') {
       void this._plantPopupEl?.open(originRect ?? this._tileEl?.getBoundingClientRect() ?? null);
+      return;
+    }
+    if (this._resolvedPopupType === 'alarm') {
+      this._alarmoPopupEl?.open(originRect ?? this._tileEl?.getBoundingClientRect() ?? null);
       return;
     }
     if (this._popupOpen) return;
@@ -4811,6 +4819,28 @@ export class M3EStatusCard extends LitElement {
             ></m3e-plant-popup>
           `
         : nothing}
+
+      ${popupType === 'alarm' && this._entity
+        ? (() => {
+            const alarmIds = Array.from(
+              new Set([
+                this._entity.entity_id,
+                ...(this._config?.extra_entities ?? []).filter(
+                  (id) => typeof id === 'string' && id.startsWith('alarm_control_panel.'),
+                ),
+              ]),
+            );
+            return html`
+              <m3e-alarmo-popup
+                .hass=${this.hass}
+                .entityId=${this._entity.entity_id}
+                .entityIds=${alarmIds}
+                .headerConfig=${this._config?.header}
+                .fullscreen=${Boolean(this._config?.popup_fullscreen)}
+              ></m3e-alarmo-popup>
+            `;
+          })()
+        : nothing}
     `;
   }
 
@@ -5233,7 +5263,11 @@ export class M3EStatusCard extends LitElement {
         }
       }
 
-      dialog.status-dialog.is-fullscreen {
+      dialog.status-dialog:not([open]) {
+        display: none !important;
+      }
+
+      dialog.status-dialog[open].is-fullscreen {
         position: fixed;
         inset: 0;
         margin: 0;

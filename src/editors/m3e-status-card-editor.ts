@@ -46,6 +46,7 @@ export class M3EStatusCardEditor extends LitElement {
     if (id.startsWith('input_number.') || id.startsWith('number.')) return 'input_number';
     if (id.startsWith('input_datetime.') || id.startsWith('time.')) return 'input_datetime';
     if (id.startsWith('climate.')) return 'climate';
+    if (id.startsWith('alarm_control_panel.')) return 'alarm';
     if (id.startsWith('plant.')) return 'plant';
     if (id.startsWith('update.')) return 'update';
     if (id.startsWith('media_player.')) return 'media';
@@ -132,6 +133,7 @@ export class M3EStatusCardEditor extends LitElement {
             mode: 'dropdown',
             options: [
               { value: 'auto', label: 'Automatico (in base al dispositivo)' },
+              { value: 'alarm', label: 'Allarme / Alarmo (Pannello M3E)' },
               { value: 'container', label: 'Container / Docker (Portainer)' },
               { value: 'counter', label: 'Counter (3 pulsanti M3)' },
               { value: 'input_number', label: 'Input Number (Slider M3 nativo)' },

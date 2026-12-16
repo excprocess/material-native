@@ -145,6 +145,7 @@ export type M3EStatusPopupType =
   | 'media'
   | 'plant'
   | 'lock'
+  | 'alarm'
   | 'custom'
   | 'none';
 

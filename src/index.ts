@@ -60,6 +60,8 @@ export { M3EPopupCard } from './cards/m3e-popup-card';
 export { M3ERemoteCard } from './cards/m3e-remote-card';
 export { M3ESceneCard } from './cards/m3e-scene-card';
 export { M3ESettingButton } from './components/m3e-setting-button';
+export { M3ESingleSelector } from './components/m3e-single-selector';
+export { M3EAlarmoPopup } from './components/m3e-alarmo-popup';
 export { M3ESettingButtonCard } from './cards/m3e-setting-button-card';
 export { M3EStackCard } from './cards/m3e-stack-card';
 export { M3EStatusBadge } from './cards/m3e-status-badge';
@@ -325,7 +327,9 @@ registerCard({
                   ? 'remote'
                   : domain === 'select' || domain === 'input_select'
                     ? 'selector'
-                    : 'custom';
+                    : domain === 'alarm_control_panel'
+                      ? 'alarm'
+                      : 'custom';
     return {
       config: { type: 'custom:m3e-status-card', entity: entityId, popup_type },
     };

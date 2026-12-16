@@ -1587,3 +1587,226 @@ test('alarm-card renders adaptive 196px/184px tiles, 76px + Nuova tile, and togg
   expect(after.dialogOpen, 'clicking switch must not open edit dialog').toBe(false);
   expect(pageErrors).toEqual([]);
 });
+
+test('alarmo-popup renders 2x2 mode grid, blocks unready modes with badge+highlight, opens PIN/Confirm sub-sheet, and switches area', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await waitHarnessReady(page);
+
+  // Open Alarmo Casa popup (4 modes, PIN required, open sensor)
+  await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-alarmo-pin"]') as HTMLElement | null;
+    card?.scrollIntoView({ block: 'center' });
+    (card?.shadowRoot?.querySelector('ha-card') as HTMLElement | null)?.click();
+  });
+  await page.waitForTimeout(350);
+
+  // Check 2x2 grid & tap blocked mode (armed_away) -> shows ! badge, highlights sensors, does NOT open sub-sheet
+  const gridCheck = await page.evaluate(() => {
+    const popup = document
+      .querySelector('[data-testid="card-alarmo-pin"]')
+      ?.shadowRoot?.querySelector('m3e-alarmo-popup');
+    const sr = popup?.shadowRoot;
+    const grid = sr?.querySelector('.modes-grid') as HTMLElement | null;
+    const cols = grid ? getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length : 0;
+    const awayBtn = sr?.querySelector('.mode-btn[data-mode="armed_away"]') as HTMLElement | null;
+    awayBtn?.click();
+    return { cols };
+  });
+  await page.waitForTimeout(100);
+
+  const blockedCheck = await page.evaluate(() => {
+    const sr = document
+      .querySelector('[data-testid="card-alarmo-pin"]')
+      ?.shadowRoot?.querySelector('m3e-alarmo-popup')?.shadowRoot;
+    const awayBtn = sr?.querySelector('.mode-btn[data-mode="armed_away"]');
+    const badgeText = awayBtn?.querySelector('.blocked-badge')?.textContent?.trim() ?? '';
+    const sensorsHighlighted = sr?.querySelector('.sensors-section')?.classList.contains('is-highlighted') ?? false;
+    const subOpen = Boolean((sr?.querySelector('m3e-sub-sheet') as any)?.open);
+    return { badgeText, sensorsHighlighted, subOpen };
+  });
+
+  expect(gridCheck.cols).toBe(2);
+  expect(blockedCheck.badgeText).toBe('!');
+  expect(blockedCheck.sensorsHighlighted).toBe(true);
+  expect(blockedCheck.subOpen).toBe(false);
+
+  // Enable Bypass open (force) and tap armed_away -> opens PIN sub-sheet with dynamic dots
+  await page.evaluate(() => {
+    const sr = document
+      .querySelector('[data-testid="card-alarmo-pin"]')
+      ?.shadowRoot?.querySelector('m3e-alarmo-popup')?.shadowRoot;
+    (sr?.querySelector('.ctx-chip.is-force') as HTMLElement | null)?.click();
+  });
+  await page.waitForTimeout(80);
+  await page.evaluate(() => {
+    const sr = document
+      .querySelector('[data-testid="card-alarmo-pin"]')
+      ?.shadowRoot?.querySelector('m3e-alarmo-popup')?.shadowRoot;
+    (sr?.querySelector('.mode-btn[data-mode="armed_away"]') as HTMLElement | null)?.click();
+  });
+  await page.waitForTimeout(350);
+
+  // Enter 5 digits on keypad (no 4-digit cap)
+  const pinCheck = await page.evaluate(() => {
+    const sr = document
+      .querySelector('[data-testid="card-alarmo-pin"]')
+      ?.shadowRoot?.querySelector('m3e-alarmo-popup')?.shadowRoot;
+    const subOpen = Boolean((sr?.querySelector('m3e-sub-sheet') as any)?.open);
+    const keys = Array.from(sr?.querySelectorAll('.keypad-key') ?? []) as HTMLElement[];
+    const key1 = keys.find((k) => k.textContent?.trim() === '1');
+    for (let i = 0; i < 5; i++) key1?.click();
+    return { subOpen };
+  });
+  await page.waitForTimeout(80);
+
+  const dotCount = await page.evaluate(() => {
+    const sr = document
+      .querySelector('[data-testid="card-alarmo-pin"]')
+      ?.shadowRoot?.querySelector('m3e-alarmo-popup')?.shadowRoot;
+    return sr?.querySelectorAll('.pin-dot').length ?? 0;
+  });
+  expect(pinCheck.subOpen).toBe(true);
+  expect(dotCount).toBe(5);
+
+  // Close sub-sheet, then switch area via Single Selector at bottom
+  await page.evaluate(() => {
+    const sr = document
+      .querySelector('[data-testid="card-alarmo-pin"]')
+      ?.shadowRoot?.querySelector('m3e-alarmo-popup')?.shadowRoot;
+    const sub = sr?.querySelector('m3e-sub-sheet') as HTMLElement | null;
+    sub?.dispatchEvent(new CustomEvent('m3e-close', { bubbles: false, composed: false }));
+  });
+  await page.waitForTimeout(350);
+
+  await page.evaluate(() => {
+    const sr = document
+      .querySelector('[data-testid="card-alarmo-pin"]')
+      ?.shadowRoot?.querySelector('m3e-alarmo-popup')?.shadowRoot;
+    const singleSel = sr?.querySelector('m3e-single-selector');
+    (singleSel?.shadowRoot?.querySelector('.selector-pill') as HTMLElement | null)?.click();
+  });
+  await page.waitForTimeout(300);
+
+  await page.evaluate(() => {
+    const sr = document
+      .querySelector('[data-testid="card-alarmo-pin"]')
+      ?.shadowRoot?.querySelector('m3e-alarmo-popup')?.shadowRoot;
+    const optSel = sr?.querySelector('m3e-option-selector');
+    const rows = Array.from(optSel?.shadowRoot?.querySelectorAll('.opt-row') ?? []) as HTMLElement[];
+    rows[1]?.click();
+  });
+  await page.waitForTimeout(350);
+
+  const switchedTitle = await page.evaluate(() => {
+    const sr = document
+      .querySelector('[data-testid="card-alarmo-pin"]')
+      ?.shadowRoot?.querySelector('m3e-alarmo-popup')?.shadowRoot;
+    const hdr = sr?.querySelector('m3e-popup-header') as any;
+    return hdr?.defaultTitle ?? '';
+  });
+  expect(switchedTitle).toBe('Alarmo Garage');
+
+  // Close main popup & test desktop 1280x800 + no-PIN card-alarmo-nopin
+  await page.evaluate(() => {
+    const popup = document
+      .querySelector('[data-testid="card-alarmo-pin"]')
+      ?.shadowRoot?.querySelector('m3e-alarmo-popup') as any;
+    popup?.close?.();
+  });
+  await page.waitForTimeout(350);
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-alarmo-nopin"]') as HTMLElement | null;
+    card?.scrollIntoView({ block: 'center' });
+    (card?.shadowRoot?.querySelector('ha-card') as HTMLElement | null)?.click();
+  });
+  await page.waitForTimeout(350);
+
+  await page.evaluate(() => {
+    const sr = document
+      .querySelector('[data-testid="card-alarmo-nopin"]')
+      ?.shadowRoot?.querySelector('m3e-alarmo-popup')?.shadowRoot;
+    (sr?.querySelector('.mode-btn[data-mode="armed_home"]') as HTMLElement | null)?.click();
+  });
+  await page.waitForTimeout(350);
+
+  const noPinCheck = await page.evaluate(() => {
+    const sr = document
+      .querySelector('[data-testid="card-alarmo-nopin"]')
+      ?.shadowRoot?.querySelector('m3e-alarmo-popup')?.shadowRoot;
+    return {
+      subOpen: Boolean((sr?.querySelector('m3e-sub-sheet') as any)?.open),
+      hasKeypad: Boolean(sr?.querySelector('.keypad-grid')),
+      hasConfirm: Boolean(sr?.querySelector('.primary-confirm-btn')),
+    };
+  });
+
+  expect(noPinCheck.subOpen).toBe(true);
+  expect(noPinCheck.hasKeypad).toBe(false);
+  expect(noPinCheck.hasConfirm).toBe(true);
+  expect(pageErrors).toEqual([]);
+});
+
+test('closed fullscreen m3e-dialog never renders inline (display: none, height: 0)', async ({
+  page,
+}) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  for (const vp of [
+    { width: 390, height: 844 },
+    { width: 1280, height: 800 },
+  ]) {
+    await page.setViewportSize(vp);
+    await waitHarnessReady(page);
+
+    const check = await page.evaluate(async () => {
+      // 1. Standalone closed <m3e-dialog archetype="fullscreen">
+      const standalone = document.createElement('m3e-dialog') as any;
+      standalone.archetype = 'fullscreen';
+      standalone.open = false;
+      standalone.innerHTML = '<div style="height: 200px">Hidden</div>';
+      document.body.appendChild(standalone);
+      await customElements.whenDefined('m3e-dialog');
+      await standalone.updateComplete;
+      const sDlg = standalone.shadowRoot?.querySelector('dialog.m3e-dialog') as HTMLDialogElement | null;
+      const standaloneDisplay = sDlg ? getComputedStyle(sDlg).display : '';
+      const standaloneHeight = sDlg ? sDlg.getBoundingClientRect().height : -1;
+      standalone.remove();
+
+      // 2. Existing closed fullscreen popup card (card-popup-collapsing)
+      const card = document.querySelector('[data-testid="card-popup-collapsing"]');
+      const cardDlg = card?.shadowRoot
+        ?.querySelector('m3e-dialog')
+        ?.shadowRoot?.querySelector('dialog.m3e-dialog') as HTMLDialogElement | null;
+      const cardDisplay = cardDlg ? getComputedStyle(cardDlg).display : '';
+      const cardHeight = cardDlg ? cardDlg.getBoundingClientRect().height : -1;
+
+      return {
+        hasSDlg: Boolean(sDlg),
+        hasCardDlg: Boolean(cardDlg),
+        standaloneDisplay,
+        standaloneHeight,
+        cardDisplay,
+        cardHeight,
+      };
+    });
+
+    expect(check).toEqual({
+      hasSDlg: true,
+      hasCardDlg: true,
+      standaloneDisplay: 'none',
+      standaloneHeight: 0,
+      cardDisplay: 'none',
+      cardHeight: 0,
+    });
+  }
+
+  expect(pageErrors).toEqual([]);
+});

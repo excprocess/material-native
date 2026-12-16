@@ -488,6 +488,49 @@
             device_class: 'battery',
           },
         },
+        'binary_sensor.porta_ingresso': {
+          entity_id: 'binary_sensor.porta_ingresso',
+          state: 'on',
+          last_changed: nowIso,
+          last_updated: nowIso,
+          attributes: {
+            friendly_name: 'Porta Ingresso',
+            device_class: 'door',
+          },
+        },
+        'alarm_control_panel.alarmo_casa': {
+          entity_id: 'alarm_control_panel.alarmo_casa',
+          state: 'disarmed',
+          last_changed: nowIso,
+          last_updated: nowIso,
+          attributes: {
+            friendly_name: 'Alarmo Casa',
+            supported_features: 39,
+            ready_to_arm_modes: ['armed_home', 'armed_night'],
+            open_sensors: { 'binary_sensor.porta_ingresso': 'open' },
+            bypassed_sensors: [],
+            delay: 30,
+            code_format: 'number',
+            code_arm_required: true,
+            changed_by: 'Emiliano',
+          },
+        },
+        'alarm_control_panel.alarmo_garage': {
+          entity_id: 'alarm_control_panel.alarmo_garage',
+          state: 'armed_away',
+          last_changed: nowIso,
+          last_updated: nowIso,
+          attributes: {
+            friendly_name: 'Alarmo Garage',
+            supported_features: 3,
+            ready_to_arm_modes: ['armed_home', 'armed_away'],
+            open_sensors: {},
+            bypassed_sensors: [],
+            delay: 0,
+            code_format: null,
+            code_arm_required: false,
+          },
+        },
       };
 
       const hass = {
@@ -732,6 +775,23 @@
             type: 'custom:m3e-alarm-card',
             entity: 'sensor.echo_3_next_alarm',
             auto_detect: false,
+          },
+        },
+        {
+          testId: 'card-alarmo-pin',
+          tag: 'm3e-status-card',
+          config: {
+            type: 'custom:m3e-status-card',
+            entity: 'alarm_control_panel.alarmo_casa',
+            extra_entities: ['alarm_control_panel.alarmo_garage'],
+          },
+        },
+        {
+          testId: 'card-alarmo-nopin',
+          tag: 'm3e-status-card',
+          config: {
+            type: 'custom:m3e-status-card',
+            entity: 'alarm_control_panel.alarmo_garage',
           },
         },
       ];
