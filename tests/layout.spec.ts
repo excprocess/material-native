@@ -1117,27 +1117,23 @@ test('media-popup and Cast sub-sheet execute two-phase close animation before un
   page.on('pageerror', (err) => pageErrors.push(String(err)));
 
   await waitHarnessReady(page);
-  await page.evaluate(() => {
-    const card = document.querySelector('[data-testid="card-media-player"]');
-    (card?.shadowRoot?.querySelector('ha-card') as HTMLElement | null)?.click();
-  });
-  await page.waitForTimeout(450);
+  await openCardPopup(page, 'card-media');
 
   await page.evaluate(() => {
-    const popup = document.querySelector('[data-testid="card-media-player"]')?.shadowRoot?.querySelector('m3e-media-popup');
+    const popup = document.querySelector('[data-testid="card-media"]')?.shadowRoot?.querySelector('m3e-media-popup');
     (popup?.shadowRoot?.querySelector('.cast-pill-btn') as HTMLElement | null)?.click();
   });
   await page.waitForTimeout(450);
 
   await page.evaluate(() => {
-    const popup = document.querySelector('[data-testid="card-media-player"]')?.shadowRoot?.querySelector('m3e-media-popup');
+    const popup = document.querySelector('[data-testid="card-media"]')?.shadowRoot?.querySelector('m3e-media-popup');
     const subSheet = popup?.shadowRoot?.querySelector('m3e-sub-sheet');
     (subSheet?.shadowRoot?.querySelector('.close-btn') as HTMLElement | null)?.click();
   });
   await page.waitForTimeout(30);
 
   const duringSubClose = await page.evaluate(() => {
-    const popup = document.querySelector('[data-testid="card-media-player"]')?.shadowRoot?.querySelector('m3e-media-popup');
+    const popup = document.querySelector('[data-testid="card-media"]')?.shadowRoot?.querySelector('m3e-media-popup');
     const subSheet = popup?.shadowRoot?.querySelector('m3e-sub-sheet');
     const surface = subSheet?.shadowRoot?.querySelector('.m3e-sub-sheet-surface') as HTMLElement | null;
     return {
@@ -1154,21 +1150,21 @@ test('media-popup and Cast sub-sheet execute two-phase close animation before un
 
   await page.waitForTimeout(350);
   const afterSubClose = await page.evaluate(() => {
-    const popup = document.querySelector('[data-testid="card-media-player"]')?.shadowRoot?.querySelector('m3e-media-popup');
+    const popup = document.querySelector('[data-testid="card-media"]')?.shadowRoot?.querySelector('m3e-media-popup');
     const subSheet = popup?.shadowRoot?.querySelector('m3e-sub-sheet');
     return subSheet?.hasAttribute('data-rendered') ?? false;
   });
   expect(afterSubClose, 'sub-sheet must unmount after exit animation').toBe(false);
 
   await page.evaluate(() => {
-    const popup = document.querySelector('[data-testid="card-media-player"]')?.shadowRoot?.querySelector('m3e-media-popup');
+    const popup = document.querySelector('[data-testid="card-media"]')?.shadowRoot?.querySelector('m3e-media-popup');
     const hdr = popup?.shadowRoot?.querySelector('m3e-popup-header');
     (hdr?.shadowRoot?.querySelector('button') as HTMLElement | null)?.click();
   });
   await page.waitForTimeout(30);
 
   const duringDlgClose = await page.evaluate(() => {
-    const popup = document.querySelector('[data-testid="card-media-player"]')?.shadowRoot?.querySelector('m3e-media-popup');
+    const popup = document.querySelector('[data-testid="card-media"]')?.shadowRoot?.querySelector('m3e-media-popup');
     const dlg = popup?.shadowRoot?.querySelector('m3e-dialog');
     const nativeDlg = dlg?.shadowRoot?.querySelector('dialog.m3e-dialog') as HTMLDialogElement | null;
     return {
@@ -1181,7 +1177,7 @@ test('media-popup and Cast sub-sheet execute two-phase close animation before un
 
   await page.waitForTimeout(350);
   const afterDlgClose = await page.evaluate(() => {
-    const popup = document.querySelector('[data-testid="card-media-player"]')?.shadowRoot?.querySelector('m3e-media-popup');
+    const popup = document.querySelector('[data-testid="card-media"]')?.shadowRoot?.querySelector('m3e-media-popup');
     const nativeDlg = popup?.shadowRoot?.querySelector('m3e-dialog')?.shadowRoot?.querySelector('dialog.m3e-dialog') as HTMLDialogElement | null;
     return nativeDlg?.open ?? false;
   });
