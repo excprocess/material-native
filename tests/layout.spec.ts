@@ -832,21 +832,36 @@ test('selector dialog on 390x844 has edge-to-edge bottom and compact handle/head
   const metrics = await page.evaluate(() => {
     const card = document.querySelector('[data-testid="card-select"]');
     const dlg = card?.shadowRoot?.querySelector('m3e-dialog');
+    const nativeDlg = dlg?.shadowRoot?.querySelector('dialog.m3e-dialog') as HTMLDialogElement | null;
     const surface = dlg?.shadowRoot?.querySelector('.m3e-dialog-surface') as HTMLElement | null;
     const body = dlg?.shadowRoot?.querySelector('.m3e-dialog-body') as HTMLElement | null;
     const handle = dlg?.shadowRoot?.querySelector('.m3e-sheet-handle') as HTMLElement | null;
     const header = dlg?.shadowRoot?.querySelector('.m3e-dialog-header-slot') as HTMLElement | null;
 
+    // 1. Partial bottom-sheet (non-fullscreen)
+    nativeDlg?.classList.remove('is-fullscreen-sheet');
     const sRect = surface?.getBoundingClientRect();
     const bRect = body?.getBoundingClientRect();
     const hndRect = handle?.getBoundingClientRect();
     const hdrRect = header?.getBoundingClientRect();
 
-    return {
+    const partial = {
       hasAll: Boolean(sRect && bRect && hndRect && hdrRect),
       bottomDiff: sRect && bRect ? Math.abs(sRect.bottom - bRect.bottom) : 999,
       handleTopGap: sRect && hndRect ? hndRect.top - sRect.top : 999,
       headerHandleGap: hdrRect && hndRect ? hdrRect.top - hndRect.bottom : 999,
+    };
+
+    // 2. Fullscreen-sheet with runtime safe-area inset top (36px)
+    if (nativeDlg) {
+      nativeDlg.classList.add('is-fullscreen-sheet');
+      nativeDlg.style.setProperty('--m3e-runtime-safe-top', '36px');
+    }
+    const fullHndRect = handle?.getBoundingClientRect();
+
+    return {
+      ...partial,
+      fullHandleTop: fullHndRect ? fullHndRect.top : -1,
     };
   });
 
@@ -854,5 +869,6 @@ test('selector dialog on 390x844 has edge-to-edge bottom and compact handle/head
   expect(metrics.bottomDiff, `expected edge-to-edge bottom, diff=${metrics.bottomDiff}`).toBeLessThanOrEqual(1);
   expect(metrics.handleTopGap, `expected <= 20px above handle, got ${metrics.handleTopGap}`).toBeLessThanOrEqual(20);
   expect(metrics.headerHandleGap, `expected <= 16px between handle and header, got ${metrics.headerHandleGap}`).toBeLessThanOrEqual(16);
+  expect(metrics.fullHandleTop, `expected handleTop >= 40px on fullscreen-sheet, got ${metrics.fullHandleTop}`).toBeGreaterThanOrEqual(40);
   expect(pageErrors).toEqual([]);
 });

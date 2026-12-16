@@ -297,7 +297,7 @@ export const m3eDialogStyles = css`
     max-width: min(var(--m3e-dialog-max-width, 440px), calc(100vw - 24px));
     max-height: calc(100dvh - 24px);
     overscroll-behavior: contain;
-    touch-action: none;
+    touch-action: pan-y;
     pointer-events: auto;
     color: var(--md-sys-color-on-surface, #e3e2e6);
   }

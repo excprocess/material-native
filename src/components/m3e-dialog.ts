@@ -384,8 +384,18 @@ export class M3EDialog extends LitElement {
           gap: 0;
         }
 
-        dialog.m3e-dialog:not(.is-fullscreen) .m3e-dialog-surface.is-draggable {
+        dialog.m3e-dialog:not(.is-fullscreen):not(.is-fullscreen-sheet) .m3e-dialog-surface.is-draggable {
           padding-top: 8px;
+        }
+
+        dialog.m3e-dialog.is-fullscreen .m3e-dialog-surface,
+        dialog.m3e-dialog.is-fullscreen-sheet .m3e-dialog-surface {
+          --_m3e-safe-top: max(
+            var(--safe-area-inset-top, 0px),
+            env(safe-area-inset-top, 0px),
+            var(--m3e-runtime-safe-top, 0px)
+          );
+          padding-top: calc(var(--_m3e-safe-top) + 8px);
         }
 
         dialog.m3e-dialog .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-header-slot {
