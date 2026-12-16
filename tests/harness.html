@@ -395,6 +395,54 @@
             options: ['idle', 'washing', 'rinsing', 'spinning', 'done'],
           },
         },
+        'media_player.echo_time': {
+          entity_id: 'media_player.echo_time',
+          state: 'standby',
+          last_changed: nowIso,
+          last_updated: nowIso,
+          attributes: {
+            friendly_name: 'Echo time',
+          },
+        },
+        'sensor.echo_1_next_alarm': {
+          entity_id: 'sensor.echo_1_next_alarm',
+          state: new Date(Date.now() + 3_600_000).toISOString(),
+          last_changed: nowIso,
+          last_updated: nowIso,
+          attributes: {
+            friendly_name: 'Echo 1 Next Alarm',
+            sorted_all: JSON.stringify([
+              ['a1', { status: 'ON', originalTime: '07:00', recurringPattern: 'P1D', alarmLabel: 'Wake up' }],
+            ]),
+          },
+        },
+        'sensor.echo_2_next_alarm': {
+          entity_id: 'sensor.echo_2_next_alarm',
+          state: new Date(Date.now() + 3_600_000).toISOString(),
+          last_changed: nowIso,
+          last_updated: nowIso,
+          attributes: {
+            friendly_name: 'Echo 2 Next Alarm',
+            sorted_all: JSON.stringify([
+              ['b1', { status: 'ON', originalTime: '07:15', recurringPattern: 'XXXX-WD', alarmLabel: 'Work' }],
+              ['b2', { status: 'OFF', originalTime: '09:30', recurringPattern: 'XXXX-WE', alarmLabel: 'Weekend' }],
+            ]),
+          },
+        },
+        'sensor.echo_3_next_alarm': {
+          entity_id: 'sensor.echo_3_next_alarm',
+          state: new Date(Date.now() + 3_600_000).toISOString(),
+          last_changed: nowIso,
+          last_updated: nowIso,
+          attributes: {
+            friendly_name: 'Echo 3 Next Alarm',
+            sorted_all: JSON.stringify([
+              ['c1', { status: 'ON', originalTime: '06:45', recurringPattern: 'P1D', alarmLabel: 'Gym' }],
+              ['c2', { status: 'ON', originalTime: '08:00', recurringPattern: 'XXXX-WD', alarmLabel: 'Standup' }],
+              ['c3', { status: 'OFF', originalTime: '10:00', recurringPattern: 'XXXX-WE', alarmLabel: 'Brunch' }],
+            ]),
+          },
+        },
         'person.emiliano': {
           entity_id: 'person.emiliano',
           state: 'home',
@@ -445,7 +493,14 @@
       const hass = {
         states,
         entities: Object.fromEntries(
-          Object.keys(states).map((id) => [id, { entity_id: id, device_id: `dev_${id}` }]),
+          Object.keys(states).map((id) => [
+            id,
+            {
+              entity_id: id,
+              device_id: id.includes('echo') ? 'dev_echo_time' : `dev_${id}`,
+              ...(id.includes('echo') ? { platform: 'alexa_media' } : {}),
+            },
+          ]),
         ),
         devices: {},
         areas: {},
@@ -453,7 +508,24 @@
         locale: { language: 'en', number_format: 'language', time_format: '24' },
         config: { unit_system: { temperature: '°C' } },
         callService: async () => {},
-        callWS: async () => ({}),
+        callWS: async (msg) => {
+          if (
+            msg?.type === 'history/history_during_period' &&
+            Array.isArray(msg.entity_ids) &&
+            msg.entity_ids.includes('sensor.lavatrice_stato')
+          ) {
+            const nowSec = Math.floor(Date.now() / 1000);
+            return {
+              'sensor.lavatrice_stato': [
+                { s: 'idle', lu: nowSec - 7200 },
+                { s: 'unavailable', lu: nowSec - 5400 },
+                { s: 'rinsing', lu: nowSec - 3600 },
+                { s: 'washing', lu: nowSec - 1200 },
+              ],
+            };
+          }
+          return {};
+        },
         formatEntityState: (s) => (s ? String(s.state) : ''),
         formatEntityAttributeValue: (s, attr) => String(s?.attributes?.[attr] ?? ''),
         localize: (key) => key,
@@ -623,6 +695,43 @@
             entity: 'media_player.spotify',
             popup_type: 'media',
             extra_entities: ['media_player.salone'],
+          },
+        },
+        {
+          testId: 'card-multistate-timeline',
+          tag: 'm3e-multistate-timeline-card',
+          config: {
+            type: 'custom:m3e-multistate-timeline-card',
+            entity: 'sensor.lavatrice_stato',
+            hours_to_show: 24,
+            max_items: 5,
+          },
+        },
+        {
+          testId: 'card-alarm-1',
+          tag: 'm3e-alarm-card',
+          config: {
+            type: 'custom:m3e-alarm-card',
+            entity: 'sensor.echo_1_next_alarm',
+            auto_detect: false,
+          },
+        },
+        {
+          testId: 'card-alarm-2',
+          tag: 'm3e-alarm-card',
+          config: {
+            type: 'custom:m3e-alarm-card',
+            entity: 'sensor.echo_2_next_alarm',
+            auto_detect: false,
+          },
+        },
+        {
+          testId: 'card-alarm-3',
+          tag: 'm3e-alarm-card',
+          config: {
+            type: 'custom:m3e-alarm-card',
+            entity: 'sensor.echo_3_next_alarm',
+            auto_detect: false,
           },
         },
       ];

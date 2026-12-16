@@ -175,7 +175,7 @@ function parseAlarmTime(
 export class M3EAlarmCard extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
   @state() private _config?: M3EAlarmCardConfig;
-  @state() private _pressedId: string | null = null;
+  @state() private _optimisticEnabled: Record<string, boolean> = {};
 
   // Popup state
   @state() private _popupOpen = false;
@@ -365,7 +365,7 @@ export class M3EAlarmCard extends LitElement {
   protected shouldUpdate(changedProps: PropertyValues): boolean {
     if (
       changedProps.has('_config') ||
-      changedProps.has('_pressedId') ||
+      changedProps.has('_optimisticEnabled') ||
       changedProps.has('_popupOpen') ||
       changedProps.has('_isClosing') ||
       changedProps.has('_popupMode') ||
@@ -401,8 +401,19 @@ export class M3EAlarmCard extends LitElement {
     super.updated(changedProps);
     if (changedProps.has('hass') || changedProps.has('_config')) {
       const alarms = this._resolveAllAlarms();
+      let nextOpt: Record<string, boolean> | null = null;
       for (const a of alarms) {
         this._pending.sync(`toggle:${a.id}`, String(a.enabled));
+        if (
+          this._optimisticEnabled[a.id] !== undefined &&
+          this._optimisticEnabled[a.id] === a.enabled
+        ) {
+          if (!nextOpt) nextOpt = { ...this._optimisticEnabled };
+          delete nextOpt[a.id];
+        }
+      }
+      if (nextOpt) {
+        this._optimisticEnabled = nextOpt;
       }
       if (this._popupOpen && this._popupAlarm) {
         const refreshed = alarms.find((a) => a.id === this._popupAlarm!.id);
@@ -503,7 +514,11 @@ export class M3EAlarmCard extends LitElement {
   private async _toggleAlarm(e: Event, alarm: ResolvedAlarm): Promise<void> {
     e.stopPropagation();
     if (!this.hass) return;
-    const service = alarm.enabled ? 'disable_alarm' : 'enable_alarm';
+    triggerHaptic('selection');
+    const currentEnabled = this._optimisticEnabled[alarm.id] ?? alarm.enabled;
+    const nextEnabled = !currentEnabled;
+    this._optimisticEnabled = { ...this._optimisticEnabled, [alarm.id]: nextEnabled };
+    const service = currentEnabled ? 'disable_alarm' : 'enable_alarm';
     this._pending.start(`toggle:${alarm.id}`, String(alarm.enabled));
     await this.hass.callService('alexa_media', service, {
       entity_id: alarm.mediaPlayerId,
@@ -684,152 +699,106 @@ export class M3EAlarmCard extends LitElement {
     void this._openPopup('detail', alarm, rect);
   }
 
-  private _renderAlarmTile(alarm: ResolvedAlarm, isSingleFull: boolean) {
+  private _renderAlarmTile(alarm: ResolvedAlarm, isCompactWidth: boolean) {
     const it = this._isIt;
+    const isEnabled = this._optimisticEnabled[alarm.id] ?? alarm.enabled;
     const isPending = this._pending.isPending(`toggle:${alarm.id}`);
-    const title = alarm.label || alarm.deviceName;
-    const statusLabel = alarm.snoozed
-      ? it
-        ? 'Posticipata'
-        : 'Snoozed'
-      : alarm.enabled
-        ? it
-          ? 'Attiva'
-          : 'Active'
-        : it
-          ? 'Disattiva'
-          : 'Off';
+    const metaLabel = `${alarm.recurrenceText} • ${alarm.label || alarm.deviceName}`;
 
     const cardClasses = {
       'alarm-root': true,
-      'is-active': alarm.enabled,
-      'is-pressed': this._pressedId === alarm.id,
-      'is-wide-card': isSingleFull,
+      'alarm-tile': true,
+      'is-active': isEnabled,
+      'is-compact-width': isCompactWidth,
     };
 
     return html`
-      <div class="carousel-slide ${isSingleFull ? 'is-full' : 'is-half'}">
-        <ha-card
-          class=${classMap(cardClasses)}
-          @pointerdown=${(e: PointerEvent) => {
-            if ((e.target as HTMLElement)?.closest('button')) return;
-            this._pressedId = alarm.id;
-          }}
-          @pointerup=${() => {
-            this._pressedId = null;
-          }}
-          @pointerleave=${() => {
-            this._pressedId = null;
-          }}
-          @click=${(e: MouseEvent) => this._handleCardClick(e, alarm)}
-        >
-          <div class="state-layer" aria-hidden="true"></div>
+      <ha-card
+        class=${classMap(cardClasses)}
+        data-active=${String(isEnabled)}
+        @pointerdown=${(e: PointerEvent) => {
+          if ((e.target as HTMLElement)?.closest('button')) return;
+          triggerM3EPress(e.currentTarget as HTMLElement, e);
+        }}
+        @click=${(e: MouseEvent) => this._handleCardClick(e, alarm)}
+      >
+        <div class="tile-top-row">
+          <ha-icon
+            class="leading-icon"
+            icon=${isEnabled ? 'mdi:alarm' : 'mdi:alarm-off'}
+          ></ha-icon>
 
-          <div class="header">
-            <div class="title-wrap">
-              ${!isSingleFull && this.hass?.states[alarm.sensorEntityId]
-                ? html`<ha-state-icon
-                    class="leading-icon"
-                    .hass=${this.hass}
-                    .stateObj=${this.hass.states[alarm.sensorEntityId]}
-                  ></ha-state-icon>`
-                : html`<ha-icon
-                    class="leading-icon"
-                    icon=${alarm.enabled ? 'mdi:alarm' : 'mdi:alarm-off'}
-                  ></ha-icon>`}
-              <span class="title">${title}</span>
-            </div>
-            <span class="status-chip">${statusLabel}</span>
-          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked=${String(isEnabled)}
+            aria-label=${isEnabled
+              ? it
+                ? 'Disattiva sveglia'
+                : 'Disable alarm'
+              : it
+                ? 'Attiva sveglia'
+                : 'Enable alarm'}
+            class=${classMap({ 'alarm-switch': true, 'is-on': isEnabled })}
+            @pointerdown=${(e: PointerEvent) => {
+              e.stopPropagation();
+              triggerM3EPress(e.currentTarget as HTMLElement, e);
+            }}
+            @click=${(e: Event) => {
+              e.stopPropagation();
+              void this._toggleAlarm(e, alarm);
+            }}
+          >
+            <span class="alarm-switch-thumb">
+              ${isPending
+                ? html`<m3e-loading-indicator size="12"></m3e-loading-indicator>`
+                : nothing}
+            </span>
+          </button>
+        </div>
 
-          <div class="body">
-            <div class="clock-col">
-              <span class="alarm-time">${alarm.timeText}</span>
-              <span class="alarm-recurrence">${alarm.recurrenceText}</span>
-            </div>
-
-            <button
-              type="button"
-              role="switch"
-              aria-checked=${String(alarm.enabled)}
-              aria-label=${alarm.enabled
-                ? it
-                  ? 'Disattiva sveglia'
-                  : 'Disable alarm'
-                : it
-                  ? 'Attiva sveglia'
-                  : 'Enable alarm'}
-              class=${classMap({ 'm3e-switch': true, 'is-on': alarm.enabled })}
-              @pointerdown=${(e: PointerEvent) => {
-                e.stopPropagation();
-                onM3ESwitchPointerDown(e, alarm.enabled, () => this._toggleAlarm(e, alarm));
-              }}
-              @click=${(e: Event) => this._toggleAlarm(e, alarm)}
-            >
-              <span class="m3e-switch-thumb">
-                ${isPending
-                  ? html`<m3e-loading-indicator size="14"></m3e-loading-indicator>`
-                  : nothing}
-              </span>
-            </button>
-          </div>
-
-          <div class="footer">${alarm.label ? alarm.deviceName : 'Alexa'}</div>
-        </ha-card>
-      </div>
+        <div class="tile-bottom-col">
+          <span class="alarm-time">${alarm.timeText}</span>
+          <span class="alarm-meta">${metaLabel}</span>
+        </div>
+      </ha-card>
     `;
   }
 
   private _renderAddSlide(it: boolean) {
     return html`
-      <div class="carousel-slide is-add-slot">
-        <button
-          type="button"
-          class="transparent-add-btn"
-          title=${it ? 'Nuova sveglia Alexa' : 'New Alexa alarm'}
-          aria-label=${it ? 'Nuova sveglia Alexa' : 'New Alexa alarm'}
-          @pointerdown=${(e: PointerEvent) =>
-            triggerM3EPress(
-              (e.currentTarget as HTMLElement).querySelector('.add-fab-circle'),
-              e,
-            )}
-          @click=${(e: MouseEvent) => {
-            if (this._dragMoved) {
-              this._dragMoved = false;
-              return;
-            }
-            const rect = (e.currentTarget as HTMLElement | null)?.getBoundingClientRect();
-            void this._openPopup('create', null, rect);
-          }}
-        >
-          <span class="add-fab-circle m3e-square-fab is-elevated">
-            <ha-icon icon="mdi:plus"></ha-icon>
-          </span>
-        </button>
-      </div>
+      <button
+        type="button"
+        class="alarm-add-tile"
+        title=${it ? 'Nuova sveglia Alexa' : 'New Alexa alarm'}
+        aria-label=${it ? 'Nuova sveglia Alexa' : 'New Alexa alarm'}
+        @pointerdown=${m3ePress}
+        @click=${(e: MouseEvent) => {
+          if (this._dragMoved) {
+            this._dragMoved = false;
+            return;
+          }
+          const rect = (e.currentTarget as HTMLElement | null)?.getBoundingClientRect();
+          void this._openPopup('create', null, rect);
+        }}
+      >
+        <ha-icon class="add-icon" icon="mdi:plus"></ha-icon>
+        <span class="add-label">${it ? 'Nuova' : 'New'}</span>
+      </button>
     `;
   }
 
   private _renderEmptySlide(it: boolean) {
     return html`
-      <div class="carousel-slide is-half">
-        <ha-card class="alarm-root empty-alarm-card">
-          <div class="header">
-            <div class="title-wrap">
-              <ha-icon class="leading-icon" icon="mdi:alarm"></ha-icon>
-              <span class="title">${this._config?.name || (it ? 'Sveglie' : 'Alarms')}</span>
-            </div>
-            <span class="status-chip">${it ? 'Vuoto' : 'Empty'}</span>
-          </div>
-          <div class="body">
-            <div class="clock-col">
-              <span class="alarm-time">--:--</span>
-              <span class="alarm-recurrence">${it ? 'Nessuna sveglia' : 'No alarms found'}</span>
-            </div>
-          </div>
-          <div class="footer">Alexa</div>
-        </ha-card>
-      </div>
+      <ha-card class="alarm-root alarm-tile empty-alarm-card" data-active="false">
+        <div class="tile-top-row">
+          <ha-icon class="leading-icon" icon="mdi:alarm-off"></ha-icon>
+        </div>
+        <div class="tile-bottom-col">
+          <span class="alarm-time">--:--</span>
+          <span class="alarm-meta">${it ? 'Nessuna sveglia' : 'No alarms found'}</span>
+        </div>
+      </ha-card>
     `;
   }
 
@@ -1201,23 +1170,35 @@ export class M3EAlarmCard extends LitElement {
     const it = this._isIt;
     const alarms = this._resolveAllAlarms();
     const count = alarms.length;
+    const isCompactWidth = count >= 3;
+    const canCreate =
+      this._getAlexaPlayers().length > 0 ||
+      Boolean(this._config.entity) ||
+      (this._config.entities?.length ?? 0) > 0 ||
+      this._config.auto_detect !== false;
+    const headerTitle =
+      this._config.name ||
+      (it
+        ? count > 0
+          ? `Prossime • ${count} ${count === 1 ? 'sveglia' : 'sveglie'}`
+          : 'Sveglie'
+        : count > 0
+          ? `Upcoming • ${count} ${count === 1 ? 'alarm' : 'alarms'}`
+          : 'Alarms');
 
     return html`
+      <div class="alarm-section-header">${headerTitle}</div>
       <div
-        class="alarm-carousel ${count === 1 ? 'is-single' : 'is-multi'}"
+        class="alarm-carousel"
         @mousedown=${this._onTrackMouseDown}
         @mousemove=${this._onTrackMouseMove}
         @mouseup=${this._onTrackMouseUp}
         @mouseleave=${this._onTrackMouseUp}
       >
         ${count === 0
-          ? html`${this._renderEmptySlide(it)}${this._renderAddSlide(it)}`
-          : count === 1
-            ? html`${this._renderAlarmTile(alarms[0], true)}${this._renderAddSlide(it)}`
-            : html`
-                ${alarms.map((a) => this._renderAlarmTile(a, false))}
-                ${this._renderAddSlide(it)}
-              `}
+          ? this._renderEmptySlide(it)
+          : alarms.map((a) => this._renderAlarmTile(a, isCompactWidth))}
+        ${canCreate ? this._renderAddSlide(it) : nothing}
       </div>
 
       ${this._popupOpen ? this._renderPopup() : nothing}
@@ -1233,19 +1214,26 @@ export class M3EAlarmCard extends LitElement {
         width: 100%;
       }
 
+      .alarm-section-header {
+        font-size: 16px;
+        line-height: 24px;
+        font-weight: 600;
+        padding-inline: 4px;
+        margin-bottom: 10px;
+        color: var(--md-sys-color-on-surface);
+      }
+
       .alarm-carousel {
         display: flex;
         align-items: stretch;
-        gap: 10px;
+        gap: 8px;
         width: 100%;
-        padding: 4px 6px 10px;
+        padding-bottom: 4px;
         box-sizing: border-box;
         overflow-x: auto;
-        overflow-y: visible;
-        scroll-snap-type: x mandatory;
-        scroll-padding-inline: 6px;
+        overflow-y: hidden;
+        scroll-snap-type: x proximity;
         scrollbar-width: none;
-        -webkit-overflow-scrolling: touch;
         touch-action: pan-x pan-y;
       }
 
@@ -1253,173 +1241,70 @@ export class M3EAlarmCard extends LitElement {
         display: none;
       }
 
-      .alarm-carousel.is-single {
-        overflow: visible;
-      }
-
-      .carousel-slide {
-        scroll-snap-align: start;
-        flex-shrink: 0;
-        display: flex;
-      }
-
-      .carousel-slide.is-full {
-        flex: 1 1 auto;
-        min-width: 0;
-      }
-
-      .carousel-slide.is-half {
-        width: calc(50% - 5px);
-        min-width: 220px;
-      }
-
-      .carousel-slide.is-add-slot {
-        width: 58px;
-        flex: 0 0 58px;
-        align-items: center;
-        justify-content: center;
-      }
-
-      @media (max-width: 520px) {
-        .carousel-slide.is-half {
-          width: calc(78% - 5px);
-          min-width: 210px;
-        }
-      }
-
-      .transparent-add-btn {
-        appearance: none;
-        border: 0;
-        background: transparent;
-        box-shadow: none;
-        padding: 0;
-        width: 100%;
-        height: 100%;
-        min-height: 120px;
-        display: grid;
-        place-items: center;
-        cursor: pointer;
-        -webkit-tap-highlight-color: transparent;
-      }
-
-      .add-fab-circle {
-        width: 56px;
-        height: 56px;
-        --m3e-fab-radius: 16px;
-      }
-
-      .add-fab-circle ha-icon {
-        --mdc-icon-size: 26px;
-      }
-
-      ha-card.alarm-root {
+      ha-card.alarm-root.alarm-tile {
         position: relative;
-        width: 100%;
+        flex: 0 0 196px;
+        width: 196px;
+        min-height: 176px;
+        height: auto;
+        border-radius: 28px;
+        padding: 20px;
         display: flex;
         flex-direction: column;
         justify-content: space-between;
-        min-height: 172px;
-        padding: 16px 18px;
+        gap: 16px;
         box-sizing: border-box;
         overflow: hidden;
+        scroll-snap-align: start;
         cursor: pointer;
         user-select: none;
         -webkit-tap-highlight-color: transparent;
+        background-color: var(--md-sys-color-surface-container-low);
         color: var(--md-sys-color-on-surface);
         transition:
-          transform 240ms cubic-bezier(0.2, 0, 0, 1),
-          background-color 220ms ease,
-          color 220ms ease;
+          transform 350ms cubic-bezier(0.34, 1.45, 0.64, 1),
+          background-color 220ms cubic-bezier(0.2, 0, 0, 1),
+          color 220ms cubic-bezier(0.2, 0, 0, 1);
       }
 
-      ha-card.alarm-root.is-active {
+      ha-card.alarm-root.alarm-tile.is-compact-width {
+        flex: 0 0 184px;
+        width: 184px;
+      }
+
+      ha-card.alarm-root.alarm-tile[data-active='true'] {
         background-color: var(--md-sys-color-primary-container);
         color: var(--md-sys-color-on-primary-container);
       }
 
-      ha-card.alarm-root.is-pressed {
-        transform: scale(var(--m3e-press-scale-tile, 0.965));
+      ha-card.alarm-root.alarm-tile:active,
+      ha-card.alarm-root.alarm-tile.is-pressed {
+        transform: scale(0.97);
       }
 
-      ha-card.alarm-root.is-wide-card.is-pressed {
-        transform: scale(var(--m3e-press-scale-card, 0.978));
-      }
-
-      .state-layer {
-        position: absolute;
-        inset: 0;
-        background: transparent;
-        pointer-events: none;
-        transition: background-color 150ms ease;
-      }
-
-      @media (hover: hover) {
-        ha-card.alarm-root:hover .state-layer {
-          background-color: color-mix(in srgb, currentColor 8%, transparent);
-        }
-      }
-
-      .header {
+      .tile-top-row {
         position: relative;
         z-index: 1;
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-      }
-
-      .title-wrap {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        min-width: 0;
       }
 
       .leading-icon {
-        --mdc-icon-size: 21px;
+        --mdc-icon-size: 24px;
         flex-shrink: 0;
-        color: var(--md-sys-color-primary);
-      }
-
-      ha-card.is-active .leading-icon {
-        color: var(--md-sys-color-on-primary-container);
-      }
-
-      .title {
-        font-size: 15px;
-        font-weight: 600;
-        line-height: 20px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-
-      .status-chip {
-        flex-shrink: 0;
-        padding: 3px 9px;
-        border-radius: 12px;
-        font-size: 11px;
-        font-weight: 600;
-        background-color: var(--md-sys-color-surface-container-highest);
         color: var(--md-sys-color-on-surface-variant);
+        transition: color 220ms cubic-bezier(0.2, 0, 0, 1);
       }
 
-      ha-card.is-active .status-chip {
-        background-color: color-mix(in srgb, var(--md-sys-color-on-primary-container) 14%, transparent);
+      ha-card.alarm-root.alarm-tile[data-active='true'] .leading-icon {
         color: var(--md-sys-color-on-primary-container);
       }
 
-      .body {
+      .tile-bottom-col {
         position: relative;
         z-index: 1;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        margin: 12px 0;
-      }
-
-      .clock-col {
         display: flex;
         flex-direction: column;
         gap: 2px;
@@ -1427,86 +1312,143 @@ export class M3EAlarmCard extends LitElement {
       }
 
       .alarm-time {
-        font-size: 36px;
-        font-weight: 600;
-        line-height: 1.05;
-        letter-spacing: -0.02em;
+        font-size: 32px;
+        line-height: 40px;
+        letter-spacing: -0.25px;
+        font-weight: 500;
         font-variant-numeric: tabular-nums;
       }
 
-      .alarm-recurrence {
-        font-size: 12.5px;
-        font-weight: 500;
-        opacity: 0.82;
-      }
-
-      .footer {
-        position: relative;
-        z-index: 1;
-        font-size: 12.5px;
+      .alarm-meta {
+        font-size: 12px;
+        line-height: 16px;
         font-weight: 500;
         color: var(--md-sys-color-on-surface-variant);
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+        transition: color 220ms cubic-bezier(0.2, 0, 0, 1);
       }
 
-      ha-card.is-active .footer {
+      ha-card.alarm-root.alarm-tile[data-active='true'] .alarm-meta {
         color: var(--md-sys-color-on-primary-container);
-        opacity: 0.88;
       }
 
-      /* M3 Switch */
-      .m3-switch {
-        appearance: none;
+      /* Compact M3 Expressive Switch (transform-based thumb, 48x28) */
+      .alarm-switch {
+        position: relative;
+        width: 48px;
+        height: 28px;
+        border-radius: 9999px;
         border: 2px solid var(--md-sys-color-outline);
-        background-color: var(--md-sys-color-surface-container-highest);
-        width: 52px;
-        height: 32px;
-        border-radius: 16px;
-        padding: 2px;
+        background: var(--md-sys-color-surface-container-highest);
+        padding: 0;
+        box-sizing: border-box;
         cursor: pointer;
         flex-shrink: 0;
-        display: flex;
-        align-items: center;
-        transition: background-color 200ms ease, border-color 200ms ease;
+        -webkit-tap-highlight-color: transparent;
+        transition:
+          background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+          border-color 180ms cubic-bezier(0.2, 0, 0, 1);
       }
 
-      .m3-switch.checked {
-        background-color: var(--md-sys-color-primary);
+      .alarm-switch.is-on {
+        background: var(--md-sys-color-primary);
         border-color: var(--md-sys-color-primary);
       }
 
-      ha-card.is-active .m3-switch.checked {
-        background-color: var(--md-sys-color-on-primary-container);
-        border-color: var(--md-sys-color-on-primary-container);
-      }
-
-      .m3-switch-thumb {
+      .alarm-switch-thumb {
+        --_sw-x: 4px;
+        position: absolute;
+        top: 50%;
+        left: 0;
         width: 16px;
         height: 16px;
-        border-radius: 12px;
-        background-color: var(--md-sys-color-outline);
-        color: var(--md-sys-color-primary);
+        border-radius: 9999px;
         display: grid;
         place-items: center;
-        transform: translateX(2px);
+        background: var(--md-sys-color-outline);
+        color: var(--md-sys-color-primary);
+        transform: translate3d(var(--_sw-x), -50%, 0);
         transition:
-          transform 220ms cubic-bezier(0.2, 0, 0, 1),
-          width 160ms ease,
-          height 160ms ease;
+          transform 350ms cubic-bezier(0.34, 1.45, 0.64, 1),
+          width 350ms cubic-bezier(0.34, 1.45, 0.64, 1),
+          height 350ms cubic-bezier(0.34, 1.45, 0.64, 1),
+          background-color 180ms cubic-bezier(0.2, 0, 0, 1);
       }
 
-      .m3-switch.checked .m3-switch-thumb {
-        width: 24px;
-        height: 24px;
-        background-color: var(--md-sys-color-on-primary);
-        transform: translateX(20px);
+      .alarm-switch.is-on .alarm-switch-thumb {
+        --_sw-x: 22px;
+        width: 20px;
+        height: 20px;
+        background: var(--md-sys-color-on-primary);
       }
 
-      ha-card.is-active .m3-switch.checked .m3-switch-thumb {
-        background-color: var(--md-sys-color-primary-container);
+      .alarm-switch:active .alarm-switch-thumb,
+      .alarm-switch.is-pressed .alarm-switch-thumb {
+        --_sw-x: 3px;
+        width: 18px;
+        height: 18px;
+      }
+
+      .alarm-switch.is-on:active .alarm-switch-thumb,
+      .alarm-switch.is-on.is-pressed .alarm-switch-thumb {
+        --_sw-x: 21px;
+        width: 22px;
+        height: 22px;
+      }
+
+      .alarm-add-tile {
+        flex: 0 0 76px;
+        width: 76px;
+        min-height: 176px;
+        border-radius: 28px;
+        border: 0;
+        background: var(--md-sys-color-primary-container);
         color: var(--md-sys-color-on-primary-container);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        cursor: pointer;
+        scroll-snap-align: start;
+        position: relative;
+        overflow: hidden;
+        padding: 0;
+        font-family: inherit;
+        -webkit-tap-highlight-color: transparent;
+        transition: transform 350ms cubic-bezier(0.34, 1.45, 0.64, 1);
+      }
+
+      .alarm-add-tile:active,
+      .alarm-add-tile.is-pressed {
+        transform: scale(0.95);
+      }
+
+      .add-icon {
+        --mdc-icon-size: 24px;
+      }
+
+      .add-label {
+        font-size: 12px;
+        line-height: 16px;
+        font-weight: 500;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        ha-card.alarm-root.alarm-tile,
+        .alarm-switch,
+        .alarm-switch-thumb,
+        .alarm-add-tile {
+          transition:
+            transform 120ms linear,
+            width 120ms linear,
+            height 120ms linear,
+            background-color 120ms linear,
+            border-color 120ms linear,
+            color 120ms linear;
+        }
       }
 
       /* =====================================================================

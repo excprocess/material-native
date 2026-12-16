@@ -1458,3 +1458,132 @@ test('media popup hides Cast on single-player status card, uses player friendly_
   expect(salonePower, 'player with TURN_ON | TURN_OFF bits must render Power button').toBe(true);
   expect(pageErrors).toEqual([]);
 });
+
+test('multistate-timeline renders single-row header, continuous rail, and morphs selected pill 10px -> 20px', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await waitHarnessReady(page);
+  await page.waitForTimeout(300);
+
+  const initial = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-multistate-timeline"]');
+    const sr = card?.shadowRoot;
+    const timeline = sr?.querySelector('.v-timeline') as HTMLElement | null;
+    const rows = Array.from(sr?.querySelectorAll('.v-row') ?? []) as HTMLElement[];
+    const bars = Array.from(sr?.querySelectorAll('.v-bar') ?? []) as HTMLElement[];
+    return {
+      hasSub: Boolean(sr?.querySelector('.entity-sub')),
+      rowCount: rows.length,
+      timelineOverscroll: timeline ? getComputedStyle(timeline).overscrollBehavior : '',
+      barWidths: bars.map((b) => Math.round(b.getBoundingClientRect().width)),
+    };
+  });
+
+  expect(initial.hasSub, 'header must not render time subtitle').toBe(false);
+  expect(initial.rowCount).toBeGreaterThanOrEqual(3);
+  expect(initial.timelineOverscroll).not.toBe('contain');
+  for (const w of initial.barWidths) {
+    expect(w).toBe(10);
+  }
+
+  await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-multistate-timeline"]');
+    (card?.shadowRoot?.querySelectorAll('.v-row')[1] as HTMLElement | null)?.click();
+  });
+  await page.waitForTimeout(420);
+
+  const afterSelect = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-multistate-timeline"]');
+    const sr = card?.shadowRoot;
+    const rows = Array.from(sr?.querySelectorAll('.v-row') ?? []) as HTMLElement[];
+    const bars = Array.from(sr?.querySelectorAll('.v-bar') ?? []) as HTMLElement[];
+    return {
+      ariaSelected: rows.map((r) => r.getAttribute('aria-selected')),
+      barWidths: bars.map((b) => Math.round(b.getBoundingClientRect().width)),
+    };
+  });
+
+  expect(afterSelect.ariaSelected[1]).toBe('true');
+  expect(afterSelect.barWidths[1]).toBe(20);
+  expect(afterSelect.barWidths[0]).toBe(10);
+  expect(pageErrors).toEqual([]);
+});
+
+test('alarm-card renders adaptive 196px/184px tiles, 76px + Nuova tile, and toggles switch without opening dialog', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await waitHarnessReady(page);
+
+  const layout = await page.evaluate(() => {
+    const measure = (testId: string) => {
+      const card = document.querySelector(`[data-testid="${testId}"]`);
+      const sr = card?.shadowRoot;
+      const carousel = sr?.querySelector('.alarm-carousel') as HTMLElement | null;
+      const tiles = Array.from(sr?.querySelectorAll('.alarm-tile') ?? []) as HTMLElement[];
+      const addTile = sr?.querySelector('.alarm-add-tile') as HTMLElement | null;
+      const cs = carousel ? getComputedStyle(carousel) : null;
+      return {
+        tileWidths: tiles.map((t) => Math.round(t.getBoundingClientRect().width)),
+        addWidth: addTile ? Math.round(addTile.getBoundingClientRect().width) : 0,
+        overflowX: cs?.overflowX ?? '',
+        overscroll: cs?.overscrollBehavior ?? '',
+      };
+    };
+    return {
+      one: measure('card-alarm-1'),
+      two: measure('card-alarm-2'),
+      three: measure('card-alarm-3'),
+    };
+  });
+
+  expect(layout.one.tileWidths).toEqual([196]);
+  expect(layout.two.tileWidths).toEqual([196, 196]);
+  expect(layout.three.tileWidths).toEqual([184, 184, 184]);
+  expect(layout.three.addWidth).toBe(76);
+  expect(layout.three.overflowX).toBe('auto');
+  expect(layout.three.overscroll).not.toBe('contain');
+
+  // Toggle switch on card-alarm-1 -> updates aria-checked & data-active without opening dialog
+  const before = await page.evaluate(() => {
+    const sr = document.querySelector('[data-testid="card-alarm-1"]')?.shadowRoot;
+    const tile = sr?.querySelector('.alarm-tile') as HTMLElement | null;
+    const sw = sr?.querySelector('.alarm-switch') as HTMLElement | null;
+    return {
+      active: tile?.getAttribute('data-active'),
+      checked: sw?.getAttribute('aria-checked'),
+    };
+  });
+  expect(before.active).toBe('true');
+  expect(before.checked).toBe('true');
+
+  await page.evaluate(() => {
+    const sr = document.querySelector('[data-testid="card-alarm-1"]')?.shadowRoot;
+    (sr?.querySelector('.alarm-switch') as HTMLElement | null)?.click();
+  });
+  await page.waitForTimeout(250);
+
+  const after = await page.evaluate(() => {
+    const sr = document.querySelector('[data-testid="card-alarm-1"]')?.shadowRoot;
+    const tile = sr?.querySelector('.alarm-tile') as HTMLElement | null;
+    const sw = sr?.querySelector('.alarm-switch') as HTMLElement | null;
+    const dlg = sr?.querySelector('dialog.m3e-dialog') as HTMLDialogElement | null;
+    return {
+      active: tile?.getAttribute('data-active'),
+      checked: sw?.getAttribute('aria-checked'),
+      dialogOpen: Boolean(dlg?.open),
+    };
+  });
+
+  expect(after.active).toBe('false');
+  expect(after.checked).toBe('false');
+  expect(after.dialogOpen, 'clicking switch must not open edit dialog').toBe(false);
+  expect(pageErrors).toEqual([]);
+});

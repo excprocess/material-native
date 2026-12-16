@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
+import { repeat } from 'lit/directives/repeat.js';
 import type {
   HassEntity,
   HomeAssistant,
@@ -7,6 +8,7 @@ import type {
 } from '../types/home-assistant';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
 import { resolveEntityName } from '../utils/entity-display';
+import { triggerHaptic } from '../utils/haptics';
 import { triggerM3EPress } from '../utils/m3e-press';
 import {
   fetchMultiStateHistory,
@@ -181,18 +183,6 @@ export class M3EMultistateTimelineCard extends LitElement {
     const visible = this._segments.slice(0, maxItems);
     const maxDur = visible.reduce((m, s) => Math.max(m, s.durationMs), 1);
 
-    const activeSeg =
-      this._selectedIdx !== null && visible[this._selectedIdx]
-        ? visible[this._selectedIdx]
-        : visible[0];
-    const subtitle = activeSeg
-      ? `${formatClockTime(activeSeg.startMs, lang)} – ${
-          activeSeg.isCurrent ? (isIt ? 'Ora' : 'Now') : formatClockTime(activeSeg.endMs, lang)
-        } • ${formatShortDuration(activeSeg.durationMs)}`
-      : isIt
-        ? 'Cronologia multi-stato'
-        : 'Multi-state history';
-
     return html`
       <ha-card class="ms-card ${this._config.transparent ? 'is-transparent' : ''}">
         <button
@@ -201,52 +191,56 @@ export class M3EMultistateTimelineCard extends LitElement {
           @pointerdown=${(e: PointerEvent) => triggerM3EPress(e.currentTarget as HTMLElement, e)}
           @click=${(e: MouseEvent) => this._onHeaderClick(e)}
         >
-          <span class="icon-badge" style="color: ${currentColor};">
+          <span class="ms-icon" style="color: ${currentColor || 'var(--md-sys-color-tertiary)'};">
             ${this._config.icon
               ? html`<ha-icon .icon=${this._config.icon}></ha-icon>`
               : ent
                 ? html`<ha-state-icon .hass=${this.hass} .stateObj=${ent}></ha-state-icon>`
                 : html`<ha-icon icon="mdi:timeline-text-outline"></ha-icon>`}
           </span>
-          <span class="header-text">
-            <span class="entity-name">${name}</span>
-            <span class="entity-sub">${subtitle}</span>
-          </span>
+          <span class="entity-name">${name}</span>
           <span class="current-state">${currentLabel}</span>
         </button>
 
         ${visible.length > 0
           ? html`
               <div class="v-timeline" role="listbox" aria-label=${name}>
-                ${visible.map((seg, idx) => {
-                  const isSelected = this._selectedIdx === idx;
-                  const barH = Math.round(24 + (seg.durationMs / maxDur) * 32);
-                  return html`
-                    <button
-                      type="button"
-                      class="v-row ${isSelected ? 'is-selected' : ''} ${seg.isUnavailable ? 'is-unavail' : ''}"
-                      role="option"
-                      aria-selected=${String(isSelected)}
-                      @pointerdown=${(e: PointerEvent) =>
-                        triggerM3EPress(e.currentTarget as HTMLElement, e)}
-                      @click=${() => {
-                        this._selectedIdx = isSelected ? null : idx;
-                      }}
-                    >
-                      <span class="v-time">${formatClockTime(seg.startMs, lang)}</span>
-                      <span class="v-bar-wrap" aria-hidden="true">
-                        <span
-                          class="v-bar"
-                          style="height: ${barH}px; background: ${seg.color};"
-                        ></span>
-                      </span>
-                      <span class="v-info">
-                        <span class="v-state">${seg.label}</span>
-                        <span class="v-dur">${formatShortDuration(seg.durationMs)}</span>
-                      </span>
-                    </button>
-                  `;
-                })}
+                ${repeat(
+                  visible,
+                  (seg) => `${seg.startMs}:${seg.rawState}`,
+                  (seg, idx) => {
+                    const isSelected = this._selectedIdx === idx;
+                    const rowMinH = Math.round(40 + (seg.durationMs / maxDur) * 24);
+                    const pillBg = seg.isUnavailable
+                      ? 'var(--md-sys-color-surface-container-highest)'
+                      : seg.color;
+                    return html`
+                      <button
+                        type="button"
+                        class="v-row ${isSelected ? 'is-selected' : ''} ${seg.isUnavailable ? 'is-unavail' : ''}"
+                        style="min-height: ${rowMinH}px;"
+                        role="option"
+                        aria-selected=${String(isSelected)}
+                        @pointerdown=${(e: PointerEvent) =>
+                          triggerM3EPress(e.currentTarget as HTMLElement, e)}
+                        @click=${() => {
+                          triggerHaptic('selection');
+                          this._selectedIdx = isSelected ? null : idx;
+                        }}
+                      >
+                        <span class="v-time">${formatClockTime(seg.startMs, lang)}</span>
+                        <span class="v-bar-wrap" aria-hidden="true">
+                          <span class="v-rail"></span>
+                          <span class="v-bar" style="background: ${pillBg};"></span>
+                        </span>
+                        <span class="v-info">
+                          <span class="v-state">${seg.label}</span>
+                          <span class="v-dur">${formatShortDuration(seg.durationMs)}</span>
+                        </span>
+                      </button>
+                    `;
+                  },
+                )}
               </div>
             `
           : this._loading
@@ -280,10 +274,10 @@ export class M3EMultistateTimelineCard extends LitElement {
         background: var(--ha-card-background, var(--md-sys-color-surface-container-low));
         color: var(--md-sys-color-on-surface);
         border-radius: var(--m3e-shape-xl, 28px);
-        padding: 16px;
+        padding: 20px;
         display: flex;
         flex-direction: column;
-        gap: 10px;
+        gap: 12px;
         box-shadow: var(--ha-card-box-shadow, none);
         border: var(--ha-card-border-width, 0px) solid var(--ha-card-border-color, transparent);
         box-sizing: border-box;
@@ -305,7 +299,7 @@ export class M3EMultistateTimelineCard extends LitElement {
         gap: 12px;
         padding: 4px;
         border: 0;
-        border-radius: 20px;
+        border-radius: 16px;
         background: transparent;
         color: inherit;
         font: inherit;
@@ -314,151 +308,180 @@ export class M3EMultistateTimelineCard extends LitElement {
         -webkit-tap-highlight-color: transparent;
       }
 
-      .icon-badge {
-        width: 40px;
-        height: 40px;
-        border-radius: 9999px;
-        background: var(--md-sys-color-surface-container-high);
-        display: grid;
-        place-items: center;
+      .ms-icon {
+        width: 26px;
+        height: 26px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
         flex-shrink: 0;
       }
 
-      .icon-badge ha-icon,
-      .icon-badge ha-state-icon {
-        --mdc-icon-size: 22px;
-      }
-
-      .header-text {
-        flex: 1 1 auto;
-        min-width: 0;
-        display: flex;
-        flex-direction: column;
-        gap: 1px;
+      .ms-icon ha-icon,
+      .ms-icon ha-state-icon {
+        --mdc-icon-size: 26px;
       }
 
       .entity-name {
-        font-size: 16px;
-        font-weight: 600;
-        line-height: 22px;
-        color: var(--md-sys-color-on-surface);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-
-      .entity-sub {
-        font-size: 12px;
+        flex: 1 1 auto;
+        min-width: 0;
+        font-size: 20px;
         font-weight: 500;
-        line-height: 16px;
-        color: var(--md-sys-color-on-surface-variant);
-        font-variant-numeric: tabular-nums;
+        line-height: 24px;
+        color: var(--md-sys-color-on-surface);
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
       }
 
       .current-state {
-        font-size: 16px;
-        font-weight: 600;
-        line-height: 22px;
+        font-size: 20px;
+        font-weight: 500;
+        line-height: 24px;
         color: var(--md-sys-color-on-surface);
         white-space: nowrap;
         flex-shrink: 0;
-        padding-inline-end: 4px;
       }
 
       .v-timeline {
         display: flex;
         flex-direction: column;
-        gap: 2px;
+        gap: 0;
       }
 
       .v-row {
         position: relative;
         overflow: hidden;
         width: 100%;
-        min-height: 48px;
-        padding: 4px 10px 4px 6px;
+        min-height: 40px;
+        padding: 0 8px;
         border: 0;
         border-radius: 16px;
         background: transparent;
         color: inherit;
         font: inherit;
         display: flex;
-        align-items: center;
+        align-items: stretch;
         gap: 12px;
         text-align: left;
         cursor: pointer;
+        touch-action: pan-y;
         -webkit-tap-highlight-color: transparent;
         transition: background-color 180ms cubic-bezier(0.2, 0, 0, 1);
       }
 
-      .v-row:hover {
-        background: var(--md-sys-color-surface-container);
+      .v-row:hover,
+      .v-row.is-pressed {
+        background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent);
       }
 
-      .v-row.is-selected {
-        background: var(--md-sys-color-surface-container-high);
-      }
-
-      .v-row.is-unavail {
-        opacity: 0.65;
+      .v-row:focus-visible {
+        outline: 2px solid var(--md-sys-color-primary);
+        outline-offset: -2px;
       }
 
       .v-time {
         width: 44px;
         flex: 0 0 44px;
+        align-self: center;
         text-align: right;
         font-size: 12px;
+        line-height: 16px;
         font-weight: 500;
         color: var(--md-sys-color-on-surface-variant);
         font-variant-numeric: tabular-nums;
       }
 
       .v-bar-wrap {
-        width: 16px;
-        flex: 0 0 16px;
+        position: relative;
+        width: 20px;
+        flex: 0 0 20px;
+        align-self: stretch;
         display: flex;
-        align-items: center;
+        align-items: stretch;
         justify-content: center;
       }
 
-      .v-bar {
-        width: 8px;
+      .v-rail {
+        position: absolute;
+        inset-block: 0;
+        width: 14px;
+        background: var(--md-sys-color-surface-container-lowest);
+        border-radius: 0;
+      }
+
+      .v-row:first-child .v-rail {
+        border-radius: 9999px 9999px 0 0;
+      }
+
+      .v-row:last-child .v-rail {
+        border-radius: 0 0 9999px 9999px;
+      }
+
+      .v-row:only-child .v-rail {
         border-radius: 9999px;
-        transition: width var(--m3e-spring-spatial-fast, 350ms cubic-bezier(0.2, 0, 0, 1));
+      }
+
+      .v-bar {
+        position: relative;
+        z-index: 1;
+        margin-block: 2px;
+        width: 10px;
+        border-radius: 9999px;
+        transition:
+          width 350ms cubic-bezier(0.34, 1.45, 0.64, 1),
+          transform 350ms cubic-bezier(0.34, 1.45, 0.64, 1),
+          background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+          color 180ms cubic-bezier(0.2, 0, 0, 1);
       }
 
       .v-row.is-selected .v-bar {
-        width: 14px;
+        width: 20px;
       }
 
       .v-info {
         flex: 1 1 auto;
         min-width: 0;
+        align-self: center;
         display: flex;
-        align-items: baseline;
+        align-items: center;
         justify-content: space-between;
-        gap: 10px;
+        gap: 8px;
       }
 
       .v-state {
-        font-size: 14.5px;
+        font-size: 16px;
         font-weight: 600;
-        line-height: 20px;
+        line-height: 24px;
         color: var(--md-sys-color-on-surface);
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
       }
 
+      .v-row.is-unavail .v-state {
+        color: var(--md-sys-color-on-surface-variant);
+      }
+
       .v-dur {
+        font-family: var(--m3e-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
         font-size: 13px;
+        line-height: 17px;
         font-weight: 500;
         color: var(--md-sys-color-on-surface-variant);
         font-variant-numeric: tabular-nums;
         flex-shrink: 0;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .v-row,
+        .v-bar {
+          transition:
+            width 120ms linear,
+            transform 120ms linear,
+            background-color 120ms linear,
+            color 120ms linear;
+        }
       }
 
       .empty-row {
