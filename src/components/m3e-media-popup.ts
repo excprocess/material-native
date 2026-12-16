@@ -1550,18 +1550,18 @@ export class M3EMediaPopup extends LitElement {
 
         m3e-dialog.is-media-2pane .media-controls-pane {
           align-self: center;
-          gap: 20px;
+          gap: clamp(8px, 1.8dvh, 16px);
         }
 
         m3e-dialog.is-media-2pane .artwork-frame {
-          width: 300px;
-          height: 300px;
+          width: min(300px, 30dvh);
+          height: min(300px, 30dvh);
           border-radius: 40px;
         }
 
         m3e-dialog.is-media-2pane.has-cast-pane .artwork-frame {
-          width: 220px;
-          height: 220px;
+          width: min(200px, 24dvh);
+          height: min(200px, 24dvh);
           border-radius: 32px;
         }
 
@@ -1600,6 +1600,7 @@ export class M3EMediaPopup extends LitElement {
         m3e-dialog.is-media-2pane .gh-vol-pill {
           flex: 1;
           height: 56px;
+          --m3e-slider-height: 56px;
         }
 
         m3e-dialog.is-media-2pane .cast-pill-wrap {

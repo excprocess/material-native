@@ -33,6 +33,7 @@ import {
 } from '../utils/remote-custom-controls';
 import '../components/m3e-loading-indicator';
 import '../components/m3e-option-selector';
+import '../components/m3e-popup-header';
 import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
 
 const CHEVRON_UP_SVG = html`
@@ -1200,11 +1201,19 @@ export class M3ERemoteCard extends LitElement {
           this._selectorSheet = null;
         }}
       >
+        <m3e-popup-header
+          slot="header"
+          .hass=${this.hass}
+          .fullscreen=${false}
+          .defaultTitle=${this._selectorSheet?.title ?? t(this.hass, 'sources')}
+          @m3e-close=${() => this._closeSourceDialog()}
+        ></m3e-popup-header>
         <m3e-option-selector
           slot="primary"
+          .headless=${true}
           .showHandle=${false}
           variant="standard"
-            .sheetTitle=${this._selectorSheet?.title ?? t(this.hass, 'sources')}
+          .sheetTitle=${this._selectorSheet?.title ?? t(this.hass, 'sources')}
             .options=${(this._selectorSheet?.options ?? []).map((opt) => ({
               value: opt,
               label: opt,

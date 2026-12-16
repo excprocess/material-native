@@ -952,3 +952,159 @@ test('real mouse.wheel scrolls selector dialog and media Cast/Sources sub-sheet 
 
   expect(pageErrors).toEqual([]);
 });
+
+test('media player desktop 1280x800 has zero body overflow and Cast/Sources scrolls via wheel', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await waitHarnessReady(page);
+  await openCardPopup(page, 'card-media');
+  await page.waitForTimeout(350);
+
+  const mainOverflow = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-media"]');
+    const popup = card?.shadowRoot?.querySelector('m3e-media-popup');
+    const body = popup?.shadowRoot?.querySelector('m3e-dialog')?.shadowRoot?.querySelector('.m3e-dialog-body');
+    return body ? body.scrollHeight - body.clientHeight : 999;
+  });
+  expect(mainOverflow, 'media player body at 1280x800 must fit without vertical overflow').toBeLessThanOrEqual(1);
+
+  await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-media"]');
+    const popup = card?.shadowRoot?.querySelector('m3e-media-popup');
+    (popup?.shadowRoot?.querySelector('.cast-pill-btn') as HTMLElement | null)?.click();
+  });
+  await page.waitForTimeout(350);
+
+  const castPos = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-media"]');
+    const popup = card?.shadowRoot?.querySelector('m3e-media-popup');
+    const opt = popup?.shadowRoot?.querySelector('m3e-option-selector');
+    const row2 = opt?.shadowRoot?.querySelectorAll('.opt-row')[1] as HTMLElement | undefined;
+    const r = row2?.getBoundingClientRect();
+    return { cx: r ? Math.round(r.left + r.width / 2) : 0, cy: r ? Math.round(r.top + r.height / 2) : 0 };
+  });
+  await page.mouse.move(castPos.cx, castPos.cy);
+  await page.mouse.wheel(0, 300);
+  await page.waitForTimeout(150);
+
+  const castTop = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-media"]');
+    const popup = card?.shadowRoot?.querySelector('m3e-media-popup');
+    const sub = popup?.shadowRoot?.querySelector('m3e-sub-sheet');
+    return sub?.shadowRoot?.querySelector('.sub-sheet-body')?.scrollTop ?? 0;
+  });
+  expect(castTop, 'mouse.wheel must scroll Cast/Sources on desktop 1280x800').toBeGreaterThan(0);
+  expect(pageErrors).toEqual([]);
+});
+
+test('remote custom selector (_remoteSelectorSheet) scrolls via mouse.wheel', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await waitHarnessReady(page);
+  await openCardPopup(page, 'card-status-remote');
+  await page.waitForTimeout(350);
+
+  await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-status-remote"]') as (HTMLElement & {
+      _openRemoteSelectorSheet?: (req: {
+        title: string;
+        options: string[];
+        current: string;
+        onSelect: () => void;
+      }) => void;
+    }) | null;
+    card?._openRemoteSelectorSheet?.({
+      title: 'Inputs',
+      options: Array.from({ length: 12 }, (_, i) => `HDMI ${i + 1}`),
+      current: 'HDMI 1',
+      onSelect: () => {},
+    });
+  });
+  await page.waitForTimeout(350);
+
+  const pos = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-status-remote"]');
+    const opt = card?.shadowRoot?.querySelector('m3e-sub-sheet m3e-option-selector');
+    const row2 = opt?.shadowRoot?.querySelectorAll('.opt-row')[1] as HTMLElement | undefined;
+    const r = row2?.getBoundingClientRect();
+    return { cx: r ? Math.round(r.left + r.width / 2) : 0, cy: r ? Math.round(r.top + r.height / 2) : 0 };
+  });
+  await page.mouse.move(pos.cx, pos.cy);
+  await page.mouse.wheel(0, 300);
+  await page.waitForTimeout(150);
+
+  const scrollTop = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-status-remote"]');
+    const sub = card?.shadowRoot?.querySelector('m3e-sub-sheet');
+    return sub?.shadowRoot?.querySelector('.sub-sheet-body')?.scrollTop ?? 0;
+  });
+  expect(scrollTop, 'mouse.wheel must scroll _remoteSelectorSheet').toBeGreaterThan(0);
+  expect(pageErrors).toEqual([]);
+});
+
+test('light-group mobile 390x844 respects safe-top >= 40 and split-scroll keeps capsule fixed', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await waitHarnessReady(page);
+  await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-light-group"]');
+    (card?.shadowRoot?.querySelector('.expand-btn') as HTMLElement | null)?.click();
+  });
+  await page.waitForTimeout(450);
+
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty('--safe-area-inset-top', '36px');
+    const card = document.querySelector('[data-testid="card-light-group"]');
+    const nativeDlg = card?.shadowRoot?.querySelector('m3e-dialog')?.shadowRoot?.querySelector('dialog.m3e-dialog') as HTMLDialogElement | null;
+    nativeDlg?.style.setProperty('--m3e-runtime-safe-top', '36px');
+  });
+  await page.waitForTimeout(50);
+
+  const before = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-light-group"]');
+    const dlg = card?.shadowRoot?.querySelector('m3e-dialog');
+    const hdr = card?.shadowRoot?.querySelector('m3e-popup-header')?.shadowRoot?.querySelector('.m3e-ph-sticky-bar');
+    const body = dlg?.shadowRoot?.querySelector('.m3e-dialog-body') as HTMLElement | null;
+    const primary = dlg?.shadowRoot?.querySelector('.m3e-dialog-primary') as HTMLElement | null;
+    const secondary = dlg?.shadowRoot?.querySelector('.m3e-dialog-secondary') as HTMLElement | null;
+    return {
+      headerTop: hdr?.getBoundingClientRect().top ?? -1,
+      bodyOverflowY: body ? body.scrollHeight - body.clientHeight : 999,
+      beforePrimaryTop: primary?.getBoundingClientRect().top ?? -1,
+      secScrollable: Boolean(secondary && secondary.scrollHeight > secondary.clientHeight),
+    };
+  });
+
+  expect(before.headerTop, `expected headerTop >= 40px, got ${before.headerTop}`).toBeGreaterThanOrEqual(40);
+  expect(before.bodyOverflowY, 'split-scroll .m3e-dialog-body must not overflow').toBeLessThanOrEqual(1);
+  expect(before.secScrollable, '.m3e-dialog-secondary must scroll with 8 lights').toBe(true);
+
+  const after = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-light-group"]');
+    const dlg = card?.shadowRoot?.querySelector('m3e-dialog');
+    const primary = dlg?.shadowRoot?.querySelector('.m3e-dialog-primary') as HTMLElement | null;
+    const secondary = dlg?.shadowRoot?.querySelector('.m3e-dialog-secondary') as HTMLElement | null;
+    if (secondary) secondary.scrollTop = 150;
+    return {
+      secTop: secondary?.scrollTop ?? 0,
+      afterPrimaryTop: primary?.getBoundingClientRect().top ?? -1,
+    };
+  });
+
+  expect(after.secTop).toBeGreaterThan(0);
+  expect(Math.abs(after.afterPrimaryTop - before.beforePrimaryTop), 'capsule must stay fixed while tiles scroll').toBeLessThanOrEqual(1);
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty('--safe-area-inset-top', '24px');
+  });
+  expect(pageErrors).toEqual([]);
+});

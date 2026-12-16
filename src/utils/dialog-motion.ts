@@ -599,7 +599,11 @@ export function openModalDialog(
     ghostClickGuard,
   };
 
-  if (dialog.classList.contains('is-fullscreen')) {
+  if (
+    dialog.classList.contains('is-fullscreen') ||
+    dialog.classList.contains('is-fullscreen-sheet') ||
+    dialog.classList.contains('is-mobile-fullscreen')
+  ) {
     syncRuntimeSafeTop(dialog, true);
   }
   activeDialogs.push(entry);
@@ -801,8 +805,10 @@ export function animateSubSheetOpen(
   if (typeof window === 'undefined' || window.matchMedia('(min-width: 768px)').matches) return;
   if (backdropEl && typeof backdropEl.animate === 'function') {
     for (const a of backdropEl.getAnimations()) a.cancel();
+    backdropEl.style.opacity = '';
+    backdropEl.style.transition = '';
     backdropEl.animate([{ opacity: 0 }, { opacity: 1 }], {
-      duration: 240,
+      duration: 200,
       easing: 'cubic-bezier(0.2, 0, 0, 1)',
     });
   }
@@ -811,8 +817,8 @@ export function animateSubSheetOpen(
     sheetEl.animate(
       [{ transform: 'translate3d(0, 100%, 0)' }, { transform: 'translate3d(0, 0, 0)' }],
       {
-        duration: 240,
-        easing: 'cubic-bezier(0.2, 0, 0, 1)',
+        duration: 320,
+        easing: M3_EMPHASIZED_DECEL,
       },
     );
   }
@@ -872,10 +878,19 @@ export function animateSubSheetClose(
     finished = true;
     sheetEl.style.transform = '';
     sheetEl.style.transition = '';
+    if (backdropEl) {
+      backdropEl.style.opacity = '';
+      backdropEl.style.transition = '';
+    }
     onDone();
   };
 
   if (typeof sheetEl.animate === 'function') {
+    let startBackdropOpacity = 1;
+    if (backdropEl) {
+      const parsedOp = parseFloat(window.getComputedStyle(backdropEl).opacity);
+      if (Number.isFinite(parsedOp)) startBackdropOpacity = Math.max(0, Math.min(1, parsedOp));
+    }
     for (const a of sheetEl.getAnimations()) a.cancel();
     const anim = sheetEl.animate(
       [
@@ -884,15 +899,15 @@ export function animateSubSheetClose(
       ],
       {
         duration,
-        easing: 'cubic-bezier(0.3, 0, 0.8, 0.15)',
+        easing: M3_EMPHASIZED_ACCEL,
         fill: 'forwards',
       },
     );
     if (backdropEl && typeof backdropEl.animate === 'function') {
       for (const a of backdropEl.getAnimations()) a.cancel();
-      backdropEl.animate([{ opacity: 1 }, { opacity: 0 }], {
+      backdropEl.animate([{ opacity: startBackdropOpacity }, { opacity: 0 }], {
         duration,
-        easing: 'cubic-bezier(0.3, 0, 0.8, 0.15)',
+        easing: M3_EMPHASIZED_ACCEL,
         fill: 'forwards',
       });
     }

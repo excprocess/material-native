@@ -256,12 +256,21 @@
             supported_color_modes: ['rgb', 'color_temp'],
             color_mode: 'rgb',
             rgb_color: [255, 224, 102],
-            entity_id: ['light.lamp_1', 'light.lamp_2', 'light.lamp_3', 'light.lamp_4'],
+            entity_id: [
+              'light.lamp_1',
+              'light.lamp_2',
+              'light.lamp_3',
+              'light.lamp_4',
+              'light.lamp_5',
+              'light.lamp_6',
+              'light.lamp_7',
+              'light.lamp_8',
+            ],
             effect_list: EFFECTS,
           },
         },
         ...Object.fromEntries(
-          [1, 2, 3, 4].map((n) => [
+          [1, 2, 3, 4, 5, 6, 7, 8].map((n) => [
             `light.lamp_${n}`,
             {
               entity_id: `light.lamp_${n}`,
@@ -449,7 +458,16 @@
             type: 'custom:m3e-light-group-card',
             entity: 'light.living_group',
             compact: true,
-            entities: ['light.lamp_1', 'light.lamp_2', 'light.lamp_3', 'light.lamp_4'],
+            entities: [
+              'light.lamp_1',
+              'light.lamp_2',
+              'light.lamp_3',
+              'light.lamp_4',
+              'light.lamp_5',
+              'light.lamp_6',
+              'light.lamp_7',
+              'light.lamp_8',
+            ],
           },
         },
         {
@@ -553,6 +571,16 @@
             type: 'custom:m3e-status-card',
             entity: 'sensor.salone_temperatura',
             extra_entities: ['sensor.salone_umidita', 'sensor.salone_batteria'],
+          },
+        },
+        {
+          testId: 'card-status-remote',
+          tag: 'm3e-status-card',
+          config: {
+            type: 'custom:m3e-status-card',
+            entity: 'media_player.salone',
+            popup_type: 'remote',
+            remote_entity: 'remote.tv',
           },
         },
       ];

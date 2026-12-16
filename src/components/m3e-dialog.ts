@@ -33,6 +33,8 @@ export class M3EDialog extends LitElement {
   @property({ type: String }) public archetype: M3EDialogArchetype = 'single';
   @property({ type: Boolean }) public draggable = false;
   @property({ type: Boolean, attribute: 'has-side-pane' }) public hasSidePane = false;
+  @property({ type: Boolean, attribute: 'split-scroll' }) public splitScroll = false;
+  @property({ type: Boolean, attribute: 'mobile-fullscreen' }) public mobileFullscreen = false;
   @property({ attribute: false }) public originRect?: DOMRect | null;
 
   @state() private _rendered = false;
@@ -248,6 +250,7 @@ export class M3EDialog extends LitElement {
       'm3e-dialog',
       archClass,
       effectiveHasSidePane ? 'has-side-pane' : '',
+      this.mobileFullscreen ? 'is-mobile-fullscreen' : '',
     ]
       .filter(Boolean)
       .join(' ');
@@ -284,7 +287,7 @@ export class M3EDialog extends LitElement {
                 >
                   <slot name="header" @slotchange=${this._onHeaderSlotChange}></slot>
                 </div>
-                <div class="m3e-dialog-body ${isTwoPane ? 'is-two-pane' : ''}">
+                <div class="m3e-dialog-body ${isTwoPane ? 'is-two-pane' : ''} ${this.splitScroll ? 'is-split-scroll' : ''}">
                   <div class="m3e-dialog-primary">
                     <slot name="primary"></slot>
                     <slot></slot>
@@ -372,6 +375,11 @@ export class M3EDialog extends LitElement {
         overscroll-behavior: contain;
         touch-action: pan-y;
         -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+      }
+
+      .m3e-dialog-body::-webkit-scrollbar {
+        display: none;
       }
 
       .m3e-dialog-surface.has-collapsing-header .m3e-dialog-body {
@@ -415,7 +423,8 @@ export class M3EDialog extends LitElement {
         }
 
         dialog.m3e-dialog.is-fullscreen .m3e-dialog-surface,
-        dialog.m3e-dialog.is-fullscreen-sheet .m3e-dialog-surface {
+        dialog.m3e-dialog.is-fullscreen-sheet .m3e-dialog-surface,
+        dialog.m3e-dialog.is-mobile-fullscreen .m3e-dialog-surface {
           --_m3e-safe-top: max(
             var(--safe-area-inset-top, 0px),
             env(safe-area-inset-top, 0px),
@@ -424,12 +433,46 @@ export class M3EDialog extends LitElement {
           padding-top: calc(var(--_m3e-safe-top) + 8px);
         }
 
+        dialog.m3e-dialog.is-mobile-fullscreen .m3e-dialog-surface {
+          height: 100dvh;
+          max-height: 100dvh;
+          border-radius: 0;
+          clip-path: none;
+        }
+
         dialog.m3e-dialog .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-header-slot {
           margin-bottom: 12px;
         }
 
         dialog.m3e-dialog .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body {
           padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+        }
+      }
+
+      @media (max-width: 839px) {
+        dialog.m3e-dialog .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body.is-split-scroll {
+          overflow: hidden;
+          padding-bottom: 0;
+          gap: 16px;
+        }
+
+        dialog.m3e-dialog .m3e-dialog-body.is-split-scroll .m3e-dialog-primary {
+          flex: 0 0 auto;
+        }
+
+        dialog.m3e-dialog .m3e-dialog-body.is-split-scroll .m3e-dialog-secondary {
+          flex: 1 1 auto;
+          min-height: 0;
+          overflow-y: auto;
+          overflow-x: hidden;
+          overscroll-behavior: contain;
+          touch-action: pan-y;
+          scrollbar-width: none;
+          padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+        }
+
+        dialog.m3e-dialog .m3e-dialog-body.is-split-scroll .m3e-dialog-secondary::-webkit-scrollbar {
+          display: none;
         }
       }
 

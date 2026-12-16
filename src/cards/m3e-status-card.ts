@@ -6511,7 +6511,7 @@ export class M3EStatusCard extends LitElement {
       .mode-sheet-list {
         flex: 1 1 auto;
         overflow-y: auto;
-        overscroll-behavior: contain;
+        overscroll-behavior: auto;
         max-height: 52vh;
         padding-bottom: 6px;
         display: flex;

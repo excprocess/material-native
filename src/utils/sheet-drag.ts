@@ -24,15 +24,29 @@ export function startSheetDrag(
   const startY = e.clientY;
   const startTime = performance.now();
   let lastDy = 0;
+  const backdropEl =
+    sheetEl?.parentElement &&
+    sheetEl.parentElement.className.toString().includes('backdrop')
+      ? sheetEl.parentElement
+      : null;
+  const sheetH = sheetEl?.getBoundingClientRect().height || 360;
 
   if (sheetEl) {
     sheetEl.style.transition = 'none';
   }
+  if (backdropEl) {
+    backdropEl.style.transition = 'none';
+  }
 
   const clearInlineStyles = () => {
-    if (!sheetEl) return;
-    sheetEl.style.transform = '';
-    sheetEl.style.transition = '';
+    if (sheetEl) {
+      sheetEl.style.transform = '';
+      sheetEl.style.transition = '';
+    }
+    if (backdropEl) {
+      backdropEl.style.opacity = '';
+      backdropEl.style.transition = '';
+    }
   };
 
   const onMove = (ev: PointerEvent) => {
@@ -42,9 +56,15 @@ export function startSheetDrag(
     if (!sheetEl) return;
     if (dy >= 0) {
       sheetEl.style.transform = `translateY(${dy}px)`;
+      if (backdropEl) {
+        backdropEl.style.opacity = String(Math.max(0, 1 - dy / (sheetH * 0.85)));
+      }
     } else {
       const damped = Math.max(-22, dy * 0.18);
       sheetEl.style.transform = `translateY(${damped}px)`;
+      if (backdropEl) {
+        backdropEl.style.opacity = '1';
+      }
     }
   };
 
@@ -163,6 +183,10 @@ export function startSheetDrag(
     } else if (sheetEl) {
       sheetEl.style.transition = 'transform 320ms cubic-bezier(0.2, 0, 0, 1)';
       sheetEl.style.transform = 'translateY(0)';
+      if (backdropEl) {
+        backdropEl.style.transition = 'opacity 320ms cubic-bezier(0.2, 0, 0, 1)';
+        backdropEl.style.opacity = '1';
+      }
       window.setTimeout(clearInlineStyles, 340);
     }
   };

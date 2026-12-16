@@ -455,6 +455,11 @@ export class M3ESubSheet extends LitElement {
         overscroll-behavior: contain;
         -webkit-overflow-scrolling: touch;
         touch-action: pan-y;
+        scrollbar-width: none;
+      }
+
+      .sub-sheet-body::-webkit-scrollbar {
+        display: none;
       }
 
       .sub-sheet-body.is-list {
