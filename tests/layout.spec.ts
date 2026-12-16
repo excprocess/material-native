@@ -1588,7 +1588,7 @@ test('alarm-card renders adaptive 196px/184px tiles, 76px + Nuova tile, and togg
   expect(pageErrors).toEqual([]);
 });
 
-test('alarmo-popup renders 2x2 mode grid, blocks unready modes with badge+highlight, opens PIN/Confirm sub-sheet, and switches area', async ({
+test('alarmo-popup renders 4-col Portainer mode row, blocks unready WS modes with 12px+badge+highlight, opens PIN/Confirm footer sub-sheet, and switches area', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1597,7 +1597,7 @@ test('alarmo-popup renders 2x2 mode grid, blocks unready modes with badge+highli
 
   await waitHarnessReady(page);
 
-  // Open Alarmo Casa popup (4 modes, PIN required, open sensor)
+  // Open Alarmo Casa popup (4 modes, PIN required, open sensor, delay: null)
   await page.evaluate(() => {
     const card = document.querySelector('[data-testid="card-alarmo-pin"]') as HTMLElement | null;
     card?.scrollIntoView({ block: 'center' });
@@ -1605,7 +1605,7 @@ test('alarmo-popup renders 2x2 mode grid, blocks unready modes with badge+highli
   });
   await page.waitForTimeout(350);
 
-  // Check 2x2 grid & tap blocked mode (armed_away) -> shows ! badge, highlights sensors, does NOT open sub-sheet
+  // Check 4-col grid, Skip delay chip visible despite delay: null, & tap blocked mode (armed_away)
   const gridCheck = await page.evaluate(() => {
     const popup = document
       .querySelector('[data-testid="card-alarmo-pin"]')
@@ -1614,8 +1614,11 @@ test('alarmo-popup renders 2x2 mode grid, blocks unready modes with badge+highli
     const grid = sr?.querySelector('.modes-grid') as HTMLElement | null;
     const cols = grid ? getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length : 0;
     const awayBtn = sr?.querySelector('.mode-btn[data-mode="armed_away"]') as HTMLElement | null;
+    const btnH = awayBtn?.getBoundingClientRect().height ?? 0;
+    const awayRadius = awayBtn ? parseFloat(getComputedStyle(awayBtn).borderRadius) : 0;
+    const hasSkipChip = Boolean(sr?.querySelector('.ctx-chip.is-skip'));
     awayBtn?.click();
-    return { cols };
+    return { cols, btnH, awayRadius, hasSkipChip };
   });
   await page.waitForTimeout(100);
 
@@ -1630,12 +1633,15 @@ test('alarmo-popup renders 2x2 mode grid, blocks unready modes with badge+highli
     return { badgeText, sensorsHighlighted, subOpen };
   });
 
-  expect(gridCheck.cols).toBe(2);
+  expect(gridCheck.cols).toBe(4);
+  expect(gridCheck.btnH).toBeGreaterThanOrEqual(64);
+  expect(gridCheck.awayRadius).toBe(12);
+  expect(gridCheck.hasSkipChip).toBe(true);
   expect(blockedCheck.badgeText).toBe('!');
   expect(blockedCheck.sensorsHighlighted).toBe(true);
   expect(blockedCheck.subOpen).toBe(false);
 
-  // Enable Bypass open (force) and tap armed_away -> opens PIN sub-sheet with dynamic dots
+  // Enable Bypass open (force) and tap armed_away -> opens PIN sub-sheet with dynamic dots & full-width footer Confirm
   await page.evaluate(() => {
     const sr = document
       .querySelector('[data-testid="card-alarmo-pin"]')
@@ -1660,7 +1666,12 @@ test('alarmo-popup renders 2x2 mode grid, blocks unready modes with badge+highli
     const keys = Array.from(sr?.querySelectorAll('.keypad-key') ?? []) as HTMLElement[];
     const key1 = keys.find((k) => k.textContent?.trim() === '1');
     for (let i = 0; i < 5; i++) key1?.click();
-    return { subOpen };
+    const confirmRect = sr?.querySelector('.primary-confirm-btn')?.getBoundingClientRect();
+    return {
+      subOpen,
+      confirmWidth: confirmRect?.width ?? 0,
+      confirmHeight: confirmRect?.height ?? 0,
+    };
   });
   await page.waitForTimeout(80);
 
@@ -1671,6 +1682,8 @@ test('alarmo-popup renders 2x2 mode grid, blocks unready modes with badge+highli
     return sr?.querySelectorAll('.pin-dot').length ?? 0;
   });
   expect(pinCheck.subOpen).toBe(true);
+  expect(pinCheck.confirmWidth).toBeGreaterThanOrEqual(200);
+  expect(pinCheck.confirmHeight).toBeGreaterThanOrEqual(48);
   expect(dotCount).toBe(5);
 
   // Close sub-sheet, then switch area via Single Selector at bottom
@@ -1740,16 +1753,23 @@ test('alarmo-popup renders 2x2 mode grid, blocks unready modes with badge+highli
     const sr = document
       .querySelector('[data-testid="card-alarmo-nopin"]')
       ?.shadowRoot?.querySelector('m3e-alarmo-popup')?.shadowRoot;
+    const sub = sr?.querySelector('m3e-sub-sheet') as HTMLElement | null;
+    const confirmRect = sr?.querySelector('.primary-confirm-btn')?.getBoundingClientRect();
+    const cancelRect = sr?.querySelector('.secondary-cancel-btn')?.getBoundingClientRect();
     return {
-      subOpen: Boolean((sr?.querySelector('m3e-sub-sheet') as any)?.open),
+      subOpen: Boolean((sub as any)?.open),
+      borderLeftWidth: sub ? getComputedStyle(sub).borderLeftWidth : '',
       hasKeypad: Boolean(sr?.querySelector('.keypad-grid')),
-      hasConfirm: Boolean(sr?.querySelector('.primary-confirm-btn')),
+      confirmWidth: confirmRect?.width ?? 0,
+      cancelWidth: cancelRect?.width ?? 0,
     };
   });
 
   expect(noPinCheck.subOpen).toBe(true);
+  expect(noPinCheck.borderLeftWidth).toBe('1px');
   expect(noPinCheck.hasKeypad).toBe(false);
-  expect(noPinCheck.hasConfirm).toBe(true);
+  expect(noPinCheck.confirmWidth).toBeGreaterThanOrEqual(200);
+  expect(noPinCheck.cancelWidth).toBeGreaterThanOrEqual(200);
   expect(pageErrors).toEqual([]);
 });
 

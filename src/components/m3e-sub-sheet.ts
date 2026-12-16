@@ -526,7 +526,7 @@ export class M3ESubSheet extends LitElement {
           min-height: 0;
           max-height: 100%;
           overflow: hidden;
-          background: var(--md-sys-color-surface, #131316);
+          background: var(--m3e-sub-sheet-bg, var(--md-sys-color-surface, #131316));
           box-sizing: border-box;
           animation: m3eSubSheetDesktopIn 360ms cubic-bezier(0.05, 0.7, 0.1, 1) both;
         }
@@ -551,7 +551,7 @@ export class M3ESubSheet extends LitElement {
           box-shadow: none;
           --m3e-sheet-pad-x: 20px;
           padding: 16px 20px 0 20px;
-          background: var(--md-sys-color-surface, #131316);
+          background: var(--m3e-sub-sheet-bg, var(--md-sys-color-surface, #131316));
           animation: m3eSubSheetContentIn 280ms cubic-bezier(0.2, 0, 0, 1) both;
         }
 

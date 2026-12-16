@@ -22,7 +22,6 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - Refactor: refactor: remove m3e-train-card-editor and m3e-transit-card-editor files [dist/m3e-cards.js]
 
 ## Notes
-- New feature: feat: enhance m3e-option-selector and m3e-dialog for improved touch handling and scrolling [dist/m3e-cards.js]
 - New feature: feat: enhance M3ESubSheet with footer detection and styling improvements [dist/m3e-cards.js]
 - New feature: feat: enhance M3EDialog with draggable surface and improved spacing for mobile view [dist/m3e-cards.js]
 - New feature: feat(dialog): enhance fullscreen and bottom-sheet behavior [dist/m3e-cards.js]
@@ -32,6 +31,7 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - New feature: feat(dialog): update media popup tests to use correct data-testid for card-media [tests/layout.spec.ts]
 - New feature: feat: add setting button card and component [dist/m3e-cards.js]
 - New feature: feat: enhance multistate timeline card with improved UI and functionality [dist/m3e-cards.js]
+- New feature: feat: add m3e-single-selector component for single selection UI [dist/m3e-cards.js]
 
 ## Key files
 - `dist/m3e-cards.js`
@@ -41,19 +41,19 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - `src/cards/m3e-remote-card.ts`
 - `src/cards/m3e-calendar-card.ts`
 - `src/cards/m3e-transit-card.ts`
-- `tests/layout.spec.ts`
-- `src/cards/m3e-alarm-card.ts`
 - `src/editors/m3e-status-card-editor.ts`
+- `src/components/m3e-dialog.ts`
+- `tests/layout.spec.ts`
+- `src/index.ts`
+- `src/cards/m3e-alarm-card.ts`
 - `src/cards/m3e-light-card.ts`
 - `src/components/m3e-media-popup.ts`
-- `src/components/m3e-dialog.ts`
-- `src/index.ts`
 - `src/cards/m3e-history-card.ts`
 - `src/cards/m3e-todo-card.ts`
 - `src/cards/m3e-distribution-card.ts`
 - `src/cards/m3e-timer-card.ts`
 - `src/cards/m3e-gallery-card.ts`
-- `src/cards/m3e-train-card.ts`
+- `tests/harness.html`
 
 ## Open questions
 - None logged yet.

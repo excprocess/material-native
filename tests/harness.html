@@ -506,10 +506,12 @@
           attributes: {
             friendly_name: 'Alarmo Casa',
             supported_features: 39,
-            ready_to_arm_modes: ['armed_home', 'armed_night'],
+            arm_mode: null,
+            next_state: null,
             open_sensors: { 'binary_sensor.porta_ingresso': 'open' },
             bypassed_sensors: [],
-            delay: 30,
+            delay: null,
+            last_triggered: null,
             code_format: 'number',
             code_arm_required: true,
             changed_by: 'Emiliano',
@@ -523,10 +525,12 @@
           attributes: {
             friendly_name: 'Alarmo Garage',
             supported_features: 3,
-            ready_to_arm_modes: ['armed_home', 'armed_away'],
-            open_sensors: {},
+            arm_mode: 'armed_away',
+            next_state: null,
+            open_sensors: null,
             bypassed_sensors: [],
-            delay: 0,
+            delay: null,
+            last_triggered: null,
             code_format: null,
             code_arm_required: false,
           },
@@ -550,8 +554,19 @@
         language: 'en',
         locale: { language: 'en', number_format: 'language', time_format: '24' },
         config: { unit_system: { temperature: '°C' } },
+        services: {
+          alarmo: { arm: {}, disarm: {} },
+        },
         callService: async () => {},
         callWS: async (msg) => {
+          if (msg?.type === 'alarmo/ready_to_arm_modes') {
+            if (msg.entity_id === 'alarm_control_panel.alarmo_casa') {
+              return { modes: ['armed_home', 'armed_night'] };
+            }
+            if (msg.entity_id === 'alarm_control_panel.alarmo_garage') {
+              return { modes: ['armed_home', 'armed_away'] };
+            }
+          }
           if (
             msg?.type === 'history/history_during_period' &&
             Array.isArray(msg.entity_ids) &&

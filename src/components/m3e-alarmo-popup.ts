@@ -41,7 +41,7 @@ const ALARM_MODES: AlarmModeDef[] = [
     alarmoMode: 'home',
     genericService: 'alarm_arm_home',
     bit: 1,
-    icon: 'mdi:home-lock',
+    icon: 'mdi:shield-home',
     labelIt: 'In casa',
     labelEn: 'Home',
   },
@@ -74,11 +74,11 @@ const ALARM_MODES: AlarmModeDef[] = [
   },
   {
     mode: 'armed_custom_bypass',
-    alarmoMode: 'custom_bypass',
+    alarmoMode: 'custom',
     genericService: 'alarm_arm_custom_bypass',
     bit: 16,
-    icon: 'mdi:shield-edit-outline',
-    labelIt: 'Personalizzato',
+    icon: 'mdi:shield',
+    labelIt: 'Custom',
     labelEn: 'Custom',
   },
 ];
@@ -114,6 +114,8 @@ export class M3EAlarmoPopup extends LitElement {
   @state() private _blockedFeedbackMode: AlarmModeKey | null = null;
   @state() private _sensorsHighlighted = false;
   @state() private _countdownSec = 0;
+  @state() private _wsReadyModes: string[] | null = null;
+  @state() private _wsCountdownDelay = 0;
 
   @query('m3e-dialog') private _dialogEl?: M3EDialog;
 
@@ -145,6 +147,10 @@ export class M3EAlarmoPopup extends LitElement {
     if (changedProps.has('hass') || changedProps.has('_activeEntityId') || changedProps.has('_open')) {
       this._syncCountdown();
     }
+    if (this._open && (changedProps.has('_activeEntityId') || changedProps.has('_open'))) {
+      void this._fetchReadyModes();
+      void this._fetchCountdown();
+    }
   }
 
   public open(originRect?: DOMRect | null): void {
@@ -157,11 +163,15 @@ export class M3EAlarmoPopup extends LitElement {
     this._pinError = '';
     this._blockedFeedbackMode = null;
     this._sensorsHighlighted = false;
+    this._wsReadyModes = null;
+    this._wsCountdownDelay = 0;
     this._subSheetOpen = false;
     this._subSheetRendered = false;
     this._open = true;
     this._subscribeAlarmo();
     this._syncCountdown();
+    void this._fetchReadyModes();
+    void this._fetchCountdown();
   }
 
   public close(): void {
@@ -181,7 +191,7 @@ export class M3EAlarmoPopup extends LitElement {
   }
 
   private get _isIt(): boolean {
-    const lang = this.hass ? getLocale(this.hass) : 'en';
+    const lang = String(this.hass?.language ?? (this.hass ? getLocale(this.hass) : 'en'));
     return lang.toLowerCase().startsWith('it');
   }
 
@@ -205,15 +215,60 @@ export class M3EAlarmoPopup extends LitElement {
 
   private _isAlarmoEntity(ent?: HassEntity): boolean {
     if (!ent) return false;
+    if (Boolean(this._hassServices?.alarmo?.arm)) return true;
     const a = ent.attributes ?? {};
     return (
-      a.ready_to_arm_modes !== undefined ||
-      a.open_sensors !== undefined ||
-      a.bypassed_sensors !== undefined ||
-      a.delay !== undefined ||
-      a.next_state !== undefined ||
-      Boolean(this._hassServices?.alarmo?.arm)
+      'arm_mode' in a ||
+      'open_sensors' in a ||
+      'bypassed_sensors' in a ||
+      'delay' in a ||
+      'next_state' in a ||
+      'ready_to_arm_modes' in a ||
+      'last_triggered' in a
     );
+  }
+
+  private async _fetchReadyModes(): Promise<void> {
+    const entityId = this._resolvedEntityId;
+    const ent = this._entity;
+    if (!this.hass?.callWS || !entityId || !this._isAlarmoEntity(ent)) return;
+    try {
+      const res = (await this.hass.callWS({
+        type: 'alarmo/ready_to_arm_modes',
+        entity_id: entityId,
+      })) as { modes?: unknown } | null;
+      if (entityId !== this._resolvedEntityId) return;
+      if (res && Array.isArray(res.modes)) {
+        this._wsReadyModes = res.modes.map((m) => String(m));
+      } else {
+        this._wsReadyModes = null;
+      }
+    } catch {
+      // Fallback silently to entity attributes when WS endpoint is unavailable
+    }
+  }
+
+  private async _fetchCountdown(): Promise<void> {
+    const entityId = this._resolvedEntityId;
+    const ent = this._entity;
+    const st = String(ent?.state ?? '').toLowerCase();
+    if (!this.hass?.callWS || !entityId || !this._isAlarmoEntity(ent)) return;
+    if (st !== 'arming' && st !== 'pending') return;
+    try {
+      const res = (await this.hass.callWS({
+        type: 'alarmo/countdown',
+        entity_id: entityId,
+      })) as { delay?: number; remaining?: number } | null;
+      if (entityId !== this._resolvedEntityId) return;
+      if (res && typeof res.remaining === 'number' && res.remaining > 0) {
+        this._countdownSec = Math.ceil(res.remaining);
+        if (typeof res.delay === 'number' && res.delay > 0) {
+          this._wsCountdownDelay = res.delay;
+        }
+      }
+    } catch {
+      // Fallback silently to attribute delay
+    }
   }
 
   private _getSupportedModes(ent?: HassEntity): AlarmModeDef[] {
@@ -228,7 +283,12 @@ export class M3EAlarmoPopup extends LitElement {
   }
 
   private _getReadyModeSet(ent?: HassEntity): Set<string> | null {
-    const raw = ent?.attributes?.ready_to_arm_modes;
+    const raw =
+      this._wsReadyModes !== null
+        ? this._wsReadyModes
+        : Array.isArray(ent?.attributes?.ready_to_arm_modes)
+          ? (ent!.attributes.ready_to_arm_modes as unknown[])
+          : null;
     if (!Array.isArray(raw)) return null;
     return new Set(raw.map((m) => normalizeModeToken(String(m))).filter(Boolean));
   }
@@ -328,6 +388,14 @@ export class M3EAlarmoPopup extends LitElement {
         if (targetId && targetId !== this._resolvedEntityId) return;
         const cmd = String(data.command ?? data.event ?? '').toLowerCase();
         const reason = String(data.reason ?? data.error ?? cmd).toLowerCase();
+        if (reason.includes('ready_to_arm_modes')) {
+          if (Array.isArray(data.modes)) {
+            this._wsReadyModes = data.modes.map((m) => String(m));
+          } else {
+            void this._fetchReadyModes();
+          }
+          return;
+        }
         if (
           reason.includes('invalid_code') ||
           reason.includes('no_code') ||
@@ -524,7 +592,7 @@ export class M3EAlarmoPopup extends LitElement {
 
     switch (st) {
       case 'armed_home':
-        return { icon: 'mdi:home-lock', roleClass: 'is-armed', headline: it ? 'In casa' : 'Armed home' };
+        return { icon: 'mdi:shield-home', roleClass: 'is-armed', headline: it ? 'In casa' : 'Armed home' };
       case 'armed_away':
         return { icon: 'mdi:shield-lock', roleClass: 'is-armed', headline: it ? 'Fuori' : 'Armed away' };
       case 'armed_night':
@@ -533,13 +601,13 @@ export class M3EAlarmoPopup extends LitElement {
         return { icon: 'mdi:airplane', roleClass: 'is-armed', headline: it ? 'Vacanza' : 'Armed vacation' };
       case 'armed_custom_bypass':
         return {
-          icon: 'mdi:shield-edit-outline',
+          icon: 'mdi:shield',
           roleClass: 'is-armed',
-          headline: it ? 'Personalizzato' : 'Custom bypass',
+          headline: it ? 'Custom' : 'Custom bypass',
         };
       case 'arming':
         return {
-          icon: 'mdi:shield-sync-outline',
+          icon: 'mdi:shield-sync',
           roleClass: 'is-transition',
           headline: nextLabel
             ? `${it ? 'Attivazione' : 'Arming'} • ${nextLabel}`
@@ -561,7 +629,7 @@ export class M3EAlarmoPopup extends LitElement {
         };
       default:
         return {
-          icon: 'mdi:shield-off-outline',
+          icon: 'mdi:shield-off',
           roleClass: 'is-disarmed',
           headline: it ? 'Disattivato' : 'Disarmed',
         };
@@ -608,7 +676,7 @@ export class M3EAlarmoPopup extends LitElement {
 
     if (this._subSheetKind === 'confirm') {
       const actionIcon =
-        this._pendingAction === 'disarm' ? 'mdi:shield-off-outline' : modeDef?.icon || 'mdi:shield-lock';
+        this._pendingAction === 'disarm' ? 'mdi:shield-off' : modeDef?.icon || 'mdi:shield-lock';
       return html`
         <div class="sub-confirm-wrap">
           <div class="sub-confirm-hero">
@@ -626,27 +694,6 @@ export class M3EAlarmoPopup extends LitElement {
                   </div>
                 `
               : nothing}
-          </div>
-          <div class="sub-confirm-actions">
-            <button
-              type="button"
-              class="primary-confirm-btn"
-              ?disabled=${this._submitting}
-              @pointerdown=${m3ePress}
-              @click=${() => void this._confirmAction()}
-            >
-              ${this._submitting
-                ? html`<m3e-loading-indicator size="20"></m3e-loading-indicator>`
-                : html`<span>${it ? 'Conferma' : 'Confirm'}</span>`}
-            </button>
-            <button
-              type="button"
-              class="secondary-cancel-btn"
-              @pointerdown=${m3ePress}
-              @click=${() => this._closeSubSheet()}
-            >
-              ${it ? 'Annulla' : 'Cancel'}
-            </button>
           </div>
         </div>
       `;
@@ -729,18 +776,6 @@ export class M3EAlarmoPopup extends LitElement {
                 ${this._pinError ? html`<div class="pin-error">${this._pinError}</div>` : nothing}
               </div>
             `}
-
-        <button
-          type="button"
-          class="primary-confirm-btn"
-          ?disabled=${this._submitting}
-          @pointerdown=${m3ePress}
-          @click=${() => void this._confirmAction()}
-        >
-          ${this._submitting
-            ? html`<m3e-loading-indicator size="20"></m3e-loading-indicator>`
-            : html`<span>${it ? 'Conferma' : 'Confirm'}</span>`}
-        </button>
       </div>
     `;
   }
@@ -770,13 +805,16 @@ export class M3EAlarmoPopup extends LitElement {
       readySet !== null &&
       modes.some((m) => !readySet.has(m.mode));
     const showForceChip = isAlarmo && (openSensors.length > 0 || hasAnyBlocked);
-    const showSkipChip = isAlarmo && stateStr === 'disarmed' && delay > 0;
+    const showSkipChip = isAlarmo && stateStr === 'disarmed';
     const nextStateNorm = normalizeModeToken(String(ent?.attributes?.next_state ?? ''));
+    const effectiveDelay = delay > 0 ? delay : this._wsCountdownDelay;
 
     const showCountdown =
-      (stateStr === 'arming' || stateStr === 'pending') && delay > 0;
+      (stateStr === 'arming' || stateStr === 'pending') && effectiveDelay > 0;
     const ratio =
-      showCountdown && delay > 0 ? Math.max(0, Math.min(1, this._countdownSec / delay)) : 0;
+      showCountdown && effectiveDelay > 0
+        ? Math.max(0, Math.min(1, this._countdownSec / effectiveDelay))
+        : 0;
     const r = 42;
     const circ = 2 * Math.PI * r;
     const dashOffset = circ * (1 - ratio);
@@ -921,8 +959,12 @@ export class M3EAlarmoPopup extends LitElement {
               `
             : nothing}
 
-          <!-- Mode Buttons Grid (Portainer-style tonal morphing) -->
-          <div class="modes-grid" data-count=${String(modes.length)}>
+          <!-- Mode Buttons Grid (Portainer-style 4-col tonal morphing) -->
+          <div
+            class="modes-grid"
+            data-count=${String(modes.length)}
+            style="--alarmo-cols: ${Math.min(modes.length, 4)};"
+          >
             ${modes.map((m) => {
               const isActive = stateStr === m.mode || nextStateNorm === m.mode;
               const isBlocked =
@@ -990,6 +1032,35 @@ export class M3EAlarmoPopup extends LitElement {
           }}
         >
           ${this._renderSubSheetContent(ent)}
+          ${this._subSheetKind === 'pin' || this._subSheetKind === 'confirm'
+            ? html`
+                <div slot="footer" class="sub-footer-actions">
+                  <button
+                    type="button"
+                    class="primary-confirm-btn"
+                    ?disabled=${this._submitting}
+                    @pointerdown=${m3ePress}
+                    @click=${() => void this._confirmAction()}
+                  >
+                    ${this._submitting
+                      ? html`<m3e-loading-indicator size="20"></m3e-loading-indicator>`
+                      : html`<span>${it ? 'Conferma' : 'Confirm'}</span>`}
+                  </button>
+                  ${this._subSheetKind === 'confirm'
+                    ? html`
+                        <button
+                          type="button"
+                          class="secondary-cancel-btn"
+                          @pointerdown=${m3ePress}
+                          @click=${() => this._closeSubSheet()}
+                        >
+                          ${it ? 'Annulla' : 'Cancel'}
+                        </button>
+                      `
+                    : nothing}
+                </div>
+              `
+            : nothing}
         </m3e-sub-sheet>
       </m3e-dialog>
     `;
@@ -1005,7 +1076,7 @@ export class M3EAlarmoPopup extends LitElement {
       .alarmo-body {
         display: flex;
         flex-direction: column;
-        gap: 16px;
+        gap: 12px;
         width: 100%;
       }
 
@@ -1173,39 +1244,27 @@ export class M3EAlarmoPopup extends LitElement {
         box-shadow: 0 0 0 1.5px var(--md-sys-color-tertiary);
       }
 
-      /* Mode Grid (Portainer-style tonal morphing buttons) */
+      /* Mode Grid (Portainer-style 4-per-row tonal morphing buttons) */
       .modes-grid {
         display: grid;
-        gap: 10px;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-
-      .modes-grid[data-count='1'] {
-        grid-template-columns: minmax(0, 1fr);
-      }
-
-      .modes-grid[data-count='3'] {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-      }
-
-      .modes-grid[data-count='4'] {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        grid-template-columns: repeat(var(--alarmo-cols, 4), minmax(0, 1fr));
       }
 
       .mode-btn {
         position: relative;
         overflow: hidden;
-        min-height: 76px;
-        padding: 14px 12px;
+        min-height: 64px;
+        padding: 10px 6px;
         border: 0;
-        border-radius: 24px;
+        border-radius: 20px;
         background: var(--md-sys-color-surface-container-high);
         color: var(--md-sys-color-on-surface);
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 8px;
+        gap: 6px;
         font-family: inherit;
         cursor: pointer;
         touch-action: manipulation;
@@ -1230,7 +1289,7 @@ export class M3EAlarmoPopup extends LitElement {
       }
 
       .mode-btn.is-blocked {
-        border-radius: 16px;
+        border-radius: 12px;
         background: var(--md-sys-color-tertiary-container);
         color: var(--md-sys-color-on-tertiary-container);
       }
@@ -1242,16 +1301,20 @@ export class M3EAlarmoPopup extends LitElement {
       .mode-icon {
         position: relative;
         z-index: 1;
-        --mdc-icon-size: 24px;
+        --mdc-icon-size: 22px;
       }
 
       .mode-label {
         position: relative;
         z-index: 1;
-        font-size: 14px;
-        line-height: 18px;
+        max-width: 100%;
+        font-size: 12px;
+        line-height: 16px;
         font-weight: 500;
         text-align: center;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
 
       .blocked-badge {
@@ -1463,11 +1526,20 @@ export class M3EAlarmoPopup extends LitElement {
         gap: 10px;
       }
 
+      .sub-footer-actions {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        width: 100%;
+      }
+
       .primary-confirm-btn {
         position: relative;
         overflow: hidden;
         width: 100%;
         min-height: 48px;
+        padding: 0 24px;
+        box-sizing: border-box;
         border: 0;
         border-radius: 9999px;
         background: var(--md-sys-color-primary);
@@ -1491,7 +1563,9 @@ export class M3EAlarmoPopup extends LitElement {
         position: relative;
         overflow: hidden;
         width: 100%;
-        min-height: 44px;
+        min-height: 48px;
+        padding: 0 24px;
+        box-sizing: border-box;
         border: 0;
         border-radius: 9999px;
         background: var(--md-sys-color-surface-container-high);
@@ -1501,6 +1575,13 @@ export class M3EAlarmoPopup extends LitElement {
         font-weight: 500;
         cursor: pointer;
         touch-action: manipulation;
+      }
+
+      @media (min-width: 768px) {
+        m3e-sub-sheet[slot='side-pane'] {
+          --m3e-sub-sheet-bg: var(--md-sys-color-surface-container-low);
+          border-left: 1px solid var(--md-sys-color-outline-variant);
+        }
       }
 
       @keyframes alarmo-shake {
