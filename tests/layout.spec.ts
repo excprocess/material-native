@@ -872,3 +872,83 @@ test('selector dialog on 390x844 has edge-to-edge bottom and compact handle/head
   expect(metrics.fullHandleTop, `expected handleTop >= 40px on fullscreen-sheet, got ${metrics.fullHandleTop}`).toBeGreaterThanOrEqual(40);
   expect(pageErrors).toEqual([]);
 });
+
+test('real mouse.wheel scrolls selector dialog and media Cast/Sources sub-sheet without opt-list trap', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await waitHarnessReady(page);
+
+  // 1. Selector dialog
+  await openCardPopup(page, 'card-select');
+  await page.waitForTimeout(350);
+  const selPos = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-select"]');
+    const opt = card?.shadowRoot?.querySelector('m3e-option-selector');
+    const list = opt?.shadowRoot?.querySelector('.opt-list') as HTMLElement | null;
+    const row2 = opt?.shadowRoot?.querySelectorAll('.opt-row')[1] as HTMLElement | undefined;
+    const r = row2?.getBoundingClientRect();
+    const cs = list ? getComputedStyle(list) : null;
+    return {
+      cx: r ? Math.round(r.left + r.width / 2) : 0,
+      cy: r ? Math.round(r.top + r.height / 2) : 0,
+      listOverflowY: cs?.overflowY ?? '',
+      listOverscroll: cs?.overscrollBehavior ?? '',
+    };
+  });
+  expect(selPos.listOverflowY).toBe('visible');
+  expect(selPos.listOverscroll).not.toBe('contain');
+  await page.mouse.move(selPos.cx, selPos.cy);
+  await page.mouse.wheel(0, 300);
+  await page.waitForTimeout(150);
+  const selScrollTop = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-select"]');
+    const body = card?.shadowRoot?.querySelector('m3e-dialog')?.shadowRoot?.querySelector('.m3e-dialog-body');
+    return body?.scrollTop ?? 0;
+  });
+  expect(selScrollTop, 'mouse.wheel must scroll selector .m3e-dialog-body').toBeGreaterThan(0);
+  await closeAllDialogs(page);
+
+  // 2. Media Cast/Sources sub-sheet
+  await openCardPopup(page, 'card-media');
+  await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-media"]');
+    const popup = card?.shadowRoot?.querySelector('m3e-media-popup');
+    (popup?.shadowRoot?.querySelector('.cast-pill-btn') as HTMLElement | null)?.click();
+  });
+  await page.waitForTimeout(350);
+  const castPos = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-media"]');
+    const popup = card?.shadowRoot?.querySelector('m3e-media-popup');
+    const opt = popup?.shadowRoot?.querySelector('m3e-option-selector');
+    const list = opt?.shadowRoot?.querySelector('.opt-list') as HTMLElement | null;
+    const row = opt?.shadowRoot?.querySelector('.opt-row') as HTMLElement | null;
+    const r = row?.getBoundingClientRect();
+    const cs = list ? getComputedStyle(list) : null;
+    return {
+      cx: r ? Math.round(r.left + r.width / 2) : 0,
+      cy: r ? Math.round(r.top + r.height / 2) : 0,
+      listOverflowY: cs?.overflowY ?? '',
+      listOverscroll: cs?.overscrollBehavior ?? '',
+    };
+  });
+  expect(castPos.listOverflowY).toBe('visible');
+  expect(castPos.listOverscroll).not.toBe('contain');
+  await page.mouse.move(castPos.cx, castPos.cy);
+  await page.mouse.wheel(0, 300);
+  await page.waitForTimeout(150);
+  const castScrollTop = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-media"]');
+    const popup = card?.shadowRoot?.querySelector('m3e-media-popup');
+    const sub = popup?.shadowRoot?.querySelector('m3e-sub-sheet');
+    const body = sub?.shadowRoot?.querySelector('.sub-sheet-body');
+    return body?.scrollTop ?? 0;
+  });
+  expect(castScrollTop, 'mouse.wheel must scroll Cast/Sources .sub-sheet-body').toBeGreaterThan(0);
+  await closeAllDialogs(page);
+
+  expect(pageErrors).toEqual([]);
+});

@@ -22,7 +22,6 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - Refactor: refactor: remove m3e-train-card-editor and m3e-transit-card-editor files [dist/m3e-cards.js]
 
 ## Notes
-- New feature: feat: add M3E Train Card and Transit Card editors with configuration options [dist/index-C7Epqode.js]
 - New feature: Add M3E Train and Transit Card Editors [dist/index-C4R4qbuo.js]
 - New feature: feat: add GestureController for unified tap and hold gestures [dist/index-DeMBeV4V.js]
 - New feature: feat: add M3E Transit Card Editor and M3E Dialog components [dist/index-CHuEThpW.js]
@@ -32,6 +31,7 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - New feature: feat: enhance m3e-option-selector and m3e-dialog for improved touch handling and scrolling [dist/m3e-cards.js]
 - New feature: feat: enhance M3ESubSheet with footer detection and styling improvements [dist/m3e-cards.js]
 - New feature: feat: enhance M3EDialog with draggable surface and improved spacing for mobile view [dist/m3e-cards.js]
+- New feature: feat(dialog): enhance fullscreen and bottom-sheet behavior [dist/m3e-cards.js]
 
 ## Key files
 - `dist/m3e-cards.js`
@@ -53,7 +53,7 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - `src/cards/m3e-train-card.ts`
 - `src/cards/m3e-gallery-card.ts`
 - `src/components/m3e-battery-chart.ts`
-- `src/cards/m3e-plant-card.ts`
+- `src/components/m3e-dialog.ts`
 
 ## Open questions
 - None logged yet.

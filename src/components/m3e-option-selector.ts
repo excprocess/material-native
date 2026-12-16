@@ -451,7 +451,7 @@ export class M3EOptionSelector extends LitElement {
       flex: 1 1 auto;
       overflow-y: auto;
       overflow-x: hidden;
-      overscroll-behavior: contain;
+      overscroll-behavior: auto;
       -webkit-overflow-scrolling: touch;
       touch-action: pan-y;
       padding-bottom: 4px;

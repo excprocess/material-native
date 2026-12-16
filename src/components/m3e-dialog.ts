@@ -189,6 +189,24 @@ export class M3EDialog extends LitElement {
     });
   }
 
+  private _onHeaderPointerDown(e: PointerEvent): void {
+    if (!this.draggable) return;
+    if (typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches) return;
+    const stopEl = e.currentTarget;
+    for (const node of e.composedPath()) {
+      if (node === stopEl) break;
+      if (
+        node instanceof HTMLElement &&
+        node.matches('button, a, input, select, textarea, ha-icon-button, [role="button"], [role="switch"]')
+      ) {
+        return;
+      }
+    }
+    startSheetDrag(e, this._surfaceEl ?? null, (dy) => {
+      this._requestClose(dy ?? 0);
+    });
+  }
+
   private _onSecondarySlotChange = (e: Event): void => {
     const slot = e.target as HTMLSlotElement;
     this._hasSecondary = slot.assignedElements({ flatten: true }).length > 0;
@@ -260,7 +278,10 @@ export class M3EDialog extends LitElement {
                       </div>
                     `
                   : nothing}
-                <div class="m3e-dialog-header-slot ${this._hasCollapsingHeader ? 'is-collapsing-header' : ''}">
+                <div
+                  class="m3e-dialog-header-slot ${this._hasCollapsingHeader ? 'is-collapsing-header' : ''}"
+                  @pointerdown=${(e: PointerEvent) => this._onHeaderPointerDown(e)}
+                >
                   <slot name="header" @slotchange=${this._onHeaderSlotChange}></slot>
                 </div>
                 <div class="m3e-dialog-body ${isTwoPane ? 'is-two-pane' : ''}">
@@ -308,8 +329,8 @@ export class M3EDialog extends LitElement {
         align-items: center;
         justify-content: center;
         width: 100%;
-        min-height: 20px;
-        padding: 2px 0 4px;
+        min-height: 28px;
+        padding: 6px 0 6px;
         touch-action: none;
         cursor: grab;
       }
@@ -385,7 +406,12 @@ export class M3EDialog extends LitElement {
         }
 
         dialog.m3e-dialog:not(.is-fullscreen):not(.is-fullscreen-sheet) .m3e-dialog-surface.is-draggable {
-          padding-top: 8px;
+          padding-top: 6px;
+        }
+
+        dialog.m3e-dialog .m3e-dialog-surface.is-draggable .m3e-dialog-header-slot:not(.is-collapsing-header) {
+          touch-action: none;
+          cursor: grab;
         }
 
         dialog.m3e-dialog.is-fullscreen .m3e-dialog-surface,
