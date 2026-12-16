@@ -248,7 +248,7 @@ export class M3EDialog extends LitElement {
       >
         ${this._rendered
           ? html`
-              <div class="m3e-dialog-surface ${this._hasCollapsingHeader ? 'has-collapsing-header' : ''}">
+              <div class="m3e-dialog-surface ${this._hasCollapsingHeader ? 'has-collapsing-header' : ''} ${this.draggable ? 'is-draggable' : ''}">
                 ${this.draggable
                   ? html`
                       <div
@@ -308,8 +308,8 @@ export class M3EDialog extends LitElement {
         align-items: center;
         justify-content: center;
         width: 100%;
-        min-height: 24px;
-        padding: 4px 0 4px;
+        min-height: 20px;
+        padding: 2px 0 4px;
         touch-action: none;
         cursor: grab;
       }
@@ -376,6 +376,25 @@ export class M3EDialog extends LitElement {
 
       .m3e-dialog-secondary.is-empty {
         display: none;
+      }
+
+      @media (max-width: 767px) {
+        dialog.m3e-dialog .m3e-dialog-surface:not(.has-collapsing-header) {
+          padding-bottom: 0;
+          gap: 0;
+        }
+
+        dialog.m3e-dialog:not(.is-fullscreen) .m3e-dialog-surface.is-draggable {
+          padding-top: 8px;
+        }
+
+        dialog.m3e-dialog .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-header-slot {
+          margin-bottom: 12px;
+        }
+
+        dialog.m3e-dialog .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body {
+          padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+        }
       }
 
       @media (min-width: 768px) {

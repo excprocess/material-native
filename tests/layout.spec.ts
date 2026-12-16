@@ -817,3 +817,42 @@ test('media Cast/Sources sub-sheet on 390x844 is scrollable and touchmove is nev
   expect(check.movePrevented, 'touchmove on scrollable sub-sheet must never be defaultPrevented').toBe(false);
   expect(pageErrors).toEqual([]);
 });
+
+test('selector dialog on 390x844 has edge-to-edge bottom and compact handle/header spacing', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await waitHarnessReady(page);
+  await openCardPopup(page, 'card-select');
+  await page.waitForTimeout(350);
+
+  const metrics = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-select"]');
+    const dlg = card?.shadowRoot?.querySelector('m3e-dialog');
+    const surface = dlg?.shadowRoot?.querySelector('.m3e-dialog-surface') as HTMLElement | null;
+    const body = dlg?.shadowRoot?.querySelector('.m3e-dialog-body') as HTMLElement | null;
+    const handle = dlg?.shadowRoot?.querySelector('.m3e-sheet-handle') as HTMLElement | null;
+    const header = dlg?.shadowRoot?.querySelector('.m3e-dialog-header-slot') as HTMLElement | null;
+
+    const sRect = surface?.getBoundingClientRect();
+    const bRect = body?.getBoundingClientRect();
+    const hndRect = handle?.getBoundingClientRect();
+    const hdrRect = header?.getBoundingClientRect();
+
+    return {
+      hasAll: Boolean(sRect && bRect && hndRect && hdrRect),
+      bottomDiff: sRect && bRect ? Math.abs(sRect.bottom - bRect.bottom) : 999,
+      handleTopGap: sRect && hndRect ? hndRect.top - sRect.top : 999,
+      headerHandleGap: hdrRect && hndRect ? hdrRect.top - hndRect.bottom : 999,
+    };
+  });
+
+  expect(metrics.hasAll).toBe(true);
+  expect(metrics.bottomDiff, `expected edge-to-edge bottom, diff=${metrics.bottomDiff}`).toBeLessThanOrEqual(1);
+  expect(metrics.handleTopGap, `expected <= 20px above handle, got ${metrics.handleTopGap}`).toBeLessThanOrEqual(20);
+  expect(metrics.headerHandleGap, `expected <= 16px between handle and header, got ${metrics.headerHandleGap}`).toBeLessThanOrEqual(16);
+  expect(pageErrors).toEqual([]);
+});
