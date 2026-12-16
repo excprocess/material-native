@@ -334,7 +334,7 @@ export class M3EDialog extends LitElement {
       .m3e-dialog-body {
         display: flex;
         flex-direction: column;
-        gap: 16px;
+        gap: 20px;
         flex: 1 0 auto;
         min-height: 0;
         min-width: 0;
@@ -381,6 +381,10 @@ export class M3EDialog extends LitElement {
           grid-template-columns: var(--m3e-pane-cols, minmax(0, 1fr) minmax(0, 1fr));
           gap: var(--m3e-pane-gap, 28px);
           align-items: start;
+        }
+
+        .m3e-dialog-secondary {
+          margin-top: 0;
         }
 
         dialog.m3e-dialog[open].is-wide-2pane.has-side-pane .m3e-dialog-body.is-two-pane {

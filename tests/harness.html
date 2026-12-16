@@ -384,6 +384,39 @@
             gps_accuracy: 12,
           },
         },
+        'sensor.salone_temperatura': {
+          entity_id: 'sensor.salone_temperatura',
+          state: '21.4',
+          last_changed: nowIso,
+          last_updated: nowIso,
+          attributes: {
+            friendly_name: 'Temperature',
+            unit_of_measurement: '°C',
+            device_class: 'temperature',
+          },
+        },
+        'sensor.salone_umidita': {
+          entity_id: 'sensor.salone_umidita',
+          state: '58',
+          last_changed: nowIso,
+          last_updated: nowIso,
+          attributes: {
+            friendly_name: 'Humidity',
+            unit_of_measurement: '%',
+            device_class: 'humidity',
+          },
+        },
+        'sensor.salone_batteria': {
+          entity_id: 'sensor.salone_batteria',
+          state: '85',
+          last_changed: nowIso,
+          last_updated: nowIso,
+          attributes: {
+            friendly_name: 'Battery',
+            unit_of_measurement: '%',
+            device_class: 'battery',
+          },
+        },
       };
 
       const hass = {
@@ -511,6 +544,15 @@
           config: {
             type: 'custom:m3e-people-card',
             items: [{ entity: 'person.emiliano', name: 'Emiliano', tap_action: 'popup' }],
+          },
+        },
+        {
+          testId: 'card-sensor-extras',
+          tag: 'm3e-status-card',
+          config: {
+            type: 'custom:m3e-status-card',
+            entity: 'sensor.salone_temperatura',
+            extra_entities: ['sensor.salone_umidita', 'sensor.salone_batteria'],
           },
         },
       ];

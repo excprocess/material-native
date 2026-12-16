@@ -636,3 +636,36 @@ test('light-group child sub-sheet on 390x844 has no X overflow, centered capsule
   expect(Math.abs(check.afterHeaderTop - beforeHeaderTop)).toBeLessThanOrEqual(2);
   expect(pageErrors).toEqual([]);
 });
+
+test('sensor popup on 390x844 has >= 16px vertical gap between extra pills and history range bar', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await waitHarnessReady(page);
+  await openCardPopup(page, 'card-sensor-extras');
+  await page.waitForTimeout(350);
+
+  const gapCheck = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-sensor-extras"]');
+    const root = card?.shadowRoot;
+    const pills = Array.from(root?.querySelectorAll('.modular-stack > *') ?? []);
+    const lastPill = pills[pills.length - 1] as HTMLElement | undefined;
+    const chart = root?.querySelector('m3e-history-chart');
+    const rangeBar = chart?.shadowRoot?.querySelector('.range-bar') as HTMLElement | null;
+    const lastRect = lastPill?.getBoundingClientRect();
+    const rangeRect = rangeBar?.getBoundingClientRect();
+    return {
+      pillCount: pills.length,
+      hasRangeBar: Boolean(rangeBar),
+      gapPx: lastRect && rangeRect ? rangeRect.top - lastRect.bottom : -1,
+    };
+  });
+
+  expect(gapCheck.pillCount).toBeGreaterThanOrEqual(2);
+  expect(gapCheck.hasRangeBar).toBe(true);
+  expect(gapCheck.gapPx, `expected >= 16px gap, got ${gapCheck.gapPx}px`).toBeGreaterThanOrEqual(16);
+  expect(pageErrors).toEqual([]);
+});

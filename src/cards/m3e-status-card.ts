@@ -5250,6 +5250,14 @@ export class M3EStatusCard extends LitElement {
         display: contents;
       }
 
+      .status-dialog-primary {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        width: 100%;
+        min-width: 0;
+      }
+
       @media (min-width: 768px) {
         dialog.status-dialog.is-side-sheet:not(.is-fullscreen) {
           position: fixed;
@@ -5293,14 +5301,6 @@ export class M3EStatusCard extends LitElement {
             grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 8px;
           }
-        }
-
-        .status-dialog-primary {
-          display: flex;
-          flex-direction: column;
-          gap: 16px;
-          width: 100%;
-          min-width: 0;
         }
 
         .status-dialog-primary.is-status-2pane .m3e-adaptive-panes {
@@ -5741,7 +5741,7 @@ export class M3EStatusCard extends LitElement {
       .modular-stack {
         display: flex;
         flex-direction: column;
-        gap: 12px;
+        gap: 10px;
       }
 
       .mini-svg {
