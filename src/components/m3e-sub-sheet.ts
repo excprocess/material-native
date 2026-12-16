@@ -1,5 +1,5 @@
 import { LitElement, css, html, nothing, PropertyValues } from 'lit';
-import { customElement, property, query } from 'lit/decorators.js';
+import { customElement, property, query, state } from 'lit/decorators.js';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
 import { m3ePress } from '../utils/m3e-press';
 import { startSheetDrag } from '../utils/sheet-drag';
@@ -58,6 +58,7 @@ export class M3ESubSheet extends LitElement {
   @property({ type: Number, attribute: 'z-index' }) public zIndex = 40;
   @property({ type: Boolean, reflect: true }) public closing = false;
   @property({ type: Boolean, reflect: true, attribute: 'data-rendered' }) private _rendered = false;
+  @state() private _hasFooter = false;
 
   @query('.backdrop') private _backdropEl?: HTMLElement;
   @query('.sheet') private _sheetEl?: HTMLElement;
@@ -183,10 +184,27 @@ export class M3ESubSheet extends LitElement {
     this._requestClose(0);
   }
 
+  private _onFooterSlotChange = (e: Event): void => {
+    const slot = e.target as HTMLSlotElement;
+    this._hasFooter = slot
+      .assignedNodes({ flatten: true })
+      .some(
+        (n) =>
+          n.nodeType === Node.ELEMENT_NODE ||
+          (n.nodeType === Node.TEXT_NODE && Boolean(n.textContent?.trim())),
+      );
+  };
+
   protected render() {
     if (!this._rendered) return nothing;
 
-    const bodyClass = this.bodyMode === 'hero' ? 'sub-sheet-body is-hero' : 'sub-sheet-body is-list';
+    const bodyClass = [
+      'sub-sheet-body',
+      this.bodyMode === 'hero' ? 'is-hero' : 'is-list',
+      this._hasFooter ? 'has-footer' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
     const isBack = this.backIcon;
 
     return html`
@@ -255,8 +273,8 @@ export class M3ESubSheet extends LitElement {
             <slot></slot>
           </div>
 
-          <div class="sheet-footer">
-            <slot name="footer"></slot>
+          <div class="sheet-footer ${this._hasFooter ? '' : 'is-empty'}">
+            <slot name="footer" @slotchange=${this._onFooterSlotChange}></slot>
           </div>
         </div>
       </div>
@@ -316,7 +334,7 @@ export class M3ESubSheet extends LitElement {
         overflow-y: hidden;
         box-sizing: border-box;
         --m3e-sheet-pad-x: 16px;
-        padding: 0 var(--m3e-sheet-pad-x) calc(20px + env(safe-area-inset-bottom, 0px));
+        padding: 0 var(--m3e-sheet-pad-x) 0;
         box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.28);
       }
 
@@ -426,9 +444,12 @@ export class M3ESubSheet extends LitElement {
       }
 
       .sub-sheet-body {
+        flex: 1 1 auto;
+        min-height: 0;
         width: 100%;
         max-width: 100%;
         min-width: 0;
+        overflow-y: auto;
         overflow-x: hidden;
         box-sizing: border-box;
         overscroll-behavior: contain;
@@ -437,23 +458,16 @@ export class M3ESubSheet extends LitElement {
       }
 
       .sub-sheet-body.is-list {
-        flex: 1 1 auto;
-        min-height: 0;
-        overflow-y: auto;
         display: flex;
         flex-direction: column;
         justify-content: flex-start;
       }
 
       .sub-sheet-body.is-hero {
-        flex: 1 1 auto;
-        min-height: 0;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: flex-start;
-        overflow-y: auto;
-        overflow-x: hidden;
         padding-inline: 0;
         gap: 12px;
       }
@@ -467,14 +481,19 @@ export class M3ESubSheet extends LitElement {
         padding-inline: var(--m3e-sheet-pad-x, 16px);
       }
 
+      .sub-sheet-body:not(.has-footer) {
+        padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+      }
+
       .sheet-footer {
         flex: 0 0 auto;
         display: flex;
         flex-direction: column;
         gap: 8px;
+        padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
       }
 
-      .sheet-footer:empty {
+      .sheet-footer.is-empty {
         display: none;
       }
 
@@ -513,7 +532,7 @@ export class M3ESubSheet extends LitElement {
           border-radius: 0;
           box-shadow: none;
           --m3e-sheet-pad-x: 20px;
-          padding: 16px 20px 24px 20px;
+          padding: 16px 20px 0 20px;
           background: var(--md-sys-color-surface, #131316);
           animation: m3eSubSheetContentIn 280ms cubic-bezier(0.2, 0, 0, 1) both;
         }
@@ -545,6 +564,14 @@ export class M3ESubSheet extends LitElement {
           flex: 1 0 auto;
           justify-content: flex-start;
           overflow-y: auto;
+        }
+
+        .sub-sheet-body:not(.has-footer) {
+          padding-bottom: 24px;
+        }
+
+        .sheet-footer {
+          padding-bottom: 24px;
         }
       }
 

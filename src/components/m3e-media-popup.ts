@@ -1899,12 +1899,8 @@ export class M3EMediaPopup extends LitElement {
       }
 
       .cast-sheet-body {
-        flex: 1 1 auto;
-        min-height: 0;
-        overflow-y: auto;
-        overflow-x: hidden;
-        overscroll-behavior: contain;
-        -webkit-overflow-scrolling: touch;
+        flex: 0 0 auto;
+        overflow: visible;
         touch-action: pan-y;
         display: flex;
         flex-direction: column;

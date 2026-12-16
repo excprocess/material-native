@@ -729,3 +729,91 @@ test('selector popup on 390x844 scrolls vertically to last option and does not b
   expect(initial.lastBottom, 'Option 12 must be reachable in viewport').toBeLessThanOrEqual(initial.viewportH);
   expect(pageErrors).toEqual([]);
 });
+
+test('sub-sheet list without footer on 390x844 extends edge-to-edge with hidden footer', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await waitHarnessReady(page);
+  await openCardPopup(page, 'card-light');
+  await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-light"]');
+    const ctrl = card?.shadowRoot?.querySelector('m3e-light-control');
+    const btn = ctrl?.shadowRoot?.querySelector('.picker-btn, .palette-btn, button') as HTMLElement | null;
+    btn?.click();
+  });
+  await page.waitForTimeout(350);
+
+  const check = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-light"]');
+    const sub = card?.shadowRoot?.querySelector('m3e-sub-sheet') as (HTMLElement & {
+      open?: boolean;
+      shadowRoot: ShadowRoot | null;
+    }) | null;
+    const sheet = sub?.shadowRoot?.querySelector('.sheet') as HTMLElement | null;
+    const body = sub?.shadowRoot?.querySelector('.sub-sheet-body') as HTMLElement | null;
+    const footer = sub?.shadowRoot?.querySelector('.sheet-footer') as HTMLElement | null;
+    const sRect = sheet?.getBoundingClientRect();
+    const bRect = body?.getBoundingClientRect();
+    return {
+      subOpen: Boolean(sub?.open),
+      footerDisplay: footer ? getComputedStyle(footer).display : '',
+      bottomDiff: sRect && bRect ? Math.abs(sRect.bottom - bRect.bottom) : 999,
+    };
+  });
+
+  expect(check.subOpen).toBe(true);
+  expect(check.footerDisplay).toBe('none');
+  expect(check.bottomDiff, `expected edge-to-edge scroller bottom, diff=${check.bottomDiff}`).toBeLessThanOrEqual(1);
+  expect(pageErrors).toEqual([]);
+});
+
+test('media Cast/Sources sub-sheet on 390x844 is scrollable and touchmove is never defaultPrevented', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await waitHarnessReady(page);
+  await openCardPopup(page, 'card-media');
+  await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-media"]');
+    const popup = card?.shadowRoot?.querySelector('m3e-media-popup');
+    const castBtn = popup?.shadowRoot?.querySelector('.cast-pill-btn') as HTMLElement | null;
+    castBtn?.click();
+  });
+  await page.waitForTimeout(350);
+
+  const check = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-media"]');
+    const popup = card?.shadowRoot?.querySelector('m3e-media-popup');
+    const sub = popup?.shadowRoot?.querySelector('m3e-sub-sheet') as (HTMLElement & {
+      open?: boolean;
+      shadowRoot: ShadowRoot | null;
+    }) | null;
+    const body = sub?.shadowRoot?.querySelector('.sub-sheet-body') as HTMLElement | null;
+    let movePrevented = false;
+    if (body && typeof Touch !== 'undefined' && typeof TouchEvent !== 'undefined') {
+      const t1 = new Touch({ identifier: 0, target: body, clientX: 150, clientY: 500 });
+      body.dispatchEvent(new TouchEvent('touchstart', { touches: [t1], bubbles: true, composed: true, cancelable: true }));
+      const t2 = new Touch({ identifier: 0, target: body, clientX: 150, clientY: 540 });
+      const ev = new TouchEvent('touchmove', { touches: [t2], bubbles: true, composed: true, cancelable: true });
+      body.dispatchEvent(ev);
+      movePrevented = ev.defaultPrevented;
+    }
+    return {
+      subOpen: Boolean(sub?.open),
+      scrollable: Boolean(body && body.scrollHeight > body.clientHeight),
+      movePrevented,
+    };
+  });
+
+  expect(check.subOpen).toBe(true);
+  expect(check.scrollable, 'Cast/Sources sub-sheet must overflow vertically').toBe(true);
+  expect(check.movePrevented, 'touchmove on scrollable sub-sheet must never be defaultPrevented').toBe(false);
+  expect(pageErrors).toEqual([]);
+});
