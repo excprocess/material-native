@@ -1387,6 +1387,14 @@ export class M3ELightGroupCard extends LitElement {
         color: var(--md-sys-color-on-surface-variant, #c4c6d0);
       }
 
+      .child-main-view,
+      .master-control-pane {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        overflow-x: hidden;
+      }
+
       .child-power-btn {
         width: 40px;
         height: 40px;

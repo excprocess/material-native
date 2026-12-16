@@ -197,7 +197,7 @@ export class M3ESubSheet extends LitElement {
         @contextmenu=${(e: Event) => e.preventDefault()}
       >
         <div
-          class="sheet m3e-sub-sheet-surface ${this.closing ? 'is-closing' : ''} ${this.hideHeader ? 'is-headless' : ''}"
+          class="sheet m3e-sub-sheet-surface ${this.closing ? 'is-closing' : ''} ${this.hideHeader ? 'is-headless' : ''} ${this.bodyMode === 'hero' ? 'is-hero-sheet' : ''}"
           role="dialog"
           aria-modal="false"
           aria-label=${this.sheetTitle || 'Details'}
@@ -429,7 +429,7 @@ export class M3ESubSheet extends LitElement {
         width: 100%;
         max-width: 100%;
         min-width: 0;
-        overflow-x: visible;
+        overflow-x: hidden;
         box-sizing: border-box;
         overscroll-behavior: contain;
         -webkit-overflow-scrolling: touch;
@@ -453,7 +453,18 @@ export class M3ESubSheet extends LitElement {
         align-items: center;
         justify-content: flex-start;
         overflow-y: auto;
+        overflow-x: hidden;
+        padding-inline: 0;
         gap: 12px;
+      }
+
+      .sheet.is-hero-sheet {
+        padding-inline: 0;
+      }
+
+      .sheet.is-hero-sheet .sheet-header,
+      .sheet.is-hero-sheet .sheet-footer {
+        padding-inline: var(--m3e-sheet-pad-x, 16px);
       }
 
       .sheet-footer {

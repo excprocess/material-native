@@ -494,3 +494,145 @@ test('map popup hides zoom controls and keeps overlay buttons non-overlapping', 
   expect(mapCheck.closeOverlapsInfo).toBe(false);
   expect(pageErrors).toEqual([]);
 });
+
+test('live drag updates climate dial and light control DOM before pointerup', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await waitHarnessReady(page);
+
+  // 1. Climate dial live drag before release
+  await openCardPopup(page, 'card-climate');
+  const dialBox = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-climate"]');
+    const dial = card?.shadowRoot?.querySelector('m3e-climate-dial');
+    const container = dial?.shadowRoot?.querySelector('.dial-container') as HTMLElement | null;
+    const before = dial?.shadowRoot?.querySelector('.dial-readout-num')?.textContent?.trim() ?? '';
+    const r = container?.getBoundingClientRect();
+    return {
+      before,
+      cx: r ? r.left + r.width / 2 : 0,
+      cy: r ? r.top + r.height / 2 : 0,
+      rWidth: r ? r.width : 0,
+    };
+  });
+  expect(dialBox.rWidth).toBeGreaterThan(0);
+  await page.mouse.move(dialBox.cx - 80, dialBox.cy - 40);
+  await page.mouse.down();
+  await page.mouse.move(dialBox.cx + 80, dialBox.cy - 40, { steps: 4 });
+  await page.waitForTimeout(80);
+  const dialDuring = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-climate"]');
+    const dial = card?.shadowRoot?.querySelector('m3e-climate-dial');
+    return dial?.shadowRoot?.querySelector('.dial-readout-num')?.textContent?.trim() ?? '';
+  });
+  await page.mouse.up();
+  expect(dialDuring, 'climate dial readout must update live during drag').not.toBe(dialBox.before);
+  await closeAllDialogs(page);
+
+  // 2. Light capsule live drag before release
+  await openCardPopup(page, 'card-light');
+  const lightBox = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-light"]');
+    const ctrl = card?.shadowRoot?.querySelector('m3e-light-control');
+    const slider = ctrl?.shadowRoot?.querySelector('.capsule-slider') as HTMLElement | null;
+    const before = ctrl?.shadowRoot?.querySelector('.readout-value')?.textContent?.trim() ?? '';
+    const r = slider?.getBoundingClientRect();
+    return {
+      before,
+      x: r ? r.left + r.width / 2 : 0,
+      topY: r ? r.top + 16 : 0,
+      bottomY: r ? r.bottom - 16 : 0,
+      height: r ? r.height : 0,
+    };
+  });
+  expect(lightBox.height).toBeGreaterThan(0);
+  await page.mouse.move(lightBox.x, lightBox.topY);
+  await page.mouse.down();
+  await page.mouse.move(lightBox.x, lightBox.bottomY, { steps: 4 });
+  await page.waitForTimeout(80);
+  const lightDuring = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-light"]');
+    const ctrl = card?.shadowRoot?.querySelector('m3e-light-control');
+    return ctrl?.shadowRoot?.querySelector('.readout-value')?.textContent?.trim() ?? '';
+  });
+  await page.mouse.up();
+  expect(lightDuring, 'light capsule readout must update live during drag').not.toBe(lightBox.before);
+  await closeAllDialogs(page);
+
+  expect(pageErrors).toEqual([]);
+});
+
+test('light-group child sub-sheet on 390x844 has no X overflow, centered capsule, and intact parent header', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await waitHarnessReady(page);
+  await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-light-group"]');
+    const btn = card?.shadowRoot?.querySelector('.expand-btn') as HTMLElement | null;
+    btn?.click();
+  });
+  await page.waitForTimeout(350);
+
+  const beforeHeaderTop = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-light-group"]');
+    const hdr = card?.shadowRoot?.querySelector('m3e-popup-header')?.shadowRoot?.querySelector('.m3e-ph-sticky-bar');
+    return hdr?.getBoundingClientRect().top ?? -1;
+  });
+  expect(beforeHeaderTop).toBeGreaterThanOrEqual(0);
+
+  // Trigger child light sub-sheet via m3e-inspect-entity from a child tile
+  await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-light-group"]');
+    const child = card?.shadowRoot?.querySelector('.popup-child-item');
+    child?.dispatchEvent(
+      new CustomEvent('m3e-inspect-entity', {
+        detail: { entityId: 'light.lamp_1' },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  });
+  await page.waitForTimeout(400);
+
+  const check = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-light-group"]');
+    const hdr = card?.shadowRoot?.querySelector('m3e-popup-header')?.shadowRoot?.querySelector('.m3e-ph-sticky-bar');
+    const afterHeaderTop = hdr?.getBoundingClientRect().top ?? -1;
+
+    const sub = card?.shadowRoot?.querySelector('m3e-sub-sheet') as (HTMLElement & {
+      open?: boolean;
+      shadowRoot: ShadowRoot | null;
+    }) | null;
+    const sheet = sub?.shadowRoot?.querySelector('.sheet') as HTMLElement | null;
+    const body = sub?.shadowRoot?.querySelector('.sub-sheet-body') as HTMLElement | null;
+    const ctrl = sub?.querySelector('m3e-light-control');
+    const capsule = ctrl?.shadowRoot?.querySelector('.capsule-wrapper') as HTMLElement | null;
+
+    const sRect = sheet?.getBoundingClientRect();
+    const cRect = capsule?.getBoundingClientRect();
+    const leftGap = sRect && cRect ? cRect.left - sRect.left : -1;
+    const rightGap = sRect && cRect ? sRect.right - cRect.right : -1;
+
+    return {
+      subOpen: Boolean(sub?.open),
+      bodyOverflowX: body ? body.scrollWidth > body.clientWidth + 1 : true,
+      leftGap,
+      rightGap,
+      asymmetry: Math.abs(leftGap - rightGap),
+      afterHeaderTop,
+    };
+  });
+
+  expect(check.subOpen).toBe(true);
+  expect(check.bodyOverflowX, 'child sub-sheet body must not scroll horizontally').toBe(false);
+  expect(check.asymmetry, `capsule asymmetry ${check.leftGap} vs ${check.rightGap}`).toBeLessThanOrEqual(2);
+  expect(check.afterHeaderTop, 'parent header clipped after sub-sheet open').toBeGreaterThanOrEqual(0);
+  expect(Math.abs(check.afterHeaderTop - beforeHeaderTop)).toBeLessThanOrEqual(2);
+  expect(pageErrors).toEqual([]);
+});

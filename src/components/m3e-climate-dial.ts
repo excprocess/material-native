@@ -1,5 +1,5 @@
 import { LitElement, css, html, nothing, PropertyValues, svg } from 'lit';
-import { customElement, property, state } from 'lit/decorators.js';
+import { customElement, property, query, state } from 'lit/decorators.js';
 import type { HassEntity, HomeAssistant } from '../types/home-assistant';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
 import { m3ePress } from '../utils/m3e-press';
@@ -36,8 +36,12 @@ export class M3EClimateDial extends LitElement {
 
   @state() private _dragging = false;
 
+  @query('.dial-readout-num') private _readoutEl?: HTMLElement;
+
   private _pointerId: number | null = null;
   private _lastEdgeHit: 'min' | 'max' | null = null;
+  private _prevRenderedTarget: number | null = null;
+  private _readoutAnim: Animation | null = null;
   private readonly _optimistic = new OptimisticStateController<number>(this);
 
   private get _entity(): HassEntity | undefined {
@@ -86,6 +90,24 @@ export class M3EClimateDial extends LitElement {
         this._optimistic.syncFromHass(next);
       }
     }
+    const curTarget = this._target;
+    if (
+      this._prevRenderedTarget !== null &&
+      curTarget !== this._prevRenderedTarget &&
+      this._readoutEl &&
+      typeof this._readoutEl.animate === 'function'
+    ) {
+      const dir = curTarget > this._prevRenderedTarget ? -1 : 1;
+      this._readoutAnim?.cancel();
+      this._readoutAnim = this._readoutEl.animate(
+        [
+          { transform: `translateY(${dir * 6}px) scale(1.04)`, opacity: 0.65 },
+          { transform: 'translateY(0) scale(1)', opacity: 1 },
+        ],
+        { duration: 140, easing: 'cubic-bezier(0.2, 0, 0, 1)' },
+      );
+    }
+    this._prevRenderedTarget = curTarget;
   }
 
   private _tempToDeg(temp: number): number {
@@ -159,8 +181,8 @@ export class M3EClimateDial extends LitElement {
       if (edge && edge !== this._lastEdgeHit) {
         this._lastEdgeHit = edge;
         triggerHaptic('warning');
-      } else {
-        this._lastEdgeHit = edge;
+      } else if (!edge) {
+        this._lastEdgeHit = null;
         triggerHaptic('selection', { throttleMs: 35 });
       }
     }
@@ -468,6 +490,10 @@ export class M3EClimateDial extends LitElement {
       .dial-readout-num {
         font-size: 58px;
         font-weight: 500;
+        font-variant-numeric: tabular-nums;
+        display: inline-flex;
+        align-items: baseline;
+        will-change: transform, opacity;
         line-height: 1;
         font-variant-numeric: tabular-nums;
         color: var(--dial-fg);

@@ -104,9 +104,9 @@ export class M3ESlider extends LitElement {
       if (edge && edge !== this._lastEdgeHit) {
         this._lastEdgeHit = edge;
         triggerHaptic('medium');
-      } else {
-        this._lastEdgeHit = edge;
-        triggerHaptic('selection', { throttleMs: 40 });
+      } else if (!edge) {
+        this._lastEdgeHit = null;
+        triggerHaptic('selection', { throttleMs: 35 });
       }
       this._emitInput(next);
     }

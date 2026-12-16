@@ -21,6 +21,7 @@ export class OptimisticStateController<T> implements ReactiveController {
   private _holdBaseline: T | undefined;
   private _lastHassValue: T | undefined;
   private _holdTimer: number | null = null;
+  private _notifySeq = 0;
 
   constructor(host: ReactiveControllerHost) {
     this._host = host as ReactiveControllerHost & {
@@ -53,24 +54,30 @@ export class OptimisticStateController<T> implements ReactiveController {
     return hassValue;
   }
 
+  private _notify(): void {
+    const prev = this._notifySeq++;
+    (this._host as unknown as Record<PropertyKey, unknown>)[OPTIMISTIC_PROP] = this._notifySeq;
+    this._host.requestUpdate(OPTIMISTIC_PROP, prev);
+  }
+
   public startDrag(initial: T): void {
     this._dragging = true;
     this._dragValue = initial;
-    this._host.requestUpdate(OPTIMISTIC_PROP);
+    this._notify();
   }
 
   public updateDrag(next: T): void {
     if (!this._dragging) return;
     if (Object.is(this._dragValue, next)) return;
     this._dragValue = next;
-    this._host.requestUpdate(OPTIMISTIC_PROP);
+    this._notify();
   }
 
   public cancelDrag(): void {
     if (!this._dragging) return;
     this._dragging = false;
     this._dragValue = undefined;
-    this._host.requestUpdate(OPTIMISTIC_PROP);
+    this._notify();
   }
 
   public commit(finalValue: T, holdMs = 10000, baseline?: T): void {
@@ -87,7 +94,7 @@ export class OptimisticStateController<T> implements ReactiveController {
         this._holding = false;
         this._holdValue = undefined;
         this._holdBaseline = undefined;
-        this._host.requestUpdate(OPTIMISTIC_PROP);
+        this._notify();
       }, holdMs);
     } else {
       this._holding = false;
@@ -95,7 +102,7 @@ export class OptimisticStateController<T> implements ReactiveController {
       this._holdBaseline = undefined;
     }
 
-    this._host.requestUpdate(OPTIMISTIC_PROP);
+    this._notify();
   }
 
   public syncFromHass(
@@ -103,7 +110,7 @@ export class OptimisticStateController<T> implements ReactiveController {
     isEqual: (a: T, b: T) => boolean = Object.is,
   ): void {
     this._lastHassValue = hassValue;
-    if (!this._holding) return;
+    if (this._dragging || !this._holding) return;
 
     const matchedCommitted =
       this._holdValue !== undefined && isEqual(hassValue, this._holdValue);
@@ -122,7 +129,20 @@ export class OptimisticStateController<T> implements ReactiveController {
     this._holdValue = undefined;
     this._holdBaseline = undefined;
     if (hadHold) {
-      this._host.requestUpdate(OPTIMISTIC_PROP);
+      this._notify();
+    }
+  }
+
+  public clear(): void {
+    const hadState = this._dragging || this._holding || this._holdTimer !== null;
+    this._clearTimer();
+    this._dragging = false;
+    this._dragValue = undefined;
+    this._holding = false;
+    this._holdValue = undefined;
+    this._holdBaseline = undefined;
+    if (hadState) {
+      this._notify();
     }
   }
 

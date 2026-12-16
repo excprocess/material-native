@@ -19,6 +19,7 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - Refactor: refactor: update card imports and enhance CSS minification [dist/m3e-cards.js]
 - Refactor: refactor: update card imports and enhance CSS minification [src/cards/m3e-tabs-card.ts]
 - Refactor: Refactor popup handling and improve map interactions [dist/index.js]
+- Refactor: refactor: remove m3e-train-card-editor and m3e-transit-card-editor files [dist/m3e-cards.js]
 
 ## Notes
 - New feature: feat: add M3E Sub Sheet component for mobile and desktop use [dist/index-BXQp-KL4.js]
@@ -44,8 +45,8 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - `src/cards/m3e-light-card.ts`
 - `src/cards/m3e-history-card.ts`
 - `src/cards/m3e-todo-card.ts`
-- `src/cards/m3e-distribution-card.ts`
 - `src/index.ts`
+- `src/cards/m3e-distribution-card.ts`
 - `src/cards/m3e-alarm-card.ts`
 - `src/cards/m3e-timer-card.ts`
 - `src/cards/m3e-train-card.ts`

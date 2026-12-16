@@ -37,6 +37,7 @@ export class M3EDialog extends LitElement {
 
   @state() private _rendered = false;
   @state() private _hasSecondary = false;
+  @state() private _hasCollapsingHeader = false;
 
   @query('dialog.m3e-dialog') private _dialogEl?: HTMLDialogElement;
   @query('.m3e-dialog-surface') private _surfaceEl?: HTMLElement;
@@ -196,13 +197,19 @@ export class M3EDialog extends LitElement {
   private _onHeaderSlotChange = (e: Event): void => {
     const slot = e.target as HTMLSlotElement;
     const elements = slot.assignedElements({ flatten: true });
+    let collapsing = false;
     for (const el of elements) {
-      const header =
+      const header = (
         el.tagName === 'M3E-POPUP-HEADER'
           ? el
-          : el.querySelector?.('m3e-popup-header');
-      (header as (HTMLElement & { syncScrollListener?: () => void }) | null)?.syncScrollListener?.();
+          : el.querySelector?.('m3e-popup-header')
+      ) as (HTMLElement & { syncScrollListener?: () => void; isCollapsing?: boolean }) | null;
+      if (header) {
+        header.syncScrollListener?.();
+        if (header.isCollapsing) collapsing = true;
+      }
     }
+    this._hasCollapsingHeader = collapsing;
   };
 
   protected render() {
@@ -250,7 +257,7 @@ export class M3EDialog extends LitElement {
                       </div>
                     `
                   : nothing}
-                <div class="m3e-dialog-header-slot">
+                <div class="m3e-dialog-header-slot ${this._hasCollapsingHeader ? 'is-collapsing-header' : ''}">
                   <slot name="header" @slotchange=${this._onHeaderSlotChange}></slot>
                 </div>
                 <div class="m3e-dialog-body ${isTwoPane ? 'is-two-pane' : ''}">
@@ -316,6 +323,11 @@ export class M3EDialog extends LitElement {
       }
 
       .m3e-dialog-header-slot {
+        flex: 0 0 auto;
+        min-width: 0;
+      }
+
+      .m3e-dialog-header-slot.is-collapsing-header {
         display: contents;
       }
 

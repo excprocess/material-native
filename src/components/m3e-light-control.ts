@@ -209,6 +209,7 @@ export class M3ELightControl extends LitElement {
 
   private _pointerId: number | null = null;
   private _lastEdgeHit: 'min' | 'max' | null = null;
+  private _lastHapticPct: number | null = null;
   private readonly _pending = new PendingActionController(this);
   private readonly _optimistic = new OptimisticStateController<number>(this);
 
@@ -313,6 +314,7 @@ export class M3ELightControl extends LitElement {
     this._dragging = true;
     const initial = this._pctFromPointer(e.clientY, el);
     this._lastEdgeHit = initial <= 0 ? 'min' : initial >= 100 ? 'max' : null;
+    this._lastHapticPct = initial;
     this._optimistic.startDrag(initial);
   };
 
@@ -326,10 +328,14 @@ export class M3ELightControl extends LitElement {
       const edge: 'min' | 'max' | null = next <= 0 ? 'min' : next >= 100 ? 'max' : null;
       if (edge && edge !== this._lastEdgeHit) {
         this._lastEdgeHit = edge;
+        this._lastHapticPct = next;
         triggerHaptic('medium');
-      } else {
-        this._lastEdgeHit = edge;
-        triggerHaptic('selection', { throttleMs: 40 });
+      } else if (!edge) {
+        this._lastEdgeHit = null;
+        if (this._lastHapticPct === null || Math.abs(next - this._lastHapticPct) >= 2) {
+          this._lastHapticPct = next;
+          triggerHaptic('selection', { throttleMs: 35 });
+        }
       }
     }
   };
@@ -342,6 +348,7 @@ export class M3ELightControl extends LitElement {
     this._pointerId = null;
     this._dragging = false;
     this._lastEdgeHit = null;
+    this._lastHapticPct = null;
     this._commitBrightness(finalPct);
   };
 
@@ -352,6 +359,7 @@ export class M3ELightControl extends LitElement {
     this._pointerId = null;
     this._dragging = false;
     this._lastEdgeHit = null;
+    this._lastHapticPct = null;
     this._optimistic.cancelDrag();
   };
 
@@ -540,14 +548,12 @@ export class M3ELightControl extends LitElement {
     m3eBaseStyles,
     css`
       :host {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
+        display: block;
         flex-shrink: 0;
         width: 100%;
         max-width: 100%;
         min-width: 0;
-        overflow: visible;
+        overflow-x: hidden;
         box-sizing: border-box;
       }
 
@@ -561,13 +567,14 @@ export class M3ELightControl extends LitElement {
         width: 100%;
         max-width: 100%;
         min-width: 0;
-        overflow: visible;
+        overflow-x: hidden;
         box-sizing: border-box;
       }
 
       .capsule-wrapper {
         position: relative;
         flex-shrink: 0;
+        margin-inline: auto;
         width: clamp(148px, 42vw, 176px);
         height: clamp(230px, 38dvh, 320px);
         display: flex;
@@ -719,9 +726,9 @@ export class M3ELightControl extends LitElement {
         align-items: center;
         justify-content: flex-start;
         gap: 12px;
-        width: calc(100% + var(--m3e-sheet-pad-x, 16px) * 2);
-        margin-inline: calc(var(--m3e-sheet-pad-x, 16px) * -1);
-        padding: 4px var(--m3e-sheet-pad-x, 16px);
+        width: 100%;
+        max-width: 100%;
+        padding: 4px 24px;
         box-sizing: border-box;
         overflow-x: auto;
         touch-action: pan-x;

@@ -239,6 +239,10 @@ export class M3EPopupHeader extends LitElement {
     }
   }
 
+  public get isCollapsing(): boolean {
+    return this._effectiveFormat !== 'small';
+  }
+
   public syncScrollListener(): void {
     this._syncScrollListener();
   }
