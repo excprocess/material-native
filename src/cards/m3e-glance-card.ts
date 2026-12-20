@@ -404,7 +404,8 @@ export class M3EGlanceCard extends LitElement {
       }
 
       .glance-strip.is-transparent {
-        padding: 4px 2px;
+        padding: 4px 0;
+        --m3e-scroll-fade-size: 12px;
       }
 
       .glance-strip.is-card {

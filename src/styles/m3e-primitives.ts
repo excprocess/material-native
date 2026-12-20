@@ -787,7 +787,7 @@ export const m3ePrimitivesStyles = css`
     padding: 0;
     border-radius: 9999px;
     overflow: hidden;
-    background: var(--md-sys-color-surface-container-high, #28292e);
+    background: transparent;
     color: var(--md-sys-color-on-surface, #e4e2e7);
     display: grid;
     place-items: center;
@@ -798,6 +798,14 @@ export const m3ePrimitivesStyles = css`
   }
 
   .m3e-close-btn:hover {
+    background: color-mix(in srgb, currentColor 8%, transparent);
+  }
+
+  .m3e-close-btn.is-over-media {
+    background: var(--md-sys-color-surface-container-high, #28292e);
+  }
+
+  .m3e-close-btn.is-over-media:hover {
     background: var(--md-sys-color-surface-container-highest, #343438);
   }
 

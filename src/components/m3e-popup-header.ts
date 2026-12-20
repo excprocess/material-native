@@ -28,6 +28,7 @@ export class M3EPopupHeader extends LitElement {
   @property({ type: String }) public entityId?: string;
   @property({ type: Boolean }) public preview = false;
   @property({ type: Boolean }) public hideClose = false;
+  @property({ type: Boolean, attribute: 'over-media' }) public overMedia = false;
 
   @state() private _renderedTitleTemplate = '';
   @state() private _renderedSubtitleTemplate = '';
@@ -489,7 +490,7 @@ export class M3EPopupHeader extends LitElement {
           ? html`
               <button
                 type="button"
-                class="m3e-ph-lead-btn ${isTonalBack ? 'is-tonal-back' : 'is-close'}"
+                class="m3e-ph-lead-btn ${isTonalBack ? 'is-tonal-back' : 'is-close'} ${!isTonalBack && this.overMedia ? 'is-over-media' : ''}"
                 aria-label=${closeLabel}
                 @pointerdown=${m3ePress}
                 @click=${() => this._emitClose()}
@@ -593,7 +594,7 @@ export class M3EPopupHeader extends LitElement {
         border: 0;
         padding: 0;
         border-radius: 9999px;
-        background: var(--md-sys-color-surface-container-high, #28292e);
+        background: transparent;
         display: grid;
         place-items: center;
         cursor: pointer;
@@ -616,11 +617,19 @@ export class M3EPopupHeader extends LitElement {
       }
 
       .m3e-ph-lead-btn.is-close {
-        background: var(--md-sys-color-surface-container-high, #28292e);
+        background: transparent;
         color: var(--md-sys-color-on-surface, #e3e2e6);
       }
 
       .m3e-ph-lead-btn.is-close:hover {
+        background: color-mix(in srgb, var(--md-sys-color-on-surface, #e3e2e6) 8%, transparent);
+      }
+
+      .m3e-ph-lead-btn.is-close.is-over-media {
+        background: var(--md-sys-color-surface-container-high, #28292e);
+      }
+
+      .m3e-ph-lead-btn.is-close.is-over-media:hover {
         background: var(--md-sys-color-surface-container-highest, #343438);
       }
 

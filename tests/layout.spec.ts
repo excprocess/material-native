@@ -1968,8 +1968,14 @@ test('symmetric close/back button inset (12px, 40x40) across desktop, mobile ful
     expect(m.iconW, `${fx} close iconW=${m.iconW}`).toBeLessThanOrEqual(22);
     expect(m.iconH, `${fx} close iconH=${m.iconH}`).toBeGreaterThan(0);
     expect(m.iconH, `${fx} close iconH=${m.iconH}`).toBeLessThanOrEqual(22);
-    expect(m.bg, `${fx} close bg`).not.toBe('rgba(0, 0, 0, 0)');
-    expect(m.bg, `${fx} close bg`).not.toBe('transparent');
+    if (fx === 'card-people') {
+      // Floating X over map requires circular contrast background
+      expect(m.bg, `${fx} close bg`).not.toBe('rgba(0, 0, 0, 0)');
+      expect(m.bg, `${fx} close bg`).not.toBe('transparent');
+    } else {
+      // Style 1 & 2 standard headers use transparent X at rest
+      expect(m.bg, `${fx} close bg`).toBe('rgba(0, 0, 0, 0)');
+    }
     desktopInsets.push(m.insetTop);
 
     if (fx === 'card-media') {
@@ -1991,8 +1997,7 @@ test('symmetric close/back button inset (12px, 40x40) across desktop, mobile ful
       expect(subM.iconW).toBeLessThanOrEqual(22);
       expect(subM.iconH).toBeGreaterThan(0);
       expect(subM.iconH).toBeLessThanOrEqual(22);
-      expect(subM.bg).not.toBe('rgba(0, 0, 0, 0)');
-      expect(subM.bg).not.toBe('transparent');
+      expect(subM.bg).toBe('rgba(0, 0, 0, 0)');
     }
 
     await page.evaluate((id) => {

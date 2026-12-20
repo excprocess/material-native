@@ -745,6 +745,7 @@ export class M3ETabsCard extends LitElement {
         gap: 8px;
         width: 100%;
         padding: 2px 0;
+        --m3e-scroll-fade-size: 12px;
         overflow-x: auto;
         scrollbar-width: none;
         -ms-overflow-style: none;

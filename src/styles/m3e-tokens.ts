@@ -87,7 +87,7 @@ export const m3eBaseStyles = css`
     --m3e-close-icon-size: 20px;
     --m3e-close-inset: 12px;
     --m3e-sheet-handle-clearance: 16px;
-    --m3e-scroll-fade-size: 20px;
+    --m3e-scroll-fade-size: 14px;
   }
 
   *,
@@ -301,13 +301,15 @@ export const m3eBaseStyles = css`
     -webkit-mask-image: linear-gradient(
       to right,
       #000 0,
-      #000 calc(100% - var(--m3e-scroll-fade-size, 20px)),
+      #000 calc(100% - var(--m3e-scroll-fade-size, 14px)),
+      rgba(0, 0, 0, 0.45) calc(100% - var(--m3e-scroll-fade-size, 14px) * 0.35),
       transparent 100%
     );
     mask-image: linear-gradient(
       to right,
       #000 0,
-      #000 calc(100% - var(--m3e-scroll-fade-size, 20px)),
+      #000 calc(100% - var(--m3e-scroll-fade-size, 14px)),
+      rgba(0, 0, 0, 0.45) calc(100% - var(--m3e-scroll-fade-size, 14px) * 0.35),
       transparent 100%
     );
   }
@@ -316,13 +318,15 @@ export const m3eBaseStyles = css`
     -webkit-mask-image: linear-gradient(
       to right,
       transparent 0,
-      #000 var(--m3e-scroll-fade-size, 20px),
+      rgba(0, 0, 0, 0.45) calc(var(--m3e-scroll-fade-size, 14px) * 0.35),
+      #000 var(--m3e-scroll-fade-size, 14px),
       #000 100%
     );
     mask-image: linear-gradient(
       to right,
       transparent 0,
-      #000 var(--m3e-scroll-fade-size, 20px),
+      rgba(0, 0, 0, 0.45) calc(var(--m3e-scroll-fade-size, 14px) * 0.35),
+      #000 var(--m3e-scroll-fade-size, 14px),
       #000 100%
     );
   }
@@ -331,15 +335,19 @@ export const m3eBaseStyles = css`
     -webkit-mask-image: linear-gradient(
       to right,
       transparent 0,
-      #000 var(--m3e-scroll-fade-size, 20px),
-      #000 calc(100% - var(--m3e-scroll-fade-size, 20px)),
+      rgba(0, 0, 0, 0.45) calc(var(--m3e-scroll-fade-size, 14px) * 0.35),
+      #000 var(--m3e-scroll-fade-size, 14px),
+      #000 calc(100% - var(--m3e-scroll-fade-size, 14px)),
+      rgba(0, 0, 0, 0.45) calc(100% - var(--m3e-scroll-fade-size, 14px) * 0.35),
       transparent 100%
     );
     mask-image: linear-gradient(
       to right,
       transparent 0,
-      #000 var(--m3e-scroll-fade-size, 20px),
-      #000 calc(100% - var(--m3e-scroll-fade-size, 20px)),
+      rgba(0, 0, 0, 0.45) calc(var(--m3e-scroll-fade-size, 14px) * 0.35),
+      #000 var(--m3e-scroll-fade-size, 14px),
+      #000 calc(100% - var(--m3e-scroll-fade-size, 14px)),
+      rgba(0, 0, 0, 0.45) calc(100% - var(--m3e-scroll-fade-size, 14px) * 0.35),
       transparent 100%
     );
   }

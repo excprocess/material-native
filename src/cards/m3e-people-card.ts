@@ -803,7 +803,8 @@ export class M3EPeopleCard extends LitElement {
          LAYOUT MODES: scroll | row | list
          ===================================================================== */
       .people-container.is-transparent {
-        padding: 4px 2px;
+        padding: 4px 0;
+        --m3e-scroll-fade-size: 12px;
       }
 
       .people-container.is-card {
@@ -886,7 +887,7 @@ export class M3EPeopleCard extends LitElement {
         gap: 14px;
         border: none;
         background: transparent;
-        padding: 4px 6px 4px 2px;
+        padding: 4px 6px 4px 0;
         margin: 0;
         border-radius: 9999px;
         text-align: left;
@@ -900,7 +901,7 @@ export class M3EPeopleCard extends LitElement {
 
       .size-compact .person-item {
         gap: 10px;
-        padding: 2px 4px 2px 2px;
+        padding: 2px 4px 2px 0;
       }
 
       .person-item.is-clickable {

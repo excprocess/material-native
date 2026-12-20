@@ -378,7 +378,7 @@ export class M3EOptionSelector extends LitElement {
       padding: 0;
       border-radius: 9999px;
       overflow: hidden;
-      background: var(--md-sys-color-surface-container-high, #28292e);
+      background: transparent;
       color: var(--md-sys-color-on-surface, #e3e2e6);
       display: grid;
       place-items: center;
@@ -389,7 +389,7 @@ export class M3EOptionSelector extends LitElement {
     }
 
     .sheet-close-btn:hover {
-      background: var(--md-sys-color-surface-container-highest, #343438);
+      background: color-mix(in srgb, currentColor 8%, transparent);
     }
 
     .sheet-close-btn:focus-visible {

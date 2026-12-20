@@ -1965,6 +1965,7 @@ export class M3eTimerCard extends LitElement {
         gap: 10px;
         width: 100%;
         padding: 4px 6px 10px;
+        --m3e-scroll-fade-size: 12px;
         box-sizing: border-box;
         overflow-x: auto;
         overflow-y: visible;

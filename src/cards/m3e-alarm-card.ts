@@ -1232,6 +1232,7 @@ export class M3EAlarmCard extends LitElement {
         gap: 8px;
         width: 100%;
         padding-bottom: 4px;
+        --m3e-scroll-fade-size: 12px;
         box-sizing: border-box;
         overflow-x: auto;
         overflow-y: hidden;
