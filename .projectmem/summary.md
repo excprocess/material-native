@@ -22,6 +22,7 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - Refactor: refactor: remove m3e-train-card-editor and m3e-transit-card-editor files [dist/m3e-cards.js]
 - Refactor: refactor: update alarm modes and improve UI components [dist/m3e-cards.js]
 - Refactor: refactor: unify close button dimensions and insets across components [dist/m3e-cards.js]
+- Refactor: refactor: unify close button dimensions and insets across components [dist/m3e-cards.js]
 
 ## Notes
 - New feature: feat: enhance M3ESubSheet with footer detection and styling improvements [dist/m3e-cards.js]
@@ -40,11 +41,11 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - `.agents/skills/material-3-expressive/SKILL.md`
 - `src/cards/m3e-status-card.ts`
 - `src/types/home-assistant.ts`
-- `src/cards/m3e-remote-card.ts`
 - `src/cards/m3e-calendar-card.ts`
+- `src/cards/m3e-alarm-card.ts`
+- `src/cards/m3e-remote-card.ts`
 - `tests/layout.spec.ts`
 - `src/cards/m3e-transit-card.ts`
-- `src/cards/m3e-alarm-card.ts`
 - `src/editors/m3e-status-card-editor.ts`
 - `src/cards/m3e-light-card.ts`
 - `src/components/m3e-dialog.ts`
