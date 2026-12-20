@@ -224,6 +224,7 @@ export class M3ELightCard extends LitElement {
   @state() private _popupDragging = false;
   @state() private _popupDragPct: number | null = null;
   @state() private _scenesSheetOpen = false;
+  @state() private _scenesSheetRendered = false;
   @state() private _scenesSheetClosing = false;
   @state() private _activeSceneId: string | null = null;
   private _scenesSheetCloseTimer: number | null = null;
@@ -277,6 +278,7 @@ export class M3ELightCard extends LitElement {
     this._dialogEl?.forceClose(() => {
       this._popupOpen = false;
       this._scenesSheetOpen = false;
+      this._scenesSheetRendered = false;
       this._scenesSheetClosing = false;
     });
     this._clearLongPress();
@@ -286,11 +288,11 @@ export class M3ELightCard extends LitElement {
 
   private _openScenesSheet(): void {
     this._scenesSheetClosing = false;
+    this._scenesSheetRendered = true;
     this._scenesSheetOpen = true;
   }
 
   private _closeScenesSheet(): void {
-    this._scenesSheetClosing = false;
     this._scenesSheetOpen = false;
   }
 
@@ -312,6 +314,7 @@ export class M3ELightCard extends LitElement {
       changedProps.has('_popupDragging') ||
       changedProps.has('_popupDragPct') ||
       changedProps.has('_scenesSheetOpen') ||
+      changedProps.has('_scenesSheetRendered') ||
       changedProps.has('_scenesSheetClosing') ||
       changedProps.has('_activeSceneId') ||
       changedProps.has(PENDING_PROP)
@@ -786,11 +789,13 @@ export class M3ELightCard extends LitElement {
     window.getSelection()?.removeAllRanges();
     this._popupOriginRect = this._tileEl?.getBoundingClientRect() ?? null;
     this._scenesSheetOpen = false;
+    this._scenesSheetRendered = false;
     this._popupOpen = true;
   }
 
   public closePopup(): void {
     this._scenesSheetOpen = false;
+    this._scenesSheetRendered = false;
     this._scenesSheetClosing = false;
     this._popupOpen = false;
   }
@@ -1128,7 +1133,7 @@ export class M3ELightCard extends LitElement {
         .open=${this._popupOpen}
         .originRect=${this._popupOriginRect}
         .archetype=${this._config?.popup_fullscreen ? 'fullscreen' : 'single'}
-        .hasSidePane=${Boolean(this._scenesSheetOpen && pickerTarget)}
+        .hasSidePane=${Boolean(this._scenesSheetRendered && pickerTarget)}
         style="${colorVars}"
         @m3e-close=${(e: Event) => {
           if (e.target !== e.currentTarget) return;
@@ -1138,6 +1143,7 @@ export class M3ELightCard extends LitElement {
           if (e.target !== e.currentTarget) return;
           this._popupOpen = false;
           this._scenesSheetOpen = false;
+          this._scenesSheetRendered = false;
           this._scenesSheetClosing = false;
         }}
       >
@@ -1160,6 +1166,7 @@ export class M3ELightCard extends LitElement {
                         () => {
                           this._popupOpen = false;
                           this._scenesSheetOpen = false;
+                          this._scenesSheetRendered = false;
                         },
                         () => {
                           this.dispatchEvent(
@@ -1302,7 +1309,7 @@ export class M3ELightCard extends LitElement {
                     `}
               </div>
 
-              ${this._scenesSheetOpen && pickerTarget
+              ${this._scenesSheetRendered && pickerTarget
                 ? (() => {
                     const currentEffect = String(this._entity?.attributes.effect ?? '').toLowerCase();
                     const selectedKey =
@@ -1332,6 +1339,11 @@ export class M3ELightCard extends LitElement {
                         body-mode="list"
                         @m3e-close=${() => {
                           this._scenesSheetOpen = false;
+                        }}
+                        @m3e-sub-closed=${() => {
+                          this._scenesSheetOpen = false;
+                          this._scenesSheetRendered = false;
+                          this._scenesSheetClosing = false;
                         }}
                       >
                         ${pickerTarget.mode !== 'color'

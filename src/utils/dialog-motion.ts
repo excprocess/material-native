@@ -175,6 +175,7 @@ function updateEntryFullscreenState(entry: ActiveDialogEntry): void {
   if (entry.isFullscreenSheet !== isFull) {
     entry.isFullscreenSheet = isFull;
     entry.dialog.classList.toggle('is-fullscreen-sheet', isFull);
+    entry.dialog.toggleAttribute('data-fullscreen-sheet', isFull);
     syncStatusBarTheme();
   }
 }
@@ -230,6 +231,7 @@ function popEntryByDialog(dialog: HTMLDialogElement): ActiveDialogEntry | undefi
   entry.resizeObserver?.disconnect();
   entry.resizeObserver = undefined;
   dialog.classList.remove('is-fullscreen-sheet');
+  dialog.removeAttribute('data-fullscreen-sheet');
   syncStatusBarTheme();
   return entry;
 }

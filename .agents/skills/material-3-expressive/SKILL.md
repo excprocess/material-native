@@ -231,3 +231,24 @@ Do NOT write custom desktop media queries or open/close keyframes inside individ
    - Build output uses a single HACS-standard bundle `dist/m3e-cards.js` (`inlineDynamicImports: true`, `emptyOutDir: true`) via `vite.config.ts`; keep `dist/**` excluded in `.geminiignore` and `.vscode/settings.json` while keeping `dist/` tracked in git for Home Assistant.
    - `tests/harness.html` + `tests/layout.spec.ts` assert 7 invariants: zero `pageerror`, zero horizontal overflow, visible header / safe-area, zero `header`/`body`/`footer` overlap, real `scrollTop` scrolling on long lists, sub-sheet close isolation & DOM uniqueness (1 `<m3e-option-selector>` on `climate`, `.m3e-sheet-handle` visible only `< 768px`), and `m3e-popup-header-editor` event isolation (`actions` preserved). Update `tests/harness.html` and `tests/layout.spec.ts` whenever adding a new popup archetype or sub-sheet flow.
    - Grep `src/` to confirm zero occurrences of `.showModal(`, `animateDialogOpen(`, or `animateDialogClose(` outside `src/utils/dialog-motion.ts`.
+
+---
+
+## 6. Regole Anti-Regressione Obbligatorie (Lezioni Apprese — Non Violare Mai)
+
+Rileggere queste 7 regole prima di modificare qualsiasi dialog, sheet, selettore, scroller o card:
+
+1. **Safe-Area Immutabile con Sub-Sheet Annidati:**
+   Aprire o chiudere un `<m3e-sub-sheet>` / selettore figlio non deve mai azzerare `--m3e-safe-top` / `--m3e-runtime-safe-top` né sovrascrivere `padding-top` del `<m3e-dialog>` padre su mobile/fullscreen. `<m3e-dialog>` deve usare `classMap(...)` (mai stringa `class=${...}`) e `dialog-motion.ts` mantiene sincronizzato anche `data-fullscreen-sheet` affinché nessun re-render Lit cancelli `is-fullscreen-sheet`.
+2. **Two-Phase Close Lifecycle Rigoroso:**
+   Mai svuotare dati, opzioni o smontare il DOM di un popup/selettore su `@m3e-close`. In Fase 1 (`@m3e-close`) si imposta **solo** `.open = false`; in Fase 2 (`@m3e-closed` / `@m3e-sub-closed`, emesso dopo il termine della WAAPI di uscita) si ripuliscono i dati e si smonta il nodo. Mai legare il mount (`&&` / `?`) di `<m3e-sub-sheet>` allo stesso booleano passato a `.open`.
+3. **Opaque Physical Sheets & No Top Shadow:**
+   Su mobile le surface dei bottom sheet e `<m3e-sub-sheet>` restano sempre a `opacity: 1` (in apertura, drag e chiusura — solo lo scrim sfuma) con `box-shadow: none` sul bordo superiore.
+4. **Close Button Symmetry & Contrast (`--m3e-close-inset`):**
+   `X` e `←` sempre equidistanti da bordo alto e sinistro (`align-items: flex-start`), `overflow: hidden` per contenere il ripple, icona `20px`; su header stile 1 e 2 la `X` è trasparente di default (cerchio di sfondo solo sopra mappe o immagini).
+5. **Backdrop Close Guard su `pointerdown`:**
+   Chiudere un dialog da click sul backdrop solo se sia `pointerdown` sia `click` hanno avuto origine sul backdrop (mai chiudere al rilascio di un long-press che sposta il layout aprendo un side-pane).
+6. **Full-Bleed & Dynamic Scroll Fade (Zero Hard-Edge Clipping):**
+   Usare `.m3e-bleed-x` senza `overflow-x: hidden` su wrapper intermedi; usare `ScrollFadeController` per il fade dinamico sugli scroller orizzontali.
+7. **Verifica Dinamica Obbligatoria:**
+   Dopo ogni modifica a dialog/sheet/selettori, non basta verificare lo stato aperto fermo — vanno sempre verificati i test Playwright su transizioni annidate e frame intermedi di chiusura (~60ms dopo il click su `X`).

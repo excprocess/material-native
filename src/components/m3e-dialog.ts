@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
+import { classMap } from 'lit/directives/class-map.js';
 import { m3eBaseStyles, m3eDialogStyles } from '../styles/m3e-tokens';
 import { guardDialogTouchMove, resetDialogTouch } from '../utils/scroll-lock';
 import { startSheetDrag } from '../utils/sheet-drag';
@@ -256,32 +257,22 @@ export class M3EDialog extends LitElement {
   protected render() {
     const effectiveArchetype = this._frozenArchetype ?? this.archetype;
     const effectiveHasSidePane = this._frozenHasSidePane ?? this.hasSidePane;
-    const archClass =
-      effectiveArchetype === 'fullscreen'
-        ? 'is-fullscreen'
-        : effectiveArchetype === 'two-pane'
-          ? 'is-wide-2pane'
-          : effectiveArchetype === 'wide-grid'
-            ? 'is-wide-grid'
-            : effectiveArchetype === 'side-sheet'
-              ? 'is-side-sheet'
-              : '';
-
-    const classes = [
-      'm3e-dialog',
-      archClass,
-      effectiveHasSidePane ? 'has-side-pane' : '',
-      this.mobileFullscreen ? 'is-mobile-fullscreen' : '',
-      this.closing ? 'is-closing' : '',
-    ]
-      .filter(Boolean)
-      .join(' ');
+    const dialogClasses = {
+      'm3e-dialog': true,
+      'is-fullscreen': effectiveArchetype === 'fullscreen',
+      'is-wide-2pane': effectiveArchetype === 'two-pane',
+      'is-wide-grid': effectiveArchetype === 'wide-grid',
+      'is-side-sheet': effectiveArchetype === 'side-sheet',
+      'has-side-pane': effectiveHasSidePane,
+      'is-mobile-fullscreen': this.mobileFullscreen,
+      'is-closing': this.closing,
+    };
 
     const isTwoPane = effectiveArchetype === 'two-pane' && this._hasSecondary;
 
     return html`
       <dialog
-        class=${classes}
+        class=${classMap(dialogClasses)}
         @pointerdown=${(e: PointerEvent) => this._onDialogPointerDown(e)}
         @pointercancel=${() => {
           this._backdropPressStarted = false;
@@ -460,7 +451,7 @@ export class M3EDialog extends LitElement {
           gap: 0;
         }
 
-        dialog.m3e-dialog:not(.is-fullscreen):not(.is-fullscreen-sheet) .m3e-dialog-surface.is-draggable {
+        dialog.m3e-dialog:not(.is-fullscreen):not(.is-fullscreen-sheet):not([data-fullscreen-sheet]) .m3e-dialog-surface.is-draggable {
           padding-top: 0;
         }
 
@@ -475,12 +466,14 @@ export class M3EDialog extends LitElement {
 
         dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface,
         dialog.m3e-dialog[open].is-fullscreen-sheet .m3e-dialog-surface,
+        dialog.m3e-dialog[open][data-fullscreen-sheet] .m3e-dialog-surface,
         dialog.m3e-dialog[open].is-mobile-fullscreen .m3e-dialog-surface {
           --m3e-header-bleed-top: calc(var(--m3e-safe-top) + var(--m3e-close-inset));
           padding-top: calc(var(--m3e-safe-top) + var(--m3e-close-inset));
         }
 
-        dialog.m3e-dialog[open].is-fullscreen-sheet .m3e-dialog-surface.is-draggable {
+        dialog.m3e-dialog[open].is-fullscreen-sheet .m3e-dialog-surface.is-draggable,
+        dialog.m3e-dialog[open][data-fullscreen-sheet] .m3e-dialog-surface.is-draggable {
           --m3e-header-bleed-top: var(--m3e-safe-top);
           padding-top: var(--m3e-safe-top);
         }

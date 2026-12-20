@@ -2929,3 +2929,267 @@ test('status card: show_chevron false reclaims width, Alert Mode tonal colors & 
   expect(pageErrors).toEqual([]);
 });
 
+test('safe-area stays invariant on m3e-status-card custom fullscreen when opening/closing nested sub-sheet', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(err.message));
+
+  await page.goto('/tests/harness.html', { waitUntil: 'networkidle' });
+  await page.waitForTimeout(200);
+
+  const res = await page.evaluate(async () => {
+    const hass = {
+      language: 'it',
+      themes: { darkMode: true },
+      states: {
+        'switch.tv': {
+          entity_id: 'switch.tv',
+          state: 'on',
+          attributes: { friendly_name: 'TV Salone' },
+        },
+        'select.tv_input': {
+          entity_id: 'select.tv_input',
+          state: 'HDMI 1',
+          attributes: { friendly_name: 'Ingresso TV', options: ['HDMI 1', 'HDMI 2', 'HDMI 3', 'Netflix', 'YouTube'] },
+        },
+      },
+      callService: () => Promise.resolve(),
+    };
+
+    const card = document.createElement('m3e-status-card') as any;
+    card.hass = hass;
+    card.setConfig({
+      type: 'custom:m3e-status-card',
+      entity: 'switch.tv',
+      popup_type: 'custom',
+      popup_fullscreen: true,
+      custom_popup: {
+        show_single_selector: true,
+        single_selector_mode: 'entity',
+        single_selector_entity: 'select.tv_input',
+        single_selector_name: 'Ingresso',
+      },
+    });
+    document.body.appendChild(card);
+    await card.updateComplete;
+
+    card.openPopup();
+    await card.updateComplete;
+    await new Promise((r) => setTimeout(r, 350));
+
+    const dialogEl = card.shadowRoot?.querySelector('m3e-dialog') as any;
+    const nativeDialog = dialogEl?.shadowRoot?.querySelector('dialog.m3e-dialog') as HTMLElement | null;
+    if (nativeDialog) {
+      nativeDialog.style.setProperty('--m3e-runtime-safe-top', '36px');
+    }
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+    const header = card.shadowRoot?.querySelector('m3e-popup-header');
+    const closeBtn = header?.shadowRoot?.querySelector('.m3e-ph-lead-btn') as HTMLElement | null;
+    const headerTopBefore = closeBtn?.getBoundingClientRect().top ?? 0;
+
+    // Open child <m3e-sub-sheet> via <m3e-single-selector>
+    const customPopup = card.shadowRoot?.querySelector('m3e-custom-popup');
+    const singleSel = customPopup?.shadowRoot?.querySelector('m3e-single-selector');
+    const triggerBtn = singleSel?.shadowRoot?.querySelector('button.m3e-selector-trigger') as HTMLElement | null;
+    triggerBtn?.click();
+    await card.updateComplete;
+    await new Promise((r) => setTimeout(r, 350));
+
+    const subSheet = card.shadowRoot?.querySelector('m3e-sub-sheet') as any;
+    const subOpened = Boolean(subSheet?.open);
+    const headerTopWithSub = closeBtn?.getBoundingClientRect().top ?? 0;
+
+    // Close child <m3e-sub-sheet>
+    const subCloseBtn = subSheet?.shadowRoot?.querySelector('button.close-btn, .m3e-ph-lead-btn') as HTMLElement | null;
+    subCloseBtn?.click();
+    await card.updateComplete;
+    await new Promise((r) => setTimeout(r, 400));
+
+    const headerTopAfterSub = closeBtn?.getBoundingClientRect().top ?? 0;
+    const hasFullscreenAttr = nativeDialog?.hasAttribute('data-fullscreen-sheet') ?? false;
+    const hasFullscreenClass = nativeDialog?.classList.contains('is-fullscreen-sheet') ?? false;
+
+    card.remove();
+    return {
+      headerTopBefore,
+      subOpened,
+      headerTopWithSub,
+      headerTopAfterSub,
+      hasFullscreenAttr,
+      hasFullscreenClass,
+    };
+  });
+
+  expect(res.headerTopBefore).toBeGreaterThanOrEqual(36);
+  expect(res.subOpened).toBe(true);
+  expect(Math.abs(res.headerTopWithSub - res.headerTopBefore)).toBeLessThanOrEqual(1);
+  expect(Math.abs(res.headerTopAfterSub - res.headerTopBefore)).toBeLessThanOrEqual(1);
+  expect(res.hasFullscreenAttr || res.hasFullscreenClass).toBe(true);
+  expect(pageErrors).toEqual([]);
+});
+
+test('two-phase close keeps height, options, and opacity=1 mid-exit on remote Sources & light Scenes', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(err.message));
+
+  await page.goto('/tests/harness.html', { waitUntil: 'networkidle' });
+  await page.waitForTimeout(200);
+
+  const probe = await page.evaluate(async () => {
+    const readTranslateY = (el: Element | null) => {
+      if (!el) return 0;
+      const t = getComputedStyle(el).transform;
+      if (!t || t === 'none') return 0;
+      try {
+        return new DOMMatrix(t).m42;
+      } catch {
+        return 0;
+      }
+    };
+
+    const hass = {
+      language: 'it',
+      themes: { darkMode: true },
+      states: {
+        'media_player.test_tv': {
+          entity_id: 'media_player.test_tv',
+          state: 'on',
+          attributes: {
+            friendly_name: 'TV Test',
+            source: 'HDMI 1',
+            source_list: ['HDMI 1', 'HDMI 2', 'HDMI 3', 'Netflix', 'YouTube', 'Spotify'],
+            supported_features: 2048 | 128 | 256,
+          },
+        },
+        'light.test_neon': {
+          entity_id: 'light.test_neon',
+          state: 'on',
+          attributes: {
+            friendly_name: 'Neon Test',
+            brightness: 200,
+            effect: 'Rainbow',
+            effect_list: ['Rainbow', 'Ocean', 'Sunset', 'Aurora', 'Fire', 'Night'],
+            supported_color_modes: ['rgb'],
+          },
+        },
+      },
+      callService: () => Promise.resolve(),
+    };
+
+    // 1. m3e-remote-card -> Sources
+    const remote = document.createElement('m3e-remote-card') as any;
+    remote.hass = hass;
+    remote.setConfig({
+      type: 'custom:m3e-remote-card',
+      entity: 'media_player.test_tv',
+      media_player_entity: 'media_player.test_tv',
+      show_source: true,
+    });
+    document.body.appendChild(remote);
+    await remote.updateComplete;
+
+    const srcTrigger = remote.shadowRoot?.querySelector('m3e-single-selector')?.shadowRoot?.querySelector('button.m3e-selector-trigger') as HTMLElement | null;
+    srcTrigger?.click();
+    await remote.updateComplete;
+    await new Promise((r) => setTimeout(r, 350));
+
+    const remoteDlg = remote.shadowRoot?.querySelector('m3e-dialog') as any;
+    const remoteSurface = remoteDlg?.shadowRoot?.querySelector('.m3e-dialog-surface') as HTMLElement | null;
+    const remoteOpt = remote.shadowRoot?.querySelector('m3e-option-selector');
+    const remoteHeightBefore = remoteSurface?.getBoundingClientRect().height ?? 0;
+    const remoteOptsBefore = remoteOpt?.shadowRoot?.querySelectorAll('.opt-row, button').length ?? 0;
+
+    const remoteCloseBtn = remote.shadowRoot?.querySelector('m3e-popup-header')?.shadowRoot?.querySelector('.m3e-ph-lead-btn') as HTMLElement | null;
+    remoteCloseBtn?.click();
+    await new Promise((r) => setTimeout(r, 60));
+
+    const remoteMidHeight = remoteSurface?.getBoundingClientRect().height ?? 0;
+    const remoteMidY = readTranslateY(remoteSurface);
+    const remoteMidOpacity = remoteSurface ? parseFloat(getComputedStyle(remoteSurface).opacity) : 0;
+    const remoteMidOpts = remote.shadowRoot?.querySelector('m3e-option-selector')?.shadowRoot?.querySelectorAll('.opt-row, button').length ?? 0;
+
+    await new Promise((r) => setTimeout(r, 350));
+    const remoteClosedOpen = Boolean(remoteDlg?.open);
+    remote.remove();
+
+    // 2. m3e-light-card -> Scenes
+    const light = document.createElement('m3e-light-card') as any;
+    light.hass = hass;
+    light.setConfig({
+      type: 'custom:m3e-light-card',
+      entity: 'light.test_neon',
+    });
+    document.body.appendChild(light);
+    await light.updateComplete;
+
+    light.openPopup();
+    await light.updateComplete;
+    await new Promise((r) => setTimeout(r, 350));
+
+    const lightCtrl = light.shadowRoot?.querySelector('m3e-light-control');
+    const pickerBtn = lightCtrl?.shadowRoot?.querySelector('button.swatch-picker-btn, button.picker-btn, button[aria-label*="Scene"], button[aria-label*="scene"], button[aria-label*="Effett"], button[aria-label*="effect"]') as HTMLElement | null;
+    pickerBtn?.click();
+    await light.updateComplete;
+    await new Promise((r) => setTimeout(r, 350));
+
+    const lightSub = light.shadowRoot?.querySelector('m3e-sub-sheet') as any;
+    const lightSurface = lightSub?.shadowRoot?.querySelector('.sub-sheet, .m3e-sub-sheet-surface') as HTMLElement | null;
+    const lightOpt = lightSub?.querySelector('m3e-option-selector');
+    const lightHeightBefore = lightSurface?.getBoundingClientRect().height ?? 0;
+    const lightOptsBefore = lightOpt?.shadowRoot?.querySelectorAll('.opt-row, button').length ?? 0;
+
+    const lightCloseBtn = lightSub?.shadowRoot?.querySelector('button.close-btn, .m3e-ph-lead-btn') as HTMLElement | null;
+    lightCloseBtn?.click();
+    await new Promise((r) => setTimeout(r, 60));
+
+    const lightMidSurface = light.shadowRoot?.querySelector('m3e-sub-sheet')?.shadowRoot?.querySelector('.sub-sheet, .m3e-sub-sheet-surface') as HTMLElement | null;
+    const lightMidHeight = lightMidSurface?.getBoundingClientRect().height ?? 0;
+    const lightMidY = readTranslateY(lightMidSurface);
+    const lightMidOpacity = lightMidSurface ? parseFloat(getComputedStyle(lightMidSurface).opacity) : 0;
+    const lightMidOpts = light.shadowRoot?.querySelector('m3e-sub-sheet m3e-option-selector')?.shadowRoot?.querySelectorAll('.opt-row, button').length ?? 0;
+
+    await new Promise((r) => setTimeout(r, 350));
+    const lightClosedStillMounted = Boolean(light.shadowRoot?.querySelector('m3e-sub-sheet'));
+    light.remove();
+
+    return {
+      remoteHeightBefore,
+      remoteOptsBefore,
+      remoteMidHeight,
+      remoteMidY,
+      remoteMidOpacity,
+      remoteMidOpts,
+      remoteClosedOpen,
+      lightHeightBefore,
+      lightOptsBefore,
+      lightMidHeight,
+      lightMidY,
+      lightMidOpacity,
+      lightMidOpts,
+      lightClosedStillMounted,
+    };
+  });
+
+  // Remote Sources assertions
+  expect(probe.remoteHeightBefore).toBeGreaterThan(180);
+  expect(probe.remoteOptsBefore).toBeGreaterThan(0);
+  expect(Math.abs(probe.remoteMidHeight - probe.remoteHeightBefore)).toBeLessThanOrEqual(4);
+  expect(probe.remoteMidY).toBeGreaterThan(0);
+  expect(probe.remoteMidOpacity).toBe(1);
+  expect(probe.remoteMidOpts).toBeGreaterThan(0);
+  expect(probe.remoteClosedOpen).toBe(false);
+
+  // Light Scenes assertions
+  expect(probe.lightHeightBefore).toBeGreaterThan(180);
+  expect(probe.lightOptsBefore).toBeGreaterThan(0);
+  expect(Math.abs(probe.lightMidHeight - probe.lightHeightBefore)).toBeLessThanOrEqual(4);
+  expect(probe.lightMidY).toBeGreaterThan(0);
+  expect(probe.lightMidOpacity).toBe(1);
+  expect(probe.lightMidOpts).toBeGreaterThan(0);
+  expect(probe.lightClosedStillMounted).toBe(false);
+
+  expect(pageErrors).toEqual([]);
+});
+

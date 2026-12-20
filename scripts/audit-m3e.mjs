@@ -503,6 +503,81 @@ for (const file of walkTs(SRC_DIR)) {
   }
 }
 
+// Check 21 (BLOCKING): two-phase-close-no-premature-clear
+// Disallow clearing data state inside @m3e-close handlers on <m3e-dialog>/<m3e-sub-sheet>,
+// and disallow gating <m3e-sub-sheet> mount on the same boolean bound to its .open prop.
+for (const file of walkTs(SRC_DIR)) {
+  const r = rel(file);
+  if (!r.startsWith('src/cards/') && !r.startsWith('src/components/')) continue;
+  const content = fs.readFileSync(file, 'utf8');
+  const tagRe = /<(m3e-dialog|m3e-sub-sheet)\b([\s\S]*?)>/g;
+  let tm;
+  while ((tm = tagRe.exec(content)) !== null) {
+    const tag = tm[1];
+    const attrs = tm[2];
+    const closeMatch = attrs.match(/@m3e-close=\$\{([\s\S]*?)\}/);
+    if (closeMatch) {
+      const handlerBody = closeMatch[1];
+      if (/this\._\w+\s*=\s*(?:null|undefined|\[\]|''|"")/.test(handlerBody)) {
+        const lineNo = content.slice(0, tm.index).split(/\r?\n/).length;
+        violations.push(
+          `[two-phase-close-no-premature-clear] ${r}:${lineNo} -> <${tag}> @m3e-close clears data state immediately; set only open = false and clear in @m3e-closed/@m3e-sub-closed`,
+        );
+      }
+    }
+    if (tag === 'm3e-sub-sheet') {
+      const openProp = attrs.match(/\.open=\$\{\s*(this\._\w+)\s*\}/);
+      if (openProp) {
+        const openVar = openProp[1];
+        const beforeLines = content.slice(0, tm.index).split(/\r?\n/).slice(-25).join('\n');
+        const escaped = openVar.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        if (new RegExp(`\\$\\{\\s*${escaped}\\s*(?:&&|\\?)`).test(beforeLines)) {
+          const lineNo = content.slice(0, tm.index).split(/\r?\n/).length;
+          violations.push(
+            `[two-phase-close-no-premature-clear] ${r}:${lineNo} -> <m3e-sub-sheet> mount is gated on ${openVar} which is also bound to .open; use a separate *Rendered/*Closing flag`,
+          );
+        }
+      }
+    }
+  }
+}
+
+// Check 22 (BLOCKING): safe-area-preserved-on-dialog-states
+// Ensure <m3e-dialog> uses classMap (never overwrites imperative is-fullscreen-sheet),
+// and disallow literal pixel padding/padding-top on fullscreen/side-pane .m3e-dialog-surface rules without --m3e-safe-top.
+const dialogPrimitiveFiles = [
+  path.resolve(SRC_DIR, 'styles/m3e-tokens.ts'),
+  path.resolve(SRC_DIR, 'components/m3e-dialog.ts'),
+  path.resolve(SRC_DIR, 'components/m3e-sub-sheet.ts'),
+];
+for (const file of dialogPrimitiveFiles) {
+  if (!fs.existsSync(file)) continue;
+  const r = rel(file);
+  const content = fs.readFileSync(file, 'utf8');
+  if (r.endsWith('m3e-dialog.ts')) {
+    if (/<dialog\b[^>]*\bclass=\$\{(?!classMap\()/.test(content)) {
+      violations.push(
+        `[safe-area-preserved-on-dialog-states] ${r} -> <dialog> must use classMap(...) so Lit re-renders never wipe imperative is-fullscreen-sheet`,
+      );
+    }
+  }
+  const stateSurfaceRe = /([^{}]*(?:\.is-fullscreen|\.has-side-pane)[^{}]*\.m3e-dialog-surface[^{}]*)\{([^}]*)\}/g;
+  let sm;
+  while ((sm = stateSurfaceRe.exec(content)) !== null) {
+    const selector = sm[1].trim();
+    const body = sm[2];
+    if (
+      (/\bpadding-top\s*:\s*\d+px\b/.test(body) || /\bpadding\s*:\s*\d+px\b/.test(body)) &&
+      !/var\(--m3e-safe-top\)/.test(body)
+    ) {
+      const lineNo = content.slice(0, sm.index).split(/\r?\n/).length;
+      violations.push(
+        `[safe-area-preserved-on-dialog-states] ${r}:${lineNo} -> ${selector} overrides padding/padding-top with literal px without var(--m3e-safe-top)`,
+      );
+    }
+  }
+}
+
 // Check 5: Warn on legacy manual .m3e-side-pane-backdrop outside m3e-sub-sheet.ts
 const warnings = [...rawDialogWarnings, ...safeAreaWarnings, ...asymmetricHeaderWarnings, ...verticalCenterWarnings];
 for (const file of walkTs(SRC_DIR)) {

@@ -78,6 +78,7 @@ export class M3ERemoteCard extends LitElement {
   @state() private _padActive = false;
   @state() private _padTapPulse = false;
   @state() private _selectorSheet: RemoteSelectorRequest | null = null;
+  @state() private _selectorOpen = false;
   @state() private _pendingSelectorOpt: string | null = null;
   private _pendingSelectorKind: 'source' | 'sound_mode' | 'other' | null = null;
   private _pendingSelectorTimer: number | null = null;
@@ -139,6 +140,7 @@ export class M3ERemoteCard extends LitElement {
     super.disconnectedCallback();
     this._clearPendingSelector();
     this._sourceDialogEl?.forceClose(() => {
+      this._selectorOpen = false;
       this._selectorSheet = null;
     });
     this._clearPadTimers();
@@ -176,6 +178,7 @@ export class M3ERemoteCard extends LitElement {
       changedProps.has('_padActive') ||
       changedProps.has('_padTapPulse') ||
       changedProps.has('_selectorSheet') ||
+      changedProps.has('_selectorOpen') ||
       changedProps.has('_pendingSelectorOpt') ||
       changedProps.has(PENDING_PROP)
     ) {
@@ -352,11 +355,11 @@ export class M3ERemoteCard extends LitElement {
     this._clearPendingSelector();
     this._pendingSelectorKind = kind;
     this._selectorSheet = req;
+    this._selectorOpen = true;
   }
 
   private _closeSourceDialog(): void {
-    this._clearPendingSelector();
-    this._selectorSheet = null;
+    this._selectorOpen = false;
   }
 
   private _clearPadTimers(): void {
@@ -1185,7 +1188,7 @@ export class M3ERemoteCard extends LitElement {
 
       <!-- Unified Selector Sheet Dialog (Sources, Sound Mode & Custom Selectors) -->
       <m3e-dialog
-        .open=${Boolean(this._selectorSheet)}
+        .open=${this._selectorOpen}
         archetype="single"
         .draggable=${true}
         @m3e-close=${(e: Event) => {
@@ -1194,6 +1197,7 @@ export class M3ERemoteCard extends LitElement {
         }}
         @m3e-closed=${(e: Event) => {
           if (e.target !== e.currentTarget) return;
+          this._selectorOpen = false;
           this._clearPendingSelector();
           this._selectorSheet = null;
         }}

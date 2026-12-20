@@ -482,7 +482,8 @@ export const m3eDialogStyles = css`
       padding: var(--m3e-close-inset) 16px calc(24px + env(safe-area-inset-bottom, 0px));
     }
 
-    dialog.m3e-dialog[open].is-fullscreen-sheet .m3e-dialog-surface {
+    dialog.m3e-dialog[open].is-fullscreen-sheet .m3e-dialog-surface,
+    dialog.m3e-dialog[open][data-fullscreen-sheet] .m3e-dialog-surface {
       max-height: 100dvh;
       border-radius: 0;
       clip-path: none;
