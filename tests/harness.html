@@ -535,6 +535,16 @@
             code_arm_required: false,
           },
         },
+        'sensor.portainer_cpu': {
+          entity_id: 'sensor.portainer_cpu',
+          state: '12.4',
+          last_changed: nowIso,
+          last_updated: nowIso,
+          attributes: {
+            friendly_name: 'Portainer CPU',
+            unit_of_measurement: '%',
+          },
+        },
       };
 
       const hass = {
@@ -807,6 +817,15 @@
           config: {
             type: 'custom:m3e-status-card',
             entity: 'alarm_control_panel.alarmo_garage',
+          },
+        },
+        {
+          testId: 'card-portainer',
+          tag: 'm3e-status-card',
+          config: {
+            type: 'custom:m3e-status-card',
+            entity: 'sensor.portainer_cpu',
+            popup_type: 'container',
           },
         },
       ];

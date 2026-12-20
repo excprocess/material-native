@@ -1128,22 +1128,27 @@ export class M3EPeopleCard extends LitElement {
 
       .map-overlay-header {
         position: absolute;
-        top: max(16px, env(safe-area-inset-top, 0px));
-        left: 16px;
-        right: 16px;
+        top: var(--m3e-close-inset);
+        left: var(--m3e-close-inset);
+        right: var(--m3e-close-inset);
         z-index: 4;
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         justify-content: space-between;
         gap: 12px;
         pointer-events: none;
       }
 
+      dialog.m3e-dialog[open].is-fullscreen .map-overlay-header,
+      dialog.m3e-dialog[open].is-fullscreen-sheet .map-overlay-header {
+        top: calc(var(--m3e-safe-top) + var(--m3e-close-inset));
+      }
+
       .map-overlay-btn {
         pointer-events: auto;
-        flex: 0 0 40px;
-        width: 40px;
-        height: 40px;
+        flex: 0 0 var(--m3e-close-size);
+        width: var(--m3e-close-size);
+        height: var(--m3e-close-size);
         border: 0;
         border-radius: 50%;
         background: color-mix(
@@ -1196,9 +1201,9 @@ export class M3EPeopleCard extends LitElement {
         position: relative;
         z-index: 2;
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         gap: 10px;
-        padding: 16px 16px 30px;
+        padding: var(--m3e-close-inset) var(--m3e-close-inset) 30px;
         background: linear-gradient(
           to bottom,
           rgba(0, 0, 0, 0.54) 0%,

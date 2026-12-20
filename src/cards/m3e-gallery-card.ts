@@ -1674,9 +1674,9 @@ export class M3EGalleryCard extends LitElement {
         position: relative;
         z-index: 2;
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         gap: 10px;
-        padding: 12px 12px 22px;
+        padding: var(--m3e-close-inset) var(--m3e-close-inset) 22px;
         background: linear-gradient(
           to bottom,
           rgba(0, 0, 0, 0.54) 0%,
@@ -1688,8 +1688,8 @@ export class M3EGalleryCard extends LitElement {
 
       .icon-btn {
         pointer-events: auto;
-        width: 42px;
-        height: 42px;
+        width: var(--m3e-close-size);
+        height: var(--m3e-close-size);
         border: 0;
         border-radius: 50%;
         background: rgba(18, 20, 24, 0.62);
@@ -1708,7 +1708,7 @@ export class M3EGalleryCard extends LitElement {
       }
 
       .header-spacer {
-        width: 42px;
+        width: var(--m3e-close-size);
         flex-shrink: 0;
       }
 

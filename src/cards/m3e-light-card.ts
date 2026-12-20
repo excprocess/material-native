@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
 import { triggerHaptic } from '../utils/haptics';
+import { suppressNextWindowClick } from '../controllers/gesture-controller';
 import type {
   HassEntity,
   HomeAssistant,
@@ -815,6 +816,7 @@ export class M3ELightCard extends LitElement {
       if (!this._hasMoved && this._pointerId !== null) {
         this._longPressTriggered = true;
         this._suppressNextClick = true;
+        suppressNextWindowClick();
         if (this._suppressClickTimer !== null) window.clearTimeout(this._suppressClickTimer);
         this._suppressClickTimer = window.setTimeout(() => {
           this._suppressClickTimer = null;

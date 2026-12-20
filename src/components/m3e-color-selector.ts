@@ -554,14 +554,15 @@ export class M3EColorSelector extends LitElement {
       .sheet-header {
         flex: 0 0 auto;
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         gap: 12px;
       }
 
       .close-btn {
-        flex: 0 0 44px;
-        width: 44px;
-        height: 44px;
+        flex: 0 0 var(--m3e-close-size);
+        width: var(--m3e-close-size);
+        height: var(--m3e-close-size);
+        align-self: flex-start;
         border: 0;
         border-radius: 50%;
         background: transparent;

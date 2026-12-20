@@ -345,10 +345,12 @@ export class M3EOptionSelector extends LitElement {
     /* Sheet Handle & Header */
     .sheet-handle-zone {
       display: flex;
-      align-items: center;
+      align-items: flex-end;
       justify-content: center;
       width: 100%;
-      padding: 4px 0 12px;
+      height: var(--m3e-sheet-handle-clearance);
+      min-height: var(--m3e-sheet-handle-clearance);
+      padding: 0;
       cursor: grab;
       touch-action: none;
       flex-shrink: 0;
@@ -368,17 +370,19 @@ export class M3EOptionSelector extends LitElement {
 
     .sheet-header {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       gap: 10px;
+      margin-top: var(--m3e-close-inset);
       margin-bottom: 14px;
-      min-height: 40px;
+      min-height: var(--m3e-close-size);
       flex-shrink: 0;
     }
 
     .sheet-close-btn {
-      flex: 0 0 40px;
-      width: 40px;
-      height: 40px;
+      flex: 0 0 var(--m3e-close-size);
+      width: var(--m3e-close-size);
+      height: var(--m3e-close-size);
+      align-self: flex-start;
       border: 0;
       padding: 0;
       border-radius: 50%;
@@ -412,6 +416,10 @@ export class M3EOptionSelector extends LitElement {
     @media (min-width: 768px) {
       .sheet-handle-zone {
         display: none;
+      }
+
+      .sheet-header {
+        margin-top: 0;
       }
 
       .sheet-close-btn .icon-mobile {

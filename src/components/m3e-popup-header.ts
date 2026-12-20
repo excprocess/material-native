@@ -533,27 +533,27 @@ export class M3EPopupHeader extends LitElement {
 
       .m3e-ph-sticky-bar {
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         gap: 8px;
-        min-height: 64px;
+        min-height: var(--m3e-close-size);
         flex: 0 0 auto;
         box-sizing: border-box;
       }
 
       .m3e-ph-sticky-bar.fmt-small {
-        min-height: 44px;
-        margin-inline-start: calc(12px - var(--m3e-header-bleed-x, 20px));
+        min-height: var(--m3e-close-size);
+        margin-inline: calc(var(--m3e-close-inset) - var(--m3e-header-bleed-x, 20px));
       }
 
       .m3e-ph-sticky-bar.fmt-large,
       .m3e-ph-sticky-bar.fmt-fullscreen_tonal {
         position: sticky;
-        top: calc(-1 * var(--m3e-header-bleed-top, 20px));
+        top: calc(-1 * var(--m3e-header-bleed-top, var(--m3e-close-inset)));
         z-index: 10;
         margin-inline: calc(-1 * var(--m3e-header-bleed-x, 20px));
-        margin-top: calc(-1 * var(--m3e-header-bleed-top, 20px));
-        padding-inline: var(--m3e-header-bleed-x, 20px);
-        padding-top: var(--m3e-header-bleed-top, 20px);
+        margin-top: calc(-1 * var(--m3e-header-bleed-top, var(--m3e-close-inset)));
+        padding-inline: var(--m3e-close-inset);
+        padding-top: var(--m3e-header-bleed-top, var(--m3e-close-inset));
         padding-bottom: 4px;
         background: var(--md-sys-color-surface, #131316);
         box-shadow: none;
@@ -585,8 +585,11 @@ export class M3EPopupHeader extends LitElement {
 
       .m3e-ph-lead-btn {
         position: relative;
-        overflow: hidden;
-        flex: 0 0 auto;
+        overflow: visible;
+        flex: 0 0 var(--m3e-close-size);
+        width: var(--m3e-close-size);
+        height: var(--m3e-close-size);
+        align-self: flex-start;
         border: 0;
         padding: 0;
         border-radius: 50%;
@@ -598,15 +601,19 @@ export class M3EPopupHeader extends LitElement {
         transition: background-color 180ms cubic-bezier(0.2, 0, 0, 1);
       }
 
+      .m3e-ph-lead-btn::after {
+        content: '';
+        position: absolute;
+        inset: -4px;
+      }
+
       .m3e-ph-lead-btn.is-close {
-        width: 44px;
-        height: 44px;
         background: transparent;
         color: var(--md-sys-color-on-surface, #e3e2e6);
       }
 
       .m3e-ph-lead-btn.is-close ha-icon {
-        --mdc-icon-size: 24px;
+        --mdc-icon-size: 22px;
       }
 
       .m3e-ph-lead-btn.is-close:hover {
@@ -614,8 +621,6 @@ export class M3EPopupHeader extends LitElement {
       }
 
       .m3e-ph-lead-btn.is-tonal-back {
-        width: 40px;
-        height: 40px;
         background: var(--md-sys-color-surface-container-highest, #343438);
         color: var(--md-sys-color-on-surface, #e3e2e6);
       }
@@ -632,6 +637,7 @@ export class M3EPopupHeader extends LitElement {
       .m3e-ph-title-block {
         flex: 1 1 auto;
         min-width: 110px;
+        min-height: var(--m3e-close-size);
         display: flex;
         flex-direction: column;
         justify-content: center;
@@ -695,6 +701,7 @@ export class M3EPopupHeader extends LitElement {
 
       .m3e-ph-actions {
         flex: 0 0 auto;
+        min-height: var(--m3e-close-size);
         display: flex;
         align-items: center;
         gap: 6px;

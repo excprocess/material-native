@@ -81,6 +81,11 @@ export const m3eBaseStyles = css`
     /* Uniform Tactile Press-Rebound Scale (tiles vs wide cards) */
     --m3e-press-scale-tile: 0.965;
     --m3e-press-scale-card: 0.978;
+
+    /* Symmetric Popup Close/Back Button Geometry (Single Source of Truth) */
+    --m3e-close-size: 40px;
+    --m3e-close-inset: 12px;
+    --m3e-sheet-handle-clearance: 16px;
   }
 
   *,
@@ -331,9 +336,9 @@ export const m3eDialogStyles = css`
     border-radius: 32px;
     clip-path: inset(0 round 32px);
     --m3e-header-bleed-x: 20px;
-    --m3e-header-bleed-top: 12px;
+    --m3e-header-bleed-top: var(--m3e-close-inset);
     --m3e-sheet-pad-x: 20px;
-    padding: 12px 20px 24px;
+    padding: var(--m3e-close-inset) 20px 24px;
     display: flex;
     flex-direction: column;
     gap: 16px;
@@ -364,8 +369,8 @@ export const m3eDialogStyles = css`
     border-radius: 0;
     clip-path: none;
     box-shadow: none;
-    --m3e-header-bleed-top: calc(var(--m3e-safe-top) + 8px);
-    padding-top: calc(var(--m3e-safe-top) + 8px);
+    --m3e-header-bleed-top: calc(var(--m3e-safe-top) + var(--m3e-close-inset));
+    padding-top: calc(var(--m3e-safe-top) + var(--m3e-close-inset));
     padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
   }
 
@@ -403,17 +408,17 @@ export const m3eDialogStyles = css`
       box-sizing: border-box;
       box-shadow: none;
       --m3e-header-bleed-x: 16px;
-      --m3e-header-bleed-top: 12px;
+      --m3e-header-bleed-top: var(--m3e-close-inset);
       --m3e-sheet-pad-x: 16px;
-      padding: 12px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+      padding: var(--m3e-close-inset) 16px calc(24px + env(safe-area-inset-bottom, 0px));
     }
 
     dialog.m3e-dialog[open].is-fullscreen-sheet .m3e-dialog-surface {
       max-height: 100dvh;
       border-radius: 0;
       clip-path: none;
-      --m3e-header-bleed-top: calc(var(--m3e-safe-top) + 8px);
-      padding-top: calc(var(--m3e-safe-top) + 8px);
+      --m3e-header-bleed-top: calc(var(--m3e-safe-top) + var(--m3e-close-inset));
+      padding-top: calc(var(--m3e-safe-top) + var(--m3e-close-inset));
     }
   }
 

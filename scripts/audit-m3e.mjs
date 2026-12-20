@@ -301,8 +301,79 @@ for (const file of walkTs(SRC_DIR)) {
   });
 }
 
+// Check 18: Symmetric close/back button inset & size must use tokens outside m3e-tokens.ts / m3e-primitives.ts
+const closeBtnSelectorsRe = /(\.(?:close-btn|m3e-close-btn|sheet-close-btn|header-close|m3e-ph-lead-btn|map-overlay-btn)[^{]*)\{([^}]*)\}/g;
+const closeDimPropRe = /\b(top|left|margin-top|margin-left|width|height)\s*:\s*([^;\n}]+)/g;
+const allowedCloseValueRe = /var\(--m3e-(?:close-inset|close-size|safe-top|sheet-handle-clearance)\)|^0(?:px)?$|^auto$|^50%$/;
+for (const file of walkTs(SRC_DIR)) {
+  const abs = path.resolve(file);
+  if (abs === tokensFile || abs === path.resolve(primitivesFile)) continue;
+  const content = fs.readFileSync(file, 'utf8');
+  let m;
+  while ((m = closeBtnSelectorsRe.exec(content)) !== null) {
+    const selector = m[1];
+    if (selector.includes('::after') || selector.includes('svg') || selector.includes('ha-icon')) continue;
+    const body = m[2];
+    const baseLine = content.slice(0, m.index).split(/\r?\n/).length;
+    let dm;
+    closeDimPropRe.lastIndex = 0;
+    while ((dm = closeDimPropRe.exec(body)) !== null) {
+      const prop = dm[1];
+      const val = dm[2].trim();
+      if (!allowedCloseValueRe.test(val) && /\d+px\b/.test(val)) {
+        violations.push(
+          `[close-button-inset-token-only] ${rel(file)}:${baseLine} -> ${selector.trim()} sets ${prop}: ${val}. La posizione/dimensione di X e ← nei popup deve provenire esclusivamente da --m3e-close-inset e --m3e-close-size (o dalla primitiva condivisa) per garantire simmetria globale.`,
+        );
+      }
+    }
+  }
+}
+
+// Check 19: Warn/error on asymmetric literal pixel padding-top vs padding-left on popup headers/surfaces
+const headerPadRe = /(\.(?:m3e-dialog-surface|popup-header|dialog-header|sheet-header|train-sheet|transit-sheet)[^{]*)\{([^}]*)\}/g;
+const asymmetricHeaderWarnings = [];
+for (const file of walkTs(SRC_DIR)) {
+  const abs = path.resolve(file);
+  if (abs === tokensFile || abs === path.resolve(primitivesFile)) continue;
+  const content = fs.readFileSync(file, 'utf8');
+  let m;
+  while ((m = headerPadRe.exec(content)) !== null) {
+    const selector = m[1];
+    const body = m[2];
+    const padMatch = body.match(/\bpadding\s*:\s*(\d+)px\s+(\d+)px(?:\s+\d+px)?(?:\s+(\d+)px)?\s*;/);
+    if (padMatch) {
+      const pTop = Number(padMatch[1]);
+      const pLeft = Number(padMatch[3] ?? padMatch[2]);
+      if (pTop !== pLeft && !/var\(--m3e-(?:safe-top|sheet-handle-clearance|close-inset)\)/.test(body)) {
+        const lineNo = content.slice(0, m.index).split(/\r?\n/).length;
+        asymmetricHeaderWarnings.push(
+          `[no-asymmetric-popup-header-padding] ${rel(file)}:${lineNo} -> ${selector.trim()} has asymmetric padding-top (${pTop}px) vs padding-left (${pLeft}px); use var(--m3e-close-inset)`,
+        );
+      }
+    }
+  }
+}
+
+// Check 20: Warn if popup header containers vertically center close button instead of flex-start
+const verticalCenterHeaderRe = /(\.(?:m3e-dialog-header|sheet-header|m3e-ph-sticky-bar|dialog-header|popup-header)[^{]*)\{([^}]*)\}/g;
+const verticalCenterWarnings = [];
+for (const file of walkTs(SRC_DIR)) {
+  const content = fs.readFileSync(file, 'utf8');
+  let m;
+  while ((m = verticalCenterHeaderRe.exec(content)) !== null) {
+    const selector = m[1];
+    const body = m[2];
+    if (/align-items\s*:\s*center\b/.test(body)) {
+      const lineNo = content.slice(0, m.index).split(/\r?\n/).length;
+      verticalCenterWarnings.push(
+        `[no-vertical-center-close-btn] ${rel(file)}:${lineNo} -> ${selector.trim()} uses align-items: center (use flex-start so X/← never shifts when subtitles wrap)`,
+      );
+    }
+  }
+}
+
 // Check 5: Warn on legacy manual .m3e-side-pane-backdrop outside m3e-sub-sheet.ts
-const warnings = [...rawDialogWarnings, ...safeAreaWarnings];
+const warnings = [...rawDialogWarnings, ...safeAreaWarnings, ...asymmetricHeaderWarnings, ...verticalCenterWarnings];
 for (const file of walkTs(SRC_DIR)) {
   const r = rel(file);
   if (r.endsWith('m3e-sub-sheet.ts') || r.endsWith('m3e-tokens.ts')) continue;

@@ -47,10 +47,12 @@ export class M3EDialog extends LitElement {
   @property({ type: Boolean, reflect: true }) public closing = false;
   private _frozenArchetype: M3EDialogArchetype | null = null;
   private _frozenHasSidePane: boolean | null = null;
+  private _backdropPressStarted = false;
 
   private _clearFreeze(): void {
     this._frozenArchetype = null;
     this._frozenHasSidePane = null;
+    this._backdropPressStarted = false;
     if (this._dialogEl) this._dialogEl.style.width = '';
   }
 
@@ -131,6 +133,7 @@ export class M3EDialog extends LitElement {
 
   private _requestClose(fromY = 0): void {
     if (this.closing) return;
+    this._backdropPressStarted = false;
     this.dispatchEvent(
       new CustomEvent<{ fromY: number }>('m3e-close', {
         bubbles: false,
@@ -172,8 +175,16 @@ export class M3EDialog extends LitElement {
     );
   }
 
+  private _onDialogPointerDown(e: PointerEvent): void {
+    this._backdropPressStarted =
+      e.target === e.currentTarget && e.composedPath()[0] === e.currentTarget;
+  }
+
   private _onBackdropClick(e: MouseEvent): void {
-    if (e.target !== e.currentTarget) return;
+    const startedOnBackdrop = this._backdropPressStarted;
+    this._backdropPressStarted = false;
+    if (!startedOnBackdrop) return;
+    if (e.target !== e.currentTarget || e.composedPath()[0] !== e.currentTarget) return;
     this._requestClose(0);
   }
 
@@ -271,6 +282,10 @@ export class M3EDialog extends LitElement {
     return html`
       <dialog
         class=${classes}
+        @pointerdown=${(e: PointerEvent) => this._onDialogPointerDown(e)}
+        @pointercancel=${() => {
+          this._backdropPressStarted = false;
+        }}
         @click=${(e: MouseEvent) => this._onBackdropClick(e)}
         @cancel=${(e: Event) => this._onCancel(e)}
         @touchstart=${(e: TouchEvent) => resetDialogTouch(this._dialogEl, e)}
@@ -280,35 +295,37 @@ export class M3EDialog extends LitElement {
       >
         ${this._rendered
           ? html`
-              <div class="m3e-dialog-surface ${this._hasCollapsingHeader ? 'has-collapsing-header' : ''} ${this.draggable ? 'is-draggable' : ''} ${this.closing ? 'is-closing' : ''}">
-                ${this.draggable
-                  ? html`
-                      <div
-                        class="m3e-sheet-handle-zone"
-                        role="presentation"
-                        @pointerdown=${(e: PointerEvent) => this._onHandlePointerDown(e)}
-                      >
-                        <div class="m3e-sheet-handle" aria-hidden="true"></div>
-                      </div>
-                    `
-                  : nothing}
-                <div
-                  class="m3e-dialog-header-slot ${this._hasCollapsingHeader ? 'is-collapsing-header' : ''}"
-                  @pointerdown=${(e: PointerEvent) => this._onHeaderPointerDown(e)}
-                >
-                  <slot name="header" @slotchange=${this._onHeaderSlotChange}></slot>
-                </div>
-                <div class="m3e-dialog-body ${isTwoPane ? 'is-two-pane' : ''} ${this.splitScroll ? 'is-split-scroll' : ''}">
-                  <div class="m3e-dialog-primary">
-                    <slot name="primary"></slot>
-                    <slot></slot>
+              <div class="m3e-dialog-stage">
+                <div class="m3e-dialog-surface ${this._hasCollapsingHeader ? 'has-collapsing-header' : ''} ${this.draggable ? 'is-draggable' : ''} ${this.closing ? 'is-closing' : ''}">
+                  ${this.draggable
+                    ? html`
+                        <div
+                          class="m3e-sheet-handle-zone"
+                          role="presentation"
+                          @pointerdown=${(e: PointerEvent) => this._onHandlePointerDown(e)}
+                        >
+                          <div class="m3e-sheet-handle" aria-hidden="true"></div>
+                        </div>
+                      `
+                    : nothing}
+                  <div
+                    class="m3e-dialog-header-slot ${this._hasCollapsingHeader ? 'is-collapsing-header' : ''}"
+                    @pointerdown=${(e: PointerEvent) => this._onHeaderPointerDown(e)}
+                  >
+                    <slot name="header" @slotchange=${this._onHeaderSlotChange}></slot>
                   </div>
-                  <div class="m3e-dialog-secondary ${this._hasSecondary ? '' : 'is-empty'}">
-                    <slot name="secondary" @slotchange=${this._onSecondarySlotChange}></slot>
+                  <div class="m3e-dialog-body ${isTwoPane ? 'is-two-pane' : ''} ${this.splitScroll ? 'is-split-scroll' : ''}">
+                    <div class="m3e-dialog-primary">
+                      <slot name="primary"></slot>
+                      <slot></slot>
+                    </div>
+                    <div class="m3e-dialog-secondary ${this._hasSecondary ? '' : 'is-empty'}">
+                      <slot name="secondary" @slotchange=${this._onSecondarySlotChange}></slot>
+                    </div>
                   </div>
                 </div>
+                <slot name="side-pane"></slot>
               </div>
-              <slot name="side-pane"></slot>
             `
           : nothing}
       </dialog>
@@ -325,6 +342,10 @@ export class M3EDialog extends LitElement {
 
       dialog.m3e-dialog:not([open]) {
         display: none !important;
+      }
+
+      .m3e-dialog-stage {
+        display: contents;
       }
 
       .m3e-dialog-surface {
@@ -344,11 +365,12 @@ export class M3EDialog extends LitElement {
       .m3e-sheet-handle-zone {
         flex: 0 0 auto;
         display: flex;
-        align-items: center;
+        align-items: flex-end;
         justify-content: center;
         width: 100%;
-        min-height: 28px;
-        padding: 6px 0 6px;
+        height: var(--m3e-sheet-handle-clearance);
+        min-height: var(--m3e-sheet-handle-clearance);
+        padding: 0;
         touch-action: none;
         cursor: grab;
       }
@@ -429,7 +451,11 @@ export class M3EDialog extends LitElement {
         }
 
         dialog.m3e-dialog:not(.is-fullscreen):not(.is-fullscreen-sheet) .m3e-dialog-surface.is-draggable {
-          padding-top: 6px;
+          padding-top: 0;
+        }
+
+        dialog.m3e-dialog .m3e-dialog-surface.is-draggable .m3e-dialog-header-slot {
+          margin-top: var(--m3e-close-inset);
         }
 
         dialog.m3e-dialog .m3e-dialog-surface.is-draggable .m3e-dialog-header-slot:not(.is-collapsing-header) {
@@ -440,7 +466,13 @@ export class M3EDialog extends LitElement {
         dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface,
         dialog.m3e-dialog[open].is-fullscreen-sheet .m3e-dialog-surface,
         dialog.m3e-dialog[open].is-mobile-fullscreen .m3e-dialog-surface {
-          padding-top: calc(var(--m3e-safe-top) + 8px);
+          --m3e-header-bleed-top: calc(var(--m3e-safe-top) + var(--m3e-close-inset));
+          padding-top: calc(var(--m3e-safe-top) + var(--m3e-close-inset));
+        }
+
+        dialog.m3e-dialog[open].is-fullscreen-sheet .m3e-dialog-surface.is-draggable {
+          --m3e-header-bleed-top: var(--m3e-safe-top);
+          padding-top: var(--m3e-safe-top);
         }
 
         dialog.m3e-dialog[open].is-mobile-fullscreen .m3e-dialog-surface {
@@ -487,6 +519,18 @@ export class M3EDialog extends LitElement {
       }
 
       @media (min-width: 768px) {
+        dialog.m3e-dialog[open].has-side-pane .m3e-dialog-stage {
+          display: flex;
+          flex-direction: row;
+          align-items: stretch;
+          flex: 1 1 auto;
+          width: 100%;
+          min-width: 0;
+          max-height: inherit;
+          background: var(--md-sys-color-surface, #131316);
+          border-radius: inherit;
+        }
+
         .m3e-sheet-handle-zone,
         .m3e-sheet-handle {
           display: none !important;

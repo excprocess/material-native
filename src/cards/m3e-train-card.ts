@@ -1674,22 +1674,24 @@ export class M3eTrainCard extends LitElement {
         display: flex;
         flex-direction: column;
         gap: 10px;
-        padding: 14px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+        padding: var(--m3e-close-inset) var(--m3e-close-inset) calc(12px + env(safe-area-inset-bottom, 0px));
         background-color: var(--md-sys-color-surface);
         color: var(--md-sys-color-on-surface);
       }
 
       .sheet-header {
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         gap: 12px;
       }
 
       .sheet-title-col {
         flex: 1 1 auto;
         min-width: 0;
+        min-height: var(--m3e-close-size);
         display: flex;
         flex-direction: column;
+        justify-content: center;
         gap: 1px;
       }
 

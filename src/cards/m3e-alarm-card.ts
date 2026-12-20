@@ -1479,15 +1479,17 @@ export class M3EAlarmCard extends LitElement {
 
       .sheet-header {
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         gap: 12px;
       }
 
       .sheet-title-col {
         flex: 1 1 auto;
         min-width: 0;
+        min-height: var(--m3e-close-size);
         display: flex;
         flex-direction: column;
+        justify-content: center;
         gap: 1px;
       }
 

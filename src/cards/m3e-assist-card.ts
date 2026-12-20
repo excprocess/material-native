@@ -484,7 +484,7 @@ export class M3EAssistCard extends LitElement {
         color: var(--md-sys-color-on-surface, #1b1b1f);
         border-radius: 32px;
         clip-path: inset(0 round 32px);
-        padding: 18px 20px 24px;
+        padding: var(--m3e-close-inset) var(--m3e-close-inset) 24px;
         display: flex;
         flex-direction: column;
         gap: 14px;
@@ -514,7 +514,7 @@ export class M3EAssistCard extends LitElement {
 
       .dialog-header {
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         justify-content: space-between;
         gap: 12px;
       }
@@ -528,9 +528,10 @@ export class M3EAssistCard extends LitElement {
       }
 
       .close-btn {
-        flex: 0 0 40px;
-        width: 40px;
-        height: 40px;
+        flex: 0 0 var(--m3e-close-size);
+        width: var(--m3e-close-size);
+        height: var(--m3e-close-size);
+        align-self: flex-start;
         border: 0;
         border-radius: 50%;
         background: transparent;
@@ -565,13 +566,13 @@ export class M3EAssistCard extends LitElement {
           clip-path: inset(0 round 28px 28px 0 0);
           max-height: 100dvh;
           box-shadow: none;
-          padding: 12px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+          padding: var(--m3e-close-inset) var(--m3e-close-inset) calc(24px + env(safe-area-inset-bottom, 0px));
         }
 
         dialog.mode-dialog.is-fullscreen-sheet .dialog-surface {
           border-radius: 0;
           clip-path: none;
-          padding-top: calc(12px + env(safe-area-inset-top, 0px));
+          padding-top: calc(var(--m3e-close-inset) + var(--m3e-safe-top));
         }
 
         .sheet-handle {

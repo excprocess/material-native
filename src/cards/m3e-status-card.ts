@@ -4617,7 +4617,7 @@ export class M3EStatusCard extends LitElement {
         const closeBtn = html`
           <button
             type="button"
-            class="icon-btn"
+            class="m3e-close-btn"
             @click=${() => this.closePopup()}
             aria-label="Close"
           >
@@ -4662,7 +4662,7 @@ export class M3EStatusCard extends LitElement {
           >
             <div slot="header" style="display: contents;">
               ${isContainer
-                ? html`<header class="dialog-header is-container-header">${closeBtn}</header>`
+                ? html`<header class="m3e-dialog-header is-container-header">${closeBtn}</header>`
                 : html`
                     <m3e-popup-header
                       .hass=${this.hass}
@@ -5227,7 +5227,9 @@ export class M3EStatusCard extends LitElement {
         color: var(--md-sys-color-on-surface, #e3e2e6);
         border-radius: 32px;
         clip-path: inset(0 round 32px);
-        padding: 20px 20px 24px;
+        --m3e-header-bleed-x: 20px;
+        --m3e-header-bleed-top: var(--m3e-close-inset);
+        padding: var(--m3e-close-inset) 20px 24px;
         display: flex;
         flex-direction: column;
         gap: 18px;
@@ -5251,14 +5253,14 @@ export class M3EStatusCard extends LitElement {
           max-height: 100dvh;
           box-shadow: none;
           --m3e-header-bleed-x: 16px;
-          --m3e-header-bleed-top: 18px;
-          padding: 18px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+          --m3e-header-bleed-top: var(--m3e-close-inset);
+          padding: var(--m3e-close-inset) 16px calc(24px + env(safe-area-inset-bottom, 0px));
         }
 
         dialog.status-dialog.is-fullscreen-sheet .dialog-surface {
           border-radius: 0;
           clip-path: none;
-          --m3e-header-bleed-top: calc(18px + var(--m3e-safe-top));
+          --m3e-header-bleed-top: calc(var(--m3e-close-inset) + var(--m3e-safe-top));
           padding-top: var(--m3e-header-bleed-top);
         }
       }
@@ -5285,7 +5287,7 @@ export class M3EStatusCard extends LitElement {
         border-radius: 0;
         clip-path: none;
         box-shadow: none;
-        --m3e-header-bleed-top: calc(18px + var(--m3e-safe-top));
+        --m3e-header-bleed-top: calc(var(--m3e-close-inset) + var(--m3e-safe-top));
         padding-top: var(--m3e-header-bleed-top);
       }
 
@@ -7204,10 +7206,11 @@ export class M3EStatusCard extends LitElement {
       /* =====================================================================
          PORTAINER / DOCKER CONTAINER POPUP (Material 3 Expressive)
          ===================================================================== */
-      .dialog-header.is-container-header {
+      .m3e-dialog-header.is-container-header {
+        margin-inline: calc(var(--m3e-close-inset) - var(--m3e-header-bleed-x, 20px));
         padding-bottom: 0;
         margin-bottom: -4px;
-        min-height: 40px;
+        min-height: var(--m3e-close-size);
       }
 
       .container-popup {

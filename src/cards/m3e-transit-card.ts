@@ -2761,7 +2761,7 @@ export class M3eTransitCard extends LitElement {
                         </div>
                         <button
                           type="button"
-                          class="m3e-close-btn map-close-small"
+                          class="map-dismiss-btn"
                           aria-label=${it ? 'Chiudi dettaglio' : 'Dismiss'}
                           @click=${() => {
                             this._mapSelection = null;
@@ -3865,14 +3865,14 @@ export class M3eTransitCard extends LitElement {
         display: flex;
         flex-direction: column;
         gap: 8px;
-        padding: 14px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+        padding: var(--m3e-close-inset) var(--m3e-close-inset) calc(12px + env(safe-area-inset-bottom, 0px));
         background-color: var(--md-sys-color-surface);
         color: var(--md-sys-color-on-surface);
       }
 
       .sheet-header {
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         gap: 10px;
       }
 
@@ -3987,14 +3987,23 @@ export class M3eTransitCard extends LitElement {
         border-radius: 14px;
       }
 
-      .m3e-close-btn.map-close-small {
+      .map-dismiss-btn {
+        appearance: none;
+        border: 0;
+        border-radius: 50%;
+        background: transparent;
+        color: var(--md-sys-color-on-surface, #e4e2e7);
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        padding: 0;
         flex: 0 0 32px;
         width: 32px;
         height: 32px;
         margin-left: auto;
       }
 
-      .m3e-close-btn.map-close-small ha-icon {
+      .map-dismiss-btn ha-icon {
         --mdc-icon-size: 18px;
       }
 

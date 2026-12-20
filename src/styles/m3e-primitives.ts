@@ -766,21 +766,23 @@ export const m3ePrimitivesStyles = css`
 
   .m3e-dialog-header {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 12px;
   }
 
-  /* Symmetric 12px top/left optical inset on first-level popups without drag handle */
+  /* Symmetric top/left optical inset on first-level popups without drag handle */
   .m3e-dialog-header:first-child {
-    margin-inline-start: calc(12px - var(--m3e-header-bleed-x, 20px));
+    margin-inline: calc(var(--m3e-close-inset) - var(--m3e-header-bleed-x, 20px));
   }
 
   /* Close X is intentionally static (zero transform/border-radius animation) */
   .m3e-close-btn {
+    position: relative;
     appearance: none;
-    flex: 0 0 44px;
-    width: 44px;
-    height: 44px;
+    flex: 0 0 var(--m3e-close-size);
+    width: var(--m3e-close-size);
+    height: var(--m3e-close-size);
+    align-self: flex-start;
     border: 0;
     border-radius: 50%;
     background: transparent;
@@ -791,6 +793,12 @@ export const m3ePrimitivesStyles = css`
     padding: 0;
     -webkit-tap-highlight-color: transparent;
     transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .m3e-close-btn::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
   }
 
   .m3e-close-btn:hover {

@@ -1830,3 +1830,320 @@ test('closed fullscreen m3e-dialog never renders inline (display: none, height: 
 
   expect(pageErrors).toEqual([]);
 });
+
+test('symmetric close/back button inset (12px, 40x40) across desktop, mobile fullscreen, and mobile bottom sheets', async ({
+  page,
+}) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  const measureCloseScript = `
+    window.__m3eMeasurePopup = (testId, kind = 'dialog') => {
+      const card = document.querySelector('[data-testid="' + testId + '"]');
+      if (!card || !card.shadowRoot) return null;
+
+      let container = null;
+      let btn = null;
+
+      const findInRoot = (root) => {
+        if (!root) return;
+        const m3eHdr = root.querySelector('m3e-popup-header');
+        if (m3eHdr && m3eHdr.shadowRoot) {
+          const b = m3eHdr.shadowRoot.querySelector('.m3e-ph-lead-btn');
+          if (b) btn = b;
+        }
+        const directClose = root.querySelector('.m3e-close-btn, .close-btn, .map-overlay-btn');
+        if (!btn && directClose) btn = directClose;
+      };
+
+      if (kind === 'sub-sheet') {
+        const mediaPopup = card.shadowRoot.querySelector('m3e-media-popup');
+        const sub = (mediaPopup && mediaPopup.shadowRoot ? mediaPopup.shadowRoot : card.shadowRoot).querySelector('m3e-sub-sheet');
+        if (!sub || !sub.shadowRoot) return null;
+        container = sub.shadowRoot.querySelector('.m3e-sub-sheet-surface');
+        btn = sub.shadowRoot.querySelector('.header-btn');
+        const handle = sub.shadowRoot.querySelector('.m3e-sheet-handle');
+        if (!container || !btn) return null;
+        const cRect = container.getBoundingClientRect();
+        const bRect = btn.getBoundingClientRect();
+        const hRect = handle ? handle.getBoundingClientRect() : null;
+        return {
+          insetTop: Math.round(bRect.top - cRect.top),
+          insetLeft: Math.round(bRect.left - cRect.left),
+          width: Math.round(bRect.width),
+          height: Math.round(bRect.height),
+          closeTop: Math.round(bRect.top),
+          handleBottom: hRect ? Math.round(hRect.bottom) : null,
+        };
+      }
+
+      const nested = card.shadowRoot.querySelector('m3e-media-popup, m3e-alarmo-popup');
+      if (nested && nested.shadowRoot) {
+        const nDlg = nested.shadowRoot.querySelector('m3e-dialog');
+        container = nDlg && nDlg.shadowRoot ? nDlg.shadowRoot.querySelector('.m3e-dialog-surface') : null;
+        findInRoot(nested.shadowRoot);
+      } else {
+        const m3eDlg = card.shadowRoot.querySelector('m3e-dialog');
+        if (m3eDlg && m3eDlg.shadowRoot) {
+          container = m3eDlg.shadowRoot.querySelector('.m3e-dialog-surface');
+          findInRoot(card.shadowRoot);
+        } else {
+          const rawDlg = card.shadowRoot.querySelector('dialog');
+          if (rawDlg) {
+            container = rawDlg.querySelector('.m3e-dialog-surface, .dialog-surface, .popup-surface, .map-popup-shell') || rawDlg;
+            findInRoot(card.shadowRoot);
+          }
+        }
+      }
+
+      if (!container || !btn) return null;
+      const cRect = container.getBoundingClientRect();
+      const bRect = btn.getBoundingClientRect();
+      const m3eDlg = card.shadowRoot.querySelector('m3e-dialog');
+      const handle = m3eDlg && m3eDlg.shadowRoot ? m3eDlg.shadowRoot.querySelector('.m3e-sheet-handle') : null;
+      const hRect = handle ? handle.getBoundingClientRect() : null;
+      return {
+        insetTop: Math.round(bRect.top - cRect.top),
+        insetLeft: Math.round(bRect.left - cRect.left),
+        width: Math.round(bRect.width),
+        height: Math.round(bRect.height),
+        closeTop: Math.round(bRect.top),
+        handleBottom: hRect ? Math.round(hRect.bottom) : null,
+      };
+    };
+  `;
+
+  // 1. Desktop (1280x800): all primary popups + Cast side-pane
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await waitHarnessReady(page);
+  await page.evaluate(measureCloseScript);
+
+  const desktopFixtures = [
+    'card-light',
+    'card-climate',
+    'card-sensor-extras',
+    'card-portainer',
+    'card-select',
+    'card-media',
+    'card-alarmo-pin',
+    'card-alarm-1',
+    'card-people',
+  ];
+
+  const desktopInsets: number[] = [];
+  for (const fx of desktopFixtures) {
+    await openCardPopup(page, fx);
+    const m = await page.evaluate((id) => (window as any).__m3eMeasurePopup(id, 'dialog'), fx);
+    expect(m, `missing metrics for ${fx}`).not.toBeNull();
+    expect(Math.abs(m.insetTop - m.insetLeft), `${fx} desktop asymmetry`).toBeLessThanOrEqual(2);
+    expect(Math.abs(m.insetTop - 12), `${fx} desktop insetTop=${m.insetTop}`).toBeLessThanOrEqual(2);
+    expect(m.width).toBe(40);
+    expect(m.height).toBe(40);
+    desktopInsets.push(m.insetTop);
+
+    if (fx === 'card-media') {
+      await page.evaluate(() => {
+        const popup = document.querySelector('[data-testid="card-media"]')?.shadowRoot?.querySelector('m3e-media-popup');
+        (popup?.shadowRoot?.querySelector('.cast-pill-btn') as HTMLElement | null)?.click();
+      });
+      await page.waitForTimeout(350);
+      const subM = await page.evaluate(() => (window as any).__m3eMeasurePopup('card-media', 'sub-sheet'));
+      expect(subM).not.toBeNull();
+      expect(Math.abs(subM.insetTop - subM.insetLeft)).toBeLessThanOrEqual(2);
+      expect(Math.abs(subM.insetTop - 12)).toBeLessThanOrEqual(2);
+      expect(subM.width).toBe(40);
+      expect(subM.height).toBe(40);
+    }
+
+    await page.evaluate((id) => {
+      const card = document.querySelector(`[data-testid="${id}"]`) as any;
+      card?.closePopup?.();
+      const nested = card?.shadowRoot?.querySelector('m3e-media-popup, m3e-alarmo-popup') as any;
+      nested?.close?.();
+      const hdr = card?.shadowRoot?.querySelector('m3e-popup-header') as HTMLElement | null;
+      (hdr?.shadowRoot?.querySelector('.m3e-ph-lead-btn') as HTMLElement | null)?.click();
+      const legBtn = card?.shadowRoot?.querySelector('.map-overlay-btn, .close-btn, .m3e-close-btn') as HTMLElement | null;
+      legBtn?.click();
+    }, fx);
+    await page.waitForTimeout(350);
+  }
+
+  const maxInset = Math.max(...desktopInsets);
+  const minInset = Math.min(...desktopInsets);
+  expect(maxInset - minInset, `cross-popup insetTop spread ${minInset}..${maxInset}`).toBeLessThanOrEqual(2);
+
+  // 2. Mobile fullscreen (390x844 with --safe-area-inset-top: 36px)
+  await page.setViewportSize({ width: 390, height: 844 });
+  await waitHarnessReady(page);
+  await page.evaluate(measureCloseScript);
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty('--safe-area-inset-top', '36px');
+  });
+  await openCardPopup(page, 'card-popup-collapsing');
+  await page.waitForTimeout(50);
+
+  const fsM = await page.evaluate(() => (window as any).__m3eMeasurePopup('card-popup-collapsing', 'dialog'));
+  await page.evaluate(() => {
+    document.documentElement.style.removeProperty('--safe-area-inset-top');
+  });
+  expect(fsM).not.toBeNull();
+  expect(fsM.closeTop).toBeGreaterThanOrEqual(36);
+  expect(Math.abs(fsM.insetTop - 36 - fsM.insetLeft)).toBeLessThanOrEqual(2);
+
+  await page.evaluate(() => {
+    const hdr = document.querySelector('[data-testid="card-popup-collapsing"]')?.shadowRoot?.querySelector('m3e-popup-header');
+    (hdr?.shadowRoot?.querySelector('.m3e-ph-lead-btn') as HTMLElement | null)?.click();
+  });
+  await page.waitForTimeout(350);
+
+  // 3. Mobile bottom sheets with drag handle (card-select draggable dialog + card-media Cast sub-sheet)
+  await openCardPopup(page, 'card-select');
+  const fullSheetDlgM = await page.evaluate(() => (window as any).__m3eMeasurePopup('card-select', 'dialog'));
+  expect(fullSheetDlgM).not.toBeNull();
+  expect(Math.abs(fullSheetDlgM.insetLeft - 12)).toBeLessThanOrEqual(2);
+  expect(Math.abs(fullSheetDlgM.insetTop - (24 + 28))).toBeLessThanOrEqual(2);
+  if (fullSheetDlgM.handleBottom !== null) {
+    expect(fullSheetDlgM.closeTop).toBeGreaterThanOrEqual(fullSheetDlgM.handleBottom);
+  }
+
+  await page.evaluate(() => {
+    const dlg = document.querySelector('[data-testid="card-select"]')?.shadowRoot?.querySelector('m3e-dialog');
+    dlg?.shadowRoot?.querySelector('dialog.m3e-dialog')?.classList.remove('is-fullscreen-sheet');
+  });
+  const sheetDlgM = await page.evaluate(() => (window as any).__m3eMeasurePopup('card-select', 'dialog'));
+  expect(sheetDlgM).not.toBeNull();
+  expect(Math.abs(sheetDlgM.insetLeft - 12)).toBeLessThanOrEqual(2);
+  expect(Math.abs(sheetDlgM.insetTop - 28)).toBeLessThanOrEqual(2);
+  if (sheetDlgM.handleBottom !== null) {
+    expect(sheetDlgM.closeTop).toBeGreaterThanOrEqual(sheetDlgM.handleBottom);
+  }
+
+  await page.evaluate(() => {
+    (document.querySelector('[data-testid="card-select"]') as any)?.closePopup?.();
+  });
+  await page.waitForTimeout(350);
+
+  await openCardPopup(page, 'card-media');
+  await page.evaluate(() => {
+    const popup = document.querySelector('[data-testid="card-media"]')?.shadowRoot?.querySelector('m3e-media-popup');
+    (popup?.shadowRoot?.querySelector('.cast-pill-btn') as HTMLElement | null)?.click();
+  });
+  await page.waitForTimeout(350);
+  const sheetSubM = await page.evaluate(() => (window as any).__m3eMeasurePopup('card-media', 'sub-sheet'));
+  expect(sheetSubM).not.toBeNull();
+  expect(Math.abs(sheetSubM.insetLeft - 12)).toBeLessThanOrEqual(2);
+  expect(Math.abs(sheetSubM.insetTop - 28)).toBeLessThanOrEqual(2);
+  expect(Math.abs(sheetSubM.insetTop - sheetDlgM.insetTop)).toBeLessThanOrEqual(2);
+  if (sheetSubM.handleBottom !== null) {
+    expect(sheetSubM.closeTop).toBeGreaterThanOrEqual(sheetSubM.handleBottom);
+  }
+
+  expect(pageErrors).toEqual([]);
+});
+
+test('desktop 1280x800: long-press on light-group tile opening side-pane does not close dialog on mouseup, drag-out does not close, real backdrop click closes', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await waitHarnessReady(page);
+  await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-light-group"]');
+    (card?.shadowRoot?.querySelector('.expand-btn') as HTMLElement | null)?.click();
+  });
+  await page.waitForTimeout(350);
+
+  const before = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-light-group"]');
+    const dlg = card?.shadowRoot?.querySelector('m3e-dialog');
+    const nativeDlg = dlg?.shadowRoot?.querySelector('dialog.m3e-dialog') as HTMLDialogElement | null;
+    const childCards = Array.from(card?.shadowRoot?.querySelectorAll('.popup-child-grid m3e-light-card') ?? []);
+    const targetTile = childCards[1]?.shadowRoot?.querySelector('.tile-card') as HTMLElement | null;
+    const r = targetTile?.getBoundingClientRect();
+    return {
+      open: Boolean(nativeDlg?.open),
+      left: r?.left ?? 0,
+      cx: r ? r.left + r.width / 2 : 0,
+      cy: r ? r.top + r.height / 2 : 0,
+    };
+  });
+
+  expect(before.open).toBe(true);
+  expect(before.cx).toBeGreaterThan(0);
+
+  await page.mouse.move(before.cx, before.cy);
+  await page.mouse.down();
+
+  await page.waitForFunction(() => {
+    const card = document.querySelector('[data-testid="card-light-group"]');
+    const dlg = card?.shadowRoot?.querySelector('m3e-dialog');
+    const nativeDlg = dlg?.shadowRoot?.querySelector('dialog.m3e-dialog');
+    const subSheet = card?.shadowRoot?.querySelector('m3e-sub-sheet');
+    return Boolean(nativeDlg?.classList.contains('has-side-pane') && subSheet?.hasAttribute('open'));
+  }, null, { timeout: 1500 });
+
+  const shiftedLeft = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-light-group"]');
+    const childCards = Array.from(card?.shadowRoot?.querySelectorAll('.popup-child-grid m3e-light-card') ?? []);
+    const targetTile = childCards[1]?.shadowRoot?.querySelector('.tile-card') as HTMLElement | null;
+    return targetTile?.getBoundingClientRect().left ?? 0;
+  });
+  expect(Math.abs(shiftedLeft - before.left)).toBeGreaterThan(20);
+
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+
+  const afterUp = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-light-group"]');
+    const dlg = card?.shadowRoot?.querySelector('m3e-dialog');
+    const nativeDlg = dlg?.shadowRoot?.querySelector('dialog.m3e-dialog') as HTMLDialogElement | null;
+    const subSheet = card?.shadowRoot?.querySelector('m3e-sub-sheet');
+    const surface = dlg?.shadowRoot?.querySelector('.m3e-dialog-surface') as HTMLElement | null;
+    const sRect = surface?.getBoundingClientRect();
+    return {
+      dialogOpen: Boolean(nativeDlg?.open),
+      hasSidePane: Boolean(nativeDlg?.classList.contains('has-side-pane')),
+      subSheetOpen: Boolean(subSheet?.hasAttribute('open')),
+      surfaceCx: sRect ? sRect.left + sRect.width / 2 : 0,
+      surfaceCy: sRect ? sRect.top + sRect.height / 2 : 0,
+    };
+  });
+
+  expect(afterUp.dialogOpen).toBe(true);
+  expect(afterUp.hasSidePane).toBe(true);
+  expect(afterUp.subSheetOpen).toBe(true);
+
+  // Drag-out protection: pointerdown inside surface -> move to outer backdrop (10,10) -> pointerup
+  await page.mouse.move(afterUp.surfaceCx, afterUp.surfaceCy);
+  await page.mouse.down();
+  await page.mouse.move(10, 10);
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+
+  const afterDragOut = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-light-group"]');
+    const nativeDlg = card?.shadowRoot
+      ?.querySelector('m3e-dialog')
+      ?.shadowRoot?.querySelector('dialog.m3e-dialog') as HTMLDialogElement | null;
+    return Boolean(nativeDlg?.open);
+  });
+  expect(afterDragOut).toBe(true);
+
+  // Legitimate backdrop click: pointerdown + pointerup outside both panes at (10, 10) closes dialog
+  await page.mouse.move(10, 10);
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+
+  const afterBackdropClick = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="card-light-group"]');
+    const nativeDlg = card?.shadowRoot
+      ?.querySelector('m3e-dialog')
+      ?.shadowRoot?.querySelector('dialog.m3e-dialog') as HTMLDialogElement | null;
+    return Boolean(nativeDlg?.open);
+  });
+  expect(afterBackdropClick).toBe(false);
+  expect(pageErrors).toEqual([]);
+});

@@ -25,6 +25,8 @@ interface ActiveDialogEntry {
   onForceReset: () => void;
   closeListener: () => void;
   ghostClickGuard: (e: MouseEvent) => void;
+  backdropPointerDownGuard: (e: PointerEvent) => void;
+  backdropPointerCancelGuard: () => void;
 }
 
 interface ActiveSubSheetEntry {
@@ -223,6 +225,8 @@ function popEntryByDialog(dialog: HTMLDialogElement): ActiveDialogEntry | undefi
   const [entry] = activeDialogs.splice(idx, 1);
   dialog.removeEventListener('close', entry.closeListener);
   dialog.removeEventListener('click', entry.ghostClickGuard, true);
+  dialog.removeEventListener('pointerdown', entry.backdropPointerDownGuard, true);
+  dialog.removeEventListener('pointercancel', entry.backdropPointerCancelGuard, true);
   entry.resizeObserver?.disconnect();
   entry.resizeObserver = undefined;
   dialog.classList.remove('is-fullscreen-sheet');
@@ -575,13 +579,27 @@ export function openModalDialog(
   }
 
   const openedAt = performance.now();
+  let backdropPressStarted = false;
   const closeListener = () => {
     forceCloseDialog(dialog, surface, options.onForceReset);
   };
+  const backdropPointerDownGuard = (e: PointerEvent) => {
+    backdropPressStarted = e.target === dialog && e.composedPath()[0] === dialog;
+  };
+  const backdropPointerCancelGuard = () => {
+    backdropPressStarted = false;
+  };
   const ghostClickGuard = (e: MouseEvent) => {
-    if (e.target === dialog && performance.now() - openedAt < 320) {
-      e.stopImmediatePropagation();
-      e.preventDefault();
+    if (e.target === dialog) {
+      if (performance.now() - openedAt < 320 || !backdropPressStarted) {
+        backdropPressStarted = false;
+        e.stopImmediatePropagation();
+        e.preventDefault();
+        return;
+      }
+      backdropPressStarted = false;
+    } else {
+      backdropPressStarted = false;
     }
   };
 
@@ -597,6 +615,8 @@ export function openModalDialog(
     onForceReset: options.onForceReset,
     closeListener,
     ghostClickGuard,
+    backdropPointerDownGuard,
+    backdropPointerCancelGuard,
   };
 
   if (
@@ -608,6 +628,8 @@ export function openModalDialog(
   }
   activeDialogs.push(entry);
   dialog.addEventListener('close', closeListener);
+  dialog.addEventListener('pointerdown', backdropPointerDownGuard, true);
+  dialog.addEventListener('pointercancel', backdropPointerCancelGuard, true);
   dialog.addEventListener('click', ghostClickGuard, true);
   animateDialogOpen(surface, options.originRect);
 

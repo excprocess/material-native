@@ -1055,7 +1055,7 @@ export class M3EDistributionCard extends LitElement {
       /* Popup */
       .dialog-header {
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         gap: 12px;
       }
 

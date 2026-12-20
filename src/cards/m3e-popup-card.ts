@@ -1307,14 +1307,15 @@ export class M3EPopupCard extends LitElement {
       .dialog-header {
         flex: 0 0 auto;
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         gap: 12px;
       }
 
       .close-btn {
-        flex: 0 0 40px;
-        width: 40px;
-        height: 40px;
+        flex: 0 0 var(--m3e-close-size);
+        width: var(--m3e-close-size);
+        height: var(--m3e-close-size);
+        align-self: flex-start;
         border: 0;
         padding: 0;
         border-radius: 50%;

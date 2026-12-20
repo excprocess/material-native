@@ -65,6 +65,7 @@ export class M3ESubSheet extends LitElement {
 
   private _subSheetToken: number | null = null;
   private _closeSeq = 0;
+  private _backdropPressStarted = false;
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
@@ -124,6 +125,7 @@ export class M3ESubSheet extends LitElement {
 
   private _requestClose(fromY = 0, fromBack = false): void {
     if (this.closing) return;
+    this._backdropPressStarted = false;
     if (fromBack) {
       this._subSheetToken = null;
     } else {
@@ -191,8 +193,16 @@ export class M3ESubSheet extends LitElement {
     );
   }
 
+  private _onBackdropPointerDown(e: PointerEvent): void {
+    this._backdropPressStarted =
+      e.target === e.currentTarget && e.composedPath()[0] === e.currentTarget;
+  }
+
   private _onBackdropClick(e: Event): void {
-    if (e.target !== e.currentTarget) return;
+    const startedOnBackdrop = this._backdropPressStarted;
+    this._backdropPressStarted = false;
+    if (!startedOnBackdrop) return;
+    if (e.target !== e.currentTarget || e.composedPath()[0] !== e.currentTarget) return;
     e.stopPropagation();
     this._requestClose(0);
   }
@@ -224,6 +234,10 @@ export class M3ESubSheet extends LitElement {
       <div
         class="backdrop ${this.closing ? 'is-closing' : ''}"
         style=${`--m3e-sub-sheet-z: ${this.zIndex};`}
+        @pointerdown=${(e: PointerEvent) => this._onBackdropPointerDown(e)}
+        @pointercancel=${() => {
+          this._backdropPressStarted = false;
+        }}
         @click=${(e: Event) => this._onBackdropClick(e)}
         @contextmenu=${(e: Event) => e.preventDefault()}
       >
@@ -346,25 +360,26 @@ export class M3ESubSheet extends LitElement {
         overflow-x: hidden;
         overflow-y: hidden;
         box-sizing: border-box;
-        --m3e-sheet-pad-x: 16px;
-        padding: 0 var(--m3e-sheet-pad-x) 0;
+        --m3e-sheet-pad-x: var(--m3e-close-inset);
+        padding: 0 var(--m3e-close-inset) 0;
         box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.28);
       }
 
       .m3e-sheet-handle-zone {
         flex: 0 0 auto;
         display: flex;
-        align-items: center;
+        align-items: flex-end;
         justify-content: center;
         width: 100%;
-        min-height: 28px;
-        padding: 12px 0 8px;
+        height: var(--m3e-sheet-handle-clearance);
+        min-height: var(--m3e-sheet-handle-clearance);
+        padding: 0;
         touch-action: none;
         cursor: grab;
       }
 
       .sheet.is-headless .m3e-sheet-handle-zone {
-        padding: 14px 0 12px;
+        padding: 0;
       }
 
       .m3e-sheet-handle {
@@ -381,18 +396,20 @@ export class M3ESubSheet extends LitElement {
       .sheet-header {
         flex: 0 0 auto;
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         gap: 8px;
-        min-height: 48px;
+        margin-top: var(--m3e-close-inset);
+        min-height: var(--m3e-close-size);
         padding-bottom: 8px;
         min-width: 0;
         touch-action: none;
       }
 
       .header-btn {
-        flex: 0 0 40px;
-        width: 40px;
-        height: 40px;
+        flex: 0 0 var(--m3e-close-size);
+        width: var(--m3e-close-size);
+        height: var(--m3e-close-size);
+        align-self: flex-start;
         margin: 0;
         padding: 0;
         border: 0;
@@ -423,8 +440,10 @@ export class M3ESubSheet extends LitElement {
       .header-text {
         flex: 1 1 auto;
         min-width: 0;
+        min-height: var(--m3e-close-size);
         display: flex;
         flex-direction: column;
+        justify-content: center;
         gap: 1px;
       }
 
@@ -549,10 +568,14 @@ export class M3ESubSheet extends LitElement {
           height: 100%;
           border-radius: 0;
           box-shadow: none;
-          --m3e-sheet-pad-x: 20px;
-          padding: 16px 20px 0 20px;
+          --m3e-sheet-pad-x: var(--m3e-close-inset);
+          padding: var(--m3e-close-inset) var(--m3e-close-inset) 0 var(--m3e-close-inset);
           background: var(--m3e-sub-sheet-bg, var(--md-sys-color-surface, #131316));
           animation: m3eSubSheetContentIn 280ms cubic-bezier(0.2, 0, 0, 1) both;
+        }
+
+        .sheet-header {
+          margin-top: 0;
         }
 
         .sheet.is-closing {

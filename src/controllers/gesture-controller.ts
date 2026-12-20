@@ -1,6 +1,59 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { triggerHaptic } from '../utils/haptics';
 
+/**
+ * Installs a one-shot capture-phase click suppressor on `window` so a long-press
+ * that shifts layout under the cursor cannot trigger an unintended click on release.
+ */
+export function suppressNextWindowClick(timeoutMs = 400): () => void {
+  if (typeof window === 'undefined') return () => {};
+
+  let cleaned = false;
+  let releaseTimer: number | null = null;
+  let fallbackTimer: number | null = null;
+
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    if (releaseTimer !== null) {
+      window.clearTimeout(releaseTimer);
+      releaseTimer = null;
+    }
+    if (fallbackTimer !== null) {
+      window.clearTimeout(fallbackTimer);
+      fallbackTimer = null;
+    }
+    window.removeEventListener('click', onClick, true);
+    window.removeEventListener('pointerup', onPointerEnd, true);
+    window.removeEventListener('pointercancel', onPointerEnd, true);
+    window.removeEventListener('pointerdown', onNextPointerDown, true);
+  };
+
+  const onClick = (e: Event) => {
+    e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+    cleanup();
+  };
+
+  const onPointerEnd = () => {
+    if (releaseTimer !== null) window.clearTimeout(releaseTimer);
+    releaseTimer = window.setTimeout(cleanup, timeoutMs);
+  };
+
+  const onNextPointerDown = () => {
+    cleanup();
+  };
+
+  window.addEventListener('click', onClick, true);
+  window.addEventListener('pointerup', onPointerEnd, true);
+  window.addEventListener('pointercancel', onPointerEnd, true);
+  window.addEventListener('pointerdown', onNextPointerDown, true);
+  fallbackTimer = window.setTimeout(cleanup, 4000);
+
+  return cleanup;
+}
+
 export interface TileGestureOptions {
   onTap?: (e: PointerEvent) => void;
   onHold?: () => void;
@@ -25,6 +78,7 @@ export interface TileGestureHandlers {
 export class GestureController implements ReactiveController {
   private _timers = new Set<number>();
   private _suppressTimers = new Set<number>();
+  private _windowCleanups = new Set<() => void>();
 
   constructor(host: ReactiveControllerHost) {
     host.addController(this);
@@ -39,6 +93,8 @@ export class GestureController implements ReactiveController {
     this._timers.clear();
     for (const id of this._suppressTimers) window.clearTimeout(id);
     this._suppressTimers.clear();
+    for (const fn of this._windowCleanups) fn();
+    this._windowCleanups.clear();
   }
 
   public createHandlers(opts: TileGestureOptions): TileGestureHandlers {
@@ -92,6 +148,8 @@ export class GestureController implements ReactiveController {
             firedHold = true;
             suppressNextClick = true;
             scheduleSuppressReset();
+            const cancelWin = suppressNextWindowClick();
+            this._windowCleanups.add(cancelWin);
             triggerHaptic('medium');
             try {
               window.getSelection?.()?.removeAllRanges();
@@ -156,6 +214,7 @@ export function bindTileGesture(el: HTMLElement, opts: TileGestureOptions): () =
   let suppressNextClick = false;
   let timerId: number | null = null;
   let suppressTimerId: number | null = null;
+  let cancelWindowSuppress: (() => void) | null = null;
 
   const clearTimer = () => {
     if (timerId !== null) {
@@ -182,6 +241,8 @@ export function bindTileGesture(el: HTMLElement, opts: TileGestureOptions): () =
           suppressTimerId = null;
           suppressNextClick = false;
         }, 400);
+        cancelWindowSuppress?.();
+        cancelWindowSuppress = suppressNextWindowClick();
         triggerHaptic('medium');
         try {
           window.getSelection?.()?.removeAllRanges();
@@ -241,6 +302,8 @@ export function bindTileGesture(el: HTMLElement, opts: TileGestureOptions): () =
 
   return () => {
     clearTimer();
+    cancelWindowSuppress?.();
+    cancelWindowSuppress = null;
     if (suppressTimerId !== null) {
       window.clearTimeout(suppressTimerId);
       suppressTimerId = null;
