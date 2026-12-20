@@ -6,12 +6,11 @@ import { suppressNextWindowClick } from '../controllers/gesture-controller';
 import type {
   HassEntity,
   HomeAssistant,
-  M3EHeaderActionConfig,
   M3ELightCardConfig,
 } from '../types/home-assistant';
 import { formatLastChanged } from '../utils/time';
 import { resolveEntityName, resolveStateContent } from '../utils/entity-display';
-import { getLocale, t } from '../utils/i18n';
+import { getLocale } from '../utils/i18n';
 import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
 import '../components/m3e-loading-indicator';
 import '../components/m3e-option-selector';
@@ -21,6 +20,7 @@ import '../components/m3e-sub-sheet';
 import '../components/m3e-dialog';
 import type { M3EDialog } from '../components/m3e-dialog';
 import '../components/m3e-light-control';
+import { defineSchemaHeaderEditor } from '../editors/m3e-schema-header-editor';
 import {
   activateLightPickerOption,
   resolveLightPickerTarget,
@@ -120,6 +120,11 @@ export class M3ELightCard extends LitElement {
       use_light_color: true,
       allow_drag_off: true,
     };
+  }
+
+  public static getConfigElement(): HTMLElement {
+    defineSchemaHeaderEditor('m3e-light-card-editor', () => M3ELightCard.getConfigForm());
+    return document.createElement('m3e-light-card-editor');
   }
 
   public static getConfigForm() {
@@ -1144,35 +1149,6 @@ export class M3ELightCard extends LitElement {
                   .defaultTitle=${name}
                   .defaultSubtitle=${lastChanged || ''}
                   .entityId=${this._config?.entity}
-                  .defaultActions=${([
-                    isLight
-                      ? {
-                          id: 'history',
-                          shape: 'icon_transparent',
-                          icon: 'mdi:history',
-                          aria_label: t(this.hass, 'history'),
-                          tap_action: { action: 'card-action', card_action: 'history' },
-                        }
-                      : {
-                          id: 'more_info',
-                          shape: 'icon_transparent',
-                          icon: 'mdi:dots-vertical',
-                          aria_label: 'More info',
-                          tap_action: { action: 'card-action', card_action: 'more_info' },
-                        },
-                    ...(isLight || dom === 'fan' || dom === 'humidifier'
-                      ? [
-                          {
-                            id: 'toggle',
-                            shape: 'power_circle' as const,
-                            icon: 'mdi:power',
-                            aria_label: `${isOn ? t(this.hass, 'turn_off') : t(this.hass, 'turn_on')} ${name}`,
-                            state_entity: this._config?.entity,
-                            tap_action: { action: 'card-action' as const, card_action: 'toggle' },
-                          },
-                        ]
-                      : []),
-                  ] as M3EHeaderActionConfig[])}
                   @m3e-close=${() => this.closePopup()}
                   @m3e-header-card-action=${(e: CustomEvent<{ action: string }>) => {
                     const act = e.detail.action;

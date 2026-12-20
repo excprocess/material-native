@@ -4,7 +4,6 @@ import { m3eBaseStyles } from '../styles/m3e-tokens';
 import type {
   HassEntity,
   HomeAssistant,
-  M3EHeaderActionConfig,
   M3EToggleCardConfig,
 } from '../types/home-assistant';
 import { renderM3EntityIcon } from '../utils/icons';
@@ -15,7 +14,6 @@ import {
   stopFeatureEventPropagation,
 } from '../utils/ha-card-features';
 import { resolveEntityName, resolveStateContent } from '../utils/entity-display';
-import { t } from '../utils/i18n';
 import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
 import '../components/m3e-loading-indicator';
 import '../components/m3e-popup-header';
@@ -466,15 +464,6 @@ export class M3EToggleCard extends LitElement {
           .defaultTitle=${name}
           .defaultSubtitle=${lastChanged || ''}
           .entityId=${this._config?.entity}
-          .defaultActions=${([
-            {
-              id: 'history',
-              shape: 'icon_transparent',
-              icon: 'mdi:history',
-              aria_label: t(this.hass, 'history'),
-              tap_action: { action: 'card-action', card_action: 'history' },
-            },
-          ] as M3EHeaderActionConfig[])}
           @m3e-close=${() => this.closePopup()}
           @m3e-header-card-action=${(e: CustomEvent<{ action: string }>) => {
             if (e.detail.action === 'history') {

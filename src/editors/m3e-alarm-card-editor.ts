@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { HomeAssistant, M3EAlarmCardConfig } from '../types/home-assistant';
 import { getLocale } from '../utils/i18n';
+import './m3e-popup-header-editor';
 
 @customElement('m3e-alarm-card-editor')
 export class M3EAlarmCardEditor extends LitElement {
@@ -138,6 +139,25 @@ export class M3EAlarmCardEditor extends LitElement {
             ></ha-form>
           </div>
         </ha-expansion-panel>
+
+        <m3e-popup-header-editor
+          .hass=${this.hass}
+          .entityId=${this._config.entity}
+          .value=${this._config.header}
+          @m3e-header-changed=${(e: CustomEvent<{ value: M3EAlarmCardConfig['header'] }>) => {
+            e.stopPropagation();
+            if (!this._config) return;
+            const next: M3EAlarmCardConfig = { ...this._config, header: e.detail.value };
+            this._config = next;
+            this.dispatchEvent(
+              new CustomEvent('config-changed', {
+                detail: { config: next },
+                bubbles: true,
+                composed: true,
+              }),
+            );
+          }}
+        ></m3e-popup-header-editor>
       </div>
     `;
   }

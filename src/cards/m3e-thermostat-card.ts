@@ -11,6 +11,7 @@ import type {
 import type { M3EStatusCard } from './m3e-status-card';
 import './m3e-status-card';
 import { t } from '../utils/i18n';
+import { defineSchemaHeaderEditor } from '../editors/m3e-schema-header-editor';
 
 @customElement('m3e-thermostat-card')
 export class M3EThermostatCard extends LitElement {
@@ -52,6 +53,11 @@ export class M3EThermostatCard extends LitElement {
       type: 'custom:m3e-thermostat-card',
       entity: climateId ?? 'climate.termostato',
     };
+  }
+
+  public static getConfigElement(): HTMLElement {
+    defineSchemaHeaderEditor('m3e-thermostat-card-editor', () => M3EThermostatCard.getConfigForm());
+    return document.createElement('m3e-thermostat-card-editor');
   }
 
   public static getConfigForm() {
@@ -220,7 +226,8 @@ export class M3EThermostatCard extends LitElement {
     const host = el as M3EStatusCard;
     this._popupHost = host;
 
-    const key = `${this._config.entity}|${this._config.name ?? ''}|${this._config.outdoor_entity ?? ''}`;
+    const headerKey = JSON.stringify(this._config.header ?? null);
+    const key = `${this._config.entity}|${this._config.name ?? ''}|${this._config.outdoor_entity ?? ''}|${headerKey}`;
     if (this._boundPopupKey !== key) {
       this._boundPopupKey = key;
       const cfg: M3EStatusCardConfig = {
@@ -228,6 +235,7 @@ export class M3EThermostatCard extends LitElement {
         entity: this._config.entity,
         name: this._config.name,
         outdoor_entity: this._config.outdoor_entity,
+        header: (this._config as { header?: M3EStatusCardConfig['header'] }).header,
         popup_type: 'climate',
       };
       host.setConfig(cfg);

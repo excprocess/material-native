@@ -12,6 +12,7 @@ import type { M3EMediaPopup } from '../components/m3e-media-popup';
 import '../components/m3e-media-popup';
 import '../components/m3e-loading-indicator';
 import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
+import { defineSchemaHeaderEditor } from '../editors/m3e-schema-header-editor';
 
 const SUPPORT_SEEK = 2;
 const SUPPORT_PREVIOUS = 16;
@@ -104,6 +105,11 @@ export class M3EMediaPlayerCard extends LitElement {
       show_device_chip: true,
       tap_action: 'popup',
     };
+  }
+
+  public static getConfigElement(): HTMLElement {
+    defineSchemaHeaderEditor('m3e-media-player-card-editor', () => M3EMediaPlayerCard.getConfigForm());
+    return document.createElement('m3e-media-player-card-editor');
   }
 
   public static getConfigForm() {

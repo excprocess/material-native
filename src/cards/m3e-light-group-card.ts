@@ -5,7 +5,6 @@ import { m3eBaseStyles } from '../styles/m3e-tokens';
 import type {
   HassEntity,
   HomeAssistant,
-  M3EHeaderActionConfig,
   M3ELightGroupCardConfig,
 } from '../types/home-assistant';
 import { resolveEntityName, resolveStateContent } from '../utils/entity-display';
@@ -24,6 +23,7 @@ import {
   type M3ELightPickerTarget,
 } from '../components/m3e-light-control';
 import './m3e-light-card';
+import { defineSchemaHeaderEditor } from '../editors/m3e-schema-header-editor';
 
 const DRAG_THRESHOLD_PX = 8;
 
@@ -77,6 +77,11 @@ export class M3ELightGroupCard extends LitElement {
       expanded: false,
       use_light_color: true,
     };
+  }
+
+  public static getConfigElement(): HTMLElement {
+    defineSchemaHeaderEditor('m3e-light-group-card-editor', () => M3ELightGroupCard.getConfigForm());
+    return document.createElement('m3e-light-group-card-editor');
   }
 
   public static getConfigForm() {
@@ -854,15 +859,6 @@ export class M3ELightGroupCard extends LitElement {
                         .defaultTitle=${name}
                         .defaultSubtitle=${subtitle}
                         .entityId=${this._config?.entity}
-                        .defaultActions=${([
-                          {
-                            id: 'toggle_group',
-                            shape: 'switch',
-                            aria_label: isOn ? 'Spegni tutte le luci' : 'Accendi tutte le luci',
-                            state_entity: this._config?.entity,
-                            tap_action: { action: 'card-action', card_action: 'toggle_group' },
-                          },
-                        ] as M3EHeaderActionConfig[])}
                         @m3e-close=${() => this._closePopup()}
                         @m3e-header-card-action=${(e: CustomEvent<{ action: string }>) => {
                           if (e.detail.action === 'toggle_group') this._toggleGroupMaster(!isOn);

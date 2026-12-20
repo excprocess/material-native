@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { HomeAssistant } from '../types/home-assistant';
+import { resolveDefaultHeaderButtons } from '../utils/header-defaults';
 import {
   STATEFUL_HEADER_ACTION_SHAPES,
   WIDE_HEADER_ACTION_SHAPES,
@@ -62,6 +63,13 @@ type ActionFormRow = {
 export class M3EPopupHeaderEditor extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
   @property({ attribute: false }) public value?: M3EPopupHeaderConfig;
+  @property({ attribute: false })
+  public set config(v: M3EPopupHeaderConfig | undefined) {
+    this.value = v;
+  }
+  public get config(): M3EPopupHeaderConfig | undefined {
+    return this.value;
+  }
   @property({ type: Boolean }) public fullscreen = false;
   @property({ type: String }) public entityId?: string;
   @property({ attribute: false }) public defaultActions: M3EHeaderActionConfig[] = [];
@@ -73,9 +81,22 @@ export class M3EPopupHeaderEditor extends LitElement {
     return String(this.hass?.language ?? '').toLowerCase().startsWith('it');
   }
 
+  private get _effectiveDefaultActions(): M3EHeaderActionConfig[] {
+    return resolveDefaultHeaderButtons(this.hass, this.entityId, this.defaultActions);
+  }
+
+  private get _explicitActions(): M3EHeaderActionConfig[] | undefined {
+    return this.value?.actions ?? this.value?.buttons;
+  }
+
+  private get _isUsingDefaults(): boolean {
+    return this._explicitActions === undefined;
+  }
+
   private get _actions(): M3EHeaderActionConfig[] {
-    if (this.value?.actions !== undefined) return this.value.actions;
-    return this.defaultActions ?? [];
+    const explicit = this._explicitActions;
+    if (explicit !== undefined) return explicit;
+    return this._effectiveDefaultActions;
   }
 
   private _effectiveTitleMode(cfg: M3EPopupHeaderConfig): M3EHeaderTitleMode {
@@ -116,7 +137,9 @@ export class M3EPopupHeaderEditor extends LitElement {
   }
 
   private _updateActions(next: M3EHeaderActionConfig[]): void {
-    this._emit({ ...(this.value ?? {}), actions: next });
+    const nextCfg: M3EPopupHeaderConfig = { ...(this.value ?? {}), actions: next };
+    delete nextCfg.buttons;
+    this._emit(nextCfg);
   }
 
   private _cloneActions(): M3EHeaderActionConfig[] {
@@ -158,6 +181,7 @@ export class M3EPopupHeaderEditor extends LitElement {
   private _resetDefaults(): void {
     const next = { ...(this.value ?? {}) };
     delete next.actions;
+    delete next.buttons;
     this._expandedIdx = null;
     this._emit(next);
   }
@@ -653,11 +677,14 @@ export class M3EPopupHeaderEditor extends LitElement {
           <div class="actions-header">
             <span class="section-label">
               ${it ? `Pulsanti header (${actions.length})` : `Header buttons (${actions.length})`}
+              ${this._isUsingDefaults && actions.length > 0
+                ? html`<span class="default-badge">Default</span>`
+                : nothing}
             </span>
             <div class="actions-toolbar">
-              ${this.value?.actions !== undefined && this.defaultActions.length > 0
+              ${!this._isUsingDefaults && this._effectiveDefaultActions.length > 0
                 ? html`
-                    <ha-button @click=${() => this._resetDefaults()}>
+                    <ha-button class="reset-defaults-btn" @click=${() => this._resetDefaults()}>
                       ${it ? 'Ripristina predefiniti' : 'Reset defaults'}
                     </ha-button>
                   `
@@ -771,9 +798,23 @@ export class M3EPopupHeaderEditor extends LitElement {
     }
 
     .section-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       font-size: 13px;
       font-weight: 500;
       color: var(--secondary-text-color);
+    }
+
+    .default-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 7px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 500;
+      background: rgba(var(--rgb-primary-color, 138, 180, 248), 0.14);
+      color: var(--primary-color, #8ab4f8);
     }
 
     .actions-toolbar {

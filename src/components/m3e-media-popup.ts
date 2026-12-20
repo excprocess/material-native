@@ -476,17 +476,6 @@ export class M3EMediaPopup extends LitElement {
         (features & SUPPORT_VOLUME_SET) !== 0 ||
         typeof entity?.attributes.volume_level === 'number');
     const hasCastOptions = !this.hideCastToggle && (sourceList.length > 0 || allPlayers.length > 1);
-    const canTurnOn = (features & SUPPORT_TURN_ON) !== 0;
-    const canTurnOff = (features & SUPPORT_TURN_OFF) !== 0;
-    const isPoweredOn =
-      stateStr !== 'off' &&
-      stateStr !== 'standby' &&
-      stateStr !== 'unavailable' &&
-      stateStr !== 'unknown';
-    const showPowerButton =
-      !isUnavailable &&
-      (canTurnOn || canTurnOff) &&
-      (isPoweredOn ? canTurnOff : canTurnOn);
     const displayVol = isMuted ? 0 : vol;
     const paletteVars = this._palette
       ? `--mp-accent: ${this._palette.accent}; --mp-on-accent: ${this._palette.onAccent};`
@@ -523,25 +512,6 @@ export class M3EMediaPopup extends LitElement {
                   .defaultTitle=${t(this.hass, 'now_playing')}
                   .entityId=${this.entityId}
                   .defaultActions=${([
-                    ...(showPowerButton
-                      ? [
-                          {
-                            id: 'toggle_power',
-                            shape: 'power_circle',
-                            icon: 'mdi:power',
-                            aria_label: 'Power',
-                            state_entity: this.entityId,
-                            tap_action: { action: 'card-action', card_action: 'toggle_power' },
-                          } as M3EHeaderActionConfig,
-                        ]
-                      : []),
-                    {
-                      id: 'history',
-                      shape: 'icon_transparent',
-                      icon: 'mdi:history',
-                      aria_label: t(this.hass, 'history'),
-                      tap_action: { action: 'card-action', card_action: 'history' },
-                    },
                     {
                       id: 'more_info',
                       shape: 'icon_transparent',

@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { HomeAssistant, M3ETimerCardConfig } from '../types/home-assistant';
+import './m3e-popup-header-editor';
 import { getLocale } from '../utils/i18n';
 
 @customElement('m3e-timer-card-editor')
@@ -289,6 +290,17 @@ export class M3ETimerCardEditor extends LitElement {
             ></ha-form>
           </div>
         </ha-expansion-panel>
+
+        <m3e-popup-header-editor
+          .hass=${this.hass}
+          .entityId=${this._config.entity}
+          .value=${this._config.header}
+          @m3e-header-changed=${(e: CustomEvent<{ value: M3ETimerCardConfig['header'] }>) => {
+            e.stopPropagation();
+            if (!this._config) return;
+            this._emit({ ...this._config, header: e.detail.value });
+          }}
+        ></m3e-popup-header-editor>
       </div>
     `;
   }

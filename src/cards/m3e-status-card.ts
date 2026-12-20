@@ -4671,42 +4671,16 @@ export class M3EStatusCard extends LitElement {
                       .defaultTitle=${name}
                       .defaultSubtitle=${lastChanged || ''}
                       .entityId=${this._config?.entity}
-                      .defaultActions=${(hasHeaderSwitch
+                      .defaultActions=${(isPowerStrip && hasHeaderSwitch
                         ? [
                             {
                               id: 'toggle_power',
-                              shape: isPowerStrip ? 'switch' : 'power_circle',
-                              icon: isPowerStrip ? undefined : 'mdi:power',
+                              shape: 'switch',
                               aria_label: powerOn ? 'Spegni' : 'Accendi',
-                              state_entity: isPowerStrip ? undefined : powerEnt?.entity_id,
                               tap_action: { action: 'card-action', card_action: 'toggle_power' },
                             },
-                            ...(popupType === 'climate' || popupType === 'media'
-                              ? [
-                                  {
-                                    id: 'history',
-                                    shape: 'icon_transparent',
-                                    icon: 'mdi:history',
-                                    aria_label: t(this.hass, 'history'),
-                                    tap_action: {
-                                      action: 'card-action',
-                                      card_action: 'history',
-                                    },
-                                  },
-                                ]
-                              : []),
                           ]
-                        : isPrimaryToggle || popupType === 'climate' || popupType === 'media'
-                          ? [
-                              {
-                                id: 'history',
-                                shape: 'icon_transparent',
-                                icon: 'mdi:history',
-                                aria_label: t(this.hass, 'history'),
-                                tap_action: { action: 'card-action', card_action: 'history' },
-                              },
-                            ]
-                          : []) as M3EHeaderActionConfig[]}
+                        : []) as M3EHeaderActionConfig[]}
                       @m3e-close=${() => this.closePopup()}
                       @m3e-header-card-action=${(e: CustomEvent<{ action: string }>) => {
                         const act = e.detail.action;

@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { HomeAssistant, M3ECalendarCardConfig } from '../types/home-assistant';
 import { getLocale } from '../utils/i18n';
+import './m3e-popup-header-editor';
 
 @customElement('m3e-calendar-card-editor')
 export class M3ECalendarCardEditor extends LitElement {
@@ -99,6 +100,24 @@ export class M3ECalendarCardEditor extends LitElement {
           .computeLabel=${this._computeLabel}
           @value-changed=${this._onChanged}
         ></ha-form>
+        <m3e-popup-header-editor
+          .hass=${this.hass}
+          .entityId=${this._config.entity || this._config.entities?.[0]}
+          .value=${this._config.header}
+          @m3e-header-changed=${(e: CustomEvent<{ value: M3ECalendarCardConfig['header'] }>) => {
+            e.stopPropagation();
+            if (!this._config) return;
+            const next: M3ECalendarCardConfig = { ...this._config, header: e.detail.value };
+            this._config = next;
+            this.dispatchEvent(
+              new CustomEvent('config-changed', {
+                detail: { config: next },
+                bubbles: true,
+                composed: true,
+              }),
+            );
+          }}
+        ></m3e-popup-header-editor>
       </div>
     `;
   }

@@ -256,6 +256,7 @@ export class M3EMultistateTimelineCard extends LitElement {
         .hass=${this.hass}
         .entityId=${this._config.entity}
         .hideUnavailable=${Boolean(this._config.hide_unavailable)}
+        .headerConfig=${(this._config as { header?: import('../types/popup-header').M3EPopupHeaderConfig }).header}
       ></m3e-multistate-popup>
     `;
   }

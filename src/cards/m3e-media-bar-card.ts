@@ -11,6 +11,7 @@ import type { M3EMediaPopup } from '../components/m3e-media-popup';
 import '../components/m3e-media-popup';
 import '../components/m3e-loading-indicator';
 import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
+import { defineSchemaHeaderEditor } from '../editors/m3e-schema-header-editor';
 
 const SUPPORT_SELECT_SOURCE = 2048;
 
@@ -66,6 +67,11 @@ export class M3EMediaBarCard extends LitElement {
       hide_when_inactive: false,
       tap_action: 'popup',
     };
+  }
+
+  public static getConfigElement(): HTMLElement {
+    defineSchemaHeaderEditor('m3e-media-bar-card-editor', () => M3EMediaBarCard.getConfigForm());
+    return document.createElement('m3e-media-bar-card-editor');
   }
 
   public static getConfigForm() {

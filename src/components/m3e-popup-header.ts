@@ -12,6 +12,7 @@ import { m3ePress } from '../utils/m3e-press';
 import { triggerHaptic } from '../utils/haptics';
 import { onM3ESwitchPointerDown } from '../utils/m3e-switch-drag';
 import { executeHeaderAction, isHeaderActionActive } from '../utils/ha-action';
+import { resolveDefaultHeaderButtons } from '../utils/header-defaults';
 import { resolveEntityName, resolveStateContent } from '../utils/entity-display';
 
 const COLLAPSE_DISTANCE = 88;
@@ -209,8 +210,9 @@ export class M3EPopupHeader extends LitElement {
   }
 
   private get _resolvedActions(): M3EHeaderActionConfig[] {
-    if (this.config?.actions !== undefined) return this.config.actions;
-    return this.defaultActions ?? [];
+    const explicit = this.config?.actions ?? this.config?.buttons;
+    if (explicit !== undefined) return explicit;
+    return resolveDefaultHeaderButtons(this.hass, this.entityId, this.defaultActions);
   }
 
   private _isIt(): boolean {

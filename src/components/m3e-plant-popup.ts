@@ -4,7 +4,6 @@ import { m3eBaseStyles, m3eDialogStyles } from '../styles/m3e-tokens';
 import type {
   HassEntity,
   HomeAssistant,
-  M3EHeaderActionConfig,
   M3EPopupHeaderConfig,
 } from '../types/home-assistant';
 import { formatLastChanged } from '../utils/time';
@@ -326,17 +325,6 @@ export class M3EPlantPopup extends LitElement {
             .defaultTitle=${title}
             .defaultSubtitle=${subParts.join(' · ')}
             .entityId=${plant.primaryEntityId}
-            .defaultActions=${(plant.primaryEntityId
-              ? [
-                  {
-                    id: 'more_info',
-                    shape: 'icon_transparent',
-                    icon: 'mdi:information-outline',
-                    aria_label: 'More info',
-                    tap_action: { action: 'card-action', card_action: 'more_info' },
-                  },
-                ]
-              : []) as M3EHeaderActionConfig[]}
             @m3e-close=${() => this.close()}
             @m3e-header-card-action=${(e: CustomEvent<{ action: string }>) => {
               if (e.detail.action === 'more_info' && plant.primaryEntityId) {

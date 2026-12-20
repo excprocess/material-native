@@ -54,8 +54,10 @@ export interface M3EPopupHeaderConfig {
   subtitle_attribute?: string;
   subtitle_template?: string;
   hide_subtitle?: boolean;
-  /** undefined = use card defaultActions; [] = no buttons */
+  /** undefined = use card/entity default buttons; [] = no buttons */
   actions?: M3EHeaderActionConfig[];
+  /** Optional alias for `actions` */
+  buttons?: M3EHeaderActionConfig[];
 }
 
 export interface M3EHeaderCardActionOption {

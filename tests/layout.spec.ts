@@ -2562,3 +2562,102 @@ test('mobile sheets & sub-sheets stay 100% opaque during drag, have box-shadow: 
 
   expect(pageErrors).toEqual([]);
 });
+
+test('popup header & editor: default buttons, copy-on-write, empty array, and reset', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(err.message));
+
+  await page.goto('/tests/harness.html', { waitUntil: 'networkidle' });
+  await page.waitForTimeout(200);
+
+  const result = await page.evaluate(async () => {
+    const hass = {
+      language: 'it',
+      states: {
+        'media_player.test_speaker': {
+          entity_id: 'media_player.test_speaker',
+          state: 'playing',
+          attributes: {
+            friendly_name: 'Test Speaker',
+            supported_features: 128 | 256,
+          },
+        },
+      },
+      callService: () => Promise.resolve(),
+    };
+
+    // 1. <m3e-popup-header-editor> with config={} and power-capable media_player
+    const editor = document.createElement('m3e-popup-header-editor') as any;
+    editor.hass = hass;
+    editor.entityId = 'media_player.test_speaker';
+    editor.value = {};
+    const emitted: any[] = [];
+    editor.addEventListener('m3e-header-changed', (e: any) => {
+      emitted.push(e.detail.value);
+      editor.value = e.detail.value;
+    });
+    document.body.appendChild(editor);
+    await editor.updateComplete;
+
+    const initialSectionLabel = editor.shadowRoot?.querySelector('.section-label')?.textContent?.trim() ?? '';
+    const initialBadge = editor.shadowRoot?.querySelector('.default-badge')?.textContent?.trim() ?? '';
+    const initialRows = editor.shadowRoot?.querySelectorAll('.actions-list > ha-expansion-panel').length ?? 0;
+
+    // 2. Delete 1st default -> copy-on-write saves remaining 1 button
+    const removeBtn1 = editor.shadowRoot?.querySelector('.actions-list ha-expansion-panel ha-icon-button:last-of-type') as HTMLElement | null;
+    removeBtn1?.click();
+    await editor.updateComplete;
+    const afterOneDelete = emitted[emitted.length - 1];
+
+    // Delete 2nd default -> saves explicit actions: []
+    const removeBtn2 = editor.shadowRoot?.querySelector('.actions-list ha-expansion-panel ha-icon-button:last-of-type') as HTMLElement | null;
+    removeBtn2?.click();
+    await editor.updateComplete;
+    const afterAllDelete = emitted[emitted.length - 1];
+
+    // Click "Ripristina predefiniti" -> removes actions (undefined)
+    const resetBtn = editor.shadowRoot?.querySelector('.reset-defaults-btn') as HTMLElement | null;
+    resetBtn?.click();
+    await editor.updateComplete;
+    const afterReset = emitted[emitted.length - 1];
+
+    // 3. <m3e-popup-header> with actions: [] -> 0 buttons; with actions: undefined -> 2 default buttons
+    const header = document.createElement('m3e-popup-header') as any;
+    header.hass = hass;
+    header.entityId = 'media_player.test_speaker';
+    header.config = { actions: [] };
+    document.body.appendChild(header);
+    await header.updateComplete;
+    const emptyHeaderBtns = header.shadowRoot?.querySelectorAll('.m3e-ph-actions > button').length ?? 0;
+
+    header.config = {};
+    await header.updateComplete;
+    const defaultHeaderBtns = header.shadowRoot?.querySelectorAll('.m3e-ph-actions > button').length ?? 0;
+
+    editor.remove();
+    header.remove();
+
+    return {
+      initialSectionLabel,
+      initialBadge,
+      initialRows,
+      afterOneDeleteCount: afterOneDelete?.actions?.length,
+      afterAllDeleteActions: afterAllDelete?.actions,
+      afterResetHasActions: afterReset ? 'actions' in afterReset : null,
+      emptyHeaderBtns,
+      defaultHeaderBtns,
+    };
+  });
+
+  expect(result.initialRows).toBe(2);
+  expect(result.initialBadge).toBe('Default');
+  expect(result.initialSectionLabel).toContain('2');
+  expect(result.afterOneDeleteCount).toBe(1);
+  expect(result.afterAllDeleteActions).toEqual([]);
+  expect(result.afterResetHasActions).toBe(false);
+  expect(result.emptyHeaderBtns).toBe(0);
+  expect(result.defaultHeaderBtns).toBe(2);
+  expect(pageErrors).toEqual([]);
+});
+

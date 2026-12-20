@@ -5,6 +5,7 @@ import type {
   M3EMultistateTimelineCardConfig,
 } from '../types/home-assistant';
 import { getLocale } from '../utils/i18n';
+import './m3e-popup-header-editor';
 
 @customElement('m3e-multistate-timeline-card-editor')
 export class M3EMultistateTimelineCardEditor extends LitElement {
@@ -121,19 +122,37 @@ export class M3EMultistateTimelineCardEditor extends LitElement {
     ];
 
     return html`
-      <ha-form
-        .hass=${this.hass}
-        .data=${this._config}
-        .schema=${schema}
-        .computeLabel=${this._computeLabel}
-        @value-changed=${this._onChanged}
-      ></ha-form>
+      <div class="editor-root">
+        <ha-form
+          .hass=${this.hass}
+          .data=${this._config}
+          .schema=${schema}
+          .computeLabel=${this._computeLabel}
+          @value-changed=${this._onChanged}
+        ></ha-form>
+        <m3e-popup-header-editor
+          .hass=${this.hass}
+          .entityId=${this._config.entity}
+          .value=${(this._config as { header?: import('../types/popup-header').M3EPopupHeaderConfig }).header}
+          @m3e-header-changed=${(e: CustomEvent<{ value: import('../types/popup-header').M3EPopupHeaderConfig }>) => {
+            e.stopPropagation();
+            if (!this._config) return;
+            this._emit({ ...this._config, header: e.detail.value } as typeof this._config);
+          }}
+        ></m3e-popup-header-editor>
+      </div>
     `;
   }
 
   static styles = css`
     :host {
       display: block;
+    }
+
+    .editor-root {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
     }
   `;
 }

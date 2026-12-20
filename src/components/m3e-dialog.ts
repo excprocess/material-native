@@ -292,6 +292,9 @@ export class M3EDialog extends LitElement {
         @touchmove=${(e: TouchEvent) => guardDialogTouchMove(e, this._dialogEl)}
         @touchend=${() => resetDialogTouch(this._dialogEl)}
         @touchcancel=${() => resetDialogTouch(this._dialogEl)}
+        @hass-more-info=${() => {
+          if (this.open) this._requestClose();
+        }}
       >
         ${this._rendered
           ? html`

@@ -1,6 +1,8 @@
 import { LitElement, css, html, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { HomeAssistant } from '../types/home-assistant';
+import type { M3EPopupHeaderConfig } from '../types/popup-header';
+import './m3e-popup-header-editor';
 import type {
   M3EDistributionCardConfig,
   M3EDistributionEntityConfig,
@@ -316,6 +318,16 @@ export class M3EDistributionCardEditor extends LitElement {
             ></ha-form>
           </div>
         </ha-expansion-panel>
+
+        <m3e-popup-header-editor
+          .hass=${this.hass}
+          .value=${this._config.header}
+          @m3e-header-changed=${(e: CustomEvent<{ value: M3EPopupHeaderConfig }>) => {
+            e.stopPropagation();
+            if (!this._config) return;
+            this._emit({ ...this._config, header: e.detail.value });
+          }}
+        ></m3e-popup-header-editor>
       </div>
     `;
   }

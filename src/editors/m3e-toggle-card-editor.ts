@@ -7,6 +7,8 @@ import {
   type M3EFeaturesPosition,
   type SubElementEditorConfig,
 } from '../utils/ha-card-features';
+import './m3e-popup-header-editor';
+import type { M3EPopupHeaderConfig } from '../types/popup-header';
 import '../utils/m3e-feature-sub-editor';
 
 @customElement('m3e-toggle-card-editor')
@@ -363,6 +365,18 @@ export class M3EToggleCardEditor extends LitElement {
               : html`<div class="loading-hint">Caricamento editor Features…</div>`}
           </div>
         </ha-expansion-panel>
+
+        <m3e-popup-header-editor
+          .hass=${this.hass}
+          .entityId=${this._config.entity}
+          .value=${this._config.header}
+          .fullscreen=${Boolean(this._config.popup_fullscreen)}
+          @m3e-header-changed=${(e: CustomEvent<{ value: M3EPopupHeaderConfig }>) => {
+            e.stopPropagation();
+            if (!this._config) return;
+            this._emitConfig({ ...this._config, header: e.detail.value });
+          }}
+        ></m3e-popup-header-editor>
       </div>
     `;
   }

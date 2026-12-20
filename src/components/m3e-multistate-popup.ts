@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import type { HassEntity, HomeAssistant } from '../types/home-assistant';
+import type { M3EPopupHeaderConfig } from '../types/popup-header';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
 import { resolveEntityName } from '../utils/entity-display';
 import { triggerM3EPress } from '../utils/m3e-press';
@@ -24,6 +25,7 @@ export class M3EMultistatePopup extends LitElement {
   @property({ type: String }) public entityId = '';
   @property({ type: Boolean }) public inline = false;
   @property({ type: Boolean }) public hideUnavailable = false;
+  @property({ attribute: false }) public headerConfig?: M3EPopupHeaderConfig;
 
   @state() private _open = false;
   @state() private _dayOffset = 0;
@@ -278,6 +280,7 @@ export class M3EMultistatePopup extends LitElement {
         <m3e-popup-header
           slot="header"
           .hass=${this.hass}
+          .config=${this.headerConfig}
           .fullscreen=${false}
           .defaultTitle=${title}
           .defaultSubtitle=${subtitle}

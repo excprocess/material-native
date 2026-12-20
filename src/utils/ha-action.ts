@@ -108,9 +108,13 @@ export function executeHeaderAction(
   if (type === 'more-info') {
     const entityId = extractTargetEntity(rawAction) ?? fallbackEntityId;
     if (!entityId) return;
+    const detail: Record<string, unknown> = { entityId };
+    if (typeof actionObj.view === 'string' && actionObj.view) {
+      detail.view = actionObj.view;
+    }
     host.dispatchEvent(
       new CustomEvent('hass-more-info', {
-        detail: { entityId },
+        detail,
         bubbles: true,
         composed: true,
       }),
