@@ -201,6 +201,15 @@ Do NOT write custom desktop media queries or open/close keyframes inside individ
    - Mobile bottom sheets (`<m3e-dialog>` and `<m3e-sub-sheet>`) MUST stay 100% opaque (`opacity: 1`) during open, drag-to-dismiss, and close animations — move the sheet strictly with `transform: translate3d(0, ..., 0)` and fade only the sibling scrim/backdrop element (never nest the sheet inside the faded backdrop).
    - Mobile bottom sheets and `<m3e-sub-sheet>` MUST set `box-shadow: none;` so the top rounded edge separates cleanly against the scrim with zero dark shadow halo above the drag handle.
    - All option selectors and sub-sheets MUST match `m3e-status-card`'s `select.*` reference popup: standard `X` close button (`--m3e-close-inset`, `--m3e-close-size`, `overflow: hidden`, `20px` icon — never chevron-down), solid surface, and uniform `<m3e-option-selector>` rows.
+10. **Official Selector Trigger Primitives (`Single Selector` & `Multi Selectors`) & `<m3e-device-selectors>`:**
+   - Every dropdown/option trigger that opens `<m3e-option-selector>` MUST use the two official primitives from `src/styles/m3e-primitives.ts` (`m3eSelectorStyles`) and `src/components/m3e-single-selector.ts`:
+     - **Single Selector** (`<m3e-single-selector>` / `.m3e-selector-trigger`): full-width, `min-height: 66px`, `border-radius: 20px`, `background: var(--md-sys-color-surface-container-high)`, 2-line left text stack (bold label + muted current value with `'—'` fallback, **no** left icon by default), `mdi:chevron-down` on the right. Single-line custom pills with a left icon are forbidden.
+     - **Multi Selectors** (`.m3e-selector-grid`): `repeat(2, minmax(0, 1fr))` max 2 items per row (`> :only-child { grid-column: 1 / -1; }`), composed of `<m3e-single-selector>` items.
+   - `<m3e-device-selectors>` (`src/components/m3e-device-selectors.ts`) auto-discovers enabled, visible, non-diagnostic `select.*` entities from the same `device_id` (stripping redundant device-name prefix and deduplicating `excludeIds`). Mount it **only** on: `m3e-toggle-card.ts`, generic/fallback/custom views in `m3e-status-card.ts`, and `m3e-remote-card.ts`. Do **not** mount it on lights, climate/thermostat, media player, alarmo, lock, plant, calendar, todo, people, transit, train, gallery, alarm, timer, or assist popups.
+11. **Alert Mode Primitive (`src/utils/alert-mode.ts` + `m3eAlertStyles` + `<m3e-alert-mode-editor>`):**
+   - Evaluate alert rules strictly with `isAlertActive(hass, primaryEntityId, alertConfig)` (case-insensitive comma-separated `==`/`!=` and safe numeric `>`/`>=`/`<`/`<=`).
+   - Apply pure M3 tonal roles (`error`, `tertiary`, `primary`, `secondary`) via `getAlertClasses(active, alertConfig)` + `m3eAlertStyles` (no off-theme hex colors). `.m3e-alert-pulse` runs a GPU-friendly `::after` breathing overlay and disables animation under `prefers-reduced-motion: reduce`.
+   - Reuse `<m3e-alert-mode-editor>` (`src/editors/m3e-alert-mode-editor.ts`) for the native expandable editor submenu.
 
 ---
 

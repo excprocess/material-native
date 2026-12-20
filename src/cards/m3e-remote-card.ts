@@ -34,6 +34,9 @@ import {
 import '../components/m3e-loading-indicator';
 import '../components/m3e-option-selector';
 import '../components/m3e-popup-header';
+import '../components/m3e-single-selector';
+import '../components/m3e-device-selectors';
+import { m3eSelectorStyles } from '../styles/m3e-primitives';
 import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
 
 const CHEVRON_UP_SVG = html`
@@ -1084,13 +1087,13 @@ export class M3ERemoteCard extends LitElement {
           const builtInSound = showSource && soundModeList.length > 0 && Boolean(media);
           if (!builtInSources && !builtInSound && guiSelectors.length === 0) return nothing;
           return html`
-            <div class="bottom-selector-grid">
+            <div class="m3e-selector-grid">
               ${builtInSources
                 ? html`
-                    <button
-                      type="button"
-                      class="bottom-selector-chip"
-                      @click=${() => {
+                    <m3e-single-selector
+                      .label=${t(this.hass, 'sources')}
+                      .value=${currentSource || '—'}
+                      @m3e-open=${() => {
                         this._openSelectorDialog(
                           {
                             title: t(this.hass, 'sources'),
@@ -1106,20 +1109,16 @@ export class M3ERemoteCard extends LitElement {
                           'source',
                         );
                       }}
-                    >
-                      <ha-icon icon="mdi:import"></ha-icon>
-                      <span class="bottom-sel-label">${currentSource || t(this.hass, 'sources')}</span>
-                      <span class="source-chip-chevron">${CHEVRON_DOWN_SVG}</span>
-                    </button>
+                    ></m3e-single-selector>
                   `
                 : nothing}
 
               ${builtInSound
                 ? html`
-                    <button
-                      type="button"
-                      class="bottom-selector-chip"
-                      @click=${() => {
+                    <m3e-single-selector
+                      .label=${'Sound mode'}
+                      .value=${currentSoundMode || '—'}
+                      @m3e-open=${() => {
                         this._openSelectorDialog(
                           {
                             title: 'Sound mode',
@@ -1135,11 +1134,7 @@ export class M3ERemoteCard extends LitElement {
                           'sound_mode',
                         );
                       }}
-                    >
-                      <ha-icon icon="mdi:equalizer"></ha-icon>
-                      <span class="bottom-sel-label">${currentSoundMode || 'Sound mode'}</span>
-                      <span class="source-chip-chevron">${CHEVRON_DOWN_SVG}</span>
-                    </button>
+                    ></m3e-single-selector>
                   `
                 : nothing}
 
@@ -1152,11 +1147,11 @@ export class M3ERemoteCard extends LitElement {
                 const label =
                   sel.name || String(sEnt?.attributes.friendly_name || sel.entity);
                 return html`
-                  <button
-                    type="button"
-                    class="bottom-selector-chip"
+                  <m3e-single-selector
+                    .label=${label}
+                    .value=${cur && cur !== 'unknown' ? cur : '—'}
                     ?disabled=${opts.length === 0}
-                    @click=${() => {
+                    @m3e-open=${() => {
                       if (!opts.length) return;
                       this._openSelectorDialog(
                         {
@@ -1174,16 +1169,18 @@ export class M3ERemoteCard extends LitElement {
                         'other',
                       );
                     }}
-                  >
-                    <ha-icon icon=${sel.icon || 'mdi:tune-variant'}></ha-icon>
-                    <span class="bottom-sel-label">${cur && cur !== 'unknown' ? cur : label}</span>
-                    <span class="source-chip-chevron">${CHEVRON_DOWN_SVG}</span>
-                  </button>
+                  ></m3e-single-selector>
                 `;
               })}
             </div>
           `;
         })()}
+
+        <m3e-device-selectors
+          .hass=${this.hass}
+          .entityId=${this._config.remote_entity || this._config.media_player_entity}
+          .excludeIds=${guiSelectors.map((s) => s.entity)}
+        ></m3e-device-selectors>
       </ha-card>
 
       <!-- Unified Selector Sheet Dialog (Sources, Sound Mode & Custom Selectors) -->
@@ -1248,6 +1245,7 @@ export class M3ERemoteCard extends LitElement {
 
   static styles = [
     m3eBaseStyles,
+    m3eSelectorStyles,
     remoteCustomControlStyles,
     css`
       :host {
@@ -1485,22 +1483,19 @@ export class M3ERemoteCard extends LitElement {
         height: 18px;
       }
 
-      /* Extra Buttons & Toggles & Bottom Selectors (max 2 per row) */
-      .extra-btn-grid,
-      .bottom-selector-grid {
+      /* Extra Buttons & Toggles (max 2 per row; bottom selectors use m3eSelectorStyles) */
+      .extra-btn-grid {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 8px;
         width: 100%;
       }
 
-      .extra-btn-grid > :only-child,
-      .bottom-selector-grid > :only-child {
+      .extra-btn-grid > :only-child {
         grid-column: 1 / -1;
       }
 
-      .extra-btn,
-      .bottom-selector-chip {
+      .extra-btn {
         height: 44px;
         padding: 0 14px;
         border: 0;
@@ -1521,29 +1516,14 @@ export class M3ERemoteCard extends LitElement {
           background-color var(--m3e-spring-effects-fast);
       }
 
-      .bottom-selector-chip {
-        justify-content: flex-start;
-      }
-
-      .extra-btn:active,
-      .bottom-selector-chip:active {
+      .extra-btn:active {
         transform: scale(0.96);
       }
 
-      .extra-btn ha-icon,
-      .bottom-selector-chip ha-icon {
+      .extra-btn ha-icon {
         --mdc-icon-size: 18px;
         color: var(--md-sys-color-on-surface-variant, #c4c6d0);
         flex-shrink: 0;
-      }
-
-      .bottom-sel-label {
-        flex: 1 1 auto;
-        min-width: 0;
-        text-align: left;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
       }
 
       .toggles-stack {

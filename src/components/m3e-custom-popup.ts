@@ -1,6 +1,8 @@
 import { LitElement, css, html, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
+import { m3eSelectorStyles } from '../styles/m3e-primitives';
+import './m3e-single-selector';
 import type {
   HassEntity,
   HomeAssistant,
@@ -913,17 +915,11 @@ export class M3ECustomPopup extends LitElement {
 
                 ${cfg.show_single_selector
                   ? html`
-                      <button
-                        type="button"
-                        class="selector-pill"
-                        @click=${() => this._openSingleSelector()}
-                      >
-                        <span class="selector-text">
-                          <span class="selector-title">${singleTitle}</span>
-                          <span class="selector-value">${singleVal}</span>
-                        </span>
-                        <ha-icon icon="mdi:chevron-down"></ha-icon>
-                      </button>
+                      <m3e-single-selector
+                        .label=${singleTitle}
+                        .value=${singleVal}
+                        @m3e-open=${() => this._openSingleSelector()}
+                      ></m3e-single-selector>
                     `
                   : nothing}
               </div>
@@ -932,21 +928,15 @@ export class M3ECustomPopup extends LitElement {
 
         ${cfg.show_selectors && multiSelectors.length > 0
           ? html`
-              <div class="selectors-grid">
+              <div class="m3e-selector-grid">
                 ${multiSelectors.map((sel) => {
                   const info = this._getEntitySelectorInfo(sel.entity);
                   return html`
-                    <button
-                      type="button"
-                      class="selector-pill"
-                      @click=${() => this._openMultiSelector(sel)}
-                    >
-                      <span class="selector-text">
-                        <span class="selector-title">${sel.name?.trim() || info.label}</span>
-                        <span class="selector-value">${info.current}</span>
-                      </span>
-                      <ha-icon icon="mdi:chevron-down"></ha-icon>
-                    </button>
+                    <m3e-single-selector
+                      .label=${sel.name?.trim() || info.label}
+                      .value=${info.current}
+                      @m3e-open=${() => this._openMultiSelector(sel)}
+                    ></m3e-single-selector>
                   `;
                 })}
               </div>
@@ -958,6 +948,7 @@ export class M3ECustomPopup extends LitElement {
 
   static styles = [
     m3eBaseStyles,
+    m3eSelectorStyles,
     css`
       :host {
         display: block;
@@ -1211,63 +1202,7 @@ export class M3ECustomPopup extends LitElement {
         color: var(--md-sys-color-on-primary-container, #ced7ff);
       }
 
-      /* 7 & 8. Selectors */
-      .selector-pill {
-        width: 100%;
-        min-height: 66px;
-        padding: 12px 16px;
-        border: none;
-        border-radius: 20px;
-        background: var(--md-sys-color-surface-container-high, #292a2e);
-        color: var(--md-sys-color-on-surface, #e4e2e7);
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        text-align: left;
-        font-family: inherit;
-        cursor: pointer;
-        transition:
-          transform var(--m3e-spring-spatial-fast),
-          background-color var(--m3e-spring-effects-fast);
-      }
-
-      .selector-pill:active {
-        transform: scale(0.98);
-      }
-
-      .selector-text {
-        display: flex;
-        flex-direction: column;
-        min-width: 0;
-        gap: 2px;
-      }
-
-      .selector-title {
-        font-size: 14.5px;
-        font-weight: 600;
-        line-height: 18px;
-        color: var(--md-sys-color-on-surface, #e4e2e7);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-
-      .selector-value {
-        font-size: 14px;
-        font-weight: 400;
-        line-height: 20px;
-        color: var(--md-sys-color-on-surface-variant, #c5c6d1);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-
-      .selectors-grid {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 12px;
-      }
+      /* 7 & 8. Selectors use shared m3eSelectorStyles + <m3e-single-selector> */
     `,
   ];
 }

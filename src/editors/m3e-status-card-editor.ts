@@ -17,6 +17,7 @@ import '../utils/m3e-feature-sub-editor';
 import './m3e-remote-card-editor';
 import './m3e-custom-popup-editor';
 import './m3e-popup-header-editor';
+import './m3e-alert-mode-editor';
 
 @customElement('m3e-status-card-editor')
 export class M3EStatusCardEditor extends LitElement {
@@ -34,7 +35,10 @@ export class M3EStatusCardEditor extends LitElement {
   }
 
   public setConfig(config: M3EStatusCardConfig): void {
-    this._config = { ...config };
+    this._config = {
+      show_chevron: config.show_chevron !== false,
+      ...config,
+    };
   }
 
   private _resolvedType(): Exclude<M3EStatusPopupType, 'auto'> {
@@ -199,6 +203,7 @@ export class M3EStatusCardEditor extends LitElement {
         ],
       },
       { name: 'hide_state', selector: { boolean: {} } },
+      { name: 'show_chevron', selector: { boolean: {} } },
     ];
 
     if (!this._config?.hide_state) {
@@ -551,6 +556,7 @@ export class M3EStatusCardEditor extends LitElement {
       use_entity_icon: 'Usa icona entità HA (al posto di Google Home)',
       show_entity_picture: 'Mostra entity picture (1:1 sfumata)',
       hide_state: 'Nascondi stato',
+      show_chevron: 'Mostra freccia',
       state_content: 'Contenuto stato (stato / attributi)',
       icon_active: 'Icona attivo (vuoto = standard Google Home)',
       icon_inactive: 'Icona inattivo (vuoto = standard Google Home)',
@@ -1014,6 +1020,17 @@ export class M3EStatusCardEditor extends LitElement {
             this._emitConfig({ ...this._config, header: e.detail.value });
           }}
         ></m3e-popup-header-editor>
+
+        <m3e-alert-mode-editor
+          .hass=${this.hass}
+          .entityId=${this._config.entity}
+          .value=${this._config.alert}
+          @m3e-alert-changed=${(e: CustomEvent<{ value: M3EStatusCardConfig['alert'] }>) => {
+            e.stopPropagation();
+            if (!this._config) return;
+            this._emitConfig({ ...this._config, alert: e.detail.value });
+          }}
+        ></m3e-alert-mode-editor>
       </div>
     `;
   }

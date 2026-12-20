@@ -18,6 +18,7 @@ import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
 import '../components/m3e-loading-indicator';
 import '../components/m3e-popup-header';
 import '../components/m3e-toggle-control';
+import '../components/m3e-device-selectors';
 import '../components/m3e-dialog';
 import type { M3EDialog } from '../components/m3e-dialog';
 
@@ -525,6 +526,11 @@ export class M3EToggleCard extends LitElement {
                 </div>
               `
             : nothing}
+
+          <m3e-device-selectors
+            .hass=${this.hass}
+            .entityId=${this._config.entity}
+          ></m3e-device-selectors>
         </div>
       </m3e-dialog>
     `;

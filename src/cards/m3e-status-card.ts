@@ -12,11 +12,14 @@ import type {
   M3ESubtitleFormat,
 } from '../types/home-assistant';
 import '../components/m3e-popup-header';
+import '../components/m3e-device-selectors';
 import { renderM3EntityIcon } from '../utils/icons';
 import { executeNavigationTarget } from '../utils/navigation';
 import { formatLastChanged } from '../utils/time';
 import { clearSubSheet } from '../utils/dialog-motion';
 import { isToggleableBooleanEntity } from '../utils/entity-helpers';
+import { getAlertClasses, isAlertActive } from '../utils/alert-mode';
+import { m3eAlertStyles } from '../styles/m3e-primitives';
 import {
   ensureCardFeaturesLoaded,
   stopFeatureEventPropagation,
@@ -487,6 +490,7 @@ export class M3EStatusCard extends LitElement {
       const watched = [
         this._config.entity,
         this._config.status_entity,
+        this._config.alert?.entity,
         this._config.subtitle_entity,
         this._config.secondary_entity,
         this._config.outdoor_entity,
@@ -4490,13 +4494,16 @@ export class M3EStatusCard extends LitElement {
       hasArt && this._artPalette
         ? `--art-bg: ${isDark ? this._artPalette.containerDark : this._artPalette.containerLight}; --art-fg: ${isDark ? this._artPalette.onContainerDark : this._artPalette.onContainerLight};`
         : '';
+    const alertActive = isAlertActive(this.hass, this._config.entity, this._config.alert);
+    const alertClasses = getAlertClasses(alertActive, this._config.alert);
+    const showChevron = hasAffordance && this._config.show_chevron !== false;
 
     return html`
       ${this.popupOnly
         ? nothing
         : html`
             <ha-card
-              class="status-tile ${styleClass} ${isActive ? 'is-active' : 'is-inactive'} ${this._pressed ? 'is-pressed' : ''} ${this._isUnavailable ? 'is-unavailable' : ''} ${hasFeatures ? `has-features features-${featuresPos}` : ''} ${hasArt ? 'has-entity-picture' : ''}"
+              class="status-tile ${styleClass} ${isActive ? 'is-active' : 'is-inactive'} ${alertClasses} ${this._pressed ? 'is-pressed' : ''} ${this._isUnavailable ? 'is-unavailable' : ''} ${hasFeatures ? `has-features features-${featuresPos}` : ''} ${hasArt ? 'has-entity-picture' : ''}"
               style=${artStyle}
               role="button"
               tabindex="0"
@@ -4544,7 +4551,7 @@ export class M3EStatusCard extends LitElement {
                         </svg>
                       </span>
                     `
-                  : hasAffordance
+                  : showChevron
                     ? html`
                         <span class="tile-chevron" aria-hidden="true">
                           <svg viewBox="0 0 24 24">
@@ -4739,9 +4746,25 @@ export class M3EStatusCard extends LitElement {
                                       }
                                     }}
                                   ></m3e-custom-popup>
+                                  <m3e-device-selectors
+                                    .hass=${this.hass}
+                                    .entityId=${this._config?.entity}
+                                    .excludeIds=${[
+                                      this._config?.custom_popup?.single_selector_entity,
+                                      ...(this._config?.custom_popup?.selectors ?? []).map(
+                                        (s) => s.entity,
+                                      ),
+                                    ].filter((id): id is string => Boolean(id))}
+                                  ></m3e-device-selectors>
                                 `
                               : popupType === 'sensor' || popupType === 'custom'
-                                ? this._renderSensorPopup(icon)
+                                ? html`
+                                    ${this._renderSensorPopup(icon)}
+                                    <m3e-device-selectors
+                                      .hass=${this.hass}
+                                      .entityId=${this._config?.entity}
+                                    ></m3e-device-selectors>
+                                  `
                                 : popupType === 'update'
                                   ? this._renderUpdatePopup(icon)
                                   : popupType === 'climate'
@@ -4820,6 +4843,7 @@ export class M3EStatusCard extends LitElement {
 
   static styles = [
     m3eBaseStyles,
+    m3eAlertStyles,
     remoteCustomControlStyles,
     css`
 
@@ -5149,6 +5173,13 @@ export class M3EStatusCard extends LitElement {
       .status-tile.is-active .tile-subtitle,
       .status-tile.is-active .tile-chevron {
         color: var(--md-sys-color-on-primary-container, #dce2ff);
+      }
+
+      .status-tile.m3e-alert-active .tile-title,
+      .status-tile.m3e-alert-active .tile-subtitle,
+      .status-tile.m3e-alert-active .tile-icon,
+      .status-tile.m3e-alert-active .tile-chevron {
+        color: var(--m3e-alert-fg);
       }
 
       .tile-chevron {

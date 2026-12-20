@@ -29,6 +29,9 @@ export interface HassEntityRegistryEntry {
   device_id?: string | null;
   area_id?: string | null;
   platform?: string;
+  disabled_by?: string | null;
+  hidden_by?: string | null;
+  entity_category?: string | null;
   options?: {
     light?: {
       favorite_colors?: Array<{
@@ -341,6 +344,10 @@ export interface M3ESceneCardConfig extends LovelaceCardConfig {
   name?: EntityNameConfig;
   /** Hide the secondary state/subtitle line on the tile (default: false) */
   hide_state?: boolean;
+  /** Show the trailing right chevron when the card has a tap action (default: true) */
+  show_chevron?: boolean;
+  /** Optional Alert Mode tonal highlight & pulse rule */
+  alert?: import('../utils/alert-mode').M3eAlertModeConfig;
   /** Use Home Assistant's native entity icon (ha-state-icon) instead of the default Google Home SVG */
   use_entity_icon?: boolean;
   /** Native Home Assistant state content selector */
@@ -700,6 +707,10 @@ export interface M3EStatusCardConfig extends LovelaceCardConfig {
   show_entity_picture?: boolean;
   /** Hide the secondary state/subtitle line on the tile (default: false) */
   hide_state?: boolean;
+  /** Show the trailing right chevron when the card has a tap action (default: true) */
+  show_chevron?: boolean;
+  /** Optional Alert Mode tonal highlight & pulse rule */
+  alert?: import('../utils/alert-mode').M3eAlertModeConfig;
   /** Use Home Assistant's native entity icon (ha-state-icon) instead of the default Google Home SVG */
   use_entity_icon?: boolean;
   /** Native Home Assistant state content selector (state, last_changed, or entity attributes) */

@@ -2661,3 +2661,271 @@ test('popup header & editor: default buttons, copy-on-write, empty array, and re
   expect(pageErrors).toEqual([]);
 });
 
+test('selector primitives: Single/Multi geometry parity & m3e-device-selectors auto-discovery', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(err.message));
+
+  await page.goto('/tests/harness.html', { waitUntil: 'networkidle' });
+  await page.waitForTimeout(200);
+
+  const res = await page.evaluate(async () => {
+    const makeBtnMetrics = (el: Element | null) => {
+      const btn = el?.shadowRoot?.querySelector('button.m3e-selector-trigger') as HTMLElement | null;
+      if (!btn) return null;
+      const cs = getComputedStyle(btn);
+      const rect = btn.getBoundingClientRect();
+      return {
+        height: rect.height,
+        borderRadius: cs.borderRadius,
+        background: cs.backgroundColor,
+        hasTitle: Boolean(el?.shadowRoot?.querySelector('.m3e-selector-title')),
+        hasValue: Boolean(el?.shadowRoot?.querySelector('.m3e-selector-value')),
+        hasLeftIcon: Boolean(el?.shadowRoot?.querySelector('.m3e-selector-icon')),
+      };
+    };
+
+    // 1. Compare standalone <m3e-single-selector> (no icon) geometry
+    const wrap = document.createElement('div');
+    wrap.style.width = '350px';
+    const single = document.createElement('m3e-single-selector') as any;
+    single.label = 'Source';
+    single.value = 'HDMI 1';
+    wrap.appendChild(single);
+    document.body.appendChild(wrap);
+    await single.updateComplete;
+    const singleMetrics = makeBtnMetrics(single);
+
+    // 2. Test <m3e-device-selectors> with 0, 1, and 3 (+ 1 diagnostic) select.* entities
+    const devSel = document.createElement('m3e-device-selectors') as any;
+    const makeHass = (selectEntries: Array<{ id: string; name: string; state: string; category?: string }>) => {
+      const entities: Record<string, any> = {
+        'switch.plug': { entity_id: 'switch.plug', device_id: 'dev_1' },
+      };
+      const states: Record<string, any> = {
+        'switch.plug': { entity_id: 'switch.plug', state: 'on', attributes: { friendly_name: 'Smart Plug' } },
+      };
+      for (const s of selectEntries) {
+        entities[s.id] = {
+          entity_id: s.id,
+          device_id: 'dev_1',
+          entity_category: s.category,
+        };
+        states[s.id] = {
+          entity_id: s.id,
+          state: s.state,
+          attributes: { friendly_name: s.name, options: ['A', 'B', 'C'] },
+        };
+      }
+      return {
+        language: 'it',
+        devices: { dev_1: { id: 'dev_1', name: 'Smart Plug' } },
+        entities,
+        states,
+        callService: () => Promise.resolve(),
+      };
+    };
+
+    devSel.entityId = 'switch.plug';
+    devSel.hass = makeHass([]);
+    wrap.appendChild(devSel);
+    await devSel.updateComplete;
+    const count0 = devSel.shadowRoot?.querySelectorAll('m3e-single-selector').length ?? 0;
+
+    devSel.hass = makeHass([
+      { id: 'select.plug_mode', name: 'Smart Plug Mode', state: 'A' },
+    ]);
+    await devSel.updateComplete;
+    const count1 = devSel.shadowRoot?.querySelectorAll('m3e-single-selector').length ?? 0;
+    const hasGridFor1 = Boolean(devSel.shadowRoot?.querySelector('.m3e-selector-grid'));
+    const oneItemMetrics = makeBtnMetrics(devSel.shadowRoot?.querySelector('m3e-single-selector') ?? null);
+
+    devSel.hass = makeHass([
+      { id: 'select.plug_a', name: 'Smart Plug Alpha', state: 'A' },
+      { id: 'select.plug_b', name: 'Smart Plug Beta', state: 'B' },
+      { id: 'select.plug_c', name: 'Smart Plug Gamma', state: 'C' },
+      { id: 'select.plug_diag', name: 'Smart Plug Diag', state: 'A', category: 'diagnostic' },
+    ]);
+    await devSel.updateComplete;
+    const count3 = devSel.shadowRoot?.querySelectorAll('m3e-single-selector').length ?? 0;
+    const grid = devSel.shadowRoot?.querySelector('.m3e-selector-grid') as HTMLElement | null;
+    const gridCols = grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length : 0;
+
+    // Tap first selector -> opens <m3e-sub-sheet>
+    const firstBtn = devSel.shadowRoot?.querySelector('m3e-single-selector')?.shadowRoot?.querySelector('button') as HTMLElement | null;
+    firstBtn?.click();
+    await devSel.updateComplete;
+    const subSheet = devSel.shadowRoot?.querySelector('m3e-sub-sheet') as any;
+    const subSheetOpened = Boolean(subSheet?.open);
+
+    wrap.remove();
+
+    // 3. Verify m3e-light-card does NOT mount <m3e-device-selectors>
+    const lightCard = document.querySelector('[data-testid="card-light"]') as any;
+    const lightHasDeviceSelectors = Boolean(lightCard?.shadowRoot?.querySelector('m3e-device-selectors'));
+
+    return {
+      singleMetrics,
+      oneItemMetrics,
+      count0,
+      count1,
+      hasGridFor1,
+      count3,
+      gridCols,
+      subSheetOpened,
+      lightHasDeviceSelectors,
+    };
+  });
+
+  expect(res.singleMetrics?.hasTitle).toBe(true);
+  expect(res.singleMetrics?.hasValue).toBe(true);
+  expect(res.singleMetrics?.hasLeftIcon).toBe(false);
+  expect(res.singleMetrics?.borderRadius).toBe('20px');
+  expect(Math.abs((res.singleMetrics?.height ?? 0) - (res.oneItemMetrics?.height ?? 0))).toBeLessThanOrEqual(2);
+  expect(res.singleMetrics?.background).toBe(res.oneItemMetrics?.background);
+  expect(res.count0).toBe(0);
+  expect(res.count1).toBe(1);
+  expect(res.hasGridFor1).toBe(false);
+  expect(res.count3).toBe(3); // diagnostic filtered out
+  expect(res.gridCols).toBe(2);
+  expect(res.subSheetOpened).toBe(true);
+  expect(res.lightHasDeviceSelectors).toBe(false);
+  expect(pageErrors).toEqual([]);
+});
+
+test('status card: show_chevron false reclaims width, Alert Mode tonal colors & pulse, and alert editor', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(err.message));
+
+  await page.goto('/tests/harness.html', { waitUntil: 'networkidle' });
+  await page.waitForTimeout(200);
+
+  const res = await page.evaluate(async () => {
+    const makeHass = (doorState: string, tempState: string) => ({
+      language: 'it',
+      themes: { darkMode: true },
+      states: {
+        'binary_sensor.test_door': {
+          entity_id: 'binary_sensor.test_door',
+          state: doorState,
+          attributes: { friendly_name: 'Porta Ingresso Molto Lunga Per Test Mobile' },
+        },
+        'sensor.test_temp': {
+          entity_id: 'sensor.test_temp',
+          state: tempState,
+          attributes: { friendly_name: 'Temperatura Caldaia', unit_of_measurement: '°C' },
+        },
+      },
+      callService: () => Promise.resolve(),
+    });
+
+    const wrap = document.createElement('div');
+    wrap.style.width = '180px';
+    const card = document.createElement('m3e-status-card') as any;
+    card.hass = makeHass('off', '40');
+    card.setConfig({
+      type: 'custom:m3e-status-card',
+      entity: 'binary_sensor.test_door',
+      show_chevron: true,
+    });
+    wrap.appendChild(card);
+    document.body.appendChild(wrap);
+    await card.updateComplete;
+
+    const chevronWith = Boolean(card.shadowRoot?.querySelector('.tile-chevron'));
+    const titleWidthWith = (card.shadowRoot?.querySelector('.tile-title') as HTMLElement | null)?.getBoundingClientRect().width ?? 0;
+
+    card.setConfig({
+      type: 'custom:m3e-status-card',
+      entity: 'binary_sensor.test_door',
+      show_chevron: false,
+    });
+    await card.updateComplete;
+
+    const chevronWithout = Boolean(card.shadowRoot?.querySelector('.tile-chevron'));
+    const titleWidthWithout = (card.shadowRoot?.querySelector('.tile-title') as HTMLElement | null)?.getBoundingClientRect().width ?? 0;
+    const defaultBg = getComputedStyle(card.shadowRoot?.querySelector('ha-card.status-tile') as HTMLElement).backgroundColor;
+
+    // 2A. Textual Alert Mode (inactive vs active without pulse vs active with pulse)
+    card.setConfig({
+      type: 'custom:m3e-status-card',
+      entity: 'binary_sensor.test_door',
+      alert: { enabled: true, operator: '==', value: 'on, problem', tone: 'error', pulse: false },
+    });
+    await card.updateComplete;
+    const inactiveAlert = card.shadowRoot?.querySelector('ha-card.status-tile')?.classList.contains('m3e-alert-active') ?? false;
+
+    card.hass = makeHass('on', '40');
+    await card.updateComplete;
+    await new Promise((r) => setTimeout(r, 350));
+    const textAlertActive = card.shadowRoot?.querySelector('ha-card.status-tile')?.classList.contains('m3e-alert-active') ?? false;
+    const textAlertTone = card.shadowRoot?.querySelector('ha-card.status-tile')?.classList.contains('m3e-alert-tone-error') ?? false;
+    const textAlertPulseOff = card.shadowRoot?.querySelector('ha-card.status-tile')?.classList.contains('m3e-alert-pulse') ?? false;
+    const textAlertBg = getComputedStyle(card.shadowRoot?.querySelector('ha-card.status-tile') as HTMLElement).backgroundColor;
+
+    // 2B. Numeric threshold Alert Mode with pulse: true & tertiary tone
+    card.setConfig({
+      type: 'custom:m3e-status-card',
+      entity: 'sensor.test_temp',
+      alert: { enabled: true, operator: '>', value: 50, tone: 'tertiary', pulse: true },
+    });
+    card.hass = makeHass('off', '55');
+    await card.updateComplete;
+    const numAlertActive = card.shadowRoot?.querySelector('ha-card.status-tile')?.classList.contains('m3e-alert-active') ?? false;
+    const numAlertTone = card.shadowRoot?.querySelector('ha-card.status-tile')?.classList.contains('m3e-alert-tone-tertiary') ?? false;
+    const numAlertPulseOn = card.shadowRoot?.querySelector('ha-card.status-tile')?.classList.contains('m3e-alert-pulse') ?? false;
+
+    // 3. <m3e-alert-mode-editor> interaction
+    const editor = document.createElement('m3e-alert-mode-editor') as any;
+    editor.hass = makeHass('on', '55');
+    editor.value = { enabled: true, operator: '==', value: 'on', tone: 'error', pulse: false };
+    const emitted: any[] = [];
+    editor.addEventListener('m3e-alert-changed', (e: any) => {
+      emitted.push(e.detail.value);
+      editor.value = e.detail.value;
+    });
+    wrap.appendChild(editor);
+    await editor.updateComplete;
+
+    const primaryChip = editor.shadowRoot?.querySelector('button.tone-chip[data-tone="primary"]') as HTMLElement | null;
+    primaryChip?.click();
+    await editor.updateComplete;
+    const afterTone = emitted[emitted.length - 1];
+
+    wrap.remove();
+
+    return {
+      chevronWith,
+      chevronWithout,
+      titleWidthWith,
+      titleWidthWithout,
+      defaultBg,
+      inactiveAlert,
+      textAlertActive,
+      textAlertTone,
+      textAlertPulseOff,
+      textAlertBg,
+      numAlertActive,
+      numAlertTone,
+      numAlertPulseOn,
+      afterTone,
+    };
+  });
+
+  expect(res.chevronWith).toBe(true);
+  expect(res.chevronWithout).toBe(false);
+  expect(res.titleWidthWithout).toBeGreaterThan(res.titleWidthWith);
+  expect(res.inactiveAlert).toBe(false);
+  expect(res.textAlertActive).toBe(true);
+  expect(res.textAlertTone).toBe(true);
+  expect(res.textAlertPulseOff).toBe(false);
+  expect(res.textAlertBg).not.toBe(res.defaultBg);
+  expect(res.numAlertActive).toBe(true);
+  expect(res.numAlertTone).toBe(true);
+  expect(res.numAlertPulseOn).toBe(true);
+  expect(res.afterTone?.tone).toBe('primary');
+  expect(res.afterTone?.enabled).toBe(true);
+  expect(pageErrors).toEqual([]);
+});
+
