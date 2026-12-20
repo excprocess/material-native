@@ -1618,21 +1618,37 @@ export class M3ECalendarCard extends LitElement {
 
       .cal-group-collapse-inner {
         overflow: hidden;
+        width: calc(100% + 40px);
+        max-width: none;
+        margin-inline: -20px;
+        padding-inline: 0;
+        box-sizing: border-box;
       }
 
       .cal-events-ul {
         list-style: none;
-        margin: 0;
+        width: calc(100% + 40px);
+        max-width: none;
+        margin: 0 -20px;
         padding: 0;
+        box-sizing: border-box;
         display: flex;
         flex-direction: column;
         gap: 2px;
+      }
+
+      .cal-group-collapse-inner .cal-events-ul {
+        width: 100%;
+        margin: 0;
       }
 
       /* Swipe Row + Quick Actions */
       .swipe-li {
         position: relative;
         overflow: hidden;
+        width: 100%;
+        padding-inline: 20px;
+        box-sizing: border-box;
         user-select: none;
         --swipe-progress: 0;
       }
@@ -1641,7 +1657,7 @@ export class M3ECalendarCard extends LitElement {
         position: absolute;
         top: 0;
         bottom: 0;
-        right: 0;
+        right: 20px;
         display: flex;
         align-items: center;
         gap: 6px;

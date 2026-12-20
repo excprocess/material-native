@@ -1,6 +1,6 @@
 # projectmem - Material 3 expressive components
 
-_Last updated: 2026-12-16_
+_Last updated: 2026-12-20_
 
 ## Project purpose
 Material Native — Lightweight Material 3 Expressive & Google Home–native Lovelace cards for Home Assistant, built with Lit and integrated with Nerwyn/material-you-utilities.
@@ -21,6 +21,7 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - Refactor: Refactor popup handling and improve map interactions [dist/index.js]
 - Refactor: refactor: remove m3e-train-card-editor and m3e-transit-card-editor files [dist/m3e-cards.js]
 - Refactor: refactor: update alarm modes and improve UI components [dist/m3e-cards.js]
+- Refactor: refactor: unify close button dimensions and insets across components [dist/m3e-cards.js]
 
 ## Notes
 - New feature: feat: enhance M3ESubSheet with footer detection and styling improvements [dist/m3e-cards.js]
@@ -43,18 +44,18 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - `src/cards/m3e-calendar-card.ts`
 - `tests/layout.spec.ts`
 - `src/cards/m3e-transit-card.ts`
-- `src/editors/m3e-status-card-editor.ts`
-- `src/components/m3e-dialog.ts`
 - `src/cards/m3e-alarm-card.ts`
-- `src/index.ts`
+- `src/editors/m3e-status-card-editor.ts`
 - `src/cards/m3e-light-card.ts`
+- `src/components/m3e-dialog.ts`
+- `src/index.ts`
 - `src/components/m3e-media-popup.ts`
+- `src/cards/m3e-distribution-card.ts`
 - `src/cards/m3e-history-card.ts`
+- `src/cards/m3e-gallery-card.ts`
 - `src/cards/m3e-todo-card.ts`
 - `tests/harness.html`
-- `src/cards/m3e-distribution-card.ts`
 - `src/cards/m3e-timer-card.ts`
-- `src/cards/m3e-gallery-card.ts`
 
 ## Open questions
 - None logged yet.

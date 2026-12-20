@@ -8,6 +8,8 @@ import { triggerHaptic } from './haptics';
 export interface SheetDragOptions {
   deadZonePx?: number;
   allowTapDismiss?: boolean;
+  /** Optional sibling scrim element (must NOT be an ancestor of `sheetEl`). */
+  backdropEl?: HTMLElement | null;
 }
 
 export function startSheetDrag(
@@ -27,10 +29,16 @@ export function startSheetDrag(
   const startTime = performance.now();
   let lastDy = 0;
   let dragActivated = false;
+  const candidateBackdrop =
+    options.backdropEl ??
+    (sheetEl?.previousElementSibling instanceof HTMLElement &&
+    sheetEl.previousElementSibling.className.toString().includes('backdrop')
+      ? sheetEl.previousElementSibling
+      : null);
+  // Never mutate opacity on an ancestor of sheetEl (keeps physical sheet 100% opaque during drag).
   const backdropEl =
-    sheetEl?.parentElement &&
-    sheetEl.parentElement.className.toString().includes('backdrop')
-      ? sheetEl.parentElement
+    candidateBackdrop && sheetEl && !candidateBackdrop.contains(sheetEl)
+      ? candidateBackdrop
       : null;
   const sheetH = sheetEl?.getBoundingClientRect().height || 360;
 
@@ -62,13 +70,13 @@ export function startSheetDrag(
     }
     if (!sheetEl) return;
     if (dy >= 0) {
-      sheetEl.style.transform = `translateY(${dy}px)`;
+      sheetEl.style.transform = `translate3d(0, ${dy}px, 0)`;
       if (backdropEl) {
         backdropEl.style.opacity = String(Math.max(0, 1 - dy / (sheetH * 0.85)));
       }
     } else {
       const damped = Math.max(-22, dy * 0.18);
-      sheetEl.style.transform = `translateY(${damped}px)`;
+      sheetEl.style.transform = `translate3d(0, ${damped}px, 0)`;
       if (backdropEl) {
         backdropEl.style.opacity = '1';
       }
@@ -117,7 +125,7 @@ export function startSheetDrag(
         if (lastDy > 8) {
           // Keep inline transform intact so closeModalDialog / animateDialogClose starts at lastDy with zero flash
           sheetEl.style.transition = 'none';
-          sheetEl.style.transform = `translateY(${lastDy}px)`;
+          sheetEl.style.transform = `translate3d(0, ${lastDy}px, 0)`;
           onDismiss(lastDy);
         } else {
           clearInlineStyles();
@@ -130,22 +138,16 @@ export function startSheetDrag(
         const remaining = Math.max(0, sheetH - lastDy);
         const speed = Math.max(1.0, velocity);
         const duration = Math.max(120, Math.min(220, Math.round(remaining / speed)));
-        const backdropEl =
-          sheetEl.parentElement &&
-          sheetEl.parentElement.className.toString().includes('backdrop')
-            ? sheetEl.parentElement
-            : null;
-
         // Lock off CSS close keyframes so the sheet continues smoothly from lastDy
         sheetEl.style.animation = 'none';
         sheetEl.style.transition = 'none';
-        sheetEl.style.transform = `translateY(${lastDy}px)`;
+        sheetEl.style.transform = `translate3d(0, ${lastDy}px, 0)`;
 
         let finished = false;
         const finishDismiss = () => {
           if (finished) return;
           finished = true;
-          sheetEl.style.transform = `translateY(${sheetH}px)`;
+          sheetEl.style.transform = `translate3d(0, ${sheetH}px, 0)`;
           if (backdropEl) {
             backdropEl.style.animation = 'none';
             backdropEl.style.opacity = '0';
@@ -164,8 +166,8 @@ export function startSheetDrag(
         if (typeof sheetEl.animate === 'function') {
           const anim = sheetEl.animate(
             [
-              { transform: `translateY(${lastDy}px)` },
-              { transform: `translateY(${sheetH}px)` },
+              { transform: `translate3d(0, ${lastDy}px, 0)` },
+              { transform: `translate3d(0, ${sheetH}px, 0)` },
             ],
             {
               duration,
@@ -187,7 +189,7 @@ export function startSheetDrag(
           window.setTimeout(finishDismiss, duration + 60);
         } else {
           sheetEl.style.transition = `transform ${duration}ms cubic-bezier(0.3, 0, 0.8, 1)`;
-          sheetEl.style.transform = `translateY(${sheetH}px)`;
+          sheetEl.style.transform = `translate3d(0, ${sheetH}px, 0)`;
           window.setTimeout(finishDismiss, duration);
         }
       } else {
@@ -196,7 +198,7 @@ export function startSheetDrag(
       }
     } else if (sheetEl) {
       sheetEl.style.transition = 'transform 320ms cubic-bezier(0.2, 0, 0, 1)';
-      sheetEl.style.transform = 'translateY(0)';
+      sheetEl.style.transform = 'translate3d(0, 0, 0)';
       if (backdropEl) {
         backdropEl.style.transition = 'opacity 320ms cubic-bezier(0.2, 0, 0, 1)';
         backdropEl.style.opacity = '1';

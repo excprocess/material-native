@@ -485,8 +485,8 @@ export function animateDialogClose(
             ]
           : isMobile
             ? [
-                { transform: `translate3d(0, ${startY}px, 0)`, opacity: 1 },
-                { transform: 'translate3d(0, 100%, 0)', opacity: 0.92 },
+                { transform: `translate3d(0, ${startY}px, 0)` },
+                { transform: 'translate3d(0, 100%, 0)' },
               ]
             : [
                 { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
@@ -916,8 +916,8 @@ export function animateSubSheetClose(
     for (const a of sheetEl.getAnimations()) a.cancel();
     const anim = sheetEl.animate(
       [
-        { transform: `translate3d(0, ${startY}px, 0)`, opacity: 1 },
-        { transform: 'translate3d(0, 100%, 0)', opacity: 1 },
+        { transform: `translate3d(0, ${startY}px, 0)` },
+        { transform: 'translate3d(0, 100%, 0)' },
       ],
       {
         duration,

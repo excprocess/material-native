@@ -192,6 +192,14 @@ Do NOT write custom desktop media queries or open/close keyframes inside individ
    - Header rows MUST use `align-items: flex-start` (never `align-items: center`, which shifts `×` downward when multi-line subtitles appear); center the title block optically with `min-height: var(--m3e-close-size); justify-content: center;`.
    - Mobile fullscreen (`.is-fullscreen` / `.is-fullscreen-sheet` / `.is-mobile-fullscreen`): `insetTop = calc(var(--m3e-safe-top) + var(--m3e-close-inset))`, `insetLeft = var(--m3e-close-inset)`.
    - Mobile bottom sheets with visible drag handle: handle zone sits in `height: var(--m3e-sheet-handle-clearance)` (`16px`) above `margin-top: var(--m3e-close-inset)`.
+8. **No Hard-Edge Clipping (Full-Bleed + Dynamic Scroll Fade):**
+   - Horizontal scrollers and swipe rows inside padded cards or `<m3e-dialog>` / `<m3e-sub-sheet>` MUST use `.m3e-bleed-x` (or matching negative `margin-inline` + matching `padding-inline`) so content rests aligned with the card/dialog padding while scrolling/swiping reaches the physical surface edge without inner vertical cut lines.
+   - Intermediate wrappers (such as `m3e-light-control` `:host` and `.capsule-stage`) MUST NOT set `overflow-x: hidden` or `max-width: 100%` above a `.m3e-bleed-x` child.
+   - Every horizontal scroller (`overflow-x: auto`) MUST attach `ScrollFadeController` (`src/utils/scroll-fade.ts`) with class `.m3e-scroll-fade` so `data-fade-left` / `data-fade-right` dynamically fade only edges with offscreen content via `mask-image` (width `--m3e-scroll-fade-size: 20px`). Do NOT apply `mask-image` to swipe-to-reveal rows (keep action buttons crisp). Never add `overscroll-behavior: contain` or `preventDefault()` on `touchmove` to horizontal scrollers.
+9. **Opaque Physical Sheets & No Top Shadow Halo:**
+   - Mobile bottom sheets (`<m3e-dialog>` and `<m3e-sub-sheet>`) MUST stay 100% opaque (`opacity: 1`) during open, drag-to-dismiss, and close animations — move the sheet strictly with `transform: translate3d(0, ..., 0)` and fade only the sibling scrim/backdrop element (never nest the sheet inside the faded backdrop).
+   - Mobile bottom sheets and `<m3e-sub-sheet>` MUST set `box-shadow: none;` so the top rounded edge separates cleanly against the scrim with zero dark shadow halo above the drag handle.
+   - All option selectors and sub-sheets MUST match `m3e-status-card`'s `select.*` reference popup: standard `X` close button (`--m3e-close-inset`, `--m3e-close-size`, `overflow: hidden`, `20px` icon — never chevron-down), solid surface, and uniform `<m3e-option-selector>` rows.
 
 ---
 

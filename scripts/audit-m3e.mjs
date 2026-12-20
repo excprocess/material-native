@@ -329,6 +329,137 @@ for (const file of walkTs(SRC_DIR)) {
   }
 }
 
+// Check 21: Hard error if close/back button sets overflow: visible, omits overflow: hidden, or omits <=22px / --m3e-close-icon-size icon sizing
+const closeBtnRuleRe = /(\.(?:m3e-close-btn|close-btn|m3e-ph-lead-btn|sheet-close-btn|back-btn|header-btn)(?!\s*(?::|ha-icon|svg|\.[a-z]))[^{]*)\{([^}]*)\}/g;
+const closeBtnIconRe = /\.(?:m3e-close-btn|close-btn|m3e-ph-lead-btn|sheet-close-btn|back-btn|header-btn)[^{]*(?:svg|ha-icon)[^{]*\{([^}]*)\}/g;
+for (const file of walkTs(SRC_DIR)) {
+  const r = rel(file);
+  const content = fs.readFileSync(file, 'utf8');
+  let m;
+  let definesSizedClose = false;
+  while ((m = closeBtnRuleRe.exec(content)) !== null) {
+    const selector = m[1].trim();
+    const body = m[2];
+    if (selector.includes('::')) continue;
+    if (selector.includes('.header-btn') && !r.endsWith('m3e-sub-sheet.ts')) continue;
+    const baseLine = content.slice(0, m.index).split(/\r?\n/).length;
+    if (/\boverflow\s*:\s*visible\b/.test(body)) {
+      violations.push(
+        `[close-button-clip-and-icon-size] ${r}:${baseLine} -> ${selector} sets overflow: visible (must use overflow: hidden so ripple stays inside the circle).`,
+      );
+    }
+    if (/width\s*:\s*var\(--m3e-close-size/.test(body)) {
+      definesSizedClose = true;
+      if (!/\boverflow\s*:\s*hidden\b/.test(body)) {
+        violations.push(
+          `[close-button-clip-and-icon-size] ${r}:${baseLine} -> ${selector} defines --m3e-close-size without overflow: hidden.`,
+        );
+      }
+    }
+  }
+  if (definesSizedClose) {
+    let hasIconSize = false;
+    let im;
+    closeBtnIconRe.lastIndex = 0;
+    while ((im = closeBtnIconRe.exec(content)) !== null) {
+      const ibody = im[1];
+      if (/--m3e-close-icon-size/.test(ibody)) {
+        hasIconSize = true;
+        break;
+      }
+      const wMatch = ibody.match(/(?:width|--mdc-icon-size)\s*:\s*(\d+)px\b/);
+      if (wMatch && Number(wMatch[1]) <= 22) {
+        hasIconSize = true;
+        break;
+      }
+    }
+    if (!hasIconSize) {
+      violations.push(
+        `[close-button-clip-and-icon-size] ${r} defines a close/back button with --m3e-close-size without sizing its inner svg/ha-icon to var(--m3e-close-icon-size) (<= 22px).`,
+      );
+    }
+  }
+}
+
+// Check 22: Hard error if full-bleed intermediate wrappers clip horizontal bleed
+for (const file of walkTs(SRC_DIR)) {
+  const r = rel(file);
+  const content = fs.readFileSync(file, 'utf8');
+  if (r.endsWith('m3e-light-control.ts')) {
+    const wrapperRe = /(:host|\.capsule-stage)\s*\{([^}]*)\}/g;
+    let wm;
+    while ((wm = wrapperRe.exec(content)) !== null) {
+      if (/\boverflow(?:-x)?\s*:\s*hidden\b/.test(wm[2])) {
+        const lineNo = content.slice(0, wm.index).split(/\r?\n/).length;
+        violations.push(
+          `[no-bleed-clip-wrapper] ${r}:${lineNo} -> ${wm[1]} sets overflow(-x): hidden, which clips full-bleed .swatch-bar before the dialog edge.`,
+        );
+      }
+    }
+    const swatchRe = /\.swatch-bar\s*\{([^}]*)\}/g;
+    let sm;
+    while ((sm = swatchRe.exec(content)) !== null) {
+      if (/\bmax-width\s*:\s*100%\b/.test(sm[1])) {
+        const lineNo = content.slice(0, sm.index).split(/\r?\n/).length;
+        violations.push(
+          `[no-bleed-clip-wrapper] ${r}:${lineNo} -> .swatch-bar sets max-width: 100%, which breaks .m3e-bleed-x negative margin bleed.`,
+        );
+      }
+    }
+  }
+  const bleedRe = /\.m3e-bleed-x[^{]*\{([^}]*)\}/g;
+  let bm;
+  while ((bm = bleedRe.exec(content)) !== null) {
+    if (/\bmax-width\s*:\s*100%\b/.test(bm[1])) {
+      const lineNo = content.slice(0, bm.index).split(/\r?\n/).length;
+      violations.push(
+        `[no-bleed-clip-wrapper] ${r}:${lineNo} -> .m3e-bleed-x rule sets max-width: 100%, breaking negative margin bleed.`,
+      );
+    }
+  }
+}
+
+// Check 23: Opaque physical sheets (no surface opacity fade in sheet-drag, no box-shadow on mobile sub-sheet, no chevron-down close icon)
+{
+  const dragFile = path.join(SRC_DIR, 'utils', 'sheet-drag.ts');
+  if (fs.existsSync(dragFile)) {
+    const dc = fs.readFileSync(dragFile, 'utf8');
+    if (/sheetEl\.style\.opacity|sheetEl\.parentElement\.style\.opacity/.test(dc)) {
+      violations.push(
+        `[opaque-physical-sheets] src/utils/sheet-drag.ts mutates sheetEl (or parentElement) opacity during drag; fade only a non-ancestor sibling backdrop.`,
+      );
+    }
+    if (/backdropEl\s*=\s*sheetEl\?\.parentElement/.test(dc)) {
+      violations.push(
+        `[opaque-physical-sheets] src/utils/sheet-drag.ts assigns sheetEl.parentElement as backdropEl; this fades the sheet itself during drag.`,
+      );
+    }
+  }
+  const subSheetFile = path.join(SRC_DIR, 'components', 'm3e-sub-sheet.ts');
+  if (fs.existsSync(subSheetFile)) {
+    const sc = fs.readFileSync(subSheetFile, 'utf8');
+    const sheetBlockRe = /\.sheet\s*\{([^}]*)\}/g;
+    let sm;
+    while ((sm = sheetBlockRe.exec(sc)) !== null) {
+      const bsMatch = sm[1].match(/\bbox-shadow\s*:\s*([^;]+);/);
+      if (bsMatch && bsMatch[1].trim() !== 'none') {
+        const lineNo = sc.slice(0, sm.index).split(/\r?\n/).length;
+        violations.push(
+          `[opaque-physical-sheets] src/components/m3e-sub-sheet.ts:${lineNo} -> .sheet sets box-shadow: ${bsMatch[1].trim()} (must be none on mobile bottom sheets).`,
+        );
+      }
+    }
+  }
+  for (const fname of ['m3e-sub-sheet.ts', 'm3e-option-selector.ts', 'm3e-color-selector.ts']) {
+    const fp = path.join(SRC_DIR, 'components', fname);
+    if (fs.existsSync(fp) && /\bCHEVRON_DOWN_SVG\b/.test(fs.readFileSync(fp, 'utf8'))) {
+      violations.push(
+        `[opaque-physical-sheets] src/components/${fname} still defines CHEVRON_DOWN_SVG; use standard X close icon (or back arrow) across all selectors.`,
+      );
+    }
+  }
+}
+
 // Check 19: Warn/error on asymmetric literal pixel padding-top vs padding-left on popup headers/surfaces
 const headerPadRe = /(\.(?:m3e-dialog-surface|popup-header|dialog-header|sheet-header|train-sheet|transit-sheet)[^{]*)\{([^}]*)\}/g;
 const asymmetricHeaderWarnings = [];

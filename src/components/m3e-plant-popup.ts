@@ -545,8 +545,7 @@ export class M3EPlantPopup extends LitElement {
                       aria-label=${isIt ? 'Chiudi' : 'Close'}
                       @click=${() => this._closeSubSheet()}
                     >
-                      <ha-icon class="icon-mobile" icon="mdi:chevron-down"></ha-icon>
-                      <ha-icon class="icon-desktop" icon="mdi:close"></ha-icon>
+                      <ha-icon icon="mdi:close"></ha-icon>
                     </button>
                     <span class="sub-title">
                       ${isIt ? 'Soglie' : 'Thresholds'} · ${subMetric.label}
@@ -1011,20 +1010,6 @@ export class M3EPlantPopup extends LitElement {
         align-items: flex-end;
         justify-content: center;
         animation: m3e-fade-in 180ms cubic-bezier(0.2, 0, 0, 1);
-      }
-
-      .sub-header .icon-btn .icon-desktop {
-        display: none;
-      }
-
-      @media (min-width: 768px) {
-        .sub-header .icon-btn .icon-mobile {
-          display: none;
-        }
-
-        .sub-header .icon-btn .icon-desktop {
-          display: block;
-        }
       }
 
       .sub-sheet-backdrop.is-closing {

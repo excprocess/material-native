@@ -779,30 +779,39 @@ export const m3ePrimitivesStyles = css`
   .m3e-close-btn {
     position: relative;
     appearance: none;
-    flex: 0 0 var(--m3e-close-size);
-    width: var(--m3e-close-size);
-    height: var(--m3e-close-size);
+    flex: 0 0 var(--m3e-close-size, 40px);
+    width: var(--m3e-close-size, 40px);
+    height: var(--m3e-close-size, 40px);
     align-self: flex-start;
     border: 0;
-    border-radius: 50%;
-    background: transparent;
+    padding: 0;
+    border-radius: 9999px;
+    overflow: hidden;
+    background: var(--md-sys-color-surface-container-high, #28292e);
     color: var(--md-sys-color-on-surface, #e4e2e7);
     display: grid;
     place-items: center;
     cursor: pointer;
-    padding: 0;
+    user-select: none;
     -webkit-tap-highlight-color: transparent;
     transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1);
   }
 
-  .m3e-close-btn::after {
-    content: '';
-    position: absolute;
-    inset: -4px;
+  .m3e-close-btn:hover {
+    background: var(--md-sys-color-surface-container-highest, #343438);
   }
 
-  .m3e-close-btn:hover {
-    background: color-mix(in srgb, currentColor 8%, transparent);
+  .m3e-close-btn:focus-visible {
+    outline: 2px solid var(--md-sys-color-primary, #b5c4ff);
+    outline-offset: 2px;
+  }
+
+  .m3e-close-btn ha-icon,
+  .m3e-close-btn svg {
+    width: var(--m3e-close-icon-size, 20px);
+    height: var(--m3e-close-icon-size, 20px);
+    --mdc-icon-size: var(--m3e-close-icon-size, 20px);
+    flex-shrink: 0;
   }
 
   /* =========================================================================

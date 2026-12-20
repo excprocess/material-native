@@ -9,6 +9,7 @@ import type {
 import { m3eBaseStyles } from '../styles/m3e-tokens';
 import { renderM3EntityIcon } from '../utils/icons';
 import { executeNavigationTarget } from '../utils/navigation';
+import { ScrollFadeController } from '../utils/scroll-fade';
 import './m3e-status-card';
 import type { M3EStatusCard } from './m3e-status-card';
 
@@ -42,6 +43,11 @@ export class M3EGlanceCard extends LitElement {
   private _dragMoved = false;
   private _dragStartX = 0;
   private _dragScrollLeft = 0;
+  private readonly _scrollFade = new ScrollFadeController(this);
+
+  protected updated(): void {
+    this._scrollFade.attach(this._stripEl);
+  }
 
   public setConfig(config: M3EGlanceCardConfig): void {
     if (!config) {
@@ -311,7 +317,7 @@ export class M3EGlanceCard extends LitElement {
 
     const content = html`
       <div
-        class="glance-strip ${transparent ? 'is-transparent' : 'is-card'}"
+        class="glance-strip m3e-scroll-fade ${transparent ? 'is-transparent' : 'is-card'}"
         @mousedown=${this._onMouseDown}
         @mousemove=${this._onMouseMove}
         @mouseup=${this._onMouseUpOrLeave}

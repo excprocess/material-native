@@ -1,10 +1,11 @@
 import { LitElement, css, html, nothing, PropertyValues } from 'lit';
-import { customElement, property, state } from 'lit/decorators.js';
+import { customElement, property, query, state } from 'lit/decorators.js';
 import type { HassEntity, HomeAssistant } from '../types/home-assistant';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
 import { m3ePress } from '../utils/m3e-press';
 import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
 import { triggerHaptic } from '../utils/haptics';
+import { ScrollFadeController } from '../utils/scroll-fade';
 import {
   OPTIMISTIC_PROP,
   OptimisticStateController,
@@ -207,11 +208,18 @@ export class M3ELightControl extends LitElement {
   @state() private _dragging = false;
   @state() private _selectedSwatch = '';
 
+  @query('.swatch-bar') private _swatchBarEl?: HTMLDivElement;
+
   private _pointerId: number | null = null;
   private _lastEdgeHit: 'min' | 'max' | null = null;
   private _lastHapticPct: number | null = null;
   private readonly _pending = new PendingActionController(this);
   private readonly _optimistic = new OptimisticStateController<number>(this);
+  private readonly _scrollFade = new ScrollFadeController(this);
+
+  protected updated(): void {
+    this._scrollFade.attach(this._swatchBarEl);
+  }
 
   private get _entity(): HassEntity | undefined {
     return this.hass && this.entityId ? this.hass.states[this.entityId] : undefined;
@@ -471,7 +479,7 @@ export class M3ELightControl extends LitElement {
 
         ${hasBar
           ? html`
-              <div class="swatch-bar">
+              <div class="swatch-bar m3e-bleed-x m3e-scroll-fade">
                 ${pickerTarget
                   ? html`
                       <button
@@ -553,7 +561,7 @@ export class M3ELightControl extends LitElement {
         width: 100%;
         max-width: 100%;
         min-width: 0;
-        overflow-x: hidden;
+        overflow: visible;
         box-sizing: border-box;
       }
 
@@ -567,7 +575,7 @@ export class M3ELightControl extends LitElement {
         width: 100%;
         max-width: 100%;
         min-width: 0;
-        overflow-x: hidden;
+        overflow: visible;
         box-sizing: border-box;
       }
 
@@ -726,9 +734,9 @@ export class M3ELightControl extends LitElement {
         align-items: center;
         justify-content: flex-start;
         gap: 12px;
-        width: 100%;
-        max-width: 100%;
-        padding: 4px 24px;
+        padding-block: 4px;
+        padding-inline: max(var(--_m3e-bleed-x, 20px), 16px);
+        scroll-padding-inline: max(var(--_m3e-bleed-x, 20px), 16px);
         box-sizing: border-box;
         overflow-x: auto;
         touch-action: pan-x;

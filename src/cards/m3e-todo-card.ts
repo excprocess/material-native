@@ -961,6 +961,11 @@ export class M3ETodoCard extends LitElement {
 
       .todo-group-collapse-inner {
         overflow: hidden;
+        width: calc(100% + 40px);
+        max-width: none;
+        margin-inline: -20px;
+        padding-inline: 0;
+        box-sizing: border-box;
       }
 
       .todo-items-ul {
@@ -976,6 +981,9 @@ export class M3ETodoCard extends LitElement {
       .swipe-li {
         position: relative;
         overflow: hidden;
+        width: 100%;
+        padding-inline: 20px;
+        box-sizing: border-box;
         user-select: none;
         --swipe-progress: 0;
       }
@@ -984,7 +992,7 @@ export class M3ETodoCard extends LitElement {
         position: absolute;
         top: 0;
         bottom: 0;
-        right: 0;
+        right: 20px;
         display: flex;
         align-items: center;
         gap: 6px;

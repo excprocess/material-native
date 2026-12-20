@@ -12,6 +12,7 @@ import {
   popSubSheet,
 } from '../utils/dialog-motion';
 import { guardDialogTouchMove } from '../utils/scroll-lock';
+import { ScrollFadeController } from '../utils/scroll-fade';
 import { PendingActionController, PENDING_PROP } from '../utils/pending-action';
 import { getLocale } from '../utils/i18n';
 import { m3ePress, onM3EGhSegPointerDown, triggerM3EPress } from '../utils/m3e-press';
@@ -200,6 +201,7 @@ export class M3EAlarmCard extends LitElement {
   @query('dialog.m3e-dialog') private _dialogEl?: HTMLDialogElement;
   @query('.m3e-dialog-surface') private _surfaceEl?: HTMLElement;
   @query('.alarm-carousel') private _trackEl?: HTMLDivElement;
+  private readonly _scrollFade = new ScrollFadeController(this);
 
   private readonly _pending = new PendingActionController(this);
   private _dragActive = false;
@@ -399,6 +401,7 @@ export class M3EAlarmCard extends LitElement {
 
   protected updated(changedProps: PropertyValues): void {
     super.updated(changedProps);
+    this._scrollFade.attach(this._trackEl);
     if (changedProps.has('hass') || changedProps.has('_config')) {
       const alarms = this._resolveAllAlarms();
       let nextOpt: Record<string, boolean> | null = null;
@@ -1189,7 +1192,7 @@ export class M3EAlarmCard extends LitElement {
     return html`
       <div class="alarm-section-header">${headerTitle}</div>
       <div
-        class="alarm-carousel"
+        class="alarm-carousel m3e-scroll-fade"
         @mousedown=${this._onTrackMouseDown}
         @mousemove=${this._onTrackMouseMove}
         @mouseup=${this._onTrackMouseUp}

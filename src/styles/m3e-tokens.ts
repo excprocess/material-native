@@ -84,8 +84,10 @@ export const m3eBaseStyles = css`
 
     /* Symmetric Popup Close/Back Button Geometry (Single Source of Truth) */
     --m3e-close-size: 40px;
+    --m3e-close-icon-size: 20px;
     --m3e-close-inset: 12px;
     --m3e-sheet-handle-clearance: 16px;
+    --m3e-scroll-fade-size: 20px;
   }
 
   *,
@@ -262,12 +264,10 @@ export const m3eBaseStyles = css`
 
   @keyframes m3e-sheet-up {
     from {
-      transform: translateY(48px);
-      opacity: 0;
+      transform: translate3d(0, 48px, 0);
     }
     to {
-      transform: translateY(0);
-      opacity: 1;
+      transform: translate3d(0, 0, 0);
     }
   }
 
@@ -281,6 +281,67 @@ export const m3eBaseStyles = css`
   dialog.is-closing::backdrop {
     opacity: 0 !important;
     background-color: transparent !important;
+  }
+
+  .m3e-bleed-x {
+    width: calc(100% + var(--_m3e-bleed-x, 20px) * 2);
+    max-width: none;
+    margin-inline: calc(-1 * var(--_m3e-bleed-x, 20px));
+    padding-inline: var(--_m3e-bleed-x, 20px);
+    scroll-padding-inline: var(--_m3e-bleed-x, 20px);
+    box-sizing: border-box;
+  }
+
+  .m3e-scroll-fade {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .m3e-scroll-fade[data-fade-right]:not([data-fade-left]) {
+    -webkit-mask-image: linear-gradient(
+      to right,
+      #000 0,
+      #000 calc(100% - var(--m3e-scroll-fade-size, 20px)),
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to right,
+      #000 0,
+      #000 calc(100% - var(--m3e-scroll-fade-size, 20px)),
+      transparent 100%
+    );
+  }
+
+  .m3e-scroll-fade[data-fade-left]:not([data-fade-right]) {
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      #000 var(--m3e-scroll-fade-size, 20px),
+      #000 100%
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      #000 var(--m3e-scroll-fade-size, 20px),
+      #000 100%
+    );
+  }
+
+  .m3e-scroll-fade[data-fade-left][data-fade-right] {
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      #000 var(--m3e-scroll-fade-size, 20px),
+      #000 calc(100% - var(--m3e-scroll-fade-size, 20px)),
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      #000 var(--m3e-scroll-fade-size, 20px),
+      #000 calc(100% - var(--m3e-scroll-fade-size, 20px)),
+      transparent 100%
+    );
   }
 
   ${m3ePrimitivesStyles}

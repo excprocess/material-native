@@ -1867,6 +1867,11 @@ test('symmetric close/back button inset (12px, 40x40) across desktop, mobile ful
         const cRect = container.getBoundingClientRect();
         const bRect = btn.getBoundingClientRect();
         const hRect = handle ? handle.getBoundingClientRect() : null;
+        const bCs = getComputedStyle(btn);
+        const iconEl = Array.from(btn.querySelectorAll('svg, ha-icon')).find(
+          (el) => el.getBoundingClientRect().width > 0,
+        );
+        const iRect = iconEl ? iconEl.getBoundingClientRect() : null;
         return {
           insetTop: Math.round(bRect.top - cRect.top),
           insetLeft: Math.round(bRect.left - cRect.left),
@@ -1874,6 +1879,12 @@ test('symmetric close/back button inset (12px, 40x40) across desktop, mobile ful
           height: Math.round(bRect.height),
           closeTop: Math.round(bRect.top),
           handleBottom: hRect ? Math.round(hRect.bottom) : null,
+          overflowX: bCs.overflowX,
+          overflowY: bCs.overflowY,
+          borderRadius: parseFloat(bCs.borderRadius) || 0,
+          bg: bCs.backgroundColor,
+          iconW: iRect ? Math.round(iRect.width) : 0,
+          iconH: iRect ? Math.round(iRect.height) : 0,
         };
       }
 
@@ -1902,6 +1913,11 @@ test('symmetric close/back button inset (12px, 40x40) across desktop, mobile ful
       const m3eDlg = card.shadowRoot.querySelector('m3e-dialog');
       const handle = m3eDlg && m3eDlg.shadowRoot ? m3eDlg.shadowRoot.querySelector('.m3e-sheet-handle') : null;
       const hRect = handle ? handle.getBoundingClientRect() : null;
+      const bCs = getComputedStyle(btn);
+      const iconEl = Array.from(btn.querySelectorAll('svg, ha-icon')).find(
+        (el) => el.getBoundingClientRect().width > 0,
+      );
+      const iRect = iconEl ? iconEl.getBoundingClientRect() : null;
       return {
         insetTop: Math.round(bRect.top - cRect.top),
         insetLeft: Math.round(bRect.left - cRect.left),
@@ -1909,6 +1925,12 @@ test('symmetric close/back button inset (12px, 40x40) across desktop, mobile ful
         height: Math.round(bRect.height),
         closeTop: Math.round(bRect.top),
         handleBottom: hRect ? Math.round(hRect.bottom) : null,
+        overflowX: bCs.overflowX,
+        overflowY: bCs.overflowY,
+        borderRadius: parseFloat(bCs.borderRadius) || 0,
+        bg: bCs.backgroundColor,
+        iconW: iRect ? Math.round(iRect.width) : 0,
+        iconH: iRect ? Math.round(iRect.height) : 0,
       };
     };
   `;
@@ -1939,6 +1961,15 @@ test('symmetric close/back button inset (12px, 40x40) across desktop, mobile ful
     expect(Math.abs(m.insetTop - 12), `${fx} desktop insetTop=${m.insetTop}`).toBeLessThanOrEqual(2);
     expect(m.width).toBe(40);
     expect(m.height).toBe(40);
+    expect(m.overflowX, `${fx} close overflowX`).toBe('hidden');
+    expect(m.overflowY, `${fx} close overflowY`).toBe('hidden');
+    expect(m.borderRadius, `${fx} close borderRadius`).toBeGreaterThanOrEqual(20);
+    expect(m.iconW, `${fx} close iconW=${m.iconW}`).toBeGreaterThan(0);
+    expect(m.iconW, `${fx} close iconW=${m.iconW}`).toBeLessThanOrEqual(22);
+    expect(m.iconH, `${fx} close iconH=${m.iconH}`).toBeGreaterThan(0);
+    expect(m.iconH, `${fx} close iconH=${m.iconH}`).toBeLessThanOrEqual(22);
+    expect(m.bg, `${fx} close bg`).not.toBe('rgba(0, 0, 0, 0)');
+    expect(m.bg, `${fx} close bg`).not.toBe('transparent');
     desktopInsets.push(m.insetTop);
 
     if (fx === 'card-media') {
@@ -1953,6 +1984,15 @@ test('symmetric close/back button inset (12px, 40x40) across desktop, mobile ful
       expect(Math.abs(subM.insetTop - 12)).toBeLessThanOrEqual(2);
       expect(subM.width).toBe(40);
       expect(subM.height).toBe(40);
+      expect(subM.overflowX).toBe('hidden');
+      expect(subM.overflowY).toBe('hidden');
+      expect(subM.borderRadius).toBeGreaterThanOrEqual(20);
+      expect(subM.iconW).toBeGreaterThan(0);
+      expect(subM.iconW).toBeLessThanOrEqual(22);
+      expect(subM.iconH).toBeGreaterThan(0);
+      expect(subM.iconH).toBeLessThanOrEqual(22);
+      expect(subM.bg).not.toBe('rgba(0, 0, 0, 0)');
+      expect(subM.bg).not.toBe('transparent');
     }
 
     await page.evaluate((id) => {
@@ -2145,5 +2185,375 @@ test('desktop 1280x800: long-press on light-group tile opening side-pane does no
     return Boolean(nativeDlg?.open);
   });
   expect(afterBackdropClick).toBe(false);
+  expect(pageErrors).toEqual([]);
+});
+
+test('full-bleed scrollers/swipes and dynamic scroll edge-fade on 390x844', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await waitHarnessReady(page);
+
+  // 1. Full-bleed + dynamic fade on .swatch-bar inside card-light <m3e-dialog>
+  await openCardPopup(page, 'card-light');
+  await page.waitForTimeout(350);
+
+  const lightCheck = await page.evaluate(async () => {
+    const card = document.querySelector('[data-testid="card-light"]') as any;
+    const dlg = card?.shadowRoot?.querySelector('m3e-dialog');
+    const surface = dlg?.shadowRoot?.querySelector('.m3e-dialog-surface') as HTMLElement | null;
+    const body = dlg?.shadowRoot?.querySelector('.m3e-dialog-body') as HTMLElement | null;
+    const lc = card?.shadowRoot?.querySelector('m3e-light-control') as HTMLElement | null;
+    const swatch = lc?.shadowRoot?.querySelector('.swatch-bar') as HTMLElement | null;
+    if (!surface || !body || !swatch) return null;
+
+    const sRect = surface.getBoundingClientRect();
+    const swRect = swatch.getBoundingClientRect();
+
+    // Ensure overflow exists if needed for fade verification
+    const maxScroll = swatch.scrollWidth - swatch.clientWidth;
+    swatch.scrollLeft = 0;
+    swatch.dispatchEvent(new Event('scroll'));
+    const atStart = {
+      fadeLeft: swatch.hasAttribute('data-fade-left'),
+      fadeRight: swatch.hasAttribute('data-fade-right'),
+      mask: getComputedStyle(swatch).maskImage || getComputedStyle(swatch).webkitMaskImage,
+    };
+
+    let atMid = { fadeLeft: false, fadeRight: false };
+    let atEnd = { fadeLeft: false, fadeRight: false };
+    if (maxScroll > 6) {
+      swatch.scrollLeft = Math.floor(maxScroll / 2);
+      swatch.dispatchEvent(new Event('scroll'));
+      atMid = {
+        fadeLeft: swatch.hasAttribute('data-fade-left'),
+        fadeRight: swatch.hasAttribute('data-fade-right'),
+      };
+      swatch.scrollLeft = maxScroll;
+      swatch.dispatchEvent(new Event('scroll'));
+      atEnd = {
+        fadeLeft: swatch.hasAttribute('data-fade-left'),
+        fadeRight: swatch.hasAttribute('data-fade-right'),
+      };
+    }
+
+    return {
+      leftDiff: Math.abs(swRect.left - sRect.left),
+      rightDiff: Math.abs(swRect.right - sRect.right),
+      bodyOverflowX: body.scrollWidth - body.clientWidth,
+      maxScroll,
+      atStart,
+      atMid,
+      atEnd,
+    };
+  });
+
+  expect(lightCheck).not.toBeNull();
+  expect(lightCheck!.leftDiff).toBeLessThanOrEqual(1);
+  expect(lightCheck!.rightDiff).toBeLessThanOrEqual(1);
+  expect(lightCheck!.bodyOverflowX).toBeLessThanOrEqual(1);
+  if (lightCheck!.maxScroll > 6) {
+    expect(lightCheck!.atStart.fadeLeft).toBe(false);
+    expect(lightCheck!.atStart.fadeRight).toBe(true);
+    expect(lightCheck!.atStart.mask).not.toBe('none');
+    expect(lightCheck!.atMid.fadeLeft).toBe(true);
+    expect(lightCheck!.atMid.fadeRight).toBe(true);
+    expect(lightCheck!.atEnd.fadeLeft).toBe(true);
+    expect(lightCheck!.atEnd.fadeRight).toBe(false);
+  }
+
+  await page.evaluate(() => {
+    (document.querySelector('[data-testid="card-light"]') as any)?.closePopup?.();
+  });
+  await page.waitForTimeout(350);
+
+  // 2. Full-bleed .swipe-li on m3e-todo-card & m3e-calendar-card (row rests at +20px)
+  const swipeCheck = await page.evaluate(async () => {
+    const baseHass = (document.querySelector('[data-testid="card-people"]') as any)?.hass;
+    const grid = document.querySelector('#grid')!;
+    const today = new Date().toISOString().slice(0, 10);
+
+    const todo = document.createElement('m3e-todo-card') as any;
+    todo.setConfig({ type: 'custom:m3e-todo-card', entities: ['todo.spesa'] });
+    todo.hass = {
+      ...baseHass,
+      states: {
+        ...baseHass.states,
+        'todo.spesa': { entity_id: 'todo.spesa', state: '1', attributes: { friendly_name: 'Spesa', supported_features: 15 } },
+      },
+      callWS: async () => ({
+        items: [{ uid: '1', summary: 'Latte', status: 'needs_action' }],
+      }),
+    };
+    grid.appendChild(todo);
+    await todo.updateComplete;
+    await new Promise((r) => setTimeout(r, 120));
+
+    const todoCard = todo.shadowRoot?.querySelector('ha-card.m3e-card') as HTMLElement | null;
+    const todoLi = todo.shadowRoot?.querySelector('.swipe-li') as HTMLElement | null;
+    const todoRow = todo.shadowRoot?.querySelector('.swipe-row') as HTMLElement | null;
+
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const localToday = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+
+    const cal = document.createElement('m3e-calendar-card') as any;
+    cal.setConfig({ type: 'custom:m3e-calendar-card', entities: ['calendar.casa'], default_view: 'chronological' });
+    cal.hass = {
+      ...baseHass,
+      states: {
+        ...baseHass.states,
+        'calendar.casa': { entity_id: 'calendar.casa', state: 'on', attributes: { friendly_name: 'Casa', supported_features: 7 } },
+      },
+      callApi: async () => [
+        { uid: 'e1', summary: 'Evento test', start: { dateTime: `${localToday}T10:00:00` }, end: { dateTime: `${localToday}T11:00:00` } },
+      ],
+    };
+    grid.appendChild(cal);
+    await cal.updateComplete;
+    await new Promise((r) => setTimeout(r, 120));
+
+    const calCard = cal.shadowRoot?.querySelector('ha-card.m3e-card') as HTMLElement | null;
+    const calLi = cal.shadowRoot?.querySelector('.swipe-li') as HTMLElement | null;
+    const calRow = cal.shadowRoot?.querySelector('.event-row') as HTMLElement | null;
+
+    const measure = (card: HTMLElement | null, li: HTMLElement | null, row: HTMLElement | null) => {
+      if (!card || !li || !row) return null;
+      const cr = card.getBoundingClientRect();
+      const lr = li.getBoundingClientRect();
+      const rr = row.getBoundingClientRect();
+      return {
+        leftDiff: Math.abs(lr.left - cr.left),
+        rightDiff: Math.abs(lr.right - cr.right),
+        rowIndentDiff: Math.abs(rr.left - (cr.left + 20)),
+      };
+    };
+
+    const res = {
+      todo: measure(todoCard, todoLi, todoRow),
+      cal: measure(calCard, calLi, calRow),
+    };
+    todo.remove();
+    cal.remove();
+    return res;
+  });
+
+  expect(swipeCheck.todo).not.toBeNull();
+  expect(swipeCheck.todo!.leftDiff).toBeLessThanOrEqual(1);
+  expect(swipeCheck.todo!.rightDiff).toBeLessThanOrEqual(1);
+  expect(swipeCheck.todo!.rowIndentDiff).toBeLessThanOrEqual(1);
+
+  expect(swipeCheck.cal).not.toBeNull();
+  expect(swipeCheck.cal!.leftDiff).toBeLessThanOrEqual(1);
+  expect(swipeCheck.cal!.rightDiff).toBeLessThanOrEqual(1);
+  expect(swipeCheck.cal!.rowIndentDiff).toBeLessThanOrEqual(1);
+
+  // 3. Dynamic edge-fade on m3e-people-card (5 items) & m3e-alarm-card (card-alarm-3)
+  const fadeCheck = await page.evaluate(async () => {
+    const baseCard = document.querySelector('[data-testid="card-people"]') as any;
+    const grid = document.querySelector('#grid')!;
+    const p = document.createElement('m3e-people-card') as any;
+    p.setConfig({
+      type: 'custom:m3e-people-card',
+      layout: 'scroll',
+      transparent: true,
+      items: Array.from({ length: 5 }, (_, i) => ({ entity: 'person.emiliano', name: `Persona ${i + 1}` })),
+    });
+    p.hass = baseCard.hass;
+    grid.appendChild(p);
+    await p.updateComplete;
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+    const testFade = (el: HTMLElement | null) => {
+      if (!el) return null;
+      const maxScroll = el.scrollWidth - el.clientWidth;
+      el.scrollLeft = 0;
+      el.dispatchEvent(new Event('scroll'));
+      const start = {
+        left: el.hasAttribute('data-fade-left'),
+        right: el.hasAttribute('data-fade-right'),
+        mask: getComputedStyle(el).maskImage || getComputedStyle(el).webkitMaskImage,
+      };
+      el.scrollLeft = Math.floor(maxScroll / 2);
+      el.dispatchEvent(new Event('scroll'));
+      const mid = {
+        left: el.hasAttribute('data-fade-left'),
+        right: el.hasAttribute('data-fade-right'),
+      };
+      el.scrollLeft = maxScroll;
+      el.dispatchEvent(new Event('scroll'));
+      const end = {
+        left: el.hasAttribute('data-fade-left'),
+        right: el.hasAttribute('data-fade-right'),
+      };
+      return { maxScroll, start, mid, end };
+    };
+
+    const peopleEl = p.shadowRoot?.querySelector('.people-container') as HTMLElement | null;
+    const alarmEl = document.querySelector('[data-testid="card-alarm-3"]')?.shadowRoot?.querySelector('.alarm-carousel') as HTMLElement | null;
+    const out = {
+      people: testFade(peopleEl),
+      alarm: testFade(alarmEl),
+    };
+    p.remove();
+    return out;
+  });
+
+  for (const key of ['people', 'alarm'] as const) {
+    const r = fadeCheck[key];
+    expect(r, `missing fade check for ${key}`).not.toBeNull();
+    expect(r!.maxScroll, `${key} should overflow horizontally on 390px`).toBeGreaterThan(6);
+    expect(r!.start.left).toBe(false);
+    expect(r!.start.right).toBe(true);
+    expect(r!.start.mask).not.toBe('none');
+    expect(r!.mid.left).toBe(true);
+    expect(r!.mid.right).toBe(true);
+    expect(r!.end.left).toBe(true);
+    expect(r!.end.right).toBe(false);
+  }
+
+  expect(pageErrors).toEqual([]);
+});
+
+test('mobile sheets & sub-sheets stay 100% opaque during drag, have box-shadow: none, and use symmetric X close button', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await waitHarnessReady(page);
+
+  const probeDrag = async (target: 'select' | 'sub-sheet') => {
+    return page.evaluate((kind) => {
+      const card = document.querySelector(
+        kind === 'select' ? '[data-testid="card-select"]' : '[data-testid="card-media"]',
+      );
+      if (!card || !card.shadowRoot) return null;
+
+      let root: ShadowRoot | null = null;
+      let surface: HTMLElement | null = null;
+      let handleZone: HTMLElement | null = null;
+      let closeBtn: HTMLElement | null = null;
+
+      if (kind === 'select') {
+        const dlg = card.shadowRoot.querySelector('m3e-dialog');
+        root = dlg?.shadowRoot ?? null;
+        surface = root?.querySelector('.m3e-dialog-surface') as HTMLElement | null;
+        handleZone = root?.querySelector('.m3e-sheet-handle-zone') as HTMLElement | null;
+        const hdr = card.shadowRoot.querySelector('m3e-popup-header');
+        closeBtn = hdr?.shadowRoot?.querySelector('.m3e-ph-lead-btn') as HTMLElement | null;
+      } else {
+        const mediaPopup = card.shadowRoot.querySelector('m3e-media-popup');
+        const sub = mediaPopup?.shadowRoot?.querySelector('m3e-sub-sheet');
+        root = sub?.shadowRoot ?? null;
+        surface = root?.querySelector('.m3e-sub-sheet-surface') as HTMLElement | null;
+        handleZone = root?.querySelector('.m3e-sheet-handle-zone') as HTMLElement | null;
+        closeBtn = root?.querySelector('.header-btn') as HTMLElement | null;
+      }
+
+      if (!surface || !handleZone || !closeBtn || !root) return null;
+
+      const boxShadow = getComputedStyle(surface).boxShadow;
+      const sRect = surface.getBoundingClientRect();
+      const bRect = closeBtn.getBoundingClientRect();
+      const closeOverflow = getComputedStyle(closeBtn).overflow;
+      const insetLeft = Math.round(bRect.left - sRect.left);
+
+      const hRect = handleZone.getBoundingClientRect();
+      const cy = hRect.top + hRect.height / 2;
+      handleZone.dispatchEvent(
+        new PointerEvent('pointerdown', {
+          pointerId: 1,
+          pointerType: 'touch',
+          clientX: hRect.left + hRect.width / 2,
+          clientY: cy,
+          bubbles: true,
+          composed: true,
+        }),
+      );
+      window.dispatchEvent(
+        new PointerEvent('pointermove', {
+          pointerId: 1,
+          pointerType: 'touch',
+          clientX: hRect.left + hRect.width / 2,
+          clientY: cy + 120,
+          bubbles: true,
+        }),
+      );
+
+      const surfaceOpacity = parseFloat(getComputedStyle(surface).opacity);
+      let minAncestorOpacity = 1;
+      let cur: Node | null = surface.parentNode;
+      while (cur && cur !== root) {
+        if (cur instanceof HTMLElement) {
+          const op = parseFloat(getComputedStyle(cur).opacity);
+          if (Number.isFinite(op) && op < minAncestorOpacity) minAncestorOpacity = op;
+        }
+        cur = cur.parentNode;
+      }
+      const tf = getComputedStyle(surface).transform;
+      const mat = tf && tf !== 'none' ? new DOMMatrix(tf) : new DOMMatrix();
+
+      window.dispatchEvent(
+        new PointerEvent('pointercancel', {
+          pointerId: 1,
+          pointerType: 'touch',
+          bubbles: true,
+        }),
+      );
+
+      return {
+        boxShadow,
+        surfaceOpacity,
+        minAncestorOpacity,
+        m42: mat.m42,
+        m11: mat.m11,
+        m22: mat.m22,
+        closeOverflow,
+        insetLeft,
+      };
+    }, target);
+  };
+
+  // 1. m3e-status-card selector popup
+  await openCardPopup(page, 'card-select');
+  await page.waitForTimeout(350);
+  const selRes = await probeDrag('select');
+  expect(selRes).not.toBeNull();
+  expect(selRes!.boxShadow).toBe('none');
+  expect(selRes!.surfaceOpacity).toBe(1);
+  expect(selRes!.minAncestorOpacity).toBe(1);
+  expect(selRes!.m42).toBeGreaterThanOrEqual(100);
+  expect(selRes!.m11).toBe(1);
+  expect(selRes!.m22).toBe(1);
+  expect(selRes!.closeOverflow).toBe('hidden');
+  expect(Math.abs(selRes!.insetLeft - 12)).toBeLessThanOrEqual(2);
+
+  await page.evaluate(() => {
+    (document.querySelector('[data-testid="card-select"]') as any)?.closePopup?.();
+  });
+  await page.waitForTimeout(350);
+
+  // 2. <m3e-sub-sheet> (Cast sheet inside card-media)
+  await openCardPopup(page, 'card-media');
+  await page.evaluate(() => {
+    const popup = document.querySelector('[data-testid="card-media"]')?.shadowRoot?.querySelector('m3e-media-popup');
+    (popup?.shadowRoot?.querySelector('.cast-pill-btn') as HTMLElement | null)?.click();
+  });
+  await page.waitForTimeout(350);
+  const subRes = await probeDrag('sub-sheet');
+  expect(subRes).not.toBeNull();
+  expect(subRes!.boxShadow).toBe('none');
+  expect(subRes!.surfaceOpacity).toBe(1);
+  expect(subRes!.minAncestorOpacity).toBe(1);
+  expect(subRes!.m42).toBeGreaterThanOrEqual(100);
+  expect(subRes!.m11).toBe(1);
+  expect(subRes!.m22).toBe(1);
+  expect(subRes!.closeOverflow).toBe('hidden');
+  expect(Math.abs(subRes!.insetLeft - 12)).toBeLessThanOrEqual(2);
+  expect(Math.abs(subRes!.insetLeft - selRes!.insetLeft)).toBeLessThanOrEqual(2);
+
   expect(pageErrors).toEqual([]);
 });

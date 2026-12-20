@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
 import { triggerHaptic } from '../utils/haptics';
+import { ScrollFadeController } from '../utils/scroll-fade';
 import type {
   HomeAssistant,
   LovelaceCardConfig,
@@ -660,7 +661,11 @@ export class M3ETabsCard extends LitElement {
     }
   }
 
+  @query('.tabs-bar') private _tabsBarEl?: HTMLDivElement;
+  private readonly _scrollFade = new ScrollFadeController(this);
+
   protected updated(changedProps: PropertyValues): void {
+    this._scrollFade.attach(this._tabsBarEl);
     if (changedProps.has('_config') && this._isDialogPreview) {
       this._syncTabFromEditor();
     }
@@ -681,7 +686,7 @@ export class M3ETabsCard extends LitElement {
     return html`
       <div class="m3e-tabs-root">
         <div
-          class="tabs-bar align-${alignment}"
+          class="tabs-bar m3e-scroll-fade align-${alignment}"
           role="tablist"
           aria-label="Tabs"
         >

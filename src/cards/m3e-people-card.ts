@@ -16,6 +16,7 @@ import {
 } from '../utils/dialog-motion';
 import { guardDialogTouchMove } from '../utils/scroll-lock';
 import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
+import { ScrollFadeController } from '../utils/scroll-fade';
 import '../components/m3e-loading-indicator';
 
 interface ResolvedPersonCoords {
@@ -41,6 +42,11 @@ export class M3EPeopleCard extends LitElement {
   @query('.people-dialog-surface') private _dialogSurfaceEl?: HTMLDivElement;
 
   private readonly _pending = new PendingActionController(this);
+  private readonly _scrollFade = new ScrollFadeController(this);
+
+  protected updated(): void {
+    this._scrollFade.attach(this._config?.layout === 'scroll' ? this._containerEl : null);
+  }
   private _toastTimer: number | null = null;
   private _mapPollTimer: number | null = null;
   private _mapFallbackTimer: number | null = null;
@@ -571,7 +577,7 @@ export class M3EPeopleCard extends LitElement {
 
     const content = html`
       <div
-        class="people-container layout-${layout} size-${size} ${transparent ? 'is-transparent' : 'is-card'}"
+        class="people-container layout-${layout} size-${size} ${transparent ? 'is-transparent' : 'is-card'} ${layout === 'scroll' ? 'm3e-scroll-fade' : ''}"
         @mousedown=${this._onMouseDown}
         @mousemove=${this._onMouseMove}
         @mouseup=${this._onMouseUpOrLeave}
@@ -1169,8 +1175,17 @@ export class M3EPeopleCard extends LitElement {
         -webkit-tap-highlight-color: transparent;
       }
 
-      .map-overlay-btn ha-icon {
-        --mdc-icon-size: 20px;
+      .map-overlay-btn:focus-visible {
+        outline: 2px solid var(--md-sys-color-primary, #b5c4ff);
+        outline-offset: 2px;
+      }
+
+      .map-overlay-btn ha-icon,
+      .map-overlay-btn svg {
+        width: var(--m3e-close-icon-size, 20px);
+        height: var(--m3e-close-icon-size, 20px);
+        --mdc-icon-size: var(--m3e-close-icon-size, 20px);
+        flex-shrink: 0;
       }
 
       .map-person-pill {

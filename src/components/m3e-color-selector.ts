@@ -119,11 +119,11 @@ const ARROW_LEFT_SVG = html`
   </svg>
 `;
 
-const CHEVRON_DOWN_SVG = html`
+const CLOSE_SVG = html`
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <path
       fill="currentColor"
-      d="M7.41 8.59a1 1 0 0 1 1.41 0L12 11.77l3.18-3.18a1 1 0 1 1 1.41 1.41l-3.88 3.88a1 1 0 0 1-1.42 0L7.41 10a1 1 0 0 1 0-1.41Z"
+      d="M18.3 5.71a1 1 0 0 0-1.41 0L12 10.59 7.11 5.7A1 1 0 0 0 5.7 7.11L10.59 12 5.7 16.89a1 1 0 1 0 1.41 1.41L12 13.41l4.89 4.89a1 1 0 0 0 1.41-1.41L13.41 12l4.89-4.89a1 1 0 0 0 0-1.4Z"
     />
   </svg>
 `;
@@ -379,17 +379,7 @@ export class M3EColorSelector extends LitElement {
             aria-label=${this.backMode ? (it ? 'Indietro' : 'Back') : it ? 'Chiudi selettore' : 'Close selector'}
             @click=${() => this._emitClose()}
           >
-            ${this.backMode
-              ? ARROW_LEFT_SVG
-              : html`
-                  <span class="icon-mobile">${CHEVRON_DOWN_SVG}</span>
-                  <svg class="icon-desktop" viewBox="0 0 24 24" aria-hidden="true">
-                    <path
-                      fill="currentColor"
-                      d="M18.3 5.71a1 1 0 0 0-1.41 0L12 10.59 7.11 5.7A1 1 0 0 0 5.7 7.11L10.59 12 5.7 16.89a1 1 0 1 0 1.41 1.41L12 13.41l4.89 4.89a1 1 0 0 0 1.41-1.41L13.41 12l4.89-4.89a1 1 0 0 0 0-1.4Z"
-                    />
-                  </svg>
-                `}
+            ${this.backMode ? ARROW_LEFT_SVG : CLOSE_SVG}
           </button>
 
           <div class="header-text">
@@ -559,50 +549,45 @@ export class M3EColorSelector extends LitElement {
       }
 
       .close-btn {
+        position: relative;
         flex: 0 0 var(--m3e-close-size);
         width: var(--m3e-close-size);
         height: var(--m3e-close-size);
         align-self: flex-start;
         border: 0;
-        border-radius: 50%;
-        background: transparent;
+        padding: 0;
+        border-radius: 9999px;
+        overflow: hidden;
+        background: var(--md-sys-color-surface-container-high, #28292e);
         color: var(--md-sys-color-on-surface, #e3e2e6);
         display: grid;
         place-items: center;
         cursor: pointer;
+        user-select: none;
         -webkit-tap-highlight-color: transparent;
         transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1);
       }
 
       .close-btn:hover {
-        background: color-mix(in srgb, currentColor 8%, transparent);
+        background: var(--md-sys-color-surface-container-highest, #343438);
       }
 
+      .close-btn:focus-visible {
+        outline: 2px solid var(--md-sys-color-primary, #b5c4ff);
+        outline-offset: 2px;
+      }
+
+      .close-btn ha-icon,
       .close-btn svg {
-        width: 24px;
-        height: 24px;
-      }
-
-      .close-btn .icon-mobile {
-        display: grid;
-        place-items: center;
-      }
-
-      .close-btn .icon-desktop {
-        display: none;
+        width: var(--m3e-close-icon-size, 20px);
+        height: var(--m3e-close-icon-size, 20px);
+        --mdc-icon-size: var(--m3e-close-icon-size, 20px);
+        flex-shrink: 0;
       }
 
       @media (min-width: 768px) {
         .sheet-handle-zone {
           display: none;
-        }
-
-        .close-btn .icon-mobile {
-          display: none;
-        }
-
-        .close-btn .icon-desktop {
-          display: block;
         }
       }
 

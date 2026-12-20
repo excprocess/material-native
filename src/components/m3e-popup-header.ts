@@ -585,14 +585,15 @@ export class M3EPopupHeader extends LitElement {
 
       .m3e-ph-lead-btn {
         position: relative;
-        overflow: visible;
+        overflow: hidden;
         flex: 0 0 var(--m3e-close-size);
         width: var(--m3e-close-size);
         height: var(--m3e-close-size);
         align-self: flex-start;
         border: 0;
         padding: 0;
-        border-radius: 50%;
+        border-radius: 9999px;
+        background: var(--md-sys-color-surface-container-high, #28292e);
         display: grid;
         place-items: center;
         cursor: pointer;
@@ -601,32 +602,31 @@ export class M3EPopupHeader extends LitElement {
         transition: background-color 180ms cubic-bezier(0.2, 0, 0, 1);
       }
 
-      .m3e-ph-lead-btn::after {
-        content: '';
-        position: absolute;
-        inset: -4px;
+      .m3e-ph-lead-btn:focus-visible {
+        outline: 2px solid var(--md-sys-color-primary, #b5c4ff);
+        outline-offset: 2px;
+      }
+
+      .m3e-ph-lead-btn ha-icon,
+      .m3e-ph-lead-btn svg {
+        width: var(--m3e-close-icon-size, 20px);
+        height: var(--m3e-close-icon-size, 20px);
+        --mdc-icon-size: var(--m3e-close-icon-size, 20px);
+        flex-shrink: 0;
       }
 
       .m3e-ph-lead-btn.is-close {
-        background: transparent;
+        background: var(--md-sys-color-surface-container-high, #28292e);
         color: var(--md-sys-color-on-surface, #e3e2e6);
       }
 
-      .m3e-ph-lead-btn.is-close ha-icon {
-        --mdc-icon-size: 22px;
-      }
-
       .m3e-ph-lead-btn.is-close:hover {
-        background: color-mix(in srgb, var(--md-sys-color-on-surface, #e3e2e6) 8%, transparent);
+        background: var(--md-sys-color-surface-container-highest, #343438);
       }
 
       .m3e-ph-lead-btn.is-tonal-back {
         background: var(--md-sys-color-surface-container-highest, #343438);
         color: var(--md-sys-color-on-surface, #e3e2e6);
-      }
-
-      .m3e-ph-lead-btn.is-tonal-back ha-icon {
-        --mdc-icon-size: 20px;
       }
 
       .m3e-ph-lead-btn.is-tonal-back:hover {

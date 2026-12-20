@@ -406,6 +406,9 @@ export class M3EDialog extends LitElement {
         flex: 1 1 auto;
         min-height: 0;
         min-width: 0;
+        margin-inline: calc(-1 * var(--m3e-sheet-pad-x, 20px));
+        padding-inline: var(--m3e-sheet-pad-x, 20px);
+        --_m3e-bleed-x: var(--m3e-sheet-pad-x, 20px);
         justify-content: flex-start;
         overflow-y: auto;
         overflow-x: hidden;
@@ -445,6 +448,10 @@ export class M3EDialog extends LitElement {
       }
 
       @media (max-width: 767px) {
+        dialog.m3e-dialog .m3e-dialog-surface {
+          box-shadow: none;
+        }
+
         dialog.m3e-dialog .m3e-dialog-surface:not(.has-collapsing-header) {
           padding-bottom: 0;
           gap: 0;
@@ -505,6 +512,9 @@ export class M3EDialog extends LitElement {
         dialog.m3e-dialog .m3e-dialog-body.is-split-scroll .m3e-dialog-secondary {
           flex: 1 1 auto;
           min-height: 0;
+          margin-inline: calc(-1 * var(--m3e-sheet-pad-x, 16px));
+          padding-inline: var(--m3e-sheet-pad-x, 16px);
+          --_m3e-bleed-x: var(--m3e-sheet-pad-x, 16px);
           overflow-y: auto;
           overflow-x: hidden;
           overscroll-behavior: contain;

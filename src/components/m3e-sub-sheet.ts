@@ -26,15 +26,6 @@ const BACK_SVG = html`
   </svg>
 `;
 
-const CHEVRON_DOWN_SVG = html`
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <path
-      fill="currentColor"
-      d="M7.41 8.59a1 1 0 0 1 1.41 0L12 11.77l3.18-3.18a1 1 0 1 1 1.41 1.41l-3.88 3.88a1 1 0 0 1-1.42 0L7.41 10a1 1 0 0 1 0-1.41Z"
-    />
-  </svg>
-`;
-
 /**
  * Mandatory M3 Expressive primitive for nested sub-popups (mobile bottom sheets)
  * and Right Supporting Panes (desktop >= 768px).
@@ -189,7 +180,7 @@ export class M3ESubSheet extends LitElement {
       (dy) => {
         this._requestClose(dy ?? 0);
       },
-      { deadZonePx: 6, allowTapDismiss },
+      { deadZonePx: 6, allowTapDismiss, backdropEl: this._backdropEl ?? null },
     );
   }
 
@@ -231,16 +222,16 @@ export class M3ESubSheet extends LitElement {
     const isBack = this.backIcon;
 
     return html`
-      <div
-        class="backdrop ${this.closing ? 'is-closing' : ''}"
-        style=${`--m3e-sub-sheet-z: ${this.zIndex};`}
-        @pointerdown=${(e: PointerEvent) => this._onBackdropPointerDown(e)}
-        @pointercancel=${() => {
-          this._backdropPressStarted = false;
-        }}
-        @click=${(e: Event) => this._onBackdropClick(e)}
-        @contextmenu=${(e: Event) => e.preventDefault()}
-      >
+      <div class="sub-sheet-overlay" style=${`--m3e-sub-sheet-z: ${this.zIndex};`}>
+        <div
+          class="backdrop ${this.closing ? 'is-closing' : ''}"
+          @pointerdown=${(e: PointerEvent) => this._onBackdropPointerDown(e)}
+          @pointercancel=${() => {
+            this._backdropPressStarted = false;
+          }}
+          @click=${(e: Event) => this._onBackdropClick(e)}
+          @contextmenu=${(e: Event) => e.preventDefault()}
+        ></div>
         <div
           class="sheet m3e-sub-sheet-surface ${this.closing ? 'is-closing' : ''} ${this.hideHeader ? 'is-headless' : ''} ${this.bodyMode === 'hero' ? 'is-hero-sheet' : ''}"
           role="dialog"
@@ -273,12 +264,7 @@ export class M3ESubSheet extends LitElement {
                       this._requestClose(0);
                     }}
                   >
-                    ${isBack
-                      ? BACK_SVG
-                      : html`
-                          <span class="icon-mobile">${CHEVRON_DOWN_SVG}</span>
-                          <span class="icon-desktop">${CLOSE_SVG}</span>
-                        `}
+                    ${isBack ? BACK_SVG : CLOSE_SVG}
                   </button>
 
                   <div class="header-text">
@@ -331,14 +317,21 @@ export class M3ESubSheet extends LitElement {
         -webkit-user-select: text;
       }
 
-      /* Mobile (< 768px): fixed bottom-sheet overlay */
-      .backdrop {
+      /* Mobile (< 768px): fixed bottom-sheet overlay with sibling scrim (never wraps sheet) */
+      .sub-sheet-overlay {
         position: fixed;
         inset: 0;
         z-index: var(--m3e-sub-sheet-z, 40);
         display: flex;
         align-items: flex-end;
         justify-content: center;
+        pointer-events: auto;
+      }
+
+      .backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 0;
         background: color-mix(in srgb, var(--md-sys-color-scrim, #000000) 48%, transparent);
         user-select: none;
         -webkit-user-select: none;
@@ -347,6 +340,8 @@ export class M3ESubSheet extends LitElement {
 
       .sheet {
         position: relative;
+        z-index: 1;
+        opacity: 1;
         display: flex;
         flex-direction: column;
         width: 100%;
@@ -362,7 +357,7 @@ export class M3ESubSheet extends LitElement {
         box-sizing: border-box;
         --m3e-sheet-pad-x: var(--m3e-close-inset);
         padding: 0 var(--m3e-close-inset) 0;
-        box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.28);
+        box-shadow: none;
       }
 
       .m3e-sheet-handle-zone {
@@ -406,6 +401,7 @@ export class M3ESubSheet extends LitElement {
       }
 
       .header-btn {
+        position: relative;
         flex: 0 0 var(--m3e-close-size);
         width: var(--m3e-close-size);
         height: var(--m3e-close-size);
@@ -414,27 +410,32 @@ export class M3ESubSheet extends LitElement {
         padding: 0;
         border: 0;
         border-radius: 9999px;
-        background: transparent;
-        color: var(--md-sys-color-on-surface, #e3e2e6);
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        position: relative;
         overflow: hidden;
+        background: var(--md-sys-color-surface-container-high, #28292e);
+        color: var(--md-sys-color-on-surface, #e3e2e6);
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+        transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1);
       }
 
+      .header-btn:hover {
+        background: var(--md-sys-color-surface-container-highest, #343438);
+      }
+
+      .header-btn:focus-visible {
+        outline: 2px solid var(--md-sys-color-primary, #b5c4ff);
+        outline-offset: 2px;
+      }
+
+      .header-btn ha-icon,
       .header-btn svg {
-        width: 22px;
-        height: 22px;
-      }
-
-      .icon-desktop {
-        display: none;
-      }
-
-      .icon-mobile {
-        display: inline-flex;
+        width: var(--m3e-close-icon-size, 20px);
+        height: var(--m3e-close-icon-size, 20px);
+        --mdc-icon-size: var(--m3e-close-icon-size, 20px);
+        flex-shrink: 0;
       }
 
       .header-text {
@@ -478,9 +479,12 @@ export class M3ESubSheet extends LitElement {
       .sub-sheet-body {
         flex: 1 1 auto;
         min-height: 0;
-        width: 100%;
-        max-width: 100%;
+        width: auto;
+        max-width: none;
         min-width: 0;
+        margin-inline: calc(-1 * var(--m3e-sheet-pad-x, var(--m3e-close-inset)));
+        padding-inline: var(--m3e-sheet-pad-x, var(--m3e-close-inset));
+        --_m3e-bleed-x: var(--m3e-sheet-pad-x, var(--m3e-close-inset));
         overflow-y: auto;
         overflow-x: hidden;
         box-sizing: border-box;
@@ -511,6 +515,12 @@ export class M3ESubSheet extends LitElement {
 
       .sheet.is-hero-sheet {
         padding-inline: 0;
+      }
+
+      .sheet.is-hero-sheet .sub-sheet-body {
+        margin-inline: 0;
+        padding-inline: 0;
+        --_m3e-bleed-x: 0px;
       }
 
       .sheet.is-hero-sheet .sheet-header,
@@ -554,8 +564,12 @@ export class M3ESubSheet extends LitElement {
           animation: m3eSubSheetDesktopOut 240ms cubic-bezier(0.3, 0, 0.8, 0.15) forwards;
         }
 
-        .backdrop {
+        .sub-sheet-overlay {
           display: contents;
+        }
+
+        .backdrop {
+          display: none;
         }
 
         .sheet {
@@ -585,14 +599,6 @@ export class M3ESubSheet extends LitElement {
         .m3e-sheet-handle-zone,
         .m3e-sheet-handle {
           display: none !important;
-        }
-
-        .icon-mobile {
-          display: none;
-        }
-
-        .icon-desktop {
-          display: inline-flex;
         }
 
         .sub-sheet-body.is-list {

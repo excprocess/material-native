@@ -1312,29 +1312,40 @@ export class M3EPopupCard extends LitElement {
       }
 
       .close-btn {
+        position: relative;
         flex: 0 0 var(--m3e-close-size);
         width: var(--m3e-close-size);
         height: var(--m3e-close-size);
         align-self: flex-start;
         border: 0;
         padding: 0;
-        border-radius: 50%;
-        background: transparent;
+        border-radius: 9999px;
+        overflow: hidden;
+        background: var(--md-sys-color-surface-container-high, #28292e);
         color: var(--md-sys-color-on-surface, #e3e2e6);
         display: grid;
         place-items: center;
         cursor: pointer;
+        user-select: none;
         -webkit-tap-highlight-color: transparent;
         transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1);
       }
 
       .close-btn:hover {
-        background: color-mix(in srgb, currentColor 8%, transparent);
+        background: var(--md-sys-color-surface-container-highest, #343438);
       }
 
+      .close-btn:focus-visible {
+        outline: 2px solid var(--md-sys-color-primary, #b5c4ff);
+        outline-offset: 2px;
+      }
+
+      .close-btn ha-icon,
       .close-btn svg {
-        width: 22px;
-        height: 22px;
+        width: var(--m3e-close-icon-size, 20px);
+        height: var(--m3e-close-icon-size, 20px);
+        --mdc-icon-size: var(--m3e-close-icon-size, 20px);
+        flex-shrink: 0;
       }
 
       .dialog-title-wrap {

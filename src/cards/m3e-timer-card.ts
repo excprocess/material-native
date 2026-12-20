@@ -5,6 +5,7 @@ import type { HassEntity, HomeAssistant, M3ETimerCardConfig } from '../types/hom
 import { m3eBaseStyles, m3eDialogStyles } from '../styles/m3e-tokens';
 import { openModalDialog, closeModalDialog, forceCloseDialog } from '../utils/dialog-motion';
 import { guardDialogTouchMove } from '../utils/scroll-lock';
+import { ScrollFadeController } from '../utils/scroll-fade';
 import { PendingActionController, PENDING_PROP } from '../utils/pending-action';
 import { getLocale } from '../utils/i18n';
 import { triggerM3EPress } from '../utils/m3e-press';
@@ -245,6 +246,7 @@ export class M3eTimerCard extends LitElement {
   @query('dialog.m3e-dialog') private _dialogEl?: HTMLDialogElement;
   @query('.m3e-dialog-surface') private _surfaceEl?: HTMLElement;
   @query('.timer-carousel') private _trackEl?: HTMLDivElement;
+  private readonly _scrollFade = new ScrollFadeController(this);
 
   private readonly _pending = new PendingActionController(this);
   private _tickTimer?: number;
@@ -396,6 +398,7 @@ export class M3eTimerCard extends LitElement {
 
   protected updated(changedProps: PropertyValues): void {
     super.updated(changedProps);
+    this._scrollFade.attach(this._trackEl);
     if (changedProps.has('hass') || changedProps.has('_config')) {
       const timers = this._resolveAllTimers();
       for (const t of timers) {
@@ -1926,7 +1929,7 @@ export class M3eTimerCard extends LitElement {
 
     return html`
       <div
-        class="timer-carousel ${count === 1 ? 'is-single' : 'is-multi'}"
+        class="timer-carousel m3e-scroll-fade ${count === 1 ? 'is-single' : 'is-multi'}"
         @mousedown=${this._onTrackMouseDown}
         @mousemove=${this._onTrackMouseMove}
         @mouseup=${this._onTrackMouseUp}
