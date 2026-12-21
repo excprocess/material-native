@@ -252,3 +252,5 @@ Rileggere queste 7 regole prima di modificare qualsiasi dialog, sheet, selettore
    Usare `.m3e-bleed-x` senza `overflow-x: hidden` su wrapper intermedi; usare `ScrollFadeController` per il fade dinamico sugli scroller orizzontali.
 7. **Verifica Dinamica Obbligatoria:**
    Dopo ogni modifica a dialog/sheet/selettori, non basta verificare lo stato aperto fermo — vanno sempre verificati i test Playwright su transizioni annidate e frame intermedi di chiusura (~60ms dopo il click su `X`).
+8. **Altezza Unificata Badge (`--m3e-badge-height`):**
+   Tutti i badge (`m3e-status-badge`: `style-split`, `style-dot`, `style-glance_icon`, `style-glance`, e `.icon-circle` di `m3e-glance-card`) DEVONO usare `var(--m3e-badge-height)` (`48px` in `src/styles/m3e-tokens.ts`) come unica sorgente di verità per altezza e diametro circolare. Per l'anello di avanzamento circolare (`.g-ring`) mantenere `r = (viewBoxSize - strokeWidth) / 2` (`viewBox="0 0 48 48"`, `stroke-width: 5.5`, `r: 21.25`) per zero clipping ai 4 lati.

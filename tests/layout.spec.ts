@@ -3193,3 +3193,126 @@ test('two-phase close keeps height, options, and opacity=1 mid-exit on remote So
   expect(pageErrors).toEqual([]);
 });
 
+test('all m3e-status-badge variants share unified 48px height and unclipped thick circular progress ring', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(err.message));
+
+  await page.goto('/tests/harness.html', { waitUntil: 'networkidle' });
+  await page.waitForTimeout(200);
+
+  const res = await page.evaluate(async () => {
+    const hass = {
+      language: 'it',
+      themes: { darkMode: true },
+      states: {
+        'sensor.battery': {
+          entity_id: 'sensor.battery',
+          state: '65',
+          attributes: { friendly_name: 'Batteria', unit_of_measurement: '%' },
+        },
+        'binary_sensor.door': {
+          entity_id: 'binary_sensor.door',
+          state: 'on',
+          attributes: { friendly_name: 'Porta' },
+        },
+      },
+      callService: () => Promise.resolve(),
+    };
+
+    const wrap = document.createElement('div');
+    wrap.style.display = 'flex';
+    wrap.style.alignItems = 'center';
+    wrap.style.gap = '8px';
+    document.body.appendChild(wrap);
+
+    const makeBadge = (cfg: Record<string, unknown>) => {
+      const el = document.createElement('m3e-status-badge') as any;
+      el.hass = hass;
+      el.setConfig({ type: 'custom:m3e-status-badge', ...cfg });
+      wrap.appendChild(el);
+      return el;
+    };
+
+    const bSplit = makeBadge({
+      entity: 'sensor.battery',
+      badge_style: 'split',
+      progress_enabled: true,
+      progress_start_value: '0',
+      progress_end_value: '100',
+    });
+    const bDot = makeBadge({
+      entity: 'binary_sensor.door',
+      badge_style: 'dot',
+    });
+    const bIcon = makeBadge({
+      entity: 'binary_sensor.door',
+      badge_style: 'glance_icon',
+    });
+    const bRing = makeBadge({
+      entity: 'sensor.battery',
+      badge_style: 'glance',
+      progress_enabled: true,
+      progress_start_value: '0',
+      progress_end_value: '100',
+    });
+
+    await Promise.all([
+      bSplit.updateComplete,
+      bDot.updateComplete,
+      bIcon.updateComplete,
+      bRing.updateComplete,
+    ]);
+
+    const btnRect = (el: Element) =>
+      (el.shadowRoot?.querySelector('button.m3e-badge') as HTMLElement).getBoundingClientRect();
+
+    const rSplit = btnRect(bSplit);
+    const rDot = btnRect(bDot);
+    const rIcon = btnRect(bIcon);
+    const rRing = btnRect(bRing);
+
+    const ringCircleContainer = (
+      bRing.shadowRoot?.querySelector('.g-circle') as HTMLElement
+    ).getBoundingClientRect();
+    const ringSvg = bRing.shadowRoot?.querySelector('svg.g-ring') as SVGSVGElement;
+    const vbParts = (ringSvg.getAttribute('viewBox') || '0 0 0 0').split(/\s+/).map(Number);
+    const viewBoxSize = vbParts[2] || 0;
+    const ringFill = ringSvg.querySelector('circle.g-ring-fill') as SVGCircleElement;
+    const ringR = Number(ringFill.getAttribute('r') || 0);
+    const strokeWidth = parseFloat(getComputedStyle(ringFill).strokeWidth);
+
+    wrap.remove();
+
+    return {
+      heights: {
+        split: rSplit.height,
+        dot: rDot.height,
+        icon: rIcon.height,
+        ring: rRing.height,
+      },
+      iconWidth: rIcon.width,
+      ringCircleWidth: ringCircleContainer.width,
+      ringCircleHeight: ringCircleContainer.height,
+      viewBoxSize,
+      ringR,
+      strokeWidth,
+    };
+  });
+
+  const vals = Object.values(res.heights);
+  for (let i = 0; i < vals.length; i++) {
+    expect(Math.abs(vals[i] - 48)).toBeLessThanOrEqual(1);
+    for (let j = i + 1; j < vals.length; j++) {
+      expect(Math.abs(vals[i] - vals[j])).toBeLessThanOrEqual(1);
+    }
+  }
+  expect(Math.abs(res.iconWidth - res.heights.icon)).toBeLessThanOrEqual(1);
+  expect(Math.abs(res.ringCircleWidth - res.ringCircleHeight)).toBeLessThanOrEqual(1);
+  expect(Math.abs(res.ringCircleHeight - res.heights.ring)).toBeLessThanOrEqual(1);
+  expect(res.viewBoxSize).toBe(48);
+  expect(res.strokeWidth).toBeGreaterThanOrEqual(5);
+  expect(res.ringR + res.strokeWidth / 2).toBeLessThanOrEqual(res.viewBoxSize / 2);
+  expect(pageErrors).toEqual([]);
+});
+

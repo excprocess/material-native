@@ -42,6 +42,8 @@ export const m3eBaseStyles = css`
       var(--m3e-runtime-safe-top, 0px)
     );
 
+    --m3e-badge-height: 48px;
+
     /* M3 Expressive Motion Physics (falls back to CSS linear() spring approximations) */
     --m3e-spring-spatial-fast: var(
       --md-sys-motion-expressive-spatial-fast,
@@ -374,6 +376,8 @@ export const m3eDialogStyles = css`
       env(safe-area-inset-top, 0px),
       var(--m3e-runtime-safe-top, 0px)
     );
+
+    --m3e-badge-height: 48px;
     margin: auto;
     padding: 0;
     border: 0;

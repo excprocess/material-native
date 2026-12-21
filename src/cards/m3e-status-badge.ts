@@ -629,7 +629,7 @@ export class M3EStatusBadge extends LitElement {
           ? 'is-active'
           : 'is-inactive';
     const clickable = (this._config.tap_action ?? 'more-info') !== 'none';
-    const ringCircumference = 119.38;
+    const ringCircumference = Number((2 * Math.PI * 21.25).toFixed(2));
     const ringOffset = ringCircumference * (1 - progressPct / 100);
 
     const inlineStyles: string[] = [];
@@ -670,13 +670,13 @@ export class M3EStatusBadge extends LitElement {
               <span class="g-circle ${hasProgress ? 'has-ring' : ''}" aria-hidden="true">
                 ${hasProgress
                   ? html`
-                      <svg class="g-ring" viewBox="0 0 44 44" aria-hidden="true">
-                        <circle class="g-ring-track" cx="22" cy="22" r="19" />
+                      <svg class="g-ring" viewBox="0 0 48 48" aria-hidden="true">
+                        <circle class="g-ring-track" cx="24" cy="24" r="21.25" />
                         <circle
                           class="g-ring-fill"
-                          cx="22"
-                          cy="22"
-                          r="19"
+                          cx="24"
+                          cy="24"
+                          r="21.25"
                           stroke-dasharray=${ringCircumference}
                           stroke-dashoffset=${ringOffset}
                         />
@@ -746,6 +746,9 @@ export class M3EStatusBadge extends LitElement {
         text-align: left;
         display: inline-flex;
         align-items: center;
+        height: var(--m3e-badge-height);
+        min-height: var(--m3e-badge-height);
+        box-sizing: border-box;
         max-width: 100%;
         color: var(--md-sys-color-on-surface, var(--primary-text-color));
         transition:
@@ -828,34 +831,30 @@ export class M3EStatusBadge extends LitElement {
       }
 
       /* =====================================================================
-         1. GLANCE MINI (Compact At a Glance — 40px/44px circle + thick progress ring)
+         1. GLANCE MINI (Unified --m3e-badge-height circle + thick M3E progress ring)
          ===================================================================== */
       .m3e-badge.style-glance {
         background: transparent;
-        padding: 2px 6px 2px 2px;
-        gap: 9px;
+        padding: 0 6px 0 0;
+        gap: 10px;
         border-radius: 9999px;
       }
 
       .m3e-badge.style-glance_icon {
         background: transparent;
+        width: var(--m3e-badge-height);
         padding: 0;
         border-radius: 9999px;
       }
 
       .g-circle {
         position: relative;
-        width: 40px;
-        height: 40px;
+        width: var(--m3e-badge-height);
+        height: var(--m3e-badge-height);
         border-radius: 50%;
         display: grid;
         place-items: center;
         flex-shrink: 0;
-      }
-
-      .style-glance_icon .g-circle {
-        width: 44px;
-        height: 44px;
       }
 
       .g-circle-inner {
@@ -877,8 +876,8 @@ export class M3EStatusBadge extends LitElement {
       }
 
       .g-circle.has-ring .g-circle-inner {
-        width: calc(100% - 11px);
-        height: calc(100% - 11px);
+        width: calc(100% - 17px);
+        height: calc(100% - 17px);
       }
 
       .g-ring {
@@ -893,13 +892,13 @@ export class M3EStatusBadge extends LitElement {
       .g-ring-track {
         fill: none;
         stroke: color-mix(in srgb, var(--md-sys-color-outline-variant, #74777f) 34%, transparent);
-        stroke-width: 4.2;
+        stroke-width: 5.5;
       }
 
       .g-ring-fill {
         fill: none;
         stroke: var(--md-sys-color-primary, #b1c5ff);
-        stroke-width: 4.4;
+        stroke-width: 5.5;
         stroke-linecap: round;
         transition: stroke-dashoffset var(--m3e-spring-spatial-default);
       }
@@ -934,9 +933,9 @@ export class M3EStatusBadge extends LitElement {
 
       .g-circle-inner svg,
       .g-circle-inner ha-icon {
-        width: 19px;
-        height: 19px;
-        --mdc-icon-size: 19px;
+        width: 21px;
+        height: 21px;
+        --mdc-icon-size: 21px;
       }
 
       .style-glance_icon .g-circle-inner svg,
@@ -948,9 +947,9 @@ export class M3EStatusBadge extends LitElement {
 
       .g-circle.has-ring .g-circle-inner svg,
       .g-circle.has-ring .g-circle-inner ha-icon {
-        width: 16px;
-        height: 16px;
-        --mdc-icon-size: 16px;
+        width: 17px;
+        height: 17px;
+        --mdc-icon-size: 17px;
       }
 
       .g-text {
@@ -981,13 +980,14 @@ export class M3EStatusBadge extends LitElement {
       }
 
       /* =====================================================================
-         2. SPLIT TONAL PILL (4-Layer Fitbit Stadium-Well Pill — 44px height)
+         2. SPLIT TONAL PILL (4-Layer Fitbit Stadium-Well Pill — --m3e-badge-height)
          ===================================================================== */
       .m3e-badge.style-split {
         position: relative;
-        height: 44px;
+        height: var(--m3e-badge-height);
+        min-height: var(--m3e-badge-height);
         padding: 5px 14px 5px 5px;
-        border-radius: 14px;
+        border-radius: 16px;
         overflow: hidden;
         background: var(--md-sys-color-surface-container-low, #1f2027);
       }
@@ -1027,8 +1027,8 @@ export class M3EStatusBadge extends LitElement {
       }
 
       .s-left {
-        width: 24px;
-        height: 34px;
+        width: 26px;
+        height: calc(var(--m3e-badge-height) - 10px);
         border-radius: 9999px;
         display: grid;
         place-items: center;
@@ -1110,11 +1110,12 @@ export class M3EStatusBadge extends LitElement {
       }
 
       /* =====================================================================
-         3. MINIMAL DOT BADGE (Compact with semantic status dot — 40px)
+         3. MINIMAL DOT BADGE (Compact with semantic status dot — --m3e-badge-height)
          ===================================================================== */
       .m3e-badge.style-dot {
-        height: 40px;
-        padding: 4px 14px 4px 4px;
+        height: var(--m3e-badge-height);
+        min-height: var(--m3e-badge-height);
+        padding: 6px 16px 6px 6px;
         gap: 9px;
         border-radius: 9999px;
         background: var(--md-sys-color-surface-container, #1f2027);
@@ -1128,8 +1129,8 @@ export class M3EStatusBadge extends LitElement {
       .d-wrap {
         position: relative;
         z-index: 1;
-        width: 32px;
-        height: 32px;
+        width: calc(var(--m3e-badge-height) - 12px);
+        height: calc(var(--m3e-badge-height) - 12px);
         border-radius: 50%;
         display: grid;
         place-items: center;

@@ -9,7 +9,7 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - No issues logged yet.
 
 ## Decisions
-- Refactor: Refactor calendar and todo card swipe functionality; update initial days configuration [dist/m3e-cards.js]
+- ...1 earlier decision not shown (`pjm search`, or `search_events(query)` via MCP)
 - Refactor: refactor: enhance M3E Timeline Card functionality and UI [dist/m3e-cards.js]
 - Refactor: refactor: enhance media and calendar card UI components [dist/m3e-cards.js]
 - Refactor: Refactor M3E Transit Card and Styles [dist/m3e-cards.js]
@@ -24,6 +24,7 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - Refactor: refactor: unify close button dimensions and insets across components [dist/m3e-cards.js]
 - Refactor: refactor: unify close button dimensions and insets across components [dist/m3e-cards.js]
 - Refactor: Refactor card and component styles for improved transparency and scroll fade effects [dist/m3e-cards.js]
+- Refactor: Refactor code structure for improved readability and maintainability [dist/m3e-cards.js]
 
 ## Notes
 - New feature: feat(dialog): enhance fullscreen and bottom-sheet behavior [dist/m3e-cards.js]
@@ -42,20 +43,20 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - `.agents/skills/material-3-expressive/SKILL.md`
 - `src/cards/m3e-status-card.ts`
 - `src/types/home-assistant.ts`
-- `src/cards/m3e-alarm-card.ts`
 - `src/cards/m3e-remote-card.ts`
-- `src/cards/m3e-calendar-card.ts`
-- `src/editors/m3e-status-card-editor.ts`
+- `src/cards/m3e-alarm-card.ts`
 - `src/cards/m3e-light-card.ts`
+- `src/cards/m3e-calendar-card.ts`
 - `src/components/m3e-dialog.ts`
+- `src/editors/m3e-status-card-editor.ts`
 - `tests/layout.spec.ts`
 - `src/cards/m3e-transit-card.ts`
 - `src/index.ts`
 - `src/components/m3e-media-popup.ts`
 - `src/cards/m3e-distribution-card.ts`
 - `src/cards/m3e-timer-card.ts`
-- `src/cards/m3e-gallery-card.ts`
 - `src/cards/m3e-history-card.ts`
+- `src/cards/m3e-gallery-card.ts`
 - `src/cards/m3e-todo-card.ts`
 - `src/cards/m3e-people-card.ts`
 

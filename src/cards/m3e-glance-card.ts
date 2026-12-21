@@ -416,12 +416,14 @@ export class M3EGlanceCard extends LitElement {
         display: inline-flex;
         align-items: center;
         gap: 14px;
+        min-height: var(--m3e-badge-height);
         flex: 0 0 auto;
         scroll-snap-align: start;
         border: none;
         background: transparent;
-        padding: 4px 6px 4px 2px;
+        padding: 0 6px 0 0;
         margin: 0;
+        box-sizing: border-box;
         border-radius: 9999px;
         text-align: left;
         font-family: inherit;
@@ -443,8 +445,8 @@ export class M3EGlanceCard extends LitElement {
       }
 
       .icon-circle {
-        width: 46px;
-        height: 46px;
+        width: var(--m3e-badge-height);
+        height: var(--m3e-badge-height);
         border-radius: 50%;
         flex-shrink: 0;
         display: flex;
