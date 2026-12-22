@@ -395,16 +395,18 @@ export class M3EClimateDial extends LitElement {
 
       .dial-container {
         position: relative;
-        width: clamp(216px, 60vw, 264px);
-        height: clamp(216px, 60vw, 264px);
+        width: min(336px, calc(100vw - 44px), 100%);
+        max-width: 336px;
+        aspect-ratio: 1;
+        height: auto;
         touch-action: none;
         user-select: none;
         cursor: grab;
       }
 
       .climate-hero.is-compact .dial-container {
-        width: 210px;
-        height: 210px;
+        width: 240px;
+        height: 240px;
       }
 
       .dial-container:active {
@@ -452,7 +454,7 @@ export class M3EClimateDial extends LitElement {
 
       .dial-ambient-label {
         fill: var(--dial-fg);
-        font-size: 13px;
+        font-size: 14.5px;
         font-weight: 500;
         font-variant-numeric: tabular-nums;
       }
@@ -482,13 +484,13 @@ export class M3EClimateDial extends LitElement {
       }
 
       .dial-readout-off {
-        font-size: 46px;
+        font-size: 56px;
         font-weight: 500;
         color: var(--md-sys-color-on-surface-variant, #c4c6d0);
       }
 
       .dial-readout-num {
-        font-size: 58px;
+        font-size: 72px;
         font-weight: 500;
         font-variant-numeric: tabular-nums;
         display: inline-flex;
@@ -500,7 +502,7 @@ export class M3EClimateDial extends LitElement {
       }
 
       .dial-readout-num sup {
-        font-size: 28px;
+        font-size: 32px;
         vertical-align: super;
         margin-left: 2px;
       }

@@ -3316,3 +3316,244 @@ test('all m3e-status-badge variants share unified 48px height and unclipped thic
   expect(pageErrors).toEqual([]);
 });
 
+test('6 upgrades: Activity history, thermostat dial >= 300px, gradual edge-fade, media shadow, sensor fullscreen stability, builtin history overlay', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(err.message));
+
+  await page.goto('/tests/harness.html', { waitUntil: 'networkidle' });
+  await page.waitForTimeout(200);
+
+  const res = await page.evaluate(async () => {
+    const now = Date.now();
+    const hass = {
+      language: 'it',
+      themes: { darkMode: true },
+      areas: { kitchen: { area_id: 'kitchen', name: 'Cucina' } },
+      entities: {
+        'light.kitchen': { entity_id: 'light.kitchen', area_id: 'kitchen' },
+        'sensor.temp_salon': { entity_id: 'sensor.temp_salon', area_id: 'kitchen' },
+      },
+      states: {
+        'light.kitchen': {
+          entity_id: 'light.kitchen',
+          state: 'on',
+          attributes: { friendly_name: 'Lampada cucina', brightness: 180 },
+        },
+        'sensor.temp_salon': {
+          entity_id: 'sensor.temp_salon',
+          state: '21.4',
+          attributes: { friendly_name: 'Temperatura Salone', unit_of_measurement: '°C', device_class: 'temperature' },
+        },
+        'climate.home': {
+          entity_id: 'climate.home',
+          state: 'heat',
+          attributes: { friendly_name: 'Termostato', temperature: 21, current_temperature: 19.5, hvac_modes: ['off', 'heat'] },
+        },
+        'media_player.salon': {
+          entity_id: 'media_player.salon',
+          state: 'playing',
+          attributes: {
+            friendly_name: 'Speaker',
+            media_title: 'Song',
+            entity_picture: '',
+            supported_features: 128 | 256,
+          },
+        },
+      },
+      callWS: async (msg: any) => {
+        if (msg?.type === 'history/history_during_period') {
+          return {
+            'light.kitchen': [
+              { s: 'off', lu: (now - 3600_000 * 3) / 1000 },
+              { s: 'on', lu: (now - 3600_000) / 1000 },
+            ],
+          };
+        }
+        return {};
+      },
+      callService: () => Promise.resolve(),
+    };
+
+    // 1. Multi-State History Activity cards
+    const ms = document.createElement('m3e-multistate-popup') as any;
+    ms.hass = hass;
+    ms.entityId = 'light.kitchen';
+    document.body.appendChild(ms);
+    ms.open();
+    await ms.updateComplete;
+    await new Promise((r) => setTimeout(r, 350));
+    const dayHeader = Boolean(ms.shadowRoot?.querySelector('.activity-day-header'));
+    const cardEl = ms.shadowRoot?.querySelector('.activity-card') as HTMLElement | null;
+    const cardCS = cardEl ? getComputedStyle(cardEl) : null;
+    const cardRadius = cardCS ? parseFloat(cardCS.borderTopLeftRadius) : 0;
+    const cardMinHeight = cardCS ? parseFloat(cardCS.minHeight) : 0;
+    const iconEl = ms.shadowRoot?.querySelector('.activity-icon') as HTMLElement | null;
+    const iconBg = iconEl ? getComputedStyle(iconEl).backgroundColor : '';
+    const hasTitle = Boolean(ms.shadowRoot?.querySelector('.activity-title'));
+    const hasMeta = Boolean(ms.shadowRoot?.querySelector('.activity-meta'));
+    ms.remove();
+
+    // 2. Thermostat dial diameter >= 300px on 390px viewport
+    const dial = document.createElement('m3e-climate-dial') as any;
+    dial.hass = hass;
+    dial.entity = hass.states['climate.home'];
+    document.body.appendChild(dial);
+    await dial.updateComplete;
+    const dialRect = (dial.shadowRoot?.querySelector('.dial-container') as HTMLElement).getBoundingClientRect();
+    dial.remove();
+
+    // 3. Gradual edge-fade
+    const scroller = document.createElement('div');
+    scroller.className = 'm3e-scroll-fade';
+    scroller.style.cssText = 'width: 200px; overflow-x: auto; display: flex; --m3e-scroll-fade-size: 14px;';
+    const inner = document.createElement('div');
+    inner.style.cssText = 'width: 600px; height: 20px; flex: 0 0 auto;';
+    scroller.appendChild(inner);
+    document.body.appendChild(scroller);
+    const fadeVals: number[] = [];
+    const lightEl = document.createElement('m3e-glance-card') as any;
+    lightEl.style.width = '200px';
+    lightEl.style.display = 'block';
+    lightEl.hass = hass;
+    lightEl.setConfig({
+      type: 'custom:m3e-glance-card',
+      items: Array.from({ length: 10 }, (_, i) => ({ entity: 'light.kitchen', name: `Glance Item ${i}` })),
+    });
+    document.body.appendChild(lightEl);
+    await lightEl.updateComplete;
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const strip = lightEl.shadowRoot?.querySelector('.glance-strip') as HTMLElement;
+    strip.style.scrollSnapType = 'none';
+    const readFade = async (left: number) => {
+      strip.scrollLeft = left;
+      strip.dispatchEvent(new Event('scroll'));
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      return parseFloat(strip.style.getPropertyValue('--_m3e-fade-l') || '0');
+    };
+    fadeVals.push(await readFade(0), await readFade(10), await readFade(40));
+    const maxFadeSize = parseFloat(getComputedStyle(strip).getPropertyValue('--m3e-scroll-fade-size') || '14');
+    scroller.remove();
+    lightEl.remove();
+
+    // 4. Media Player artwork shadow clearance
+    const media = document.createElement('m3e-media-popup') as any;
+    media.hass = hass;
+    media.entityId = 'media_player.salon';
+    document.body.appendChild(media);
+    await media.updateComplete;
+    media.open();
+    await media.updateComplete;
+    await new Promise((r) => setTimeout(r, 350));
+    const mediaDlg = media.shadowRoot?.querySelector('m3e-dialog');
+    const mediaBody = mediaDlg?.shadowRoot?.querySelector('.m3e-dialog-body') as HTMLElement | null;
+    const artwork = media.shadowRoot?.querySelector('.artwork-frame') as HTMLElement | null;
+    const artworkTopGap =
+      artwork && mediaBody ? artwork.getBoundingClientRect().top - mediaBody.getBoundingClientRect().top : -1;
+    media.remove();
+
+    // 5. Sensor temperature popup mobile fullscreen stability across D/W/M/3M
+    const sensor = document.createElement('m3e-status-card') as any;
+    sensor.hass = hass;
+    sensor.setConfig({ type: 'custom:m3e-status-card', entity: 'sensor.temp_salon' });
+    document.body.appendChild(sensor);
+    await sensor.updateComplete;
+    sensor.openPopup();
+    await sensor.updateComplete;
+    await new Promise((r) => setTimeout(r, 350));
+    const sDlg = sensor.shadowRoot?.querySelector('m3e-dialog');
+    const sNative = sDlg?.shadowRoot?.querySelector('dialog.m3e-dialog') as HTMLElement | null;
+    sNative?.style.setProperty('--m3e-runtime-safe-top', '36px');
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const sSurface = sDlg?.shadowRoot?.querySelector('.m3e-dialog-surface') as HTMLElement | null;
+    const sClose = sensor.shadowRoot?.querySelector('m3e-popup-header')?.shadowRoot?.querySelector('.m3e-ph-lead-btn') as HTMLElement | null;
+    const heights: number[] = [];
+    const tops: number[] = [];
+    const hChart = sensor.shadowRoot?.querySelector('m3e-history-chart');
+    const rangeBtns = Array.from(hChart?.shadowRoot?.querySelectorAll('button') ?? []).slice(0, 4) as HTMLElement[];
+    heights.push(sSurface?.getBoundingClientRect().height ?? 0);
+    tops.push(sClose?.getBoundingClientRect().top ?? 0);
+    for (const btn of rangeBtns) {
+      btn.click();
+      await new Promise((r) => setTimeout(r, 80));
+      heights.push(sSurface?.getBoundingClientRect().height ?? 0);
+      tops.push(sClose?.getBoundingClientRect().top ?? 0);
+    }
+
+    // 6. Builtin history header button opens M3 overlay (NOT hass-more-info)
+    let moreInfoFired = false;
+    const onMoreInfo = () => { moreInfoFired = true; };
+    window.addEventListener('hass-more-info', onMoreInfo, true);
+    const parentTopBefore = sClose?.getBoundingClientRect().top ?? 0;
+    const historyBtn = sensor.shadowRoot?.querySelector('m3e-popup-header')?.shadowRoot?.querySelector('.m3e-ph-actions button') as HTMLElement | null;
+    historyBtn?.click();
+    await new Promise((r) => setTimeout(r, 300));
+    const overlay = document.querySelector('m3e-multistate-popup[data-m3e-history-overlay="1"]') as any;
+    const overlayOpened = Boolean(overlay?.shadowRoot?.querySelector('m3e-dialog')?.hasAttribute('open'));
+    overlay?.close?.();
+    await new Promise((r) => setTimeout(r, 350));
+    const parentStillOpen = Boolean(sDlg?.hasAttribute('open'));
+    const parentTopAfter = sClose?.getBoundingClientRect().top ?? 0;
+    window.removeEventListener('hass-more-info', onMoreInfo, true);
+    sensor.remove();
+    overlay?.remove();
+
+    return {
+      dayHeader,
+      cardRadius,
+      cardMinHeight,
+      iconBg,
+      hasTitle,
+      hasMeta,
+      dialWidth: dialRect.width,
+      dialRight: dialRect.right,
+      fadeVals,
+      maxFadeSize,
+      artworkTopGap,
+      heights,
+      tops,
+      moreInfoFired,
+      overlayOpened,
+      parentStillOpen,
+      parentTopBefore,
+      parentTopAfter,
+    };
+  });
+
+  // 1. Multi-State History Activity
+  expect(res.dayHeader).toBe(true);
+  expect(res.cardRadius).toBeGreaterThanOrEqual(18);
+  expect(res.cardMinHeight).toBeGreaterThanOrEqual(70);
+  expect(res.iconBg).toBe('rgba(0, 0, 0, 0)');
+  expect(res.hasTitle).toBe(true);
+  expect(res.hasMeta).toBe(true);
+
+  // 2. Thermostat dial
+  expect(res.dialWidth).toBeGreaterThanOrEqual(300);
+  expect(res.dialRight).toBeLessThanOrEqual(390);
+
+  // 3. Gradual edge-fade
+  expect(res.fadeVals[0]).toBe(0);
+  expect(res.fadeVals[1]).toBeGreaterThan(0);
+  expect(res.fadeVals[2]).toBeGreaterThan(res.fadeVals[1]);
+  expect(res.maxFadeSize).toBeLessThanOrEqual(14);
+
+  // 4. Media artwork shadow clearance
+  expect(res.artworkTopGap).toBeGreaterThanOrEqual(18);
+
+  // 5. Sensor fullscreen stability
+  for (const h of res.heights) {
+    expect(Math.abs(h - res.heights[0])).toBeLessThanOrEqual(1);
+  }
+  for (const t of res.tops) {
+    expect(t).toBeGreaterThanOrEqual(36);
+  }
+
+  // 6. Builtin history button -> M3 overlay
+  expect(res.moreInfoFired).toBe(false);
+  expect(res.overlayOpened).toBe(true);
+  expect(res.parentStillOpen).toBe(true);
+  expect(Math.abs(res.parentTopAfter - res.parentTopBefore)).toBeLessThanOrEqual(1);
+  expect(pageErrors).toEqual([]);
+});
+

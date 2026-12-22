@@ -1,6 +1,6 @@
 # projectmem - Material 3 expressive components
 
-_Last updated: 2026-12-20_
+_Last updated: 2026-12-21_
 
 ## Project purpose
 Material Native — Lightweight Material 3 Expressive & Google Home–native Lovelace cards for Home Assistant, built with Lit and integrated with Nerwyn/material-you-utilities.
@@ -27,7 +27,6 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - Refactor: Refactor code structure for improved readability and maintainability [dist/m3e-cards.js]
 
 ## Notes
-- New feature: feat(dialog): enhance fullscreen and bottom-sheet behavior [dist/m3e-cards.js]
 - New feature: feat(dialog): add draggable header functionality and improve touch handling [dist/m3e-cards.js]
 - New feature: feat(dialog): enhance dialog functionality with split scroll and mobile fullscreen support [dist/m3e-cards.js]
 - New feature: feat(audit): add checks for overscroll behavior and touch actions in dialogs and sub-sheets [dist/m3e-cards.js]
@@ -37,6 +36,7 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - New feature: feat: add m3e-single-selector component for single selection UI [dist/m3e-cards.js]
 - New feature: feat: Implement schema-based header editor for popup components [dist/m3e-cards.js]
 - New feature: Add error context and trace for failed Playwright test on alarmo-popup rendering [dist/m3e-cards.js]
+- New feature: feat: unify badge height to 48px across all M3E status badge variants and adjust styles [dist/m3e-cards.js]
 
 ## Key files
 - `dist/m3e-cards.js`
@@ -48,8 +48,8 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - `src/cards/m3e-light-card.ts`
 - `src/cards/m3e-calendar-card.ts`
 - `src/components/m3e-dialog.ts`
-- `src/editors/m3e-status-card-editor.ts`
 - `tests/layout.spec.ts`
+- `src/editors/m3e-status-card-editor.ts`
 - `src/cards/m3e-transit-card.ts`
 - `src/index.ts`
 - `src/components/m3e-media-popup.ts`
@@ -58,7 +58,7 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - `src/cards/m3e-history-card.ts`
 - `src/cards/m3e-gallery-card.ts`
 - `src/cards/m3e-todo-card.ts`
-- `src/cards/m3e-people-card.ts`
+- `src/styles/m3e-tokens.ts`
 
 ## Open questions
 - None logged yet.

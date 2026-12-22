@@ -1,6 +1,7 @@
 import type { HomeAssistant } from '../types/home-assistant';
 import type { M3ECardInternalAction, M3EHeaderActionConfig } from '../types/popup-header';
 import { executeNavigationTarget } from './navigation';
+import { openM3EHistoryOverlay } from '../components/m3e-multistate-popup';
 
 export const DEFAULT_ACTIVE_STATES: readonly string[] = [
   'on',
@@ -102,6 +103,13 @@ export function executeHeaderAction(
     const entityId = extractTargetEntity(rawAction) ?? fallbackEntityId;
     if (!entityId || !hass) return;
     hass.callService('homeassistant', 'toggle', { entity_id: entityId });
+    return;
+  }
+
+  if (type === 'm3e-history') {
+    const entityId = extractTargetEntity(rawAction) ?? fallbackEntityId;
+    if (!entityId) return;
+    openM3EHistoryOverlay(hass, entityId);
     return;
   }
 

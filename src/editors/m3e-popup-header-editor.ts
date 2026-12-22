@@ -28,6 +28,7 @@ const SHAPE_OPTIONS: Array<{ value: M3EHeaderActionShape; labelIt: string; label
 
 const ACTION_TYPES = [
   { value: 'toggle', labelIt: 'Attiva/Disattiva (toggle)', labelEn: 'Toggle' },
+  { value: 'm3e-history', labelIt: 'Cronologia M3E', labelEn: 'M3E History' },
   { value: 'more-info', labelIt: 'Dettagli (more-info)', labelEn: 'More info' },
   { value: 'navigate', labelIt: 'Naviga (navigate)', labelEn: 'Navigate' },
   { value: 'url', labelIt: 'Apri URL', labelEn: 'Open URL' },
@@ -467,7 +468,7 @@ export class M3EPopupHeaderEditor extends LitElement {
           { name: `${prefix}_service`, selector: { text: {} } },
           { name: `${prefix}_service_entity`, selector: { entity: {} } },
         );
-      } else if (actionType === 'toggle' || actionType === 'more-info') {
+      } else if (actionType === 'toggle' || actionType === 'more-info' || actionType === 'm3e-history') {
         schema.push({ name: `${prefix}_entity`, selector: { entity: {} } });
       }
     };

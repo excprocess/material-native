@@ -299,58 +299,37 @@ export const m3eBaseStyles = css`
     mask-image: none;
   }
 
-  .m3e-scroll-fade[data-fade-right]:not([data-fade-left]) {
+  .m3e-scroll-fade[data-fade-left],
+  .m3e-scroll-fade[data-fade-right] {
+    --_fl-e: var(--_m3e-fade-l, 0);
+    --_fr-e: var(--_m3e-fade-r, 0);
+    --_fl-w: calc(var(--m3e-scroll-fade-size, 14px) * var(--_fl-e));
+    --_fr-w: calc(var(--m3e-scroll-fade-size, 14px) * var(--_fr-e));
     -webkit-mask-image: linear-gradient(
       to right,
-      #000 0,
-      #000 calc(100% - var(--m3e-scroll-fade-size, 14px)),
-      rgba(0, 0, 0, 0.45) calc(100% - var(--m3e-scroll-fade-size, 14px) * 0.35),
-      transparent 100%
+      rgba(0, 0, 0, calc(1 - var(--_fl-e) * 1)) 0,
+      rgba(0, 0, 0, calc(1 - var(--_fl-e) * 0.78)) calc(var(--_fl-w) * 0.25),
+      rgba(0, 0, 0, calc(1 - var(--_fl-e) * 0.42)) calc(var(--_fl-w) * 0.55),
+      rgba(0, 0, 0, calc(1 - var(--_fl-e) * 0.14)) calc(var(--_fl-w) * 0.8),
+      #000 var(--_fl-w),
+      #000 calc(100% - var(--_fr-w)),
+      rgba(0, 0, 0, calc(1 - var(--_fr-e) * 0.14)) calc(100% - var(--_fr-w) * 0.8),
+      rgba(0, 0, 0, calc(1 - var(--_fr-e) * 0.42)) calc(100% - var(--_fr-w) * 0.55),
+      rgba(0, 0, 0, calc(1 - var(--_fr-e) * 0.78)) calc(100% - var(--_fr-w) * 0.25),
+      rgba(0, 0, 0, calc(1 - var(--_fr-e) * 1)) 100%
     );
     mask-image: linear-gradient(
       to right,
-      #000 0,
-      #000 calc(100% - var(--m3e-scroll-fade-size, 14px)),
-      rgba(0, 0, 0, 0.45) calc(100% - var(--m3e-scroll-fade-size, 14px) * 0.35),
-      transparent 100%
-    );
-  }
-
-  .m3e-scroll-fade[data-fade-left]:not([data-fade-right]) {
-    -webkit-mask-image: linear-gradient(
-      to right,
-      transparent 0,
-      rgba(0, 0, 0, 0.45) calc(var(--m3e-scroll-fade-size, 14px) * 0.35),
-      #000 var(--m3e-scroll-fade-size, 14px),
-      #000 100%
-    );
-    mask-image: linear-gradient(
-      to right,
-      transparent 0,
-      rgba(0, 0, 0, 0.45) calc(var(--m3e-scroll-fade-size, 14px) * 0.35),
-      #000 var(--m3e-scroll-fade-size, 14px),
-      #000 100%
-    );
-  }
-
-  .m3e-scroll-fade[data-fade-left][data-fade-right] {
-    -webkit-mask-image: linear-gradient(
-      to right,
-      transparent 0,
-      rgba(0, 0, 0, 0.45) calc(var(--m3e-scroll-fade-size, 14px) * 0.35),
-      #000 var(--m3e-scroll-fade-size, 14px),
-      #000 calc(100% - var(--m3e-scroll-fade-size, 14px)),
-      rgba(0, 0, 0, 0.45) calc(100% - var(--m3e-scroll-fade-size, 14px) * 0.35),
-      transparent 100%
-    );
-    mask-image: linear-gradient(
-      to right,
-      transparent 0,
-      rgba(0, 0, 0, 0.45) calc(var(--m3e-scroll-fade-size, 14px) * 0.35),
-      #000 var(--m3e-scroll-fade-size, 14px),
-      #000 calc(100% - var(--m3e-scroll-fade-size, 14px)),
-      rgba(0, 0, 0, 0.45) calc(100% - var(--m3e-scroll-fade-size, 14px) * 0.35),
-      transparent 100%
+      rgba(0, 0, 0, calc(1 - var(--_fl-e) * 1)) 0,
+      rgba(0, 0, 0, calc(1 - var(--_fl-e) * 0.78)) calc(var(--_fl-w) * 0.25),
+      rgba(0, 0, 0, calc(1 - var(--_fl-e) * 0.42)) calc(var(--_fl-w) * 0.55),
+      rgba(0, 0, 0, calc(1 - var(--_fl-e) * 0.14)) calc(var(--_fl-w) * 0.8),
+      #000 var(--_fl-w),
+      #000 calc(100% - var(--_fr-w)),
+      rgba(0, 0, 0, calc(1 - var(--_fr-e) * 0.14)) calc(100% - var(--_fr-w) * 0.8),
+      rgba(0, 0, 0, calc(1 - var(--_fr-e) * 0.42)) calc(100% - var(--_fr-w) * 0.55),
+      rgba(0, 0, 0, calc(1 - var(--_fr-e) * 0.78)) calc(100% - var(--_fr-w) * 0.25),
+      rgba(0, 0, 0, calc(1 - var(--_fr-e) * 1)) 100%
     );
   }
 
@@ -466,6 +445,14 @@ export const m3eDialogStyles = css`
     dialog.m3e-dialog textarea {
       user-select: text;
       -webkit-user-select: text;
+    }
+
+    dialog.m3e-dialog:not(.is-fullscreen):not(.is-mobile-fullscreen) {
+      max-height: calc(100dvh - var(--m3e-safe-top, 0px) - 12px);
+    }
+
+    dialog.m3e-dialog:not(.is-fullscreen):not(.is-mobile-fullscreen) .m3e-dialog-surface {
+      max-height: calc(100dvh - var(--m3e-safe-top, 0px) - 12px);
     }
 
     dialog.m3e-dialog[open].is-fullscreen {

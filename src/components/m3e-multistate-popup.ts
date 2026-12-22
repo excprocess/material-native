@@ -4,11 +4,10 @@ import type { HassEntity, HomeAssistant } from '../types/home-assistant';
 import type { M3EPopupHeaderConfig } from '../types/popup-header';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
 import { resolveEntityName } from '../utils/entity-display';
-import { triggerM3EPress } from '../utils/m3e-press';
+import { m3ePress } from '../utils/m3e-press';
 import {
   fetchMultiStateHistory,
   formatClockTime,
-  formatDayTitle,
   formatMultiStateLabel,
   formatShortDuration,
   getDayBoundsMs,
@@ -19,6 +18,60 @@ import './m3e-loading-indicator';
 import './m3e-dialog';
 import type { M3EDialog } from './m3e-dialog';
 
+type ActivityPeriod = 'today' | 'yesterday' | '7d' | '30d';
+
+const DOMAIN_ICONS: Record<string, string> = {
+  light: 'mdi:lightbulb-outline',
+  switch: 'mdi:power-plug-outline',
+  input_boolean: 'mdi:toggle-switch-outline',
+  binary_sensor: 'mdi:radiobox-marked',
+  sensor: 'mdi:chart-line',
+  climate: 'mdi:thermostat',
+  media_player: 'mdi:cast',
+  cover: 'mdi:window-shutter',
+  lock: 'mdi:lock-outline',
+  fan: 'mdi:fan',
+  alarm_control_panel: 'mdi:shield-home-outline',
+  person: 'mdi:account-outline',
+  device_tracker: 'mdi:map-marker-outline',
+  select: 'mdi:format-list-bulleted',
+  input_select: 'mdi:format-list-bulleted',
+  weather: 'mdi:weather-partly-cloudy',
+  vacuum: 'mdi:robot-vacuum',
+};
+
+function resolveEntityIcon(entity: HassEntity | undefined, entityId: string): string {
+  const attrIcon = entity?.attributes?.icon;
+  if (typeof attrIcon === 'string' && attrIcon.trim()) return attrIcon.trim();
+  const domain = entityId.split('.')[0];
+  return DOMAIN_ICONS[domain] ?? 'mdi:history';
+}
+
+function resolveAreaName(hass: HomeAssistant | undefined, entityId: string): string {
+  if (!hass || !entityId) return '';
+  const reg = hass.entities?.[entityId];
+  const dev = reg?.device_id ? hass.devices?.[reg.device_id] : undefined;
+  const areaId = reg?.area_id || dev?.area_id;
+  if (!areaId) return '';
+  return hass.areas?.[areaId]?.name?.trim() || '';
+}
+
+function dayKeyFromMs(ms: number): string {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function formatActivityDayHeader(ms: number, lang: string, isIt: boolean): string {
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const d = new Date(ms);
+  const targetStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diffDays = Math.round((todayStart - targetStart) / 86_400_000);
+  if (diffDays === 0) return isIt ? 'Oggi' : 'Today';
+  if (diffDays === 1) return isIt ? 'Ieri' : 'Yesterday';
+  return new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' }).format(d);
+}
+
 @customElement('m3e-multistate-popup')
 export class M3EMultistatePopup extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
@@ -28,14 +81,13 @@ export class M3EMultistatePopup extends LitElement {
   @property({ attribute: false }) public headerConfig?: M3EPopupHeaderConfig;
 
   @state() private _open = false;
-  @state() private _dayOffset = 0;
+  @state() private _period: ActivityPeriod = 'today';
   @state() private _segments: MultiStateSegment[] = [];
   @state() private _loading = false;
 
   @query('m3e-dialog') private _dialogEl?: M3EDialog;
 
   private _originRect?: DOMRect | null;
-
   private _fetchSeq = 0;
   private _lastFetchedKey = '';
 
@@ -56,8 +108,9 @@ export class M3EMultistatePopup extends LitElement {
       changedProps.has('entityId') ||
       changedProps.has('inline') ||
       changedProps.has('hideUnavailable') ||
+      changedProps.has('headerConfig') ||
       changedProps.has('_open') ||
-      changedProps.has('_dayOffset') ||
+      changedProps.has('_period') ||
       changedProps.has('_segments') ||
       changedProps.has('_loading')
     ) {
@@ -79,16 +132,16 @@ export class M3EMultistatePopup extends LitElement {
     super.updated(changedProps);
     if (!this.inline && !this._open) return;
     if (!this.hass || !this.entityId) return;
-    const key = `${this.entityId}|${this._dayOffset}|${this.hideUnavailable ? 1 : 0}`;
+    const key = `${this.entityId}|${this._period}|${this.hideUnavailable ? 1 : 0}`;
     if (
       key !== this._lastFetchedKey ||
       changedProps.has('_open') ||
-      changedProps.has('_dayOffset') ||
+      changedProps.has('_period') ||
       changedProps.has('entityId') ||
       changedProps.has('hideUnavailable')
     ) {
       this._lastFetchedKey = key;
-      void this._loadDay();
+      void this._loadPeriod();
     }
   }
 
@@ -101,7 +154,7 @@ export class M3EMultistatePopup extends LitElement {
 
   public open(originRect?: DOMRect | null): void {
     if (this.inline) return;
-    this._dayOffset = 0;
+    this._period = 'today';
     this._originRect = originRect ?? null;
     this._open = true;
   }
@@ -110,11 +163,19 @@ export class M3EMultistatePopup extends LitElement {
     this._open = false;
   }
 
-  private async _loadDay(): Promise<void> {
+  private _periodBounds(): { startMs: number; endMs: number } {
+    if (this._period === 'today') return getDayBoundsMs(0);
+    if (this._period === 'yesterday') return getDayBoundsMs(-1);
+    const endMs = Date.now();
+    const days = this._period === '7d' ? 7 : 30;
+    return { startMs: endMs - days * 86_400_000, endMs };
+  }
+
+  private async _loadPeriod(): Promise<void> {
     if (!this.hass || !this.entityId) return;
     const seq = ++this._fetchSeq;
     this._loading = true;
-    const { startMs, endMs } = getDayBoundsMs(this._dayOffset);
+    const { startMs, endMs } = this._periodBounds();
     try {
       const segs = await fetchMultiStateHistory(this.hass, this.entityId, startMs, endMs, {
         hideUnavailable: this.hideUnavailable,
@@ -133,119 +194,86 @@ export class M3EMultistatePopup extends LitElement {
     }
   }
 
-  private _shiftDay(delta: number): void {
-    const next = Math.min(0, this._dayOffset + delta);
-    if (next !== this._dayOffset) {
-      this._dayOffset = next;
-    }
-  }
-
-  private _resetToday(): void {
-    if (this._dayOffset !== 0) {
-      this._dayOffset = 0;
-    }
-  }
-
   private _renderBody() {
     const isIt = this._isIt;
     const lang = this._lang;
-    const { startMs } = getDayBoundsMs(this._dayOffset);
-    const dayTitle = formatDayTitle(this._dayOffset, startMs, lang);
-    const changeCount = Math.max(0, this._segments.length - 1);
-    const countLabel = isIt
-      ? changeCount === 1
-        ? '1 cambio stato'
-        : `${changeCount} cambi stato`
-      : changeCount === 1
-        ? '1 state change'
-        : `${changeCount} state changes`;
+    const ent = this._entity;
+    const entityName = resolveEntityName(this.hass, ent, undefined, this.entityId);
+    const iconName = resolveEntityIcon(ent, this.entityId);
+    const areaName = resolveAreaName(this.hass, this.entityId);
+
+    const periodChips: Array<{ id: ActivityPeriod; label: string }> = [
+      { id: 'today', label: isIt ? 'Oggi' : 'Today' },
+      { id: 'yesterday', label: isIt ? 'Ieri' : 'Yesterday' },
+      { id: '7d', label: isIt ? '7 giorni' : '7 days' },
+      { id: '30d', label: isIt ? '30 giorni' : '30 days' },
+    ];
+
+    // Group segments chronologically by day (newest first)
+    const groups = new Map<string, { dayMs: number; items: MultiStateSegment[] }>();
+    for (const seg of this._segments) {
+      const k = dayKeyFromMs(seg.startMs);
+      let g = groups.get(k);
+      if (!g) {
+        g = { dayMs: seg.startMs, items: [] };
+        groups.set(k, g);
+      }
+      g.items.push(seg);
+    }
+    const orderedGroups = Array.from(groups.values()).sort((a, b) => b.dayMs - a.dayMs);
 
     return html`
-      <div class="day-bar">
-        <div class="day-meta">
-          <span class="day-title">${dayTitle}</span>
-          <span class="day-count">${countLabel}</span>
-        </div>
-        <div class="day-nav">
-          <button
-            type="button"
-            class="nav-btn"
-            aria-label=${isIt ? 'Giorno precedente' : 'Previous day'}
-            @pointerdown=${(e: PointerEvent) => triggerM3EPress(e.currentTarget as HTMLElement, e)}
-            @click=${() => this._shiftDay(-1)}
-          >
-            <ha-icon icon="mdi:chevron-left"></ha-icon>
-          </button>
-          <button
-            type="button"
-            class="nav-btn"
-            aria-label=${isIt ? 'Giorno successivo' : 'Next day'}
-            ?disabled=${this._dayOffset === 0}
-            @pointerdown=${(e: PointerEvent) => triggerM3EPress(e.currentTarget as HTMLElement, e)}
-            @click=${() => this._shiftDay(1)}
-          >
-            <ha-icon icon="mdi:chevron-right"></ha-icon>
-          </button>
-          <button
-            type="button"
-            class="nav-btn"
-            aria-label=${isIt ? 'Oggi' : 'Today'}
-            ?disabled=${this._dayOffset === 0}
-            @pointerdown=${(e: PointerEvent) => triggerM3EPress(e.currentTarget as HTMLElement, e)}
-            @click=${() => this._resetToday()}
-          >
-            <ha-icon icon="mdi:clock-outline"></ha-icon>
-          </button>
-        </div>
+      <div class="activity-filters" role="group" aria-label=${isIt ? 'Periodo' : 'Period'}>
+        ${periodChips.map(
+          (chip) => html`
+            <button
+              type="button"
+              class="filter-chip ${this._period === chip.id ? 'is-selected' : ''}"
+              aria-pressed=${String(this._period === chip.id)}
+              @pointerdown=${m3ePress}
+              @click=${() => {
+                if (this._period !== chip.id) this._period = chip.id;
+              }}
+            >
+              <span>${chip.label}</span>
+              <ha-icon icon="mdi:chevron-down"></ha-icon>
+            </button>
+          `,
+        )}
       </div>
 
       ${this._loading && this._segments.length === 0
         ? html`<div class="ms-empty"><m3e-loading-indicator size="28"></m3e-loading-indicator></div>`
-        : this._segments.length === 0
+        : orderedGroups.length === 0
           ? html`
               <div class="ms-empty">
-                ${isIt ? 'Nessuna cronologia disponibile' : 'No history available'}
+                ${isIt ? 'Nessuna attività disponibile' : 'No activity available'}
               </div>
             `
           : html`
-              <div class="m3e-segmented-list ms-list">
-                ${this._segments.map((seg) => {
-                  const startStr = formatClockTime(seg.startMs, lang);
-                  const endStr = seg.isCurrent
-                    ? isIt
-                      ? 'Ora'
-                      : 'Now'
-                    : formatClockTime(seg.endMs, lang);
-                  const durStr = formatShortDuration(seg.durationMs);
-                  const subLeft = seg.isCurrent
-                    ? isIt
-                      ? 'Stato attuale'
-                      : 'Current state'
-                    : seg.isUnavailable
-                      ? isIt
-                        ? 'Non disponibile'
-                        : 'Unavailable'
-                      : isIt
-                        ? `Durata ${durStr}`
-                        : `Duration ${durStr}`;
+              <div class="activity-feed">
+                ${orderedGroups.map((group) => {
+                  const headerLabel = formatActivityDayHeader(group.dayMs, lang, isIt);
                   return html`
-                    <div class="m3e-seg-item ms-item ${seg.isUnavailable ? 'is-unavail' : ''}">
-                      <span
-                        class="ms-bar"
-                        style="background: ${seg.color};"
-                        aria-hidden="true"
-                      ></span>
-                      <div class="ms-item-content">
-                        <div class="ms-row-top">
-                          <span class="ms-state">${seg.label}</span>
-                          <span class="ms-dur">${durStr}</span>
-                        </div>
-                        <div class="ms-row-bottom">
-                          <span class="ms-sub">${subLeft}</span>
-                          <span class="ms-range">${startStr} – ${endStr}</span>
-                        </div>
+                    <section class="activity-day-group">
+                      <h3 class="activity-day-header">${headerLabel}</h3>
+                      <div class="activity-list">
+                        ${group.items.map((seg) => {
+                          const timeStr = formatClockTime(seg.startMs, lang);
+                          const detailStr = areaName || formatShortDuration(seg.durationMs);
+                          const titleStr = entityName ? `${seg.label} - ${entityName}` : seg.label;
+                          return html`
+                            <div class="activity-card ${seg.isUnavailable ? 'is-unavail' : ''}">
+                              <ha-icon class="activity-icon" .icon=${iconName}></ha-icon>
+                              <div class="activity-text">
+                                <span class="activity-title">${titleStr}</span>
+                                <span class="activity-meta">${timeStr} · ${detailStr}</span>
+                              </div>
+                            </div>
+                          `;
+                        })}
                       </div>
-                    </div>
+                    </section>
                   `;
                 })}
               </div>
@@ -260,7 +288,7 @@ export class M3EMultistatePopup extends LitElement {
 
     const ent = this._entity;
     const title = resolveEntityName(this.hass, ent, undefined, this.entityId);
-    const subtitle = this._isIt ? 'Cronologia multi-stato' : 'Multi-state history';
+    const subtitle = this._isIt ? 'Attività' : 'Activity';
     const currentLabel = formatMultiStateLabel(this.hass, ent, String(ent?.state ?? ''));
 
     return html`
@@ -268,6 +296,7 @@ export class M3EMultistatePopup extends LitElement {
         .open=${this._open}
         .originRect=${this._originRect}
         archetype="single"
+        .mobileFullscreen=${true}
         @m3e-close=${(e: Event) => {
           if (e.target !== e.currentTarget) return;
           this._open = false;
@@ -307,7 +336,7 @@ export class M3EMultistatePopup extends LitElement {
         box-sizing: border-box;
         text-align: left;
         padding-inline: 4px;
-        margin: 8px 0 20px 0;
+        margin: 4px 0 12px 0;
         font-family: var(--m3e-font-display, inherit);
         font-size: clamp(28px, 7vw, 36px);
         line-height: 1.15;
@@ -324,166 +353,161 @@ export class M3EMultistatePopup extends LitElement {
         gap: 12px;
       }
 
-      .day-bar {
+      .activity-filters {
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        gap: 12px;
+        gap: 8px;
+        overflow-x: auto;
+        scrollbar-width: none;
+        padding-bottom: 4px;
       }
 
-      .day-meta {
-        display: flex;
-        flex-direction: column;
-        min-width: 0;
-        gap: 2px;
+      .activity-filters::-webkit-scrollbar {
+        display: none;
       }
 
-      .day-title {
-        font-size: 14.5px;
-        font-weight: 600;
-        line-height: 20px;
-        color: var(--md-sys-color-on-surface);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-
-      .day-count {
-        font-size: 12px;
-        font-weight: 500;
-        line-height: 16px;
-        color: var(--md-sys-color-on-surface-variant);
-        font-variant-numeric: tabular-nums;
-      }
-
-      .day-nav {
-        display: flex;
-        align-items: center;
-        gap: 4px;
-        flex-shrink: 0;
-      }
-
-      .nav-btn {
+      .filter-chip {
         position: relative;
         overflow: hidden;
-        width: 36px;
-        height: 36px;
-        border: 0;
-        border-radius: 9999px;
-        background: var(--md-sys-color-surface-container-high);
-        color: var(--md-sys-color-on-surface);
-        display: grid;
-        place-items: center;
+        height: 32px;
+        padding: 0 12px;
+        border-radius: 8px;
+        border: 1px solid var(--md-sys-color-outline-variant, #44474f);
+        background: transparent;
+        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        flex: 0 0 auto;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        white-space: nowrap;
         cursor: pointer;
-        padding: 0;
         -webkit-tap-highlight-color: transparent;
       }
 
-      .nav-btn:disabled {
-        opacity: 0.38;
-        cursor: default;
+      .filter-chip ha-icon {
+        width: 16px;
+        height: 16px;
+        --mdc-icon-size: 16px;
       }
 
-      .nav-btn ha-icon {
-        --mdc-icon-size: 20px;
+      .filter-chip.is-selected {
+        border-color: transparent;
+        background: var(--md-sys-color-secondary-container, #3e4659);
+        color: var(--md-sys-color-on-secondary-container, #dce2f9);
       }
 
       .ms-empty {
         padding: 28px 12px;
         text-align: center;
         font-size: 13.5px;
-        color: var(--md-sys-color-on-surface-variant);
+        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
         display: flex;
         align-items: center;
         justify-content: center;
       }
 
-      .ms-list {
+      .activity-feed {
         display: flex;
         flex-direction: column;
-        gap: 2px;
       }
 
-      .ms-item {
+      .activity-day-group {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .activity-day-header {
+        margin: 16px 0 12px 4px;
+        font-size: 16px;
+        font-weight: 500;
+        line-height: 1.3;
+        color: var(--md-sys-color-on-surface, #e3e2e6);
+      }
+
+      .activity-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .activity-card {
+        width: 100%;
+        min-height: 76px;
+        padding: 16px 20px;
+        border-radius: 20px;
+        background: var(--md-sys-color-surface-container-high, #282930);
+        color: var(--md-sys-color-on-surface, #e3e2e6);
         display: flex;
         align-items: center;
-        gap: 14px;
-        padding: 14px 16px;
-        background: var(--md-sys-color-surface-container-high);
-        color: var(--md-sys-color-on-surface);
-        border-radius: 4px;
+        gap: 16px;
+        box-sizing: border-box;
       }
 
-      .ms-item:first-child {
-        border-top-left-radius: 20px;
-        border-top-right-radius: 20px;
-      }
-
-      .ms-item:last-child {
-        border-bottom-left-radius: 20px;
-        border-bottom-right-radius: 20px;
-      }
-
-      .ms-item.is-unavail {
+      .activity-card.is-unavail {
         opacity: 0.65;
       }
 
-      .ms-bar {
-        width: 8px;
-        height: 32px;
-        border-radius: 9999px;
+      .activity-icon {
+        width: 24px;
+        height: 24px;
+        --mdc-icon-size: 24px;
+        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
         flex-shrink: 0;
+        background: transparent;
       }
 
-      .ms-item-content {
-        flex: 1 1 auto;
-        min-width: 0;
+      .activity-text {
         display: flex;
         flex-direction: column;
-        gap: 2px;
+        gap: 3px;
+        min-width: 0;
+        flex: 1 1 auto;
       }
 
-      .ms-row-top,
-      .ms-row-bottom {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: 12px;
-      }
-
-      .ms-state {
-        font-size: 14.5px;
-        font-weight: 600;
-        line-height: 20px;
-        color: var(--md-sys-color-on-surface);
+      .activity-title {
+        font-size: 15px;
+        font-weight: 500;
+        line-height: 1.3;
+        color: var(--md-sys-color-on-surface, #e3e2e6);
+        white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
-        white-space: nowrap;
       }
 
-      .ms-dur {
+      .activity-meta {
         font-size: 13px;
-        font-weight: 600;
-        line-height: 18px;
-        color: var(--md-sys-color-on-surface);
+        font-weight: 400;
+        line-height: 1.3;
+        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
         font-variant-numeric: tabular-nums;
-        flex-shrink: 0;
-      }
-
-      .ms-sub,
-      .ms-range {
-        font-size: 12px;
-        font-weight: 500;
-        line-height: 16px;
-        color: var(--md-sys-color-on-surface-variant);
-        font-variant-numeric: tabular-nums;
-      }
-
-      .ms-range {
-        flex-shrink: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
     `,
   ];
+}
+
+let overlayInstance: M3EMultistatePopup | null = null;
+
+/** Opens the standalone Google Home Activity history popup as a top-layer overlay. */
+export function openM3EHistoryOverlay(
+  hass: HomeAssistant | undefined,
+  entityId: string,
+): void {
+  if (typeof document === 'undefined' || !entityId) return;
+  if (!overlayInstance || !overlayInstance.isConnected) {
+    overlayInstance = document.createElement('m3e-multistate-popup') as M3EMultistatePopup;
+    overlayInstance.dataset.m3eHistoryOverlay = '1';
+    document.body.appendChild(overlayInstance);
+  }
+  overlayInstance.headerConfig = { actions: [] };
+  overlayInstance.hass = hass;
+  overlayInstance.entityId = entityId;
+  overlayInstance.open();
 }
 
 declare global {

@@ -57,7 +57,7 @@ export function resolveDefaultHeaderButtons(
       shape: 'icon_transparent',
       icon: 'mdi:history',
       aria_label: isIt ? 'Cronologia' : 'History',
-      tap_action: { action: 'more-info', entity: trimmedId, view: 'history' },
+      tap_action: { action: 'm3e-history', entity: trimmedId },
     });
   }
 

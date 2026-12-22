@@ -1077,7 +1077,7 @@ export class M3EMediaPopup extends LitElement {
       .artwork-stage {
         display: flex;
         justify-content: center;
-        padding: 4px 0;
+        padding: 20px 0 28px;
       }
 
       .artwork-frame {
