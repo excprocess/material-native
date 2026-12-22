@@ -9,8 +9,7 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - No issues logged yet.
 
 ## Decisions
-- ...2 earlier decisions not shown (`pjm search`, or `search_events(query)` via MCP)
-- Refactor: refactor: enhance media and calendar card UI components [dist/m3e-cards.js]
+- ...3 earlier decisions not shown (`pjm search`, or `search_events(query)` via MCP)
 - Refactor: Refactor M3E Transit Card and Styles [dist/m3e-cards.js]
 - Refactor: Refactor button interactions and styles across components [dist/m3e-cards.js]
 - Refactor: Refactor button styles across multiple components to improve responsiveness and visual feedback [dist/m3e-cards.js]
@@ -23,6 +22,7 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - Refactor: refactor: unify close button dimensions and insets across components [dist/m3e-cards.js]
 - Refactor: refactor: unify close button dimensions and insets across components [dist/m3e-cards.js]
 - Refactor: Refactor card and component styles for improved transparency and scroll fade effects [dist/m3e-cards.js]
+- Refactor: Refactor code structure for improved readability and maintainability [dist/m3e-cards.js]
 - Refactor: Refactor code structure for improved readability and maintainability [dist/m3e-cards.js]
 - Refactor: Refactor code structure for improved readability and maintainability [dist/m3e-cards.js]
 
@@ -44,16 +44,16 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - `src/cards/m3e-status-card.ts`
 - `src/types/home-assistant.ts`
 - `src/cards/m3e-remote-card.ts`
-- `src/cards/m3e-alarm-card.ts`
 - `src/cards/m3e-light-card.ts`
-- `src/cards/m3e-calendar-card.ts`
 - `src/components/m3e-dialog.ts`
+- `src/cards/m3e-alarm-card.ts`
+- `src/cards/m3e-calendar-card.ts`
 - `tests/layout.spec.ts`
 - `src/editors/m3e-status-card-editor.ts`
-- `src/cards/m3e-transit-card.ts`
 - `src/components/m3e-media-popup.ts`
-- `src/index.ts`
+- `src/cards/m3e-transit-card.ts`
 - `src/styles/m3e-tokens.ts`
+- `src/index.ts`
 - `src/cards/m3e-distribution-card.ts`
 - `src/cards/m3e-timer-card.ts`
 - `src/cards/m3e-history-card.ts`

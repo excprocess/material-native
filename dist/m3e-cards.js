@@ -2400,7 +2400,7 @@ let He = class extends H {
     if (!e || !t || !e.open) return;
     const i = window.getComputedStyle(e), s = parseFloat(i.getPropertyValue("--m3e-safe-top")) || parseFloat(e.style.getPropertyValue("--m3e-runtime-safe-top")) || 0, n = Math.max(0, window.innerHeight - s);
     if (n <= 0) return;
-    const a = 0.8 * n, o = t.querySelector(".m3e-dialog-body"), l = o ? Math.max(0, o.scrollHeight - o.clientHeight) : 0;
+    const a = 0.82 * n, o = t.querySelector(".m3e-dialog-body"), l = o ? Math.max(0, o.scrollHeight - o.clientHeight) : 0;
     Math.max(t.scrollHeight, t.getBoundingClientRect().height) + l > a && (this._autoPromotedFullscreen = !0, this._detachAutoPromote());
   }
   _attachAutoPromote() {
@@ -2439,7 +2439,7 @@ let He = class extends H {
     });
   }
   willUpdate(e) {
-    e.has("open") && this.open && (this.closing = !1, this._rendered = !0, this._clearFreeze());
+    !this.open && (e.has("archetype") || e.has("mobileMode")) && (this._autoPromotedFullscreen = !1), e.has("open") && this.open && (this.closing = !1, this._rendered = !0, this._clearFreeze());
   }
   updated(e) {
     if (!e.has("open")) return;
@@ -13323,7 +13323,6 @@ let de = class extends H {
         .open=${this._open}
         .originRect=${this._originRect}
         .archetype=${this.fullscreen ? "fullscreen" : "single"}
-        .mobileFullscreen=${!0}
         .hasSidePane=${this._subSheetRendered}
         @m3e-close=${(T) => {
       T.target === T.currentTarget && this.close();
@@ -17852,7 +17851,7 @@ let te = class extends H {
             .open=${this._popupOpen}
             .originRect=${this._popupOriginRect}
             .archetype=${M}
-            .mobileFullscreen=${n !== "selector" && n !== "lock"}
+            .mobileFullscreen=${n === "media" || n === "sensor" && !!this._resolveHistoryTarget()}
             .draggable=${n === "selector"}
             .hasSidePane=${!!(this._activeSheet || this._remoteSelectorSheet || this._inspectedSocketId)}
             @m3e-close=${(z) => {
@@ -20748,7 +20747,6 @@ let Ie = class extends H {
         .open=${this._popupOpen}
         .originRect=${this._popupOriginRect}
         .archetype=${this._config?.popup_fullscreen ? "fullscreen" : "single"}
-        .mobileFullscreen=${!0}
         .hasSidePane=${!!(this._scenesSheetRendered && v)}
         style="${g}"
         @m3e-close=${(w) => {
@@ -21799,7 +21797,6 @@ let ke = class extends H {
               .open=${this._popupOpen}
               .originRect=${this._popupOriginRect}
               .splitScroll=${!0}
-              .mobileFullscreen=${!0}
               .archetype=${this._config?.popup_fullscreen ? "fullscreen" : this._inspectedChildId ? "single" : "two-pane"}
               .hasSidePane=${!!(this._inspectedChildId || this._pickerTarget)}
               style="${f}; --m3e-pane-cols: 280px 1fr; --m3e-pane-gap: 28px;"

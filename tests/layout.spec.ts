@@ -3702,3 +3702,158 @@ test('mobile taxonomy: media player fullscreen (long title + Cast safe-area), au
   expect(pageErrors).toEqual([]);
 });
 
+test('auto mobileMode keeps Alarmo & binary_sensor compact sheets, Media fullscreen, and resets after fullscreen close', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(err.message));
+
+  await page.goto('/tests/harness.html', { waitUntil: 'networkidle' });
+  await page.waitForTimeout(200);
+
+  const res = await page.evaluate(async () => {
+    const hass = {
+      language: 'it',
+      themes: { darkMode: true },
+      states: {
+        'alarm_control_panel.home': {
+          entity_id: 'alarm_control_panel.home',
+          state: 'disarmed',
+          attributes: { friendly_name: 'Alarmo', code_format: null, supported_features: 1 | 2 | 4 },
+        },
+        'binary_sensor.door': {
+          entity_id: 'binary_sensor.door',
+          state: 'off',
+          attributes: { friendly_name: 'Porta', device_class: 'door' },
+        },
+        'sensor.temp_chart': {
+          entity_id: 'sensor.temp_chart',
+          state: '21.5',
+          attributes: { friendly_name: 'Temperatura', unit_of_measurement: '°C', device_class: 'temperature' },
+        },
+        'media_player.salon': {
+          entity_id: 'media_player.salon',
+          state: 'playing',
+          attributes: { friendly_name: 'Speaker', media_title: 'Song', supported_features: 128 | 256 },
+        },
+      },
+      services: { alarmo: { arm: {} } },
+      callService: () => Promise.resolve(),
+    };
+
+    // 1. Alarmo compact sheet (NOT fullscreen)
+    const alarmo = document.createElement('m3e-alarmo-popup') as any;
+    alarmo.hass = hass;
+    alarmo.entityId = 'alarm_control_panel.home';
+    document.body.appendChild(alarmo);
+    await alarmo.updateComplete;
+    alarmo.open();
+    await alarmo.updateComplete;
+    await new Promise((r) => setTimeout(r, 420));
+    const aDlg = alarmo.shadowRoot?.querySelector('m3e-dialog');
+    const aNative = aDlg?.shadowRoot?.querySelector('dialog.m3e-dialog') as HTMLElement;
+    const aSurface = aDlg?.shadowRoot?.querySelector('.m3e-dialog-surface') as HTMLElement;
+    const aRect = aSurface.getBoundingClientRect();
+    const aRadius = getComputedStyle(aSurface).borderTopLeftRadius;
+    const aIsFull = aNative.classList.contains('is-mobile-fullscreen') || aNative.classList.contains('is-fullscreen');
+    alarmo.remove();
+
+    // 2. Binary sensor (door) compact sheet (NOT fullscreen)
+    const door = document.createElement('m3e-status-card') as any;
+    door.hass = hass;
+    door.setConfig({ type: 'custom:m3e-status-card', entity: 'binary_sensor.door' });
+    document.body.appendChild(door);
+    await door.updateComplete;
+    door.openPopup();
+    await door.updateComplete;
+    await new Promise((r) => setTimeout(r, 420));
+    const dDlg = door.shadowRoot?.querySelector('m3e-dialog');
+    const dNative = dDlg?.shadowRoot?.querySelector('dialog.m3e-dialog') as HTMLElement;
+    const dSurface = dDlg?.shadowRoot?.querySelector('.m3e-dialog-surface') as HTMLElement;
+    const dRect = dSurface.getBoundingClientRect();
+    const dRadius = getComputedStyle(dSurface).borderTopLeftRadius;
+    const dIsFull = dNative.classList.contains('is-mobile-fullscreen') || dNative.classList.contains('is-fullscreen');
+    door.remove();
+
+    // 3. Reused m3e-status-card: open fullscreen numeric sensor -> close -> switch to binary_sensor -> NOT fullscreen
+    const reused = document.createElement('m3e-status-card') as any;
+    reused.hass = hass;
+    reused.setConfig({ type: 'custom:m3e-status-card', entity: 'sensor.temp_chart' });
+    document.body.appendChild(reused);
+    await reused.updateComplete;
+    reused.openPopup();
+    await reused.updateComplete;
+    await new Promise((r) => setTimeout(r, 420));
+    const rDlg1 = reused.shadowRoot?.querySelector('m3e-dialog');
+    const rNative1 = rDlg1?.shadowRoot?.querySelector('dialog.m3e-dialog') as HTMLElement;
+    const rFirstWasFull = rNative1.classList.contains('is-mobile-fullscreen');
+    reused.closePopup();
+    await reused.updateComplete;
+    await new Promise((r) => setTimeout(r, 400));
+
+    reused.setConfig({ type: 'custom:m3e-status-card', entity: 'binary_sensor.door' });
+    await reused.updateComplete;
+    reused.openPopup();
+    await reused.updateComplete;
+    await new Promise((r) => setTimeout(r, 420));
+    const rDlg2 = reused.shadowRoot?.querySelector('m3e-dialog');
+    const rNative2 = rDlg2?.shadowRoot?.querySelector('dialog.m3e-dialog') as HTMLElement;
+    const rSecondIsFull = rNative2.classList.contains('is-mobile-fullscreen') || rNative2.classList.contains('is-fullscreen');
+    reused.remove();
+
+    // 4. Media player stays fullscreen
+    const media = document.createElement('m3e-media-popup') as any;
+    media.hass = hass;
+    media.entityId = 'media_player.salon';
+    document.body.appendChild(media);
+    await media.updateComplete;
+    media.open();
+    await media.updateComplete;
+    await new Promise((r) => setTimeout(r, 420));
+    const mDlg = media.shadowRoot?.querySelector('m3e-dialog');
+    const mNative = mDlg?.shadowRoot?.querySelector('dialog.m3e-dialog') as HTMLElement;
+    mNative.style.setProperty('--m3e-runtime-safe-top', '36px');
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const mRect = (mDlg?.shadowRoot?.querySelector('.m3e-dialog-surface') as HTMLElement).getBoundingClientRect();
+    const mCloseTop = (media.shadowRoot?.querySelector('m3e-popup-header')?.shadowRoot?.querySelector('.m3e-ph-lead-btn') as HTMLElement).getBoundingClientRect().top;
+    media.remove();
+
+    return {
+      aHeight: aRect.height,
+      aTop: aRect.top,
+      aRadius,
+      aIsFull,
+      dHeight: dRect.height,
+      dTop: dRect.top,
+      dRadius,
+      dIsFull,
+      rFirstWasFull,
+      rSecondIsFull,
+      mTop: mRect.top,
+      mHeight: mRect.height,
+      mCloseTop,
+    };
+  });
+
+  // Alarmo compact
+  expect(res.aIsFull).toBe(false);
+  expect(res.aHeight).toBeLessThan(660);
+  expect(res.aTop).toBeGreaterThan(150);
+  expect(res.aRadius).not.toBe('0px');
+
+  // Binary sensor compact
+  expect(res.dIsFull).toBe(false);
+  expect(res.dHeight).toBeLessThan(660);
+  expect(res.dTop).toBeGreaterThan(100);
+  expect(res.dRadius).not.toBe('0px');
+
+  // Reused status card resets fullscreen
+  expect(res.rFirstWasFull).toBe(true);
+  expect(res.rSecondIsFull).toBe(false);
+
+  // Media player fullscreen
+  expect(res.mTop).toBeLessThanOrEqual(1);
+  expect(res.mHeight).toBeGreaterThanOrEqual(840);
+  expect(res.mCloseTop).toBeGreaterThanOrEqual(36);
+  expect(pageErrors).toEqual([]);
+});
+

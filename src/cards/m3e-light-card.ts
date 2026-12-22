@@ -1133,7 +1133,6 @@ export class M3ELightCard extends LitElement {
         .open=${this._popupOpen}
         .originRect=${this._popupOriginRect}
         .archetype=${this._config?.popup_fullscreen ? 'fullscreen' : 'single'}
-        .mobileFullscreen=${true}
         .hasSidePane=${Boolean(this._scenesSheetRendered && pickerTarget)}
         style="${colorVars}"
         @m3e-close=${(e: Event) => {

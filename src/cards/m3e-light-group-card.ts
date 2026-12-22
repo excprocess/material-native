@@ -832,7 +832,6 @@ export class M3ELightGroupCard extends LitElement {
               .open=${this._popupOpen}
               .originRect=${this._popupOriginRect}
               .splitScroll=${true}
-              .mobileFullscreen=${true}
               .archetype=${this._config?.popup_fullscreen
                 ? 'fullscreen'
                 : this._inspectedChildId

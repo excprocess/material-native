@@ -87,7 +87,7 @@ export class M3EDialog extends LitElement {
       0;
     const available = Math.max(0, window.innerHeight - safeTop);
     if (available <= 0) return;
-    const threshold = 0.8 * available;
+    const threshold = 0.82 * available;
     const bodyEl = surface.querySelector('.m3e-dialog-body') as HTMLElement | null;
     const bodyOverflow = bodyEl ? Math.max(0, bodyEl.scrollHeight - bodyEl.clientHeight) : 0;
     const needed = Math.max(surface.scrollHeight, surface.getBoundingClientRect().height) + bodyOverflow;
@@ -172,6 +172,9 @@ export class M3EDialog extends LitElement {
   }
 
   protected willUpdate(changedProps: PropertyValues): void {
+    if (!this.open && (changedProps.has('archetype') || changedProps.has('mobileMode'))) {
+      this._autoPromotedFullscreen = false;
+    }
     if (changedProps.has('open') && this.open) {
       this.closing = false;
       this._rendered = true;
