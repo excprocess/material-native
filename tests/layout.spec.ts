@@ -3557,3 +3557,148 @@ test('6 upgrades: Activity history, thermostat dial >= 300px, gradual edge-fade,
   expect(pageErrors).toEqual([]);
 });
 
+test('mobile taxonomy: media player fullscreen (long title + Cast safe-area), auto-promotion, and sub-sheet 78dvh cap', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(err.message));
+
+  await page.goto('/tests/harness.html', { waitUntil: 'networkidle' });
+  await page.waitForTimeout(200);
+
+  const res = await page.evaluate(async () => {
+    const hass = {
+      language: 'it',
+      themes: { darkMode: true },
+      states: {
+        'media_player.salon': {
+          entity_id: 'media_player.salon',
+          state: 'playing',
+          attributes: {
+            friendly_name: 'Speaker Salone',
+            media_title: 'Un Titolo Veramente Molto Lungo Che Occupa Almeno Tre O Quattro Righe Sul Telefono Mobile',
+            media_artist: 'Artista Molto Lungo Di Prova Con Feature Multipli',
+            source: 'Spotify',
+            source_list: Array.from({ length: 15 }, (_, i) => `Source ${i + 1}`),
+            supported_features: 128 | 256 | 2048,
+          },
+        },
+        'media_player.kitchen': {
+          entity_id: 'media_player.kitchen',
+          state: 'idle',
+          attributes: { friendly_name: 'Cucina', supported_features: 128 | 256 },
+        },
+      },
+      callService: () => Promise.resolve(),
+    };
+
+    // 1. Media Player fullscreen with long title + Cast sub-sheet safe-area stability
+    const media = document.createElement('m3e-media-popup') as any;
+    media.hass = hass;
+    media.entityId = 'media_player.salon';
+    media.players = ['media_player.salon', 'media_player.kitchen'];
+    document.body.appendChild(media);
+    await media.updateComplete;
+    media.open();
+    await media.updateComplete;
+    await new Promise((r) => setTimeout(r, 350));
+
+    const mDlg = media.shadowRoot?.querySelector('m3e-dialog') as any;
+    const mNative = mDlg?.shadowRoot?.querySelector('dialog.m3e-dialog') as HTMLElement | null;
+    mNative?.style.setProperty('--m3e-runtime-safe-top', '36px');
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+    const mSurface = mDlg?.shadowRoot?.querySelector('.m3e-dialog-surface') as HTMLElement;
+    const mRect = mSurface.getBoundingClientRect();
+    const mRadius = getComputedStyle(mSurface).borderTopLeftRadius;
+    const mClose = media.shadowRoot?.querySelector('m3e-popup-header')?.shadowRoot?.querySelector('.m3e-ph-lead-btn') as HTMLElement;
+    const mCloseTopBefore = mClose.getBoundingClientRect().top;
+
+    // Open Cast sub-sheet (15 sources) & verify cap + safe-area
+    const castBtn = media.shadowRoot?.querySelector('.cast-pill-btn') as HTMLElement | null;
+    castBtn?.click();
+    await media.updateComplete;
+    await new Promise((r) => setTimeout(r, 350));
+
+    const castSub = media.shadowRoot?.querySelector('m3e-sub-sheet') as any;
+    const castSurface = castSub?.shadowRoot?.querySelector('.sheet') as HTMLElement | null;
+    const castTop = castSurface ? castSurface.getBoundingClientRect().top : 0;
+    const mCloseTopWithCast = mClose.getBoundingClientRect().top;
+
+    // Close Cast sub-sheet & verify safe-area unchanged
+    const castClose = castSub?.shadowRoot?.querySelector('button.close-btn') as HTMLElement | null;
+    castClose?.click();
+    await media.updateComplete;
+    await new Promise((r) => setTimeout(r, 350));
+    const mCloseTopAfterCast = mClose.getBoundingClientRect().top;
+    media.remove();
+
+    // 2. Auto-promotion on <m3e-dialog mobile-mode="auto">
+    const tallDlg = document.createElement('m3e-dialog') as any;
+    const tallBody = document.createElement('div');
+    tallBody.slot = 'primary';
+    tallBody.style.height = '760px';
+    tallDlg.appendChild(tallBody);
+    document.body.appendChild(tallDlg);
+    tallDlg.open = true;
+    await tallDlg.updateComplete;
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    await new Promise((r) => setTimeout(r, 420));
+    const tallNative = tallDlg.shadowRoot?.querySelector('dialog.m3e-dialog') as HTMLElement;
+    const tallSurface = tallDlg.shadowRoot?.querySelector('.m3e-dialog-surface') as HTMLElement;
+    const tallTop = tallSurface.getBoundingClientRect().top;
+    const tallPromoted = tallNative.classList.contains('is-mobile-fullscreen');
+    tallDlg.remove();
+
+    // Short dialog stays bottom sheet with rounded corners
+    const shortDlg = document.createElement('m3e-dialog') as any;
+    const shortBody = document.createElement('div');
+    shortBody.slot = 'primary';
+    shortBody.style.height = '180px';
+    shortDlg.appendChild(shortBody);
+    document.body.appendChild(shortDlg);
+    shortDlg.open = true;
+    await shortDlg.updateComplete;
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    await new Promise((r) => setTimeout(r, 200));
+    const shortNative = shortDlg.shadowRoot?.querySelector('dialog.m3e-dialog') as HTMLElement;
+    const shortSurface = shortDlg.shadowRoot?.querySelector('.m3e-dialog-surface') as HTMLElement;
+    const shortPromoted = shortNative.classList.contains('is-mobile-fullscreen');
+    const shortRadius = parseFloat(getComputedStyle(shortSurface).borderTopLeftRadius);
+    shortDlg.remove();
+
+    return {
+      mTop: mRect.top,
+      mHeight: mRect.height,
+      mRadius,
+      mCloseTopBefore,
+      mCloseTopWithCast,
+      mCloseTopAfterCast,
+      castTop,
+      tallTop,
+      tallPromoted,
+      shortPromoted,
+      shortRadius,
+    };
+  });
+
+  // 1. Media Player fullscreen
+  expect(res.mTop).toBeLessThanOrEqual(1);
+  expect(res.mHeight).toBeGreaterThanOrEqual(840);
+  expect(res.mRadius).toBe('0px');
+  expect(res.mCloseTopBefore).toBeGreaterThanOrEqual(36);
+  expect(Math.abs(res.mCloseTopWithCast - res.mCloseTopBefore)).toBeLessThanOrEqual(1);
+  expect(Math.abs(res.mCloseTopAfterCast - res.mCloseTopBefore)).toBeLessThanOrEqual(1);
+
+  // 2. Sub-sheet cap (distinct gap below status bar)
+  if (res.castTop > 0) {
+    expect(res.castTop).toBeGreaterThanOrEqual(36 + 70);
+  }
+
+  // 3. Auto-promotion one-way
+  expect(res.tallPromoted).toBe(true);
+  expect(res.tallTop).toBeLessThanOrEqual(1);
+  expect(res.shortPromoted).toBe(false);
+  expect(res.shortRadius).toBeGreaterThanOrEqual(20);
+  expect(pageErrors).toEqual([]);
+});
+

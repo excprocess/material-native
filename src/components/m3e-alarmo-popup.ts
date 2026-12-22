@@ -839,6 +839,7 @@ export class M3EAlarmoPopup extends LitElement {
         .open=${this._open}
         .originRect=${this._originRect}
         .archetype=${this.fullscreen ? 'fullscreen' : 'single'}
+        .mobileFullscreen=${true}
         .hasSidePane=${this._subSheetRendered}
         @m3e-close=${(e: Event) => {
           if (e.target !== e.currentTarget) return;

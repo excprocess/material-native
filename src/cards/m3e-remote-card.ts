@@ -1190,6 +1190,7 @@ export class M3ERemoteCard extends LitElement {
       <m3e-dialog
         .open=${this._selectorOpen}
         archetype="single"
+        mobile-mode="sheet"
         .draggable=${true}
         @m3e-close=${(e: Event) => {
           if (e.target !== e.currentTarget) return;

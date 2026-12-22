@@ -448,11 +448,11 @@ export const m3eDialogStyles = css`
     }
 
     dialog.m3e-dialog:not(.is-fullscreen):not(.is-mobile-fullscreen) {
-      max-height: calc(100dvh - var(--m3e-safe-top, 0px) - 12px);
+      max-height: min(78dvh, calc(100dvh - var(--m3e-safe-top, 0px) - 72px));
     }
 
     dialog.m3e-dialog:not(.is-fullscreen):not(.is-mobile-fullscreen) .m3e-dialog-surface {
-      max-height: calc(100dvh - var(--m3e-safe-top, 0px) - 12px);
+      max-height: min(78dvh, calc(100dvh - var(--m3e-safe-top, 0px) - 72px));
     }
 
     dialog.m3e-dialog[open].is-fullscreen {
