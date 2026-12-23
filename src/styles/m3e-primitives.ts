@@ -1259,4 +1259,103 @@ export const m3eAlertStyles = css`
       opacity: 0.14;
     }
   }
+
+  /* =========================================================================
+     M3E COLLAPSIBLE SECTION (native CSS grid 0fr/1fr, zero jump/flicker)
+     ========================================================================= */
+  .m3e-collapse-group {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .m3e-collapse-header {
+    position: relative;
+    overflow: hidden;
+    appearance: none;
+    border: none;
+    width: 100%;
+    min-height: 54px;
+    padding: 8px 16px;
+    background: var(--md-sys-color-surface-container-high, #292a2e);
+    color: var(--md-sys-color-on-surface, #e4e2e7);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    cursor: pointer;
+    text-align: left;
+    font-family: inherit;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      border-radius 320ms cubic-bezier(0.2, 0, 0, 1),
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .m3e-collapse-header:hover {
+    background: var(--md-sys-color-surface-container-highest, #343438);
+  }
+
+  .m3e-collapse-header.expanded {
+    border-radius: 20px 20px 4px 4px;
+  }
+
+  .m3e-collapse-header.collapsed {
+    border-radius: 20px;
+  }
+
+  .m3e-collapse-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .m3e-collapse-icon {
+    --mdc-icon-size: 20px;
+    color: var(--md-sys-color-on-surface-variant, #c5c6d1);
+    flex-shrink: 0;
+  }
+
+  .m3e-collapse-chevron-pill {
+    width: 32px;
+    height: 32px;
+    border-radius: 9999px;
+    background: var(--md-sys-color-surface-container, #1f1f23);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+
+  .m3e-collapse-chevron {
+    --mdc-icon-size: 20px;
+    color: var(--md-sys-color-on-surface-variant, #c5c6d1);
+    flex-shrink: 0;
+    transition: transform var(--m3e-spring-spatial-fast, 350ms cubic-bezier(0.34, 1.45, 0.64, 1));
+  }
+
+  .m3e-collapse-chevron.rotated {
+    transform: rotate(180deg);
+  }
+
+  .m3e-collapse {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition:
+      grid-template-rows 340ms cubic-bezier(0.2, 0, 0, 1),
+      opacity 240ms cubic-bezier(0.2, 0, 0, 1),
+      margin-top 340ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .m3e-collapse.expanded {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    margin-top: 2px;
+  }
+
+  .m3e-collapse-inner {
+    overflow: hidden;
+    min-height: 0;
+  }
 `;

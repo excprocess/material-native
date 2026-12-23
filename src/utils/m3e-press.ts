@@ -52,24 +52,34 @@ export function triggerM3EPress(target: HTMLElement | null, e: PointerEvent): vo
   const startTime = performance.now();
   target.classList.add('is-pressed');
 
-  // Spawn radial ripple anchored at local pointer coordinates
-  const rect = target.getBoundingClientRect();
-  const x = e.clientX - rect.left;
-  const y = e.clientY - rect.top;
-  const maxDist = Math.hypot(
-    Math.max(x, rect.width - x),
-    Math.max(y, rect.height - y),
-  );
-  const size = Math.max(16, Math.ceil(maxDist * 2));
+  // Spawn radial ripple only when target both positions and clips it,
+  // preventing unclipped ripples from leaking over the surrounding dialog/card.
+  const cs = window.getComputedStyle(target);
+  const canClipRipple =
+    cs.position !== 'static' &&
+    (cs.overflowX === 'hidden' || cs.overflowX === 'clip') &&
+    (cs.overflowY === 'hidden' || cs.overflowY === 'clip');
 
-  const ripple = document.createElement('span');
-  ripple.className = 'm3e-ripple';
-  ripple.setAttribute('aria-hidden', 'true');
-  ripple.style.left = `${x.toFixed(1)}px`;
-  ripple.style.top = `${y.toFixed(1)}px`;
-  ripple.style.width = `${size}px`;
-  ripple.style.height = `${size}px`;
-  target.appendChild(ripple);
+  let ripple: HTMLSpanElement | null = null;
+  if (canClipRipple) {
+    const rect = target.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const maxDist = Math.hypot(
+      Math.max(x, rect.width - x),
+      Math.max(y, rect.height - y),
+    );
+    const size = Math.max(16, Math.ceil(maxDist * 2));
+
+    ripple = document.createElement('span');
+    ripple.className = 'm3e-ripple';
+    ripple.setAttribute('aria-hidden', 'true');
+    ripple.style.left = `${x.toFixed(1)}px`;
+    ripple.style.top = `${y.toFixed(1)}px`;
+    ripple.style.width = `${size}px`;
+    ripple.style.height = `${size}px`;
+    target.appendChild(ripple);
+  }
 
   let ended = false;
   const state: ActivePressState = {
@@ -88,7 +98,7 @@ export function triggerM3EPress(target: HTMLElement | null, e: PointerEvent): vo
         activePressMap.delete(target);
         target.classList.remove('is-pressed');
       }
-      fadeAndRemoveRipple(ripple);
+      if (ripple) fadeAndRemoveRipple(ripple);
     };
 
     if (immediate) {

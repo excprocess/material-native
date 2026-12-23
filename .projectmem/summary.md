@@ -1,6 +1,6 @@
 # projectmem - Material 3 expressive components
 
-_Last updated: 2026-12-22_
+_Last updated: 2026-12-23_
 
 ## Project purpose
 Material Native — Lightweight Material 3 Expressive & Google Home–native Lovelace cards for Home Assistant, built with Lit and integrated with Nerwyn/material-you-utilities.
@@ -27,7 +27,6 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - Refactor: Refactor code structure for improved readability and maintainability [dist/m3e-cards.js]
 
 ## Notes
-- New feature: feat(dialog): enhance dialog functionality with split scroll and mobile fullscreen support [dist/m3e-cards.js]
 - New feature: feat(audit): add checks for overscroll behavior and touch actions in dialogs and sub-sheets [dist/m3e-cards.js]
 - New feature: feat(dialog): update media popup tests to use correct data-testid for card-media [tests/layout.spec.ts]
 - New feature: feat: add setting button card and component [dist/m3e-cards.js]
@@ -37,6 +36,7 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - New feature: Add error context and trace for failed Playwright test on alarmo-popup rendering [dist/m3e-cards.js]
 - New feature: feat: unify badge height to 48px across all M3E status badge variants and adjust styles [dist/m3e-cards.js]
 - New feature: feat: enhance mobile dialog behavior and improve fullscreen handling across components [dist/m3e-cards.js]
+- New feature: Add Playwright network traces and HTML resources for testing [dist/m3e-cards.js]
 
 ## Key files
 - `dist/m3e-cards.js`
@@ -46,18 +46,18 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - `src/cards/m3e-remote-card.ts`
 - `src/cards/m3e-light-card.ts`
 - `src/components/m3e-dialog.ts`
-- `tests/layout.spec.ts`
 - `src/cards/m3e-alarm-card.ts`
+- `tests/layout.spec.ts`
 - `src/cards/m3e-calendar-card.ts`
-- `src/editors/m3e-status-card-editor.ts`
 - `src/components/m3e-media-popup.ts`
 - `src/cards/m3e-transit-card.ts`
+- `src/editors/m3e-status-card-editor.ts`
 - `src/styles/m3e-tokens.ts`
 - `src/index.ts`
 - `src/cards/m3e-distribution-card.ts`
 - `src/cards/m3e-timer-card.ts`
-- `src/cards/m3e-history-card.ts`
 - `src/cards/m3e-gallery-card.ts`
+- `src/cards/m3e-history-card.ts`
 - `src/cards/m3e-todo-card.ts`
 
 ## Open questions

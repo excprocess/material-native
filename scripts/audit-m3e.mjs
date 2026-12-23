@@ -578,7 +578,18 @@ for (const file of dialogPrimitiveFiles) {
   }
 }
 
-// Check 5: Warn on legacy manual .m3e-side-pane-backdrop outside m3e-sub-sheet.ts
+// Check 5: Runtime ripple clip guard in src/utils/m3e-press.ts
+const pressUtilFile = path.join(SRC_DIR, 'utils', 'm3e-press.ts');
+if (fs.existsSync(pressUtilFile)) {
+  const content = fs.readFileSync(pressUtilFile, 'utf8');
+  if (!content.includes('overflowX') || !content.includes('overflowY') || !content.includes("position !== 'static'")) {
+    violations.push(
+      `[ripple-clip-guard] src/utils/m3e-press.ts must verify position !== 'static' and overflow hidden/clip before appending .m3e-ripple`,
+    );
+  }
+}
+
+// Check 5b: Warn on legacy manual .m3e-side-pane-backdrop outside m3e-sub-sheet.ts
 const warnings = [...rawDialogWarnings, ...safeAreaWarnings, ...asymmetricHeaderWarnings, ...verticalCenterWarnings];
 for (const file of walkTs(SRC_DIR)) {
   const r = rel(file);

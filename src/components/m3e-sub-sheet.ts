@@ -348,7 +348,7 @@ export class M3ESubSheet extends LitElement {
         max-width: 100%;
         min-width: 0;
         height: auto;
-        max-height: min(78dvh, calc(100dvh - var(--m3e-safe-top, 0px) - 72px));
+        max-height: calc(100dvh - var(--m3e-safe-top, 0px) - 56px);
         background: var(--md-sys-color-surface, #131316);
         color: var(--md-sys-color-on-surface, #e3e2e6);
         border-radius: 28px 28px 0 0;

@@ -1213,7 +1213,6 @@ export class M3EAlarmCard extends LitElement {
                           <button
                             type="button"
                             class="m3-squircle-btn"
-                            @pointerdown=${m3ePress}
                             @click=${() => {
                               this._popupMode = 'edit';
                               this._createTargetPlayer = alarm.mediaPlayerId;
@@ -1235,7 +1234,6 @@ export class M3EAlarmCard extends LitElement {
                           <button
                             type="button"
                             class="m3-squircle-btn"
-                            @pointerdown=${m3ePress}
                             @click=${() => this._skipNextAlarm(alarm)}
                           >
                             <ha-icon icon="mdi:skip-next"></ha-icon>

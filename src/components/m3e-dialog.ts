@@ -85,13 +85,13 @@ export class M3EDialog extends LitElement {
       parseFloat(cs.getPropertyValue('--m3e-safe-top')) ||
       parseFloat(dialog.style.getPropertyValue('--m3e-runtime-safe-top')) ||
       0;
-    const available = Math.max(0, window.innerHeight - safeTop);
-    if (available <= 0) return;
-    const threshold = 0.82 * available;
+    const maxSheetHeight = Math.max(0, window.innerHeight - safeTop - 24);
+    if (maxSheetHeight <= 0) return;
     const bodyEl = surface.querySelector('.m3e-dialog-body') as HTMLElement | null;
     const bodyOverflow = bodyEl ? Math.max(0, bodyEl.scrollHeight - bodyEl.clientHeight) : 0;
-    const needed = Math.max(surface.scrollHeight, surface.getBoundingClientRect().height) + bodyOverflow;
-    if (needed > threshold) {
+    const naturalHeight =
+      Math.max(surface.scrollHeight, surface.getBoundingClientRect().height) + bodyOverflow;
+    if (naturalHeight > maxSheetHeight) {
       // One-way hysteresis: never revert back to bottom sheet while open.
       this._autoPromotedFullscreen = true;
       this._detachAutoPromote();
@@ -588,6 +588,22 @@ export class M3EDialog extends LitElement {
 
         dialog.m3e-dialog .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body {
           padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+        }
+      }
+
+      @media (max-width: 600px) {
+        dialog.m3e-dialog:not(.is-fullscreen):not(.is-mobile-fullscreen):not(.is-fullscreen-sheet):not([data-fullscreen-sheet]):not(.is-sheet-mode) .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body {
+          flex: 0 0 auto;
+          overflow-y: visible;
+        }
+
+        dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body,
+        dialog.m3e-dialog[open].is-mobile-fullscreen .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body,
+        dialog.m3e-dialog[open].is-fullscreen-sheet .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body,
+        dialog.m3e-dialog[open][data-fullscreen-sheet] .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body {
+          flex: 1 1 auto;
+          min-height: 0;
+          overflow-y: auto;
         }
       }
 

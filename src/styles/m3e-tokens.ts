@@ -447,12 +447,24 @@ export const m3eDialogStyles = css`
       -webkit-user-select: text;
     }
 
-    dialog.m3e-dialog:not(.is-fullscreen):not(.is-mobile-fullscreen) {
-      max-height: min(78dvh, calc(100dvh - var(--m3e-safe-top, 0px) - 72px));
+    dialog.m3e-dialog:not(.is-fullscreen):not(.is-mobile-fullscreen):not(.is-sheet-mode) {
+      height: auto;
+      min-height: 0;
+      max-height: none;
     }
 
-    dialog.m3e-dialog:not(.is-fullscreen):not(.is-mobile-fullscreen) .m3e-dialog-surface {
-      max-height: min(78dvh, calc(100dvh - var(--m3e-safe-top, 0px) - 72px));
+    dialog.m3e-dialog:not(.is-fullscreen):not(.is-mobile-fullscreen):not(.is-sheet-mode) .m3e-dialog-surface {
+      height: auto;
+      min-height: 0;
+      max-height: none;
+    }
+
+    dialog.m3e-dialog.is-sheet-mode {
+      max-height: calc(100dvh - var(--m3e-safe-top, 0px) - 24px);
+    }
+
+    dialog.m3e-dialog.is-sheet-mode .m3e-dialog-surface {
+      max-height: calc(100dvh - var(--m3e-safe-top, 0px) - 24px);
     }
 
     dialog.m3e-dialog[open].is-fullscreen {

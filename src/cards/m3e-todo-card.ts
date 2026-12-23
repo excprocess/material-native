@@ -490,25 +490,25 @@ export class M3ETodoCard extends LitElement {
     const hasCompleted = completed.length > 0;
 
     return html`
-      <div class="todo-group">
+      <div class="todo-group m3e-collapse-group">
         <button
           type="button"
-          class="todo-group-header ${isExpanded ? 'expanded' : 'collapsed'}"
+          class="m3e-collapse-header ${isExpanded ? 'expanded' : 'collapsed'}"
           aria-expanded=${String(isExpanded)}
           @click=${() => this._toggleGroup(meta.entityId)}
         >
-          <span class="todo-group-title-wrap">
-            <ha-icon class="todo-group-icon" icon=${meta.icon}></ha-icon>
+          <span class="m3e-collapse-title-wrap">
+            <ha-icon class="m3e-collapse-icon" icon=${meta.icon}></ha-icon>
             <span class="todo-group-name">${meta.name}</span>
             <span class="todo-group-count">(${items.length})</span>
           </span>
-          <span class="todo-group-chevron-pill">
-            <ha-icon class="todo-chevron ${isExpanded ? 'rotated' : ''}" icon="mdi:chevron-down"></ha-icon>
+          <span class="m3e-collapse-chevron-pill">
+            <ha-icon class="m3e-collapse-chevron ${isExpanded ? 'rotated' : ''}" icon="mdi:chevron-down"></ha-icon>
           </span>
         </button>
 
-        <div class="todo-group-collapse ${isExpanded ? 'expanded' : ''}">
-          <div class="todo-group-collapse-inner">
+        <div class="m3e-collapse ${isExpanded ? 'expanded' : ''}">
+          <div class="todo-group-collapse-inner m3e-collapse-inner">
             ${items.length > 0
               ? html`
                   <ul class="todo-items-ul">
@@ -538,12 +538,12 @@ export class M3ETodoCard extends LitElement {
                         <span class="todo-group-count">(${completed.length})</span>
                       </span>
                       <ha-icon
-                        class="todo-chevron ${isCompletedOpen ? 'rotated' : ''}"
+                        class="m3e-collapse-chevron ${isCompletedOpen ? 'rotated' : ''}"
                         icon="mdi:chevron-down"
                       ></ha-icon>
                     </button>
-                    <div class="todo-group-collapse ${isCompletedOpen ? 'expanded' : ''}">
-                      <div class="todo-group-collapse-inner">
+                    <div class="m3e-collapse ${isCompletedOpen ? 'expanded' : ''}">
+                      <div class="todo-group-collapse-inner m3e-collapse-inner">
                         <ul class="todo-items-ul">
                           ${completed.map((item, idx) =>
                             this._renderTodoRow(
@@ -866,49 +866,6 @@ export class M3ETodoCard extends LitElement {
         flex-direction: column;
       }
 
-      .todo-group-header {
-        appearance: none;
-        border: none;
-        width: 100%;
-        min-height: 54px;
-        padding: 8px 16px;
-        background: var(--md-sys-color-surface-container-high, #292a2e);
-        color: var(--md-sys-color-on-surface, #e4e2e7);
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        cursor: pointer;
-        transition:
-          border-radius 320ms cubic-bezier(0.2, 0, 0, 1),
-          background-color 180ms cubic-bezier(0.2, 0, 0, 1);
-      }
-
-      .todo-group-header:hover {
-        background: var(--md-sys-color-surface-container-highest, #343438);
-      }
-
-      .todo-group-header.expanded {
-        border-radius: 20px 20px 4px 4px;
-      }
-
-      .todo-group-header.collapsed {
-        border-radius: 20px;
-      }
-
-      .todo-group-title-wrap {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        min-width: 0;
-      }
-
-      .todo-group-icon {
-        --mdc-icon-size: 20px;
-        color: var(--md-sys-color-on-surface-variant, #c5c6d1);
-        flex-shrink: 0;
-      }
-
       .todo-group-name {
         font-size: 14.5px;
         font-weight: 600;
@@ -924,43 +881,7 @@ export class M3ETodoCard extends LitElement {
         color: var(--md-sys-color-on-surface-variant, #c5c6d1);
       }
 
-      .todo-group-chevron-pill {
-        width: 32px;
-        height: 32px;
-        border-radius: 9999px;
-        background: var(--md-sys-color-surface-container, #1f1f23);
-        display: grid;
-        place-items: center;
-        flex-shrink: 0;
-      }
-
-      .todo-chevron {
-        --mdc-icon-size: 20px;
-        transition: transform var(--m3e-spring-spatial-fast, 350ms cubic-bezier(0.34, 1.45, 0.64, 1));
-      }
-
-      .todo-chevron.rotated {
-        transform: rotate(180deg);
-      }
-
-      .todo-group-collapse {
-        display: grid;
-        grid-template-rows: 0fr;
-        opacity: 0;
-        transition:
-          grid-template-rows 340ms cubic-bezier(0.2, 0, 0, 1),
-          opacity 240ms cubic-bezier(0.2, 0, 0, 1),
-          margin-top 340ms cubic-bezier(0.2, 0, 0, 1);
-      }
-
-      .todo-group-collapse.expanded {
-        grid-template-rows: 1fr;
-        opacity: 1;
-        margin-top: 2px;
-      }
-
       .todo-group-collapse-inner {
-        overflow: hidden;
         width: calc(100% + 40px);
         max-width: none;
         margin-inline: -20px;

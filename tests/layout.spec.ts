@@ -4010,3 +4010,120 @@ test('header default history matrix & Activity single-entity cleanup', async ({ 
   expect(pageErrors).toEqual([]);
 });
 
+test('content-driven mobile dialog sizing: tight bottom sheet when fitting, auto-fullscreen on overflow, safe-area invariant', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await waitHarnessReady(page);
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty('--m3e-runtime-safe-top', '36px');
+  });
+
+  // 1. Short/medium <m3e-dialog> stays tight bottom sheet with zero internal scroll
+  const shortRes = await page.evaluate(async () => {
+    const dlg = document.createElement('m3e-dialog') as any;
+    dlg.innerHTML = `
+      <m3e-popup-header slot="header" default-title="Compact Sheet"></m3e-popup-header>
+      <div slot="primary" style="height: 220px; background: var(--md-sys-color-surface-container);"></div>
+    `;
+    document.body.appendChild(dlg);
+    dlg.open = true;
+    await dlg.updateComplete;
+    await new Promise((r) => setTimeout(r, 400));
+
+    const surface = dlg.shadowRoot?.querySelector('.m3e-dialog-surface') as HTMLElement | null;
+    const body = dlg.shadowRoot?.querySelector('.m3e-dialog-body') as HTMLElement | null;
+    const sRect = surface?.getBoundingClientRect();
+    const sStyle = surface ? getComputedStyle(surface) : null;
+    const res = {
+      height: sRect?.height ?? 0,
+      radius: sStyle?.borderTopLeftRadius ?? '',
+      bodyScrollOverflow: body ? body.scrollHeight - body.clientHeight : 999,
+      bottomGap: sRect && body ? Math.abs(sRect.bottom - body.getBoundingClientRect().bottom) : 999,
+    };
+    dlg.remove();
+    return res;
+  });
+
+  expect(shortRes.height).toBeLessThan(820);
+  expect(shortRes.radius).not.toBe('0px');
+  expect(shortRes.bodyScrollOverflow).toBeLessThanOrEqual(2);
+  expect(shortRes.bottomGap).toBeLessThanOrEqual(48);
+
+  // 2. Overflowing <m3e-dialog> (> 844 - 36 - 24 = 784px) promotes to fullscreen and scrolls cleanly
+  const tallRes = await page.evaluate(async () => {
+    const dlg = document.createElement('m3e-dialog') as any;
+    dlg.innerHTML = `
+      <m3e-popup-header slot="header" default-title="Tall Overflow Sheet"></m3e-popup-header>
+      <div slot="primary" style="height: 1100px; background: var(--md-sys-color-surface-container);"></div>
+    `;
+    document.body.appendChild(dlg);
+    dlg.open = true;
+    await dlg.updateComplete;
+    await new Promise((r) => setTimeout(r, 400));
+
+    const surface = dlg.shadowRoot?.querySelector('.m3e-dialog-surface') as HTMLElement | null;
+    const body = dlg.shadowRoot?.querySelector('.m3e-dialog-body') as HTMLElement | null;
+    const hdr = dlg.querySelector('m3e-popup-header') as HTMLElement | null;
+    const closeBtn = hdr?.shadowRoot?.querySelector('.m3e-ph-lead-btn') as HTMLElement | null;
+    const sRect = surface?.getBoundingClientRect();
+    const sStyle = surface ? getComputedStyle(surface) : null;
+    const res = {
+      top: sRect?.top ?? 999,
+      height: sRect?.height ?? 0,
+      radius: sStyle?.borderTopLeftRadius ?? '',
+      closeTop: closeBtn?.getBoundingClientRect().top ?? 0,
+      bodyScrollOverflow: body ? body.scrollHeight - body.clientHeight : 0,
+    };
+    dlg.remove();
+    return res;
+  });
+
+  expect(tallRes.top).toBeLessThanOrEqual(1);
+  expect(tallRes.height).toBeGreaterThanOrEqual(840);
+  expect(tallRes.radius).toBe('0px');
+  expect(tallRes.closeTop).toBeGreaterThanOrEqual(36);
+  expect(tallRes.bodyScrollOverflow).toBeGreaterThan(0);
+
+  // 3. Nested <m3e-sub-sheet> leaves parent dialog safe-area closeBtnRect.top invariant (<= 1px)
+  const subSafeRes = await page.evaluate(async () => {
+    const dlg = document.createElement('m3e-dialog') as any;
+    dlg.innerHTML = `
+      <m3e-popup-header slot="header" default-title="Parent"></m3e-popup-header>
+      <div slot="primary" style="height: 1100px;"></div>
+      <m3e-sub-sheet slot="side-pane" title="Nested">
+        <div style="height: 200px;"></div>
+      </m3e-sub-sheet>
+    `;
+    document.body.appendChild(dlg);
+    dlg.open = true;
+    await dlg.updateComplete;
+    await new Promise((r) => setTimeout(r, 350));
+
+    const hdr = dlg.querySelector('m3e-popup-header') as HTMLElement | null;
+    const closeBtn = hdr?.shadowRoot?.querySelector('.m3e-ph-lead-btn') as HTMLElement | null;
+    const before = closeBtn?.getBoundingClientRect().top ?? -1;
+
+    const sub = dlg.querySelector('m3e-sub-sheet') as any;
+    sub.open = true;
+    await sub.updateComplete;
+    await new Promise((r) => setTimeout(r, 350));
+    const during = closeBtn?.getBoundingClientRect().top ?? -1;
+
+    sub.open = false;
+    await sub.updateComplete;
+    await new Promise((r) => setTimeout(r, 350));
+    const after = closeBtn?.getBoundingClientRect().top ?? -1;
+
+    dlg.remove();
+    return { before, during, after };
+  });
+
+  expect(Math.abs(subSafeRes.during - subSafeRes.before)).toBeLessThanOrEqual(1);
+  expect(Math.abs(subSafeRes.after - subSafeRes.before)).toBeLessThanOrEqual(1);
+
+  expect(pageErrors).toEqual([]);
+});
+
+
