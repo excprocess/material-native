@@ -1565,10 +1565,21 @@ export class M3EStatusCard extends LitElement {
      ICONS (Native <ha-icon> in HA + clean SVG fallbacks in standalone preview)
      ========================================================================= */
   private _renderEntityIcon(iconName?: string) {
+    const dynCfg = (this._config as { dynamic_icon?: import('../utils/dynamic-icon-paths').M3eDynamicIconConfig } | undefined)?.dynamic_icon;
+    const targetEnt = this._statusEntity ?? this._entity;
+    if (dynCfg?.enabled) {
+      return html`
+        <m3e-dynamic-icon
+          .hass=${this.hass}
+          .entityId=${targetEnt?.entity_id ?? this._config?.entity}
+          .config=${dynCfg}
+          .fallbackIcon=${iconName || (targetEnt?.attributes.icon as string | undefined)}
+        ></m3e-dynamic-icon>
+      `;
+    }
     if (iconName && typeof customElements !== 'undefined' && customElements.get('ha-icon')) {
       return html`<ha-icon .icon=${iconName}></ha-icon>`;
     }
-    const targetEnt = this._statusEntity ?? this._entity;
     if (this._config?.use_entity_icon && targetEnt && typeof customElements !== 'undefined') {
       if (customElements.get('ha-state-icon')) {
         return html`<ha-state-icon .hass=${this.hass} .stateObj=${targetEnt}></ha-state-icon>`;

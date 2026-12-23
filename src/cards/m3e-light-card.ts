@@ -972,6 +972,17 @@ export class M3ELightCard extends LitElement {
      ICONS
      ========================================================================= */
   private _renderTileIcon(customIcon: string | undefined, isOn: boolean) {
+    const dynCfg = (this._config as { dynamic_icon?: import('../utils/dynamic-icon-paths').M3eDynamicIconConfig } | undefined)?.dynamic_icon;
+    if (dynCfg?.enabled) {
+      return html`
+        <m3e-dynamic-icon
+          .hass=${this.hass}
+          .entityId=${this._config?.entity}
+          .config=${dynCfg}
+          .fallbackIcon=${customIcon || (this._entity?.attributes.icon as string | undefined) || 'mdi:lightbulb'}
+        ></m3e-dynamic-icon>
+      `;
+    }
     // Only use <ha-icon> when the user explicitly configured a custom icon in card settings
     if (customIcon && typeof customElements !== 'undefined' && customElements.get('ha-icon')) {
       return html`<ha-icon .icon=${customIcon}></ha-icon>`;

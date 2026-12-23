@@ -2,6 +2,8 @@ import { LitElement, css, html, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { HomeAssistant, M3ETimerCardConfig } from '../types/home-assistant';
 import './m3e-popup-header-editor';
+import './m3e-dynamic-icon-editor';
+import type { M3eDynamicIconConfig } from '../utils/dynamic-icon-paths';
 import { getLocale } from '../utils/i18n';
 
 @customElement('m3e-timer-card-editor')
@@ -301,6 +303,17 @@ export class M3ETimerCardEditor extends LitElement {
             this._emit({ ...this._config, header: e.detail.value });
           }}
         ></m3e-popup-header-editor>
+
+        <m3e-dynamic-icon-editor
+          .hass=${this.hass}
+          .entityId=${this._config.entity}
+          .value=${(this._config as { dynamic_icon?: M3eDynamicIconConfig }).dynamic_icon}
+          @m3e-dynamic-icon-changed=${(e: CustomEvent<{ value: M3eDynamicIconConfig }>) => {
+            e.stopPropagation();
+            if (!this._config) return;
+            this._emit({ ...this._config, dynamic_icon: e.detail.value });
+          }}
+        ></m3e-dynamic-icon-editor>
       </div>
     `;
   }

@@ -14,6 +14,7 @@ import './cards/m3e-people-card';
 import { M3EPlantCard } from './cards/m3e-plant-card';
 import './cards/m3e-popup-card';
 import './cards/m3e-remote-card';
+import './components/m3e-dynamic-icon';
 import './components/m3e-setting-button';
 import './cards/m3e-scene-card';
 import './cards/m3e-setting-button-card';

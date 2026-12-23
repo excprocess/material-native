@@ -672,6 +672,18 @@ export class M3ELightGroupCard extends LitElement {
   }
 
   private _renderGroupIcon(customIcon?: string) {
+    const dynCfg = (this._config as { dynamic_icon?: import('../utils/dynamic-icon-paths').M3eDynamicIconConfig } | undefined)?.dynamic_icon;
+    if (dynCfg?.enabled) {
+      return html`
+        <m3e-dynamic-icon
+          .hass=${this.hass}
+          .entityId=${this._config?.entity}
+          .entityIds=${this._config?.entities}
+          .config=${dynCfg}
+          .fallbackIcon=${customIcon || (this._groupEntity?.attributes.icon as string | undefined) || 'mdi:lightbulb-group'}
+        ></m3e-dynamic-icon>
+      `;
+    }
     if (customIcon && typeof customElements !== 'undefined' && customElements.get('ha-icon')) {
       return html`<ha-icon .icon=${customIcon}></ha-icon>`;
     }

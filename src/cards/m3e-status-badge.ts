@@ -564,6 +564,18 @@ export class M3EStatusBadge extends LitElement {
 
   private _renderIcon(entity?: HassEntity, isActive = false) {
     const customIcon = this._config?.icon?.trim();
+    const dynCfg = (this._config as { dynamic_icon?: import('../utils/dynamic-icon-paths').M3eDynamicIconConfig } | undefined)?.dynamic_icon;
+    if (dynCfg?.enabled) {
+      return html`
+        <m3e-dynamic-icon
+          .hass=${this.hass}
+          .entityId=${entity?.entity_id ?? this._config?.entity}
+          .config=${dynCfg}
+          .fallbackIcon=${customIcon || (entity?.attributes.icon as string | undefined)}
+          .size=${20}
+        ></m3e-dynamic-icon>
+      `;
+    }
     if (customIcon && typeof customElements !== 'undefined' && customElements.get('ha-icon')) {
       return html`<ha-icon .icon=${customIcon}></ha-icon>`;
     }

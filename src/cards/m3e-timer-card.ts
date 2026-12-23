@@ -1310,6 +1310,18 @@ export class M3eTimerCard extends LitElement {
   }
 
   private _renderLeadingIcon(timer: ResolvedTimer, isSingleFull: boolean) {
+    const dynCfg = (this._config as { dynamic_icon?: import('../utils/dynamic-icon-paths').M3eDynamicIconConfig } | undefined)?.dynamic_icon;
+    if (dynCfg?.enabled) {
+      return html`
+        <m3e-dynamic-icon
+          class="leading-icon"
+          .hass=${this.hass}
+          .entityId=${timer.entityId}
+          .config=${dynCfg}
+          .fallbackIcon=${this._config?.icon || 'mdi:timer-outline'}
+        ></m3e-dynamic-icon>
+      `;
+    }
     if (isSingleFull && this._config?.icon) {
       return html`<ha-icon class="leading-icon" .icon=${this._config.icon}></ha-icon>`;
     }

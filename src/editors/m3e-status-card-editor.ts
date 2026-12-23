@@ -17,6 +17,8 @@ import '../utils/m3e-feature-sub-editor';
 import './m3e-remote-card-editor';
 import './m3e-custom-popup-editor';
 import './m3e-popup-header-editor';
+import './m3e-dynamic-icon-editor';
+import type { M3eDynamicIconConfig } from '../utils/dynamic-icon-paths';
 import './m3e-alert-mode-editor';
 
 @customElement('m3e-status-card-editor')
@@ -1020,6 +1022,17 @@ export class M3EStatusCardEditor extends LitElement {
             this._emitConfig({ ...this._config, header: e.detail.value });
           }}
         ></m3e-popup-header-editor>
+
+        <m3e-dynamic-icon-editor
+          .hass=${this.hass}
+          .entityId=${this._config.entity}
+          .value=${(this._config as { dynamic_icon?: M3eDynamicIconConfig }).dynamic_icon}
+          @m3e-dynamic-icon-changed=${(e: CustomEvent<{ value: M3eDynamicIconConfig }>) => {
+            e.stopPropagation();
+            if (!this._config) return;
+            this._emitConfig({ ...this._config, dynamic_icon: e.detail.value });
+          }}
+        ></m3e-dynamic-icon-editor>
 
         <m3e-alert-mode-editor
           .hass=${this.hass}

@@ -2019,6 +2019,47 @@ export class M3eTransitCard extends LitElement {
     }
   }
 
+  private _inferVehicleBearing(v: GtfsParsedVehicle, geo?: GtfsParsedRoute): number | undefined {
+    if (v.bearing !== undefined && Number.isFinite(v.bearing) && v.bearing !== 0) {
+      return ((v.bearing % 360) + 360) % 360;
+    }
+    const pts: Array<[number, number]> =
+      geo && geo.coords.length >= 2
+        ? geo.coords
+        : geo && geo.stops.length >= 2
+          ? geo.stops.map((s) => [s.lat, s.lon] as [number, number])
+          : [];
+    if (pts.length < 2) return v.bearing;
+
+    let bestDistSq = Infinity;
+    let bestHeading: number | undefined;
+    const cosLat = Math.cos((v.lat * Math.PI) / 180);
+
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      const ax = a[1] * cosLat;
+      const ay = a[0];
+      const bx = b[1] * cosLat;
+      const by = b[0];
+      const px = v.lon * cosLat;
+      const py = v.lat;
+      const dx = bx - ax;
+      const dy = by - ay;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq < 1e-12) continue;
+      const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq));
+      const projX = ax + t * dx;
+      const projY = ay + t * dy;
+      const distSq = (px - projX) * (px - projX) + (py - projY) * (py - projY);
+      if (distSq < bestDistSq) {
+        bestDistSq = distSq;
+        bestHeading = ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360;
+      }
+    }
+    return bestHeading;
+  }
+
   private _hideHaMapZoomControls(): void {
     const haMap = this.renderRoot.querySelector('ha-map') as HaMapElement | null;
     const root = haMap?.shadowRoot;
@@ -2030,7 +2071,8 @@ export class M3eTransitCard extends LitElement {
       .maplibregl-ctrl-zoom-in,
       .maplibregl-ctrl-zoom-out,
       .maplibregl-ctrl-compass,
-      .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) {
+      .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in),
+      .leaflet-overlay-pane svg path[fill]:not([fill="none"]) {
         display: none !important;
       }
     `;
@@ -2090,27 +2132,36 @@ export class M3eTransitCard extends LitElement {
 
         geo.stops.forEach((st, sIdx) => {
           const isEnd = sIdx === 0 || sIdx === geo.stops.length - 1;
-          // Match gtfs2-live-card: render all stops as clean hollow ringed dots connected along the line.
-          const size = isEnd ? 11 : 8;
-          const border = isEnd ? 3 : 2.2;
+          const dotSize = isEnd ? 9 : 6;
+          const border = isEnd ? 2.2 : 1.8;
+          const hitSize = 18;
           const id = `stop:${meta.routeKey}:${sIdx}`;
-          const cacheKey = `${id}|${strokeHex}|${surfaceHex}|${size}|${border}|ring`;
+          const cacheKey = `${id}|${strokeHex}|${surfaceHex}|${dotSize}|${border}|ring2`;
           activeKeys.add(cacheKey);
-          this._mapLocationMeta.set(id, {
-            kind: 'stop',
+          const selMeta = {
+            kind: 'stop' as const,
             title: st.name,
             subtitle: `${it ? 'Linea' : 'Line'} ${meta.line}`,
-          });
+          };
+          this._mapLocationMeta.set(id, selMeta);
           const element = this._getOrCreateMarkerEl(cacheKey, () => {
+            const hit = document.createElement('div');
+            hit.title = st.name;
+            hit.style.cssText = `width:${hitSize}px;height:${hitSize}px;display:grid;place-items:center;cursor:pointer;`;
             const dot = document.createElement('div');
-            dot.style.cssText = `width:${size}px;height:${size}px;border-radius:50%;background:${surfaceHex};border:${border}px solid ${strokeHex};box-sizing:border-box;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,0.3);`;
-            return dot;
+            dot.style.cssText = `width:${dotSize}px;height:${dotSize}px;border-radius:50%;background:${surfaceHex};border:${border}px solid ${strokeHex};box-sizing:border-box;box-shadow:0 1px 2px rgba(0,0,0,0.35);`;
+            hit.appendChild(dot);
+            hit.addEventListener('click', (ev) => {
+              ev.stopPropagation();
+              this._mapSelection = selMeta;
+            });
+            return hit;
           });
           editableLocations.push({
             id,
             location: [st.lat, st.lon],
             element,
-            elementSize: [size, size],
+            elementSize: [hitSize, hitSize],
             title: st.name,
             locationEditable: false,
             radiusEditable: false,
@@ -2165,17 +2216,27 @@ export class M3eTransitCard extends LitElement {
     for (const v of this._liveVehicles) {
       if (this._mapFocusLine && v.line && this._mapFocusLine !== v.line) continue;
       const meta = lineMetas.find((m) => m.line === v.line);
+      const geo = meta
+        ? this._findRouteFor(meta.entityId, meta.line, meta.routeKey)
+        : v.line
+          ? this._routeMap.get(v.line)
+          : undefined;
+      const heading = this._inferVehicleBearing(v, geo);
       const bg = this._resolveHexColor(meta?.bg ?? '', primaryHex);
       const fg = meta?.fg || '#ffffff';
       const id = `veh:${v.line}:${v.id}`;
-      const bear = v.bearing !== undefined ? Math.round(v.bearing) : 'none';
+      const bear = heading !== undefined ? Math.round(heading) : 'none';
       const estTag = v.estimated ? 'est' : 'live';
-      const showLabel = Boolean(v.label && v.label !== 'Bus');
-      const cacheKey = `${id}|${bg}|${fg}|${onSurfaceHex}|${bear}|${estTag}|${showLabel ? v.label : ''}|v3`;
+      const badgeLabel =
+        v.label && v.label !== 'Bus'
+          ? v.label
+          : v.line || v.id;
+      const showLabel = Boolean(badgeLabel);
+      const cacheKey = `${id}|${bg}|${fg}|${onSurfaceHex}|${bear}|${estTag}|${badgeLabel}|v4`;
       activeKeys.add(cacheKey);
-      this._mapLocationMeta.set(id, {
-        kind: 'vehicle',
-        title: `${it ? 'Linea' : 'Line'} ${v.line || '•'} · ${v.label}`,
+      const vehMeta = {
+        kind: 'vehicle' as const,
+        title: `${it ? 'Linea' : 'Line'} ${v.line || '•'} · ${badgeLabel}`,
         subtitle: v.estimated
           ? `${v.tripId ? `Corsa ${v.tripId} · ` : ''}${it ? 'Posizione stimata' : 'Estimated position'}`
           : v.tripId
@@ -2183,30 +2244,37 @@ export class M3eTransitCard extends LitElement {
             : it
               ? 'Posizione live'
               : 'Live position',
-      });
+      };
+      this._mapLocationMeta.set(id, vehMeta);
       const element = this._getOrCreateMarkerEl(cacheKey, () => {
         const wrap = document.createElement('div');
+        wrap.title = vehMeta.title;
         wrap.style.cssText =
           'display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;pointer-events:auto;';
+        // Material 3 rounded directional pointer hugging the circular bus badge
         const arrowSvg =
-          v.bearing !== undefined
-            ? `<polygon points="14,0 9.5,6.5 18.5,6.5" fill="${bg}" stroke="${surfaceHex}" stroke-width="1.2" stroke-linejoin="round" transform="rotate(${v.bearing.toFixed(0)} 14 16)"/>`
+          heading !== undefined
+            ? `<path d="M16 1.5 L21.2 9.2 Q16 7.8 10.8 9.2 Z" fill="${bg}" stroke="${surfaceHex}" stroke-width="1.6" stroke-linejoin="round" transform="rotate(${heading.toFixed(0)} 16 18)"/>`
             : '';
         const dashAttr = v.estimated ? ' stroke-dasharray="2.5 2"' : '';
-        const busIconSvg = `<path d="M10 11.5h8c.8 0 1.5.7 1.5 1.5v5c0 .5-.3 1-.8 1.2V20.5a.8.8 0 0 1-1.6 0v-1h-6.2v1a.8.8 0 0 1-1.6 0v-1.3c-.5-.2-.8-.7-.8-1.2v-5c0-.8.7-1.5 1.5-1.5Zm0 1.5v3h8v-3h-8Zm.9 4.2a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm6.2 0a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z" fill="${fg}"/>`;
-        const badgeHtml = `<svg width="28" height="30" viewBox="0 0 28 30" style="overflow:visible;display:block;filter:drop-shadow(0 2px 5px rgba(0,0,0,0.38))">${arrowSvg}<circle cx="14" cy="16" r="11" fill="${bg}" stroke="${surfaceHex}" stroke-width="2"${dashAttr}/>${busIconSvg}</svg>`;
+        const busIconSvg = `<path d="M12 13.5h8c.8 0 1.5.7 1.5 1.5v5c0 .5-.3 1-.8 1.2V22.5a.8.8 0 0 1-1.6 0v-1h-6.2v1a.8.8 0 0 1-1.6 0v-1.3c-.5-.2-.8-.7-.8-1.2v-5c0-.8.7-1.5 1.5-1.5Zm0 1.5v3h8v-3h-8Zm.9 4.2a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm6.2 0a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z" fill="${fg}"/>`;
+        const badgeHtml = `<svg width="32" height="34" viewBox="0 0 32 34" style="overflow:visible;display:block;filter:drop-shadow(0 2px 5px rgba(0,0,0,0.4))">${arrowSvg}<circle cx="16" cy="18" r="11" fill="${bg}" stroke="${surfaceHex}" stroke-width="2"${dashAttr}/>${busIconSvg}</svg>`;
         const labelHtml = showLabel
-          ? `<span style="padding:1px 6px;border-radius:9999px;background:${surfaceHex};color:${onSurfaceHex};border:1px solid color-mix(in srgb, ${onSurfaceHex} 16%, transparent);font-size:9.5px;font-weight:700;line-height:13px;letter-spacing:0.01em;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,0.35);">${v.label}</span>`
+          ? `<span style="padding:1px 6px;border-radius:9999px;background:${surfaceHex};color:${onSurfaceHex};border:1px solid color-mix(in srgb, ${onSurfaceHex} 18%, transparent);font-size:9.5px;font-weight:700;line-height:13px;letter-spacing:0.01em;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,0.38);">${badgeLabel}</span>`
           : '';
         wrap.innerHTML = `${badgeHtml}${labelHtml}`;
+        wrap.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          this._mapSelection = vehMeta;
+        });
         return wrap;
       });
       editableLocations.push({
         id,
         location: [v.lat, v.lon],
         element,
-        elementSize: showLabel ? [52, 46] : [28, 30],
-        title: `${it ? 'Linea' : 'Line'} ${v.line || '•'} · ${v.label}`,
+        elementSize: showLabel ? [54, 50] : [32, 34],
+        title: vehMeta.title,
         locationEditable: false,
         radiusEditable: false,
         activatable: true,
@@ -3454,9 +3522,14 @@ export class M3eTransitCard extends LitElement {
       this._config?.name ??
       (defaultTitle || stopGroups[0]?.title || (it ? 'Trasporti' : 'Transit'));
 
-    const filteredDeps = this._selectedLine
-      ? departures.filter((d) => d.line === this._selectedLine)
-      : departures;
+    const selectedTripDest = this._selectedTripKey
+      ? normalizePlaceName(this._selectedTripKey.split('→').slice(1).join('→'))
+      : '';
+    const filteredDeps = departures.filter((d) => {
+      if (this._selectedLine && d.line !== this._selectedLine) return false;
+      if (selectedTripDest && normalizePlaceName(d.headsign) !== selectedTripDest) return false;
+      return true;
+    });
 
     const previousDeps = filteredDeps.filter((d) => d.minutes < 0);
     const upcomingDeps = filteredDeps

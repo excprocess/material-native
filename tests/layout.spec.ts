@@ -4226,4 +4226,213 @@ test('m3e-collapse primitive renders styled flex header & grid collapse on both 
   expect(pageErrors).toEqual([]);
 });
 
+test('m3e-dynamic-icon: 20 SVG icons, unique clipPath IDs, normalization, WS min-max (<=30d), editor & badge height', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await waitHarnessReady(page);
+
+  const res = await page.evaluate(async () => {
+    const ALL_20 = [
+      'thermometer', 'water_drop', 'lightbulb', 'light_group', 'battery',
+      'blinds', 'sun', 'speaker', 'fan', 'soil_moisture',
+      'bolt', 'solar', 'air_quality', 'flame', 'rain',
+      'wifi', 'timer', 'cpu', 'memory', 'storage',
+    ];
+
+    const wsCalls: any[] = [];
+    let resolveStats!: (val: any) => void;
+    const statsPromise = new Promise((r) => { resolveStats = r; });
+
+    const hass: any = {
+      language: 'it',
+      locale: { language: 'it' },
+      themes: { darkMode: true },
+      states: {
+        'sensor.temp_manual': { entity_id: 'sensor.temp_manual', state: '20', attributes: { device_class: 'temperature', unit_of_measurement: '°C' } },
+        'sensor.temp_hist': { entity_id: 'sensor.temp_hist', state: '25', attributes: { device_class: 'temperature', unit_of_measurement: '°C' } },
+        'light.desk': { entity_id: 'light.desk', state: 'off', attributes: {} },
+        'sensor.phone_batt': { entity_id: 'sensor.phone_batt', state: '75', attributes: { device_class: 'battery', unit_of_measurement: '%' } },
+      },
+      callWS: async (msg: any) => {
+        wsCalls.push(msg);
+        if (msg?.type === 'recorder/statistics_during_period') {
+          return await statsPromise;
+        }
+        return {};
+      },
+      callService: async () => ({}),
+    };
+
+    // 1. All 20 icons render valid SVG + unique clipPath IDs on duplicate instances
+    const renderedIds: string[] = [];
+    for (const id of ALL_20) {
+      const el = document.createElement('m3e-dynamic-icon') as any;
+      el.hass = hass;
+      el.entityId = 'sensor.phone_batt';
+      el.config = { enabled: true, icon: id };
+      document.body.appendChild(el);
+      await el.updateComplete;
+      const svgEl = el.shadowRoot?.querySelector('svg');
+      const clip = el.shadowRoot?.querySelector('clipPath');
+      if (svgEl && clip?.id) renderedIds.push(id);
+      el.remove();
+    }
+
+    const dup1 = document.createElement('m3e-dynamic-icon') as any;
+    const dup2 = document.createElement('m3e-dynamic-icon') as any;
+    dup1.hass = hass; dup1.entityId = 'sensor.phone_batt'; dup1.config = { enabled: true, icon: 'battery' };
+    dup2.hass = hass; dup2.entityId = 'sensor.phone_batt'; dup2.config = { enabled: true, icon: 'battery' };
+    document.body.append(dup1, dup2);
+    await Promise.all([dup1.updateComplete, dup2.updateComplete]);
+    const clip1 = dup1.shadowRoot?.querySelector('clipPath')?.id ?? '';
+    const clip2 = dup2.shadowRoot?.querySelector('clipPath')?.id ?? '';
+    dup1.remove(); dup2.remove();
+
+    // 2. Normalization: thermometer (10->0, 20->0.5, 30->1), lightbulb (off->0, 128->~0.5), battery (75->0.75)
+    const thermo = document.createElement('m3e-dynamic-icon') as any;
+    thermo.hass = hass;
+    thermo.entityId = 'sensor.temp_manual';
+    thermo.config = { enabled: true, icon: 'thermometer', min: 10, max: 30 };
+    document.body.appendChild(thermo);
+    await thermo.updateComplete;
+    const t20 = thermo.getAttribute('data-fill-level');
+    thermo.hass = { ...hass, states: { ...hass.states, 'sensor.temp_manual': { ...hass.states['sensor.temp_manual'], state: '10' } } };
+    await thermo.updateComplete;
+    const t10 = thermo.getAttribute('data-fill-level');
+    thermo.hass = { ...hass, states: { ...hass.states, 'sensor.temp_manual': { ...hass.states['sensor.temp_manual'], state: '30' } } };
+    await thermo.updateComplete;
+    const t30 = thermo.getAttribute('data-fill-level');
+    thermo.remove();
+
+    const bulb = document.createElement('m3e-dynamic-icon') as any;
+    bulb.hass = hass;
+    bulb.entityId = 'light.desk';
+    bulb.config = { enabled: true, icon: 'auto' };
+    document.body.appendChild(bulb);
+    await bulb.updateComplete;
+    const bulbOff = bulb.getAttribute('data-fill-level');
+    bulb.hass = { ...hass, states: { ...hass.states, 'light.desk': { entity_id: 'light.desk', state: 'on', attributes: { brightness: 128 } } } };
+    await bulb.updateComplete;
+    const bulbHalf = bulb.getAttribute('data-fill-level');
+    bulb.remove();
+
+    const batt = document.createElement('m3e-dynamic-icon') as any;
+    batt.hass = hass;
+    batt.entityId = 'sensor.phone_batt';
+    batt.config = { enabled: true, icon: 'auto' };
+    document.body.appendChild(batt);
+    await batt.updateComplete;
+    const batt75 = batt.getAttribute('data-fill-level');
+    batt.remove();
+
+    const wsCallsBeforeAutoHistory = wsCalls.length;
+
+    // 3. Long-Term Statistics (auto_history: true, history_days: 90 -> clamped to 30)
+    const histIcon = document.createElement('m3e-dynamic-icon') as any;
+    histIcon.hass = hass;
+    histIcon.entityId = 'sensor.temp_hist';
+    histIcon.config = { enabled: true, icon: 'thermometer', min: 15, max: 35, auto_history: true, history_days: 90 };
+    document.body.appendChild(histIcon);
+    await histIcon.updateComplete;
+    // Before WS resolves: immediate fallback (25 in [15,35] => 0.50)
+    const levelBeforeWs = histIcon.getAttribute('data-fill-level');
+    await new Promise((r) => setTimeout(r, 90)); // let 50ms micro-batch flush
+
+    // Resolve WS with [20, 30] -> 25 becomes 0.50, or [20, 25] -> 25 becomes 1.00!
+    resolveStats({
+      'sensor.temp_hist': [{ min: 20, max: 25 }],
+    });
+    await new Promise((r) => setTimeout(r, 60));
+    await histIcon.updateComplete;
+    const levelAfterWs = histIcon.getAttribute('data-fill-level');
+    histIcon.remove();
+
+    const wsMsg = wsCalls.find((c) => c.type === 'recorder/statistics_during_period');
+    const spanDays = wsMsg
+      ? Math.round((new Date(wsMsg.end_time).getTime() - new Date(wsMsg.start_time).getTime()) / 86400000)
+      : -1;
+
+    // 4. Editor ordering in status-card-editor (m3e-dynamic-icon-editor right below m3e-popup-header-editor)
+    const StatusCardCls = customElements.get('m3e-status-card') as any;
+    const editorEl = StatusCardCls?.getConfigElement ? await StatusCardCls.getConfigElement() : null;
+    let editorOrderOk = false;
+    let clampedDays = -1;
+    if (editorEl) {
+      editorEl.hass = hass;
+      editorEl.setConfig({ type: 'custom:m3e-status-card', entity: 'sensor.temp_manual' });
+      document.body.appendChild(editorEl);
+      await editorEl.updateComplete;
+      const children = Array.from(editorEl.shadowRoot?.querySelectorAll('m3e-popup-header-editor, m3e-dynamic-icon-editor') ?? []);
+      editorOrderOk =
+        children.length === 2 &&
+        children[0].tagName === 'M3E-POPUP-HEADER-EDITOR' &&
+        children[1].tagName === 'M3E-DYNAMIC-ICON-EDITOR';
+
+      const dynEd = children[1] as any;
+      let emitted: any = null;
+      dynEd.addEventListener('m3e-dynamic-icon-changed', (e: CustomEvent) => { emitted = e.detail.value; });
+      dynEd._onFormChanged(new CustomEvent('value-changed', { detail: { value: { enabled: true, auto_history: true, history_days: 99 } } }));
+      clampedDays = emitted?.history_days ?? -1;
+      editorEl.remove();
+    }
+
+    // 5. Badge height invariance (48px) with dynamic_icon enabled
+    const badge = document.createElement('m3e-status-badge') as any;
+    badge.setConfig({
+      type: 'custom:m3e-status-badge',
+      entity: 'sensor.phone_batt',
+      dynamic_icon: { enabled: true, icon: 'battery' },
+    });
+    badge.hass = hass;
+    document.body.appendChild(badge);
+    await badge.updateComplete;
+    const badgeRect = (badge.shadowRoot?.querySelector('.badge-pill, button, .badge') as HTMLElement | null)?.getBoundingClientRect();
+    const badgeHeight = Math.round(badgeRect?.height ?? 0);
+    badge.remove();
+
+    return {
+      renderedCount: renderedIds.length,
+      clip1,
+      clip2,
+      t10,
+      t20,
+      t30,
+      bulbOff,
+      bulbHalf,
+      batt75,
+      wsCallsBeforeAutoHistory,
+      wsTypes: wsMsg?.types ?? [],
+      spanDays,
+      levelBeforeWs,
+      levelAfterWs,
+      editorOrderOk,
+      clampedDays,
+      badgeHeight,
+    };
+  });
+
+  expect(res.renderedCount).toBe(20);
+  expect(res.clip1).toBeTruthy();
+  expect(res.clip2).toBeTruthy();
+  expect(res.clip1).not.toBe(res.clip2);
+  expect(res.t10).toBe('0.00');
+  expect(res.t20).toBe('0.50');
+  expect(res.t30).toBe('1.00');
+  expect(res.bulbOff).toBe('0.00');
+  expect(Number(res.bulbHalf)).toBeCloseTo(0.5, 1);
+  expect(res.batt75).toBe('0.75');
+  expect(res.wsCallsBeforeAutoHistory).toBe(0);
+  expect(res.wsTypes).toEqual(['min', 'max']);
+  expect(res.spanDays).toBeLessThanOrEqual(30);
+  expect(res.spanDays).toBeGreaterThanOrEqual(29);
+  expect(res.levelBeforeWs).toBe('0.50');
+  expect(res.levelAfterWs).toBe('1.00');
+  expect(res.editorOrderOk).toBe(true);
+  expect(res.clampedDays).toBe(30);
+  expect(res.badgeHeight).toBe(48);
+  expect(pageErrors).toEqual([]);
+});
+
 

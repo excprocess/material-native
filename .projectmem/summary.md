@@ -27,7 +27,6 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - Refactor: Refactor m3eAlertStyles: Reorganize and restore alert styles with improved structure and maintainability [dist/m3e-cards.js]
 
 ## Notes
-- New feature: feat(audit): add checks for overscroll behavior and touch actions in dialogs and sub-sheets [dist/m3e-cards.js]
 - New feature: feat(dialog): update media popup tests to use correct data-testid for card-media [tests/layout.spec.ts]
 - New feature: feat: add setting button card and component [dist/m3e-cards.js]
 - New feature: feat: enhance multistate timeline card with improved UI and functionality [dist/m3e-cards.js]
@@ -37,6 +36,7 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - New feature: feat: unify badge height to 48px across all M3E status badge variants and adjust styles [dist/m3e-cards.js]
 - New feature: feat: enhance mobile dialog behavior and improve fullscreen handling across components [dist/m3e-cards.js]
 - New feature: Add Playwright network traces and HTML resources for testing [dist/m3e-cards.js]
+- New feature: feat: add m3e-collapse component with styled header and grid collapse functionality [dist/m3e-cards.js]
 
 ## Key files
 - `dist/m3e-cards.js`

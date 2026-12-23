@@ -285,6 +285,17 @@ export class M3EToggleCard extends LitElement {
   };
 
   private _renderIcon(iconName?: string) {
+    const dynCfg = (this._config as { dynamic_icon?: import('../utils/dynamic-icon-paths').M3eDynamicIconConfig } | undefined)?.dynamic_icon;
+    if (dynCfg?.enabled) {
+      return html`
+        <m3e-dynamic-icon
+          .hass=${this.hass}
+          .entityId=${this._config?.entity}
+          .config=${dynCfg}
+          .fallbackIcon=${iconName || (this._entity?.attributes.icon as string | undefined)}
+        ></m3e-dynamic-icon>
+      `;
+    }
     if (iconName && typeof customElements !== 'undefined' && customElements.get('ha-icon')) {
       return html`<ha-icon .icon=${iconName}></ha-icon>`;
     }

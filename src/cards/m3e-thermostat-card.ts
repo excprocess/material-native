@@ -243,6 +243,17 @@ export class M3EThermostatCard extends LitElement {
   };
 
   private _renderHeaderIcon(tone: 'heat' | 'cool' | 'auto' | 'neutral', unavailable: boolean) {
+    const dynCfg = (this._config as { dynamic_icon?: import('../utils/dynamic-icon-paths').M3eDynamicIconConfig } | undefined)?.dynamic_icon;
+    if (dynCfg?.enabled) {
+      return html`
+        <m3e-dynamic-icon
+          .hass=${this.hass}
+          .entityId=${this._config?.entity}
+          .config=${dynCfg}
+          .fallbackIcon=${'mdi:thermometer'}
+        ></m3e-dynamic-icon>
+      `;
+    }
     const mode = String(this._entity?.state ?? 'off').toLowerCase();
 
     if (unavailable || tone === 'neutral') {

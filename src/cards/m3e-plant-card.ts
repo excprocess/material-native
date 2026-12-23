@@ -217,7 +217,16 @@ export class M3EPlantCard extends LitElement {
           <div class="pg-avatar ${!isGeneric && plant.pictureUrl ? '' : 'icon-only'}">
             ${!isGeneric && plant.pictureUrl
               ? html`<img src=${plant.pictureUrl} alt="" loading="lazy" />`
-              : html`<ha-icon icon=${this._config.icon || 'mdi:leaf'}></ha-icon>`}
+              : (this._config as { dynamic_icon?: import('../utils/dynamic-icon-paths').M3eDynamicIconConfig }).dynamic_icon?.enabled
+                ? html`
+                    <m3e-dynamic-icon
+                      .hass=${this.hass}
+                      .entityId=${this._config.entity}
+                      .config=${(this._config as { dynamic_icon?: import('../utils/dynamic-icon-paths').M3eDynamicIconConfig }).dynamic_icon}
+                      .fallbackIcon=${this._config.icon || 'mdi:leaf'}
+                    ></m3e-dynamic-icon>
+                  `
+                : html`<ha-icon icon=${this._config.icon || 'mdi:leaf'}></ha-icon>`}
           </div>
 
           <div class="pg-meta">

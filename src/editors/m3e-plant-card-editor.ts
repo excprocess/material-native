@@ -4,6 +4,8 @@ import type { HomeAssistant } from '../types/home-assistant';
 import type { M3EPlantCardConfig } from '../cards/m3e-plant-card';
 import { getLocale } from '../utils/i18n';
 import './m3e-popup-header-editor';
+import './m3e-dynamic-icon-editor';
+import type { M3eDynamicIconConfig } from '../utils/dynamic-icon-paths';
 
 @customElement('m3e-plant-card-editor')
 export class M3EPlantCardEditor extends LitElement {
@@ -283,6 +285,25 @@ export class M3EPlantCardEditor extends LitElement {
             );
           }}
         ></m3e-popup-header-editor>
+
+        <m3e-dynamic-icon-editor
+          .hass=${this.hass}
+          .entityId=${this._config.entity}
+          .value=${(this._config as { dynamic_icon?: M3eDynamicIconConfig }).dynamic_icon}
+          @m3e-dynamic-icon-changed=${(e: CustomEvent<{ value: M3eDynamicIconConfig }>) => {
+            e.stopPropagation();
+            if (!this._config) return;
+            const next = { ...this._config, dynamic_icon: e.detail.value };
+            this._config = next;
+            this.dispatchEvent(
+              new CustomEvent('config-changed', {
+                detail: { config: next },
+                bubbles: true,
+                composed: true,
+              }),
+            );
+          }}
+        ></m3e-dynamic-icon-editor>
       </div>
     `;
   }

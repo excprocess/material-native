@@ -2,7 +2,9 @@ import { LitElement, css, html } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import type { HomeAssistant } from '../types/home-assistant';
 import type { M3EPopupHeaderConfig } from '../types/popup-header';
+import type { M3eDynamicIconConfig } from '../utils/dynamic-icon-paths';
 import './m3e-popup-header-editor';
+import './m3e-dynamic-icon-editor';
 
 export interface SchemaHeaderFormDef {
   schema: unknown[];
@@ -16,6 +18,7 @@ type SchemaHeaderConfig = Record<string, unknown> & {
   popup_fullscreen?: boolean;
   fullscreen?: boolean;
   header?: M3EPopupHeaderConfig;
+  dynamic_icon?: M3eDynamicIconConfig;
 };
 
 function resolveEntityId(cfg?: SchemaHeaderConfig): string | undefined {
@@ -68,6 +71,9 @@ export function defineSchemaHeaderEditor(
       if (this._config.header !== undefined && next.header === undefined) {
         next.header = this._config.header;
       }
+      if (this._config.dynamic_icon !== undefined && next.dynamic_icon === undefined) {
+        next.dynamic_icon = this._config.dynamic_icon;
+      }
       this._emitConfig(next);
     };
 
@@ -98,6 +104,19 @@ export function defineSchemaHeaderEditor(
               this._emitConfig({ ...this._config, header: e.detail.value });
             }}
           ></m3e-popup-header-editor>
+          <m3e-dynamic-icon-editor
+            .hass=${this.hass}
+            .entityId=${entityId}
+            .entityIds=${Array.isArray(this._config.entities)
+              ? this._config.entities.filter((x): x is string => typeof x === 'string')
+              : undefined}
+            .value=${this._config.dynamic_icon}
+            @m3e-dynamic-icon-changed=${(e: CustomEvent<{ value: M3eDynamicIconConfig }>) => {
+              e.stopPropagation();
+              if (!this._config) return;
+              this._emitConfig({ ...this._config, dynamic_icon: e.detail.value });
+            }}
+          ></m3e-dynamic-icon-editor>
         </div>
       `;
     }
