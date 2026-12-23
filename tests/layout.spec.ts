@@ -4126,4 +4126,104 @@ test('content-driven mobile dialog sizing: tight bottom sheet when fitting, auto
   expect(pageErrors).toEqual([]);
 });
 
+test('m3e-collapse primitive renders styled flex header & grid collapse on both m3e-todo-card and m3e-transit-card', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await waitHarnessReady(page);
+
+  const res = await page.evaluate(async () => {
+    const hass: any = {
+      language: 'it',
+      locale: { language: 'it' },
+      themes: { darkMode: true },
+      states: {
+        'sensor.gtfs_stop_1': {
+          entity_id: 'sensor.gtfs_stop_1',
+          state: '2026-12-23T19:52:00+01:00',
+          attributes: {
+            friendly_name: 'VERTUNNI/SALCITO',
+            device_tracker_id: 'person.test',
+            next_departures_lines: [
+              {
+                route_short_name: '447',
+                headsign: 'REBIBBIA (MB)',
+                departure_datetime: new Date(Date.now() + 60000).toISOString(),
+              },
+            ],
+          },
+        },
+        'todo.shopping': {
+          entity_id: 'todo.shopping',
+          state: '1',
+          attributes: { friendly_name: 'Lista della spesa' },
+        },
+      },
+      callWS: async () => ({ items: [{ uid: '1', summary: 'Latte', status: 'needs_action' }] }),
+      callService: async () => ({}),
+    };
+
+    const transit = document.createElement('m3e-transit-card') as any;
+    transit.setConfig({ type: 'custom:m3e-transit-card', stops: [{ entity: 'sensor.gtfs_stop_1' }] });
+    transit.hass = hass;
+    document.body.appendChild(transit);
+    await transit.updateComplete;
+    await new Promise((r) => setTimeout(r, 150));
+
+    const tHdr = transit.shadowRoot?.querySelector('.m3e-collapse-header') as HTMLElement | null;
+    const tCol = transit.shadowRoot?.querySelector('.m3e-collapse') as HTMLElement | null;
+    const tStyle = tHdr ? getComputedStyle(tHdr) : null;
+    const tColStyle = tCol ? getComputedStyle(tCol) : null;
+
+    const todo = document.createElement('m3e-todo-card') as any;
+    todo.setConfig({ type: 'custom:m3e-todo-card', entities: ['todo.shopping'] });
+    todo.hass = hass;
+    document.body.appendChild(todo);
+    await todo.updateComplete;
+    await new Promise((r) => setTimeout(r, 150));
+
+    const dHdr = todo.shadowRoot?.querySelector('.m3e-collapse-header') as HTMLElement | null;
+    const dCol = todo.shadowRoot?.querySelector('.m3e-collapse') as HTMLElement | null;
+    const dStyle = dHdr ? getComputedStyle(dHdr) : null;
+    const dColStyle = dCol ? getComputedStyle(dCol) : null;
+
+    const out = {
+      transit: {
+        found: Boolean(tHdr),
+        display: tStyle?.display,
+        borderTopWidth: tStyle?.borderTopWidth,
+        minHeight: tStyle?.minHeight,
+        borderTopLeftRadius: tStyle?.borderTopLeftRadius,
+        collapseDisplay: tColStyle?.display,
+      },
+      todo: {
+        found: Boolean(dHdr),
+        display: dStyle?.display,
+        borderTopWidth: dStyle?.borderTopWidth,
+        minHeight: dStyle?.minHeight,
+        borderTopLeftRadius: dStyle?.borderTopLeftRadius,
+        collapseDisplay: dColStyle?.display,
+      },
+    };
+    transit.remove();
+    todo.remove();
+    return out;
+  });
+
+  console.log('COLLAPSE_CHECK:', JSON.stringify(res));
+  expect(res.transit.found).toBe(true);
+  expect(res.transit.display).toBe('flex');
+  expect(res.transit.borderTopWidth).toBe('0px');
+  expect(res.transit.borderTopLeftRadius).toBe('20px');
+  expect(res.transit.collapseDisplay).toBe('grid');
+
+  expect(res.todo.found).toBe(true);
+  expect(res.todo.display).toBe('flex');
+  expect(res.todo.borderTopWidth).toBe('0px');
+  expect(res.todo.borderTopLeftRadius).toBe('20px');
+  expect(res.todo.collapseDisplay).toBe('grid');
+  expect(pageErrors).toEqual([]);
+});
+
 

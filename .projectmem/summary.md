@@ -9,8 +9,7 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - No issues logged yet.
 
 ## Decisions
-- ...4 earlier decisions not shown (`pjm search`, or `search_events(query)` via MCP)
-- Refactor: Refactor button interactions and styles across components [dist/m3e-cards.js]
+- ...5 earlier decisions not shown (`pjm search`, or `search_events(query)` via MCP)
 - Refactor: Refactor button styles across multiple components to improve responsiveness and visual feedback [dist/m3e-cards.js]
 - Refactor: Refactor M3E cards and components for improved functionality and styling [dist/m3e-cards.js]
 - Refactor: refactor: update card imports and enhance CSS minification [dist/m3e-cards.js]
@@ -25,6 +24,7 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - Refactor: Refactor code structure for improved readability and maintainability [dist/m3e-cards.js]
 - Refactor: Refactor code structure for improved readability and maintainability [dist/m3e-cards.js]
 - Refactor: refactor: streamline collapsible components and improve dialog sizing [dist/m3e-cards.js]
+- Refactor: Refactor m3eAlertStyles: Reorganize and restore alert styles with improved structure and maintainability [dist/m3e-cards.js]
 
 ## Notes
 - New feature: feat(audit): add checks for overscroll behavior and touch actions in dialogs and sub-sheets [dist/m3e-cards.js]
@@ -57,8 +57,8 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - `src/cards/m3e-todo-card.ts`
 - `src/cards/m3e-distribution-card.ts`
 - `src/cards/m3e-timer-card.ts`
-- `src/cards/m3e-gallery-card.ts`
 - `src/cards/m3e-history-card.ts`
+- `src/cards/m3e-gallery-card.ts`
 
 ## Open questions
 - None logged yet.
