@@ -32,6 +32,13 @@ import {
   resolveStateContent,
 } from '../utils/entity-display';
 import { ArtworkPalette, extractArtworkPalette } from '../utils/artwork-color';
+import {
+  findAssociatedRemoteEntity,
+  launchAndroidCastSettings,
+  resolveCastAction,
+  resolveIntegrationInfo,
+  stopCastPlayback,
+} from '../utils/cast-support';
 import { getLocale, t } from '../utils/i18n';
 import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
 import '../components/m3e-loading-indicator';
@@ -252,6 +259,9 @@ export class M3EStatusCard extends LitElement {
   // Media volume slider interaction state
   @state() private _volDragging = false;
   @state() private _volPct: number | null = null;
+  @state() private _mediaRemoteEntityId: string | null = null;
+  @state() private _mediaRemoteClosing = false;
+  private _pendingNavPath: string | null = null;
   private _volPendingTimer: number | null = null;
   private _volBaseline: unknown = undefined;
 
@@ -1531,15 +1541,6 @@ export class M3EStatusCard extends LitElement {
         volume_level: Number((pct / 100).toFixed(2)),
       });
     }
-  }
-
-  private _callMediaService(service: string, extra: Record<string, unknown> = {}): void {
-    const media = this._mediaEntity;
-    if (!this.hass || !media) return;
-    this.hass.callService('media_player', service, {
-      entity_id: media.entity_id,
-      ...extra,
-    });
   }
 
   private _openMoreInfo(entityId: string, view?: 'info' | 'history' | 'settings'): void {
@@ -3195,8 +3196,17 @@ export class M3EStatusCard extends LitElement {
 
   private _renderMediaPopup() {
     const entity = this._mediaEntity;
-    const isIdle = !entity || entity.state === 'idle' || entity.state === 'off';
+    const entityId = entity?.entity_id;
     const vol = this._mediaVolumePct;
+    const isIt = getLocale(this.hass).toLowerCase().startsWith('it');
+
+    const associatedRemote = findAssociatedRemoteEntity(
+      this.hass,
+      entityId,
+      this._config?.remote_entity,
+    );
+    const castAction = resolveCastAction(this.hass, entityId);
+    const integration = resolveIntegrationInfo(this.hass, entityId);
 
     return html`
       ${entity
@@ -3217,7 +3227,7 @@ export class M3EStatusCard extends LitElement {
         : nothing}
 
       <div class="modular-stack">
-        <!-- Shape Coding: Full Pill (9999px) for Active Primary Volume Slider -->
+        <!-- 2. Volume slider pill (9999px) -->
         <div
           class="volume-pill ${this._volDragging ? 'is-dragging' : ''}"
           style="--vol-pct: ${vol}%;"
@@ -3244,43 +3254,106 @@ export class M3EStatusCard extends LitElement {
           </div>
         </div>
 
-        <!-- Primary action pill (Stop when active, Turn on when off) -->
-        ${!isIdle
+        <!-- 3. Open remote (only when device has an active associated remote.* entity) -->
+        ${associatedRemote
           ? html`
               <button
                 type="button"
-                class="primary-action-pill"
-                @click=${() => this._callMediaService('media_stop')}
+                class="gh-media-card-btn"
+                data-media-action="open-remote"
+                @pointerdown=${m3ePress}
+                @click=${() => {
+                  this._mediaRemoteClosing = false;
+                  this._mediaRemoteEntityId = associatedRemote;
+                }}
               >
-                ${t(this.hass, 'stop_casting')}
+                <ha-icon icon="mdi:remote"></ha-icon>
+                <span>${isIt ? 'Apri telecomando' : 'Open remote'}</span>
               </button>
             `
-          : entity?.state === 'off'
+          : nothing}
+
+        <!-- 4. Smart Cast button (Stop casting pill when active Cast; Cast my audio card on idle Cast + Android) -->
+        ${castAction === 'stop_casting' && entityId
+          ? html`
+              <button
+                type="button"
+                class="gh-media-pill-btn"
+                data-media-action="stop-casting"
+                @pointerdown=${m3ePress}
+                @click=${() => stopCastPlayback(this.hass, entityId)}
+              >
+                <ha-icon icon="mdi:cast-connected"></ha-icon>
+                <span>${isIt ? 'Interrompi trasmissione' : 'Stop casting'}</span>
+              </button>
+            `
+          : castAction === 'cast_my_audio'
             ? html`
                 <button
                   type="button"
-                  class="primary-action-pill"
-                  @click=${() => this._callMediaService('turn_on')}
+                  class="gh-media-card-btn"
+                  data-media-action="cast-my-audio"
+                  @pointerdown=${m3ePress}
+                  @click=${() => launchAndroidCastSettings()}
                 >
-                  ${t(this.hass, 'turn_on')}
+                  <ha-icon icon="mdi:cast"></ha-icon>
+                  <span>${isIt ? 'Trasmetti il mio audio' : 'Cast my audio'}</span>
                 </button>
               `
             : nothing}
 
-        <!-- Secondary action: opens M3E Now Playing popup by default (or native HA More Info if configured) -->
-        ${entity
+        <!-- 5. Open [Integration Name] -> in-app HA integration settings -->
+        ${integration
           ? html`
               <button
                 type="button"
-                class="secondary-action-card"
-                @click=${() => this._openMediaControls(entity.entity_id)}
+                class="gh-media-card-btn"
+                data-media-action="open-integration"
+                @pointerdown=${m3ePress}
+                @click=${() => {
+                  this._pendingNavPath = integration.path;
+                  this.closePopup();
+                }}
               >
-                <span>${t(this.hass, 'media_controls')}</span>
-                <span>↗</span>
+                <ha-icon icon="mdi:open-in-new"></ha-icon>
+                <span>${isIt ? `Apri ${integration.name}` : `Open ${integration.name}`}</span>
               </button>
             `
           : nothing}
       </div>
+    `;
+  }
+
+  private _renderMediaRemoteOverlay() {
+    if (!this._mediaRemoteEntityId || !this._config) return nothing;
+    const isIt = getLocale(this.hass).toLowerCase().startsWith('it');
+    const remoteCfg = {
+      type: 'custom:m3e-remote-card',
+      entity: this._mediaEntity?.entity_id ?? this._config.entity,
+      remote_entity: this._mediaRemoteEntityId,
+      transparent: true,
+    } as M3ERemoteCardConfig;
+
+    return html`
+      <m3e-sub-sheet
+        slot="side-pane"
+        .open=${!this._mediaRemoteClosing}
+        .sheetTitle=${isIt ? 'Telecomando' : 'Remote'}
+        body-mode="hero"
+        @m3e-close=${() => {
+          this._mediaRemoteClosing = true;
+        }}
+        @m3e-sub-closed=${() => {
+          this._mediaRemoteClosing = false;
+          this._mediaRemoteEntityId = null;
+        }}
+      >
+        <m3e-remote-card
+          .hass=${this.hass}
+          .hideHeader=${true}
+          .remoteConfig=${remoteCfg}
+        ></m3e-remote-card>
+      </m3e-sub-sheet>
     `;
   }
 
@@ -4654,7 +4727,10 @@ export class M3EStatusCard extends LitElement {
             .archetype=${dialogArchetype}
             .draggable=${popupType === 'selector'}
             .hasSidePane=${Boolean(
-              this._activeSheet || this._remoteSelectorSheet || this._inspectedSocketId,
+              this._activeSheet ||
+                this._remoteSelectorSheet ||
+                this._inspectedSocketId ||
+                this._mediaRemoteEntityId,
             )}
             @m3e-close=${(e: Event) => {
               if (e.target !== e.currentTarget) return;
@@ -4670,12 +4746,22 @@ export class M3EStatusCard extends LitElement {
               this._clearPendingOptionTimers();
               this._activeSheetClosing = false;
               this._remoteSheetClosing = false;
+              this._mediaRemoteClosing = false;
+              this._mediaRemoteEntityId = null;
               this._resetSocketPane();
               this._activeSheet = null;
               this._remoteSelectorSheet = null;
               this._clearContainerTimers();
               this._popupOpen = false;
               this._popupRendered = false;
+              const navPath = this._pendingNavPath;
+              this._pendingNavPath = null;
+              if (navPath && typeof window !== 'undefined') {
+                window.history.pushState(null, '', navPath);
+                window.dispatchEvent(
+                  new CustomEvent('location-changed', { bubbles: true, composed: true }),
+                );
+              }
             }}
           >
             <div slot="header" style="display: contents;">
@@ -4787,6 +4873,7 @@ export class M3EStatusCard extends LitElement {
 
             ${this._renderClimateSheetOverlay()}
             ${this._renderRemoteSheetOverlay()}
+            ${this._renderMediaRemoteOverlay()}
             ${this._renderSocketPaneOverlay()}
           </m3e-dialog>
         `;
@@ -7000,34 +7087,64 @@ export class M3EStatusCard extends LitElement {
         grid-column: 1 / -1;
       }
 
-      .secondary-action-card {
-        height: 54px;
+      .gh-media-card-btn,
+      .gh-media-pill-btn {
+        position: relative;
+        overflow: hidden;
+        appearance: none;
         border: 0;
-        border-radius: 20px;
-        padding: 0 16px;
-        background: var(--md-sys-color-surface-container-high, #282930);
-        color: var(--md-sys-color-on-surface, #e3e2e6);
-        font: inherit;
-        font-size: 14px;
-        font-weight: 500;
+        width: 100%;
+        min-height: 64px;
+        padding: 0 20px;
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        gap: 8px;
+        justify-content: flex-start;
+        gap: 16px;
+        font: inherit;
+        font-size: 15px;
+        font-weight: 500;
+        text-align: left;
         cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
         transition:
           transform var(--m3e-spring-spatial-fast),
           background-color var(--m3e-spring-effects-fast);
       }
 
-      .secondary-action-card span:first-child {
+      .gh-media-card-btn {
+        border-radius: 20px;
+        background: var(--md-sys-color-surface-container-high, #282930);
+        color: var(--md-sys-color-on-surface, #e3e2e6);
+      }
+
+      .gh-media-pill-btn {
+        border-radius: 9999px;
+        background: var(--md-sys-color-secondary-container, #40465c);
+        color: var(--md-sys-color-on-secondary-container, #dbe1ff);
+      }
+
+      .gh-media-card-btn ha-icon,
+      .gh-media-pill-btn ha-icon {
+        --mdc-icon-size: 24px;
+        width: 24px;
+        height: 24px;
+        flex-shrink: 0;
+        position: relative;
+        z-index: 1;
+      }
+
+      .gh-media-card-btn span,
+      .gh-media-pill-btn span {
+        position: relative;
+        z-index: 1;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
       }
 
-      .secondary-action-card:active {
-        transform: scale(0.96);
+      .gh-media-card-btn:active,
+      .gh-media-pill-btn:active {
+        transform: scale(0.98);
       }
 
       /* =====================================================================

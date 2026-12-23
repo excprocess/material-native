@@ -4265,18 +4265,21 @@ test('m3e-dynamic-icon: 20 SVG icons, unique clipPath IDs, normalization, WS min
       callService: async () => ({}),
     };
 
-    // 1. All 20 icons render valid SVG + unique clipPath IDs on duplicate instances
+    // 1. All 20 icons render valid SVG at full base contrast (opacity === 1) + unique clipPath IDs
     const renderedIds: string[] = [];
+    const fadedBaseIds: string[] = [];
     for (const id of ALL_20) {
       const el = document.createElement('m3e-dynamic-icon') as any;
       el.hass = hass;
-      el.entityId = 'sensor.phone_batt';
+      el.entityId = 'light.desk'; // off => level 0
       el.config = { enabled: true, icon: id };
       document.body.appendChild(el);
       await el.updateComplete;
       const svgEl = el.shadowRoot?.querySelector('svg');
       const clip = el.shadowRoot?.querySelector('clipPath');
+      const base = el.shadowRoot?.querySelector('.base-layer') as SVGElement | null;
       if (svgEl && clip?.id) renderedIds.push(id);
+      if (!base || Number(getComputedStyle(base).opacity) < 0.99) fadedBaseIds.push(id);
       el.remove();
     }
 
@@ -4298,12 +4301,16 @@ test('m3e-dynamic-icon: 20 SVG icons, unique clipPath IDs, normalization, WS min
     document.body.appendChild(thermo);
     await thermo.updateComplete;
     const t20 = thermo.getAttribute('data-fill-level');
+    const stemY2_50 = Number(thermo.shadowRoot?.querySelector('.stem-bar')?.getAttribute('y2') ?? NaN);
+    const bulbStaticExists = Boolean(thermo.shadowRoot?.querySelector('.static-fill-layer'));
     thermo.hass = { ...hass, states: { ...hass.states, 'sensor.temp_manual': { ...hass.states['sensor.temp_manual'], state: '10' } } };
     await thermo.updateComplete;
     const t10 = thermo.getAttribute('data-fill-level');
+    const stemY2_0 = Number(thermo.shadowRoot?.querySelector('.stem-bar')?.getAttribute('y2') ?? NaN);
     thermo.hass = { ...hass, states: { ...hass.states, 'sensor.temp_manual': { ...hass.states['sensor.temp_manual'], state: '30' } } };
     await thermo.updateComplete;
     const t30 = thermo.getAttribute('data-fill-level');
+    const stemY2_100 = Number(thermo.shadowRoot?.querySelector('.stem-bar')?.getAttribute('y2') ?? NaN);
     thermo.remove();
 
     const bulb = document.createElement('m3e-dynamic-icon') as any;
@@ -4394,6 +4401,11 @@ test('m3e-dynamic-icon: 20 SVG icons, unique clipPath IDs, normalization, WS min
 
     return {
       renderedCount: renderedIds.length,
+      fadedBaseIds,
+      bulbStaticExists,
+      stemY2_0,
+      stemY2_50,
+      stemY2_100,
       clip1,
       clip2,
       t10,
@@ -4414,6 +4426,10 @@ test('m3e-dynamic-icon: 20 SVG icons, unique clipPath IDs, normalization, WS min
   });
 
   expect(res.renderedCount).toBe(20);
+  expect(res.fadedBaseIds).toEqual([]);
+  expect(res.bulbStaticExists).toBe(true);
+  expect(res.stemY2_0).toBeGreaterThan(res.stemY2_50);
+  expect(res.stemY2_50).toBeGreaterThan(res.stemY2_100);
   expect(res.clip1).toBeTruthy();
   expect(res.clip2).toBeTruthy();
   expect(res.clip1).not.toBe(res.clip2);
@@ -4432,6 +4448,146 @@ test('m3e-dynamic-icon: 20 SVG icons, unique clipPath IDs, normalization, WS min
   expect(res.editorOrderOk).toBe(true);
   expect(res.clampedDays).toBe(30);
   expect(res.badgeHeight).toBe(48);
+  expect(pageErrors).toEqual([]);
+});
+
+test('status-card media popup: Google Home layout (no Media & Controls, Open remote, smart Cast, Open Integration)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await waitHarnessReady(page);
+
+  // Helper to open a status-card media popup with custom hass & return action buttons
+  const inspectMediaPopup = async (
+    entityId: string,
+    state: string,
+    platform: string,
+    hasRemote: boolean,
+    androidUa: boolean,
+  ) => {
+    return await page.evaluate(
+      async ({ entityId, state, platform, hasRemote, androidUa }) => {
+        const origUa = navigator.userAgent;
+        Object.defineProperty(navigator, 'userAgent', {
+          configurable: true,
+          value: androidUa
+            ? 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36'
+            : 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0 Safari/537.36',
+        });
+
+        const localizeMap: Record<string, string> = {
+          'component.cast.title': 'Google Cast',
+          'component.alexa_media.title': 'Alexa Media Player',
+        };
+        const hass: any = {
+          language: 'en',
+          locale: { language: 'en' },
+          themes: { darkMode: true },
+          localize: (k: string) => localizeMap[k] ?? '',
+          entities: {
+            [entityId]: { entity_id: entityId, device_id: 'dev_1', platform },
+            ...(hasRemote
+              ? { 'remote.living_tv': { entity_id: 'remote.living_tv', device_id: 'dev_1', platform } }
+              : {}),
+          },
+          states: {
+            [entityId]: {
+              entity_id: entityId,
+              state,
+              attributes: {
+                friendly_name: 'Living Room',
+                volume_level: 0.4,
+                supported_features: 256,
+              },
+            },
+            ...(hasRemote
+              ? { 'remote.living_tv': { entity_id: 'remote.living_tv', state: 'on', attributes: { friendly_name: 'TV Remote' } } }
+              : {}),
+          },
+          callService: async () => ({}),
+        };
+
+        const card = document.createElement('m3e-status-card') as any;
+        card.setConfig({ type: 'custom:m3e-status-card', entity: entityId, popup_type: 'media' });
+        card.hass = hass;
+        document.body.appendChild(card);
+        await card.updateComplete;
+        card.openPopup?.();
+        await card.updateComplete;
+        await new Promise((r) => setTimeout(r, 350));
+
+        const stack = card.shadowRoot?.querySelector('.modular-stack');
+        const textAll = stack?.textContent ?? '';
+        const children = Array.from(stack?.children ?? []).map((el) => ({
+          action: el.getAttribute('data-media-action') || el.getAttribute('role') || el.tagName.toLowerCase(),
+          text: el.textContent?.trim() ?? '',
+          icon: el.querySelector('ha-icon')?.getAttribute('icon') ?? '',
+          radius: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0,
+        }));
+
+        // Test clicking open-integration on non-cast case
+        let navPathAfterClick = '';
+        let locationChangedFired = false;
+        if (platform === 'alexa_media') {
+          const origPath = window.location.pathname;
+          const onLoc = () => { locationChangedFired = true; };
+          window.addEventListener('location-changed', onLoc, { once: true });
+          const btn = stack?.querySelector('[data-media-action="open-integration"]') as HTMLElement | null;
+          btn?.click();
+          await new Promise((r) => setTimeout(r, 420));
+          navPathAfterClick = window.location.pathname;
+          window.history.replaceState(null, '', origPath);
+        }
+
+        card.remove();
+        Object.defineProperty(navigator, 'userAgent', { configurable: true, value: origUa });
+        return {
+          hasMediaControls: /Media & Controls/i.test(textAll),
+          children,
+          navPathAfterClick,
+          locationChangedFired,
+        };
+      },
+      { entityId, state, platform, hasRemote, androidUa },
+    );
+  };
+
+  // 1. Cast TV with associated remote.* (playing)
+  const tvCast = await inspectMediaPopup('media_player.living_tv', 'playing', 'cast', true, false);
+  expect(tvCast.hasMediaControls).toBe(false);
+  expect(tvCast.children.map((c) => c.action)).toEqual([
+    'slider',
+    'open-remote',
+    'stop-casting',
+    'open-integration',
+  ]);
+  expect(tvCast.children[1].icon).toBe('mdi:remote');
+  expect(tvCast.children[2].icon).toBe('mdi:cast-connected');
+  expect(tvCast.children[2].radius).toBeGreaterThanOrEqual(999);
+  expect(tvCast.children[3].icon).toBe('mdi:open-in-new');
+  expect(tvCast.children[3].text).toContain('Open Google Cast');
+
+  // 2. Cast Speaker without remote (idle) on Android -> Cast my audio shown
+  const spkAndroid = await inspectMediaPopup('media_player.nest_mini', 'idle', 'cast', false, true);
+  expect(spkAndroid.children.map((c) => c.action)).toEqual([
+    'slider',
+    'cast-my-audio',
+    'open-integration',
+  ]);
+  expect(spkAndroid.children[1].icon).toBe('mdi:cast');
+
+  // 3. Cast Speaker without remote (idle) on Desktop -> Cast my audio hidden
+  const spkDesktop = await inspectMediaPopup('media_player.nest_mini', 'idle', 'cast', false, false);
+  expect(spkDesktop.children.map((c) => c.action)).toEqual(['slider', 'open-integration']);
+
+  // 4. Non-Cast device (alexa_media) -> no Cast button; Open Alexa Media Player navigates in-app
+  const alexa = await inspectMediaPopup('media_player.echo_dot', 'playing', 'alexa_media', false, true);
+  expect(alexa.children.map((c) => c.action)).toEqual(['slider', 'open-integration']);
+  expect(alexa.children[1].text).toContain('Open Alexa Media Player');
+  expect(alexa.locationChangedFired).toBe(true);
+  expect(alexa.navPathAfterClick).toBe('/config/integrations/integration/alexa_media');
+
   expect(pageErrors).toEqual([]);
 });
 

@@ -289,7 +289,27 @@ export class M3EDynamicIcon extends LitElement {
           </clipPath>
         </defs>
         ${svg`<path class="base-layer" d=${def.basePath} fill="currentColor" />`}
-        ${svg`<path class="fill-layer" d=${def.fillPath} fill="currentColor" clip-path="url(#${this._clipId})" />`}
+        ${def.staticFillPath
+          ? svg`<path class="static-fill-layer" d=${def.staticFillPath} fill="currentColor" />`
+          : ''}
+        ${def.stemLine
+          ? (() => {
+              const { x, bottomY, topY, width } = def.stemLine!;
+              const currentY = bottomY - (bottomY - topY) * level;
+              return level > 0.005
+                ? svg`<line class="stem-bar" x1=${x} y1=${bottomY.toFixed(2)} x2=${x} y2=${currentY.toFixed(2)} stroke="currentColor" stroke-width=${width} stroke-linecap="round" />`
+                : svg`<line class="stem-bar" x1=${x} y1=${bottomY.toFixed(2)} x2=${x} y2=${bottomY.toFixed(2)} stroke="currentColor" stroke-width=${width} stroke-linecap="round" opacity="0" />`;
+            })()
+          : def.steps
+            ? def.steps.map((st) => {
+                const active = level >= st.threshold;
+                const op = active ? 1 : (st.inactiveOpacity ?? 0.22);
+                return svg`<path class="step-layer" d=${st.path} fill="currentColor" style="opacity:${op};" />`;
+              })
+            : svg`<path class="fill-layer" d=${def.fillPath} fill="currentColor" clip-path="url(#${this._clipId})" />`}
+        ${def.raysPath
+          ? svg`<path class="rays-layer" d=${def.raysPath} fill="currentColor" style="opacity:${(0.28 + level * 0.72).toFixed(2)};" />`
+          : ''}
       </svg>
     `;
   }
@@ -316,20 +336,29 @@ export class M3EDynamicIcon extends LitElement {
       overflow: visible;
     }
 
-    .base-layer {
-      opacity: 0.28;
+    .base-layer,
+    .static-fill-layer {
+      opacity: 1;
     }
 
-    .clip-rect {
+    .clip-rect,
+    .stem-bar,
+    .step-layer,
+    .rays-layer {
       transition:
         y 320ms cubic-bezier(0.2, 0, 0, 1),
+        y2 320ms cubic-bezier(0.2, 0, 0, 1),
         height 320ms cubic-bezier(0.2, 0, 0, 1),
         x 320ms cubic-bezier(0.2, 0, 0, 1),
-        width 320ms cubic-bezier(0.2, 0, 0, 1);
+        width 320ms cubic-bezier(0.2, 0, 0, 1),
+        opacity 320ms cubic-bezier(0.2, 0, 0, 1);
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .clip-rect {
+      .clip-rect,
+      .stem-bar,
+      .step-layer,
+      .rays-layer {
         transition: none;
       }
     }

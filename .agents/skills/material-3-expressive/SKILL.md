@@ -271,3 +271,13 @@ Rileggere queste 7 regole prima di modificare qualsiasi dialog, sheet, selettore
   - Opt-in (`dynamic_icon.enabled`, default `false`): se disattivata o non risolta in `'auto'`, pass-through trasparente a `<ha-icon>`. ID `<clipPath>` univoci per istanza, transizione `320ms cubic-bezier(0.2, 0, 0, 1)` (rispetta `prefers-reduced-motion`).
   - Statistiche Long-Term (`src/utils/dynamic-icon-stats.ts`, opt-in `auto_history: true`): usa **solo** `recorder/statistics_during_period` con `types: ['min', 'max']`, `history_days` cappato rigorosamente `1..30` (default `7`), micro-batch `50ms`, cache `30 min`, guardia anti-sbalzi `minSpan` e fallback zero-flicker.
   - Editor `<m3e-dynamic-icon-editor>` montato subito sotto `<m3e-popup-header-editor>` (incluso automaticamente in `M3eSchemaHeaderEditor`).
+
+---
+
+## 7. Workflow di Stabilizzazione & Regole Build/Tag (OBBLIGATORIO)
+
+Il progetto è in fase di **stabilizzazione, bugfix mirati e preparazione alla condivisione community**. Queste regole sono vincolanti su ogni turno:
+
+1. **ZERO Tag Git Casuali:** è **severamente vietato** creare `git tag`, modificare/bumpare la versione in `package.json` o preparare release finché l'utente non lo richiede esplicitamente.
+2. **ZERO Build Automatiche a Ogni Modifica:** **NON** eseguire `npm run build` (e non rigenerare/sporcare `dist/m3e-cards.js`) automaticamente dopo ogni singolo intervento. Durante i bugfix usa controlli leggeri (`npx tsc --noEmit`, `npm run audit:m3e` o test mirati) ed esegui `npm run build` **solo quando richiesto esplicitamente dall'utente** oppure quando serve verificare il bundle finale prima di un test reale su Home Assistant.
+3. **Modalità Bugfix & Stabilizzazione:** privilegia fix chirurgici e non invasivi; evita refactor non richiesti, nuove feature spontanee o cambi di architettura senza approvazione esplicita dell'utente.
