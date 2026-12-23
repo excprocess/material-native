@@ -1679,6 +1679,28 @@ export class M3eTrainCard extends LitElement {
         color: var(--md-sys-color-on-surface);
       }
 
+      @media (max-width: 600px) {
+        dialog.m3e-dialog.is-side-sheet[open] {
+          inset: 0;
+          margin: 0;
+          width: 100vw;
+          max-width: 100vw;
+          height: 100dvh;
+          max-height: 100dvh;
+        }
+
+        dialog.m3e-dialog.is-side-sheet[open] .train-sheet {
+          height: 100dvh;
+          max-height: 100dvh;
+          border-radius: 0;
+          clip-path: none;
+          overflow-y: auto;
+          overscroll-behavior: contain;
+          --m3e-header-bleed-top: calc(var(--m3e-safe-top) + var(--m3e-close-inset));
+          padding-top: calc(var(--m3e-safe-top) + var(--m3e-close-inset));
+        }
+      }
+
       .sheet-header {
         display: flex;
         align-items: flex-start;

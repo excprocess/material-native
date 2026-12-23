@@ -3480,21 +3480,42 @@ test('6 upgrades: Activity history, thermostat dial >= 300px, gradual edge-fade,
       tops.push(sClose?.getBoundingClientRect().top ?? 0);
     }
 
-    // 6. Builtin history header button opens M3 overlay (NOT hass-more-info)
+    // 6. Builtin history header button on binary_sensor opens M3 overlay (NOT hass-more-info)
+    const doorCard = document.createElement('m3e-status-card') as any;
+    doorCard.hass = {
+      ...hass,
+      states: {
+        ...hass.states,
+        'binary_sensor.door_test': {
+          entity_id: 'binary_sensor.door_test',
+          state: 'off',
+          attributes: { friendly_name: 'Porta', device_class: 'door' },
+        },
+      },
+    };
+    doorCard.setConfig({ type: 'custom:m3e-status-card', entity: 'binary_sensor.door_test' });
+    document.body.appendChild(doorCard);
+    await doorCard.updateComplete;
+    doorCard.openPopup();
+    await doorCard.updateComplete;
+    await new Promise((r) => setTimeout(r, 350));
+    const dDlg = doorCard.shadowRoot?.querySelector('m3e-dialog');
+    const dClose = doorCard.shadowRoot?.querySelector('m3e-popup-header')?.shadowRoot?.querySelector('.m3e-ph-lead-btn') as HTMLElement | null;
     let moreInfoFired = false;
     const onMoreInfo = () => { moreInfoFired = true; };
     window.addEventListener('hass-more-info', onMoreInfo, true);
-    const parentTopBefore = sClose?.getBoundingClientRect().top ?? 0;
-    const historyBtn = sensor.shadowRoot?.querySelector('m3e-popup-header')?.shadowRoot?.querySelector('.m3e-ph-actions button') as HTMLElement | null;
+    const parentTopBefore = dClose?.getBoundingClientRect().top ?? 0;
+    const historyBtn = doorCard.shadowRoot?.querySelector('m3e-popup-header')?.shadowRoot?.querySelector('.m3e-ph-actions button') as HTMLElement | null;
     historyBtn?.click();
     await new Promise((r) => setTimeout(r, 300));
     const overlay = document.querySelector('m3e-multistate-popup[data-m3e-history-overlay="1"]') as any;
     const overlayOpened = Boolean(overlay?.shadowRoot?.querySelector('m3e-dialog')?.hasAttribute('open'));
     overlay?.close?.();
     await new Promise((r) => setTimeout(r, 350));
-    const parentStillOpen = Boolean(sDlg?.hasAttribute('open'));
-    const parentTopAfter = sClose?.getBoundingClientRect().top ?? 0;
+    const parentStillOpen = Boolean(dDlg?.hasAttribute('open'));
+    const parentTopAfter = dClose?.getBoundingClientRect().top ?? 0;
     window.removeEventListener('hass-more-info', onMoreInfo, true);
+    doorCard.remove();
     sensor.remove();
     overlay?.remove();
 
@@ -3850,10 +3871,142 @@ test('auto mobileMode keeps Alarmo & binary_sensor compact sheets, Media fullscr
   expect(res.rFirstWasFull).toBe(true);
   expect(res.rSecondIsFull).toBe(false);
 
-  // Media player fullscreen
-  expect(res.mTop).toBeLessThanOrEqual(1);
-  expect(res.mHeight).toBeGreaterThanOrEqual(840);
+  // Media player with short title stays compact bottom sheet (auto mode)
+  expect(res.mTop).toBeGreaterThan(100);
+  expect(res.mHeight).toBeLessThan(680);
   expect(res.mCloseTop).toBeGreaterThanOrEqual(36);
+  expect(pageErrors).toEqual([]);
+});
+
+test('header default history matrix & Activity single-entity cleanup', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(err.message));
+
+  await page.goto('/tests/harness.html', { waitUntil: 'networkidle' });
+  await page.waitForTimeout(200);
+
+  const res = await page.evaluate(async () => {
+    const now = Date.now();
+    const hass = {
+      language: 'en',
+      themes: { darkMode: true },
+      areas: { living: { area_id: 'living', name: 'Living Room' } },
+      entities: {
+        'light.lamp': { entity_id: 'light.lamp', area_id: 'living' },
+      },
+      states: {
+        'alarm_control_panel.home': { entity_id: 'alarm_control_panel.home', state: 'disarmed', attributes: {} },
+        'lock.front': { entity_id: 'lock.front', state: 'locked', attributes: {} },
+        'switch.plug': { entity_id: 'switch.plug', state: 'on', attributes: {} },
+        'climate.home': { entity_id: 'climate.home', state: 'heat', attributes: { hvac_modes: ['off', 'heat'] } },
+        'binary_sensor.door': { entity_id: 'binary_sensor.door', state: 'off', attributes: { device_class: 'door' } },
+        'sensor.mode_text': { entity_id: 'sensor.mode_text', state: 'eco', attributes: {} },
+        'light.lamp': { entity_id: 'light.lamp', state: 'on', attributes: { friendly_name: 'Kitchen Lamp' } },
+        'media_player.salon': { entity_id: 'media_player.salon', state: 'playing', attributes: { supported_features: 128 | 256 } },
+        'plant.ficus': { entity_id: 'plant.ficus', state: 'ok', attributes: {} },
+        'sensor.temp': { entity_id: 'sensor.temp', state: '21.4', attributes: { unit_of_measurement: '°C', state_class: 'measurement' } },
+        'light.group_all': { entity_id: 'light.group_all', state: 'on', attributes: { entity_id: ['light.lamp', 'light.b'] } },
+        'remote.tv': { entity_id: 'remote.tv', state: 'on', attributes: {} },
+        'select.scene': { entity_id: 'select.scene', state: 'Day', attributes: { options: ['Day', 'Night'] } },
+        'calendar.work': { entity_id: 'calendar.work', state: 'off', attributes: {} },
+        'todo.list': { entity_id: 'todo.list', state: '2', attributes: {} },
+        'timer.cook': { entity_id: 'timer.cook', state: 'idle', attributes: {} },
+      },
+      callWS: async (msg: any) => {
+        if (msg?.type === 'history/history_during_period') {
+          return {
+            'light.lamp': [
+              { s: 'off', lu: (now - 3600_000 * 3) / 1000 },
+              { s: 'on', lu: (now - 3600_000) / 1000 },
+            ],
+          };
+        }
+        return {};
+      },
+    };
+
+    const hasHistoryBtn = async (entityId: string) => {
+      const h = document.createElement('m3e-popup-header') as any;
+      h.hass = hass;
+      h.entityId = entityId;
+      h.config = {};
+      document.body.appendChild(h);
+      await h.updateComplete;
+      const buttons = Array.from(h.shadowRoot?.querySelectorAll('.m3e-ph-actions button') ?? []);
+      const found = buttons.some((b) => (b.getAttribute('aria-label') || '').toLowerCase().includes('history'));
+      h.remove();
+      return found;
+    };
+
+    const included = {
+      alarmo: await hasHistoryBtn('alarm_control_panel.home'),
+      lock: await hasHistoryBtn('lock.front'),
+      switch: await hasHistoryBtn('switch.plug'),
+      climate: await hasHistoryBtn('climate.home'),
+      binary_sensor: await hasHistoryBtn('binary_sensor.door'),
+      sensor_text: await hasHistoryBtn('sensor.mode_text'),
+      light_single: await hasHistoryBtn('light.lamp'),
+      media_player: await hasHistoryBtn('media_player.salon'),
+    };
+    const excluded = {
+      plant: await hasHistoryBtn('plant.ficus'),
+      sensor_num: await hasHistoryBtn('sensor.temp'),
+      light_group: await hasHistoryBtn('light.group_all'),
+      remote: await hasHistoryBtn('remote.tv'),
+      select: await hasHistoryBtn('select.scene'),
+      calendar: await hasHistoryBtn('calendar.work'),
+      todo: await hasHistoryBtn('todo.list'),
+      timer: await hasHistoryBtn('timer.cook'),
+    };
+
+    // Binary sensor timeline track has NO duplicate jump-to-present clock button
+    const track = document.createElement('m3e-timeline-track') as any;
+    track.hass = hass;
+    track.entityId = 'binary_sensor.door';
+    document.body.appendChild(track);
+    await track.updateComplete;
+    const trackHasClockBtn = Boolean(
+      track.shadowRoot?.querySelector('button[aria-label*="present"], button[aria-label*="presente"]'),
+    );
+    track.remove();
+
+    // Activity popup single-entity cleanup
+    const ms = document.createElement('m3e-multistate-popup') as any;
+    ms.hass = hass;
+    ms.entityId = 'light.lamp';
+    document.body.appendChild(ms);
+    ms.open();
+    await ms.updateComplete;
+    await new Promise((r) => setTimeout(r, 350));
+    const hasHeroState = Boolean(ms.shadowRoot?.querySelector('.ms-hero-state'));
+    const chipsWithIcons = Array.from(ms.shadowRoot?.querySelectorAll('.filter-chip') ?? []).filter(
+      (c) => c.querySelector('ha-icon, svg'),
+    ).length;
+    const titles = Array.from(ms.shadowRoot?.querySelectorAll('.activity-title') ?? []).map((el) => el.textContent?.trim() ?? '');
+    const metas = Array.from(ms.shadowRoot?.querySelectorAll('.activity-meta') ?? []).map((el) => el.textContent?.trim() ?? '');
+    ms.remove();
+
+    return { included, excluded, trackHasClockBtn, hasHeroState, chipsWithIcons, titles, metas };
+  });
+
+  for (const [k, v] of Object.entries(res.included)) {
+    expect(v, `expected history default ON for ${k}`).toBe(true);
+  }
+  for (const [k, v] of Object.entries(res.excluded)) {
+    expect(v, `expected history default OFF for ${k}`).toBe(false);
+  }
+  expect(res.trackHasClockBtn).toBe(false);
+  expect(res.hasHeroState).toBe(false);
+  expect(res.chipsWithIcons).toBe(0);
+  expect(res.titles.length).toBeGreaterThan(0);
+  for (const t of res.titles) {
+    expect(t).not.toContain('Kitchen Lamp');
+    expect(t).not.toContain(' - ');
+  }
+  for (const m of res.metas) {
+    expect(m).not.toContain('Living Room');
+  }
   expect(pageErrors).toEqual([]);
 });
 

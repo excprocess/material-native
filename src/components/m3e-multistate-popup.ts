@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing, PropertyValues } from 'lit';
+import { LitElement, css, html, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import type { HassEntity, HomeAssistant } from '../types/home-assistant';
 import type { M3EPopupHeaderConfig } from '../types/popup-header';
@@ -8,7 +8,6 @@ import { m3ePress } from '../utils/m3e-press';
 import {
   fetchMultiStateHistory,
   formatClockTime,
-  formatMultiStateLabel,
   formatShortDuration,
   getDayBoundsMs,
   type MultiStateSegment,
@@ -78,6 +77,7 @@ export class M3EMultistatePopup extends LitElement {
   @property({ type: String }) public entityId = '';
   @property({ type: Boolean }) public inline = false;
   @property({ type: Boolean }) public hideUnavailable = false;
+  @property({ type: Boolean }) public multiEntity = false;
   @property({ attribute: false }) public headerConfig?: M3EPopupHeaderConfig;
 
   @state() private _open = false;
@@ -108,6 +108,7 @@ export class M3EMultistatePopup extends LitElement {
       changedProps.has('entityId') ||
       changedProps.has('inline') ||
       changedProps.has('hideUnavailable') ||
+      changedProps.has('multiEntity') ||
       changedProps.has('headerConfig') ||
       changedProps.has('_open') ||
       changedProps.has('_period') ||
@@ -236,7 +237,6 @@ export class M3EMultistatePopup extends LitElement {
               }}
             >
               <span>${chip.label}</span>
-              <ha-icon icon="mdi:chevron-down"></ha-icon>
             </button>
           `,
         )}
@@ -260,14 +260,19 @@ export class M3EMultistatePopup extends LitElement {
                       <div class="activity-list">
                         ${group.items.map((seg) => {
                           const timeStr = formatClockTime(seg.startMs, lang);
-                          const detailStr = areaName || formatShortDuration(seg.durationMs);
-                          const titleStr = entityName ? `${seg.label} - ${entityName}` : seg.label;
+                          const durStr = seg.durationMs >= 60_000 ? formatShortDuration(seg.durationMs) : '';
+                          const titleStr = this.multiEntity && entityName ? `${seg.label} - ${entityName}` : seg.label;
+                          const metaStr = this.multiEntity
+                            ? `${timeStr} · ${areaName || formatShortDuration(seg.durationMs)}`
+                            : durStr
+                              ? `${timeStr} · ${durStr}`
+                              : timeStr;
                           return html`
                             <div class="activity-card ${seg.isUnavailable ? 'is-unavail' : ''}">
                               <ha-icon class="activity-icon" .icon=${iconName}></ha-icon>
                               <div class="activity-text">
                                 <span class="activity-title">${titleStr}</span>
-                                <span class="activity-meta">${timeStr} · ${detailStr}</span>
+                                <span class="activity-meta">${metaStr}</span>
                               </div>
                             </div>
                           `;
@@ -289,7 +294,6 @@ export class M3EMultistatePopup extends LitElement {
     const ent = this._entity;
     const title = resolveEntityName(this.hass, ent, undefined, this.entityId);
     const subtitle = this._isIt ? 'Attività' : 'Activity';
-    const currentLabel = formatMultiStateLabel(this.hass, ent, String(ent?.state ?? ''));
 
     return html`
       <m3e-dialog
@@ -309,7 +313,7 @@ export class M3EMultistatePopup extends LitElement {
         <m3e-popup-header
           slot="header"
           .hass=${this.hass}
-          .config=${this.headerConfig}
+          .config=${this.headerConfig ?? { actions: [] }}
           .fullscreen=${false}
           .defaultTitle=${title}
           .defaultSubtitle=${subtitle}
@@ -317,7 +321,6 @@ export class M3EMultistatePopup extends LitElement {
           @m3e-close=${() => this.close()}
         ></m3e-popup-header>
         <div slot="primary" class="ms-primary">
-          ${currentLabel ? html`<div class="ms-hero-state">${currentLabel}</div>` : nothing}
           ${this._renderBody()}
         </div>
       </m3e-dialog>
@@ -370,7 +373,7 @@ export class M3EMultistatePopup extends LitElement {
         position: relative;
         overflow: hidden;
         height: 32px;
-        padding: 0 12px;
+        padding: 0 14px;
         border-radius: 8px;
         border: 1px solid var(--md-sys-color-outline-variant, #44474f);
         background: transparent;

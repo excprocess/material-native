@@ -4641,7 +4641,7 @@ export class M3EStatusCard extends LitElement {
             .open=${this._popupOpen}
             .originRect=${this._popupOriginRect}
             .archetype=${dialogArchetype}
-            .mobileFullscreen=${popupType === 'media' || (popupType === 'sensor' && Boolean(this._resolveHistoryTarget()))}
+            .mobileFullscreen=${popupType === 'sensor' && Boolean(this._resolveHistoryTarget())}
             .draggable=${popupType === 'selector'}
             .hasSidePane=${Boolean(
               this._activeSheet || this._remoteSelectorSheet || this._inspectedSocketId,

@@ -490,13 +490,6 @@ export class M3ETimelineTrack extends LitElement {
     this._offset = next;
   }
 
-  private _resetToPresent(): void {
-    if (this._offset === 0) return;
-    triggerHaptic('selection');
-    this._setActiveIndex(null);
-    this._offset = 0;
-  }
-
   private _formatPeriodLabel(): string {
     const isIt = this._isIt;
     const hours = Math.max(0.5, Math.min(168, Number(this.hoursToShow) || 24));
@@ -628,21 +621,6 @@ export class M3ETimelineTrack extends LitElement {
                             <path
                               fill="currentColor"
                               d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6-6-6Z"
-                            />
-                          </svg>
-                        </button>
-                        <button
-                          type="button"
-                          class="nav-btn m3e-icon-btn ${this._offset < 0 ? 'is-highlighted' : ''}"
-                          ?disabled=${this._offset === 0}
-                          aria-label=${isIt ? 'Torna al presente' : 'Jump to present'}
-                          @pointerdown=${m3ePress}
-                          @click=${() => this._resetToPresent()}
-                        >
-                          <svg viewBox="0 0 24 24" aria-hidden="true">
-                            <path
-                              fill="currentColor"
-                              d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18Zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12Z"
                             />
                           </svg>
                         </button>

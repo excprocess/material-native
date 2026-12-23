@@ -31,8 +31,13 @@ interface ResolvedAlarm {
   deviceName: string;
   label?: string;
   timeText: string;
+  hour: number;
+  minute: number;
   sortMinutes: number;
   recurrenceText: string;
+  recurringPattern: string;
+  days: string[];
+  isMonthly: boolean;
   isRecurring: boolean;
   enabled: boolean;
   snoozed: boolean;
@@ -147,10 +152,35 @@ function formatRecurrence(
   return { text: isIt ? 'Una volta' : 'Once', recurring: false };
 }
 
+function parseRecurrenceDays(pattern: unknown): { days: string[]; isMonthly: boolean } {
+  const p = typeof pattern === 'string' ? pattern.trim().toUpperCase() : '';
+  if (!p) return { days: [], isMonthly: false };
+  if (p === 'P1D') return { days: ['everyday'], isMonthly: false };
+  if (p === 'XXXX-WD') return { days: ['weekdays'], isMonthly: false };
+  if (p === 'XXXX-WE') return { days: ['weekends'], isMonthly: false };
+  if (p.includes('P1M') || /^XXXX-XX-\d{2}/.test(p)) {
+    return { days: [], isMonthly: true };
+  }
+  const dayTokenMap: Record<string, string> = {
+    '1': 'mon',
+    '2': 'tue',
+    '3': 'wed',
+    '4': 'thu',
+    '5': 'fri',
+    '6': 'sat',
+    '7': 'sun',
+  };
+  const m = p.match(/WXX-([1-7])/);
+  if (m && dayTokenMap[m[1]]) {
+    return { days: [dayTokenMap[m[1]]], isMonthly: false };
+  }
+  return { days: [], isMonthly: false };
+}
+
 function parseAlarmTime(
   originalTime: unknown,
   triggerTime: unknown,
-): { text: string; minutes: number } {
+): { text: string; minutes: number; hour: number; minute: number } {
   if (typeof originalTime === 'string' && originalTime.includes(':')) {
     const parts = originalTime.split(':');
     const hh = Math.max(0, Math.min(23, Number(parts[0]) || 0));
@@ -158,6 +188,8 @@ function parseAlarmTime(
     return {
       text: `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`,
       minutes: hh * 60 + mm,
+      hour: hh,
+      minute: mm,
     };
   }
   if (typeof triggerTime === 'number' && Number.isFinite(triggerTime) && triggerTime > 0) {
@@ -167,9 +199,11 @@ function parseAlarmTime(
     return {
       text: `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`,
       minutes: hh * 60 + mm,
+      hour: hh,
+      minute: mm,
     };
   }
-  return { text: '--:--', minutes: 9999 };
+  return { text: '--:--', minutes: 9999, hour: 7, minute: 30 };
 }
 
 @customElement('m3e-alarm-card')
@@ -181,9 +215,10 @@ export class M3EAlarmCard extends LitElement {
   // Popup state
   @state() private _popupOpen = false;
   @state() private _isClosing = false;
-  @state() private _popupMode: 'detail' | 'create' = 'detail';
+  @state() private _popupMode: 'detail' | 'create' | 'edit' = 'detail';
   @state() private _popupAlarm: ResolvedAlarm | null = null;
   @state() private _confirmDeleteId: string | null = null;
+  private _initialEditDaysKey = '';
 
   // M3 24h Clock Dial & Create Alarm state
   @state() private _dialMode: 'h' | 'm' = 'h';
@@ -475,11 +510,12 @@ export class M3EAlarmCard extends LitElement {
         const snoozed = status === 'SNOOZED';
         if (!enabled && !showDisabled) continue;
 
-        const { text: timeText, minutes: sortMinutes } = parseAlarmTime(
+        const { text: timeText, minutes: sortMinutes, hour, minute } = parseAlarmTime(
           obj.originalTime,
           obj.triggerTime,
         );
         const rec = formatRecurrence(obj.recurringPattern, obj.originalDate, isIt);
+        const recDays = parseRecurrenceDays(obj.recurringPattern);
         const label =
           typeof obj.alarmLabel === 'string' && obj.alarmLabel.trim()
             ? obj.alarmLabel.trim()
@@ -494,8 +530,14 @@ export class M3EAlarmCard extends LitElement {
           deviceName: resolvedMp.name,
           label,
           timeText,
+          hour,
+          minute,
           sortMinutes,
           recurrenceText: rec.text,
+          recurringPattern:
+            typeof obj.recurringPattern === 'string' ? obj.recurringPattern.trim() : '',
+          days: recDays.days,
+          isMonthly: recDays.isMonthly,
           isRecurring: rec.recurring,
           enabled,
           snoozed,
@@ -529,13 +571,45 @@ export class M3EAlarmCard extends LitElement {
     });
   }
 
+  private get _hasUpdateAlarmService(): boolean {
+    const services = (this.hass as unknown as { services?: Record<string, Record<string, unknown>> })
+      ?.services;
+    return Boolean(services?.alexa_media?.update_alarm);
+  }
+
   private async _skipNextAlarm(alarm: ResolvedAlarm): Promise<void> {
     if (!this.hass) return;
+    triggerHaptic('selection');
     this._pending.triggerStateless(`skip:${alarm.id}`, 1200);
     await this.hass.callService('alexa_media', 'skip_next_alarm', {
       entity_id: alarm.mediaPlayerId,
       alarm_id: alarm.alarmId,
     });
+  }
+
+  private async _updateAlarm(): Promise<void> {
+    if (!this.hass || this._saving || !this._popupAlarm) return;
+    const alarm = this._popupAlarm;
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const timeStr = `${pad(this._createHour)}:${pad(this._createMinute)}:00`;
+    const payload: Record<string, unknown> = {
+      entity_id: alarm.mediaPlayerId,
+      alarm_id: alarm.alarmId,
+      time: timeStr,
+    };
+    const nextDaysKey = [...this._createDays].sort().join(',');
+    // Per AMP services.yaml: omit `days` when unchanged to preserve recurrence / future one-off date.
+    if (nextDaysKey !== this._initialEditDaysKey) {
+      payload.days = [...this._createDays];
+    }
+    this._saving = true;
+    try {
+      await this.hass.callService('alexa_media', 'update_alarm', payload);
+      triggerHaptic('success');
+      this._closePopup();
+    } finally {
+      this._saving = false;
+    }
   }
 
   private async _deleteAlarm(alarm: ResolvedAlarm): Promise<void> {
@@ -607,7 +681,7 @@ export class M3EAlarmCard extends LitElement {
      POPUP & CAROUSEL GESTURES
      ========================================================================= */
   private async _openPopup(
-    mode: 'detail' | 'create',
+    mode: 'detail' | 'create' | 'edit',
     alarm?: ResolvedAlarm | null,
     originRect?: DOMRect,
   ): Promise<void> {
@@ -627,9 +701,17 @@ export class M3EAlarmCard extends LitElement {
       this._createTargetPlayer = alarm?.mediaPlayerId || players[0]?.entityId || '';
       this._dialMode = 'h';
       this._createDays = [];
+      this._initialEditDaysKey = '';
       this._createAlarmType = 'default';
       this._createMusicProvider = '';
       this._createMusicEntity = '';
+    } else if (mode === 'edit' && alarm) {
+      this._createTargetPlayer = alarm.mediaPlayerId;
+      this._dialMode = 'h';
+      this._createHour = alarm.hour;
+      this._createMinute = alarm.minute;
+      this._createDays = [...alarm.days];
+      this._initialEditDaysKey = [...alarm.days].sort().join(',');
     }
     this._popupOpen = true;
     this._isClosing = false;
@@ -824,7 +906,9 @@ export class M3EAlarmCard extends LitElement {
 
   private _renderPopup() {
     const it = this._isIt;
+    const isEdit = this._popupMode === 'edit' && Boolean(this._popupAlarm);
     const isCreate = this._popupMode === 'create' || !this._popupAlarm;
+    const isDialMode = isCreate || isEdit;
     const alarm = this._popupAlarm;
     const players = this._getAlexaPlayers();
 
@@ -837,7 +921,7 @@ export class M3EAlarmCard extends LitElement {
 
     return html`
       <dialog
-        class="m3e-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''} ${isCreate ? 'is-wide-2pane alarm-create-dialog' : ''} ${this._soundSheetOpen && soundEntity && soundOptions.length > 0 ? 'has-side-pane' : ''}"
+        class="m3e-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''} ${isDialMode ? 'is-wide-2pane alarm-create-dialog' : ''} ${this._soundSheetOpen && soundEntity && soundOptions.length > 0 ? 'has-side-pane' : ''}"
         @cancel=${(e: Event) => {
           e.preventDefault();
           this._closePopup();
@@ -854,21 +938,27 @@ export class M3EAlarmCard extends LitElement {
             .hass=${this.hass}
             .config=${this._config?.header}
             .fullscreen=${Boolean(this._config?.popup_fullscreen)}
-            .defaultTitle=${isCreate
+            .defaultTitle=${isEdit
               ? it
-                ? 'Nuova sveglia'
-                : 'New alarm'
-              : alarm?.label || alarm?.deviceName || (it ? 'Sveglia' : 'Alarm')}
-            .defaultSubtitle=${isCreate
-              ? 'Alexa Media Player'
-              : alarm?.label && alarm?.deviceName && alarm.label !== alarm.deviceName
-                ? alarm.deviceName
-                : ''}
+                ? 'Modifica sveglia'
+                : 'Edit alarm'
+              : isCreate
+                ? it
+                  ? 'Nuova sveglia'
+                  : 'New alarm'
+                : alarm?.label || alarm?.deviceName || (it ? 'Sveglia' : 'Alarm')}
+            .defaultSubtitle=${isEdit
+              ? alarm?.deviceName || ''
+              : isCreate
+                ? 'Alexa Media Player'
+                : alarm?.label && alarm?.deviceName && alarm.label !== alarm.deviceName
+                  ? alarm.deviceName
+                  : ''}
             .entityId=${alarm?.sensorEntityId ?? this._config?.entity}
             @m3e-close=${() => this._closePopup()}
           ></m3e-popup-header>
 
-          ${isCreate
+          ${isDialMode
             ? html`
                 <div class="m3e-adaptive-panes">
                   <div class="m3e-pane alarm-dial-pane">
@@ -935,8 +1025,8 @@ export class M3EAlarmCard extends LitElement {
                     </div>
                   </div>
 
-                  <!-- Native M3 Filter Chips for Echo Device -->
-                  ${players.length > 0
+                  <!-- Native M3 Filter Chips for Echo Device (create only) -->
+                  ${!isEdit && players.length > 0
                     ? html`
                         <div class="m3-group">
                           <span class="m3-group-label">${it ? 'Dispositivo Echo' : 'Echo device'}</span>
@@ -963,8 +1053,11 @@ export class M3EAlarmCard extends LitElement {
                       `
                     : nothing}
 
-                  <!-- Google Home Segmented Alarm Type -->
-                  <div class="m3-group">
+                  ${isEdit
+                    ? nothing
+                    : html`
+                        <!-- Google Home Segmented Alarm Type -->
+                        <div class="m3-group">
                     <span class="m3-group-label">${it ? 'Suoneria' : 'Alarm sound'}</span>
                     <div class="m3e-gh-segmented">
                       <button
@@ -1065,18 +1158,27 @@ export class M3EAlarmCard extends LitElement {
                         </div>
                       `
                     : nothing}
+                      `}
                 </div>
 
                 <button
                   type="button"
                   class="m3-pill-btn is-primary"
-                  ?disabled=${this._saving || (!this._createTargetPlayer && players.length === 0)}
-                  @click=${() => this._createAlarm()}
+                  ?disabled=${this._saving || (!isEdit && !this._createTargetPlayer && players.length === 0)}
+                  @click=${() => (isEdit ? void this._updateAlarm() : void this._createAlarm())}
                 >
                   ${this._saving
                     ? html`<m3e-loading-indicator size="20"></m3e-loading-indicator>`
                     : html`<ha-icon icon="mdi:alarm-check"></ha-icon>`}
-                  <span>${it ? 'Crea sveglia' : 'Create alarm'}</span>
+                  <span>
+                    ${isEdit
+                      ? it
+                        ? 'Salva modifiche'
+                        : 'Save changes'
+                      : it
+                        ? 'Crea sveglia'
+                        : 'Create alarm'}
+                  </span>
                 </button>
                   </div>
                 </div>
@@ -1106,11 +1208,34 @@ export class M3EAlarmCard extends LitElement {
                       </span>
                     </button>
 
+                    ${alarm.enabled && !alarm.isMonthly && this._hasUpdateAlarmService
+                      ? html`
+                          <button
+                            type="button"
+                            class="m3-squircle-btn"
+                            @pointerdown=${m3ePress}
+                            @click=${() => {
+                              this._popupMode = 'edit';
+                              this._createTargetPlayer = alarm.mediaPlayerId;
+                              this._dialMode = 'h';
+                              this._createHour = alarm.hour;
+                              this._createMinute = alarm.minute;
+                              this._createDays = [...alarm.days];
+                              this._initialEditDaysKey = [...alarm.days].sort().join(',');
+                            }}
+                          >
+                            <ha-icon icon="mdi:pencil-outline"></ha-icon>
+                            <span>${it ? 'Modifica sveglia' : 'Edit alarm'}</span>
+                          </button>
+                        `
+                      : nothing}
+
                     ${alarm.enabled && alarm.isRecurring
                       ? html`
                           <button
                             type="button"
                             class="m3-squircle-btn"
+                            @pointerdown=${m3ePress}
                             @click=${() => this._skipNextAlarm(alarm)}
                           >
                             <ha-icon icon="mdi:skip-next"></ha-icon>

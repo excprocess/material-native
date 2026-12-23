@@ -487,7 +487,6 @@ export class M3EMediaPopup extends LitElement {
         .open=${this._open}
         .originRect=${this._originRect}
         .archetype=${this.fullscreen ? 'fullscreen' : 'two-pane'}
-        .mobileFullscreen=${true}
         .hasSidePane=${!this.hideCastToggle && this._castSheetRendered}
         style="--m3e-pane-cols: 300px 1fr; --m3e-pane-gap: 32px; --m3e-dialog-wide-width: 820px; ${paletteVars}"
         @m3e-close=${(e: Event) => {

@@ -8,6 +8,7 @@ import type {
   HomeAssistant,
   M3ETransitCardConfig,
   M3ETransitLineEntry,
+  M3ETransitStopEntry,
 } from '../types/home-assistant';
 import { m3eBaseStyles, m3eDialogStyles } from '../styles/m3e-tokens';
 import {
@@ -329,6 +330,18 @@ interface HaMapElement extends HTMLElement {
   fitMap?: (opts?: { zoom?: number; pad?: number }) => void;
 }
 
+const MAX_TRANSIT_STOPS = 5;
+
+interface TransitStopGroup {
+  key: string;
+  entityId: string;
+  title: string;
+  subtitle: string;
+  unavailable: boolean;
+  departures: NormalizedDeparture[];
+  collapsed: boolean;
+}
+
 @customElement('m3e-transit-card')
 export class M3eTransitCard extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
@@ -336,10 +349,11 @@ export class M3eTransitCard extends LitElement {
   @state() private _nowMs = Date.now();
 
   // Header & filtering state
-  @state() private _viewMode: 'lines' | 'journeys' = 'lines';
+  @state() private _viewMode: 'stops' | 'journeys' = 'journeys';
   @state() private _selectedLine: string | null = null;
   @state() private _selectedTripKey: string | null = null;
   @state() private _showPrevious = false;
+  @state() private _stopCollapsed: Record<string, boolean> = {};
 
   // Modal Bottom Sheet state
   @state() private _popupOpen = false;
@@ -388,8 +402,9 @@ export class M3eTransitCard extends LitElement {
 
   public setConfig(config: M3ETransitCardConfig): void {
     const entries = this._normalizeEntries(config);
-    if (!entries.length) {
-      throw new Error('Please define at least one GTFS2 sensor in lines or entities');
+    const stops = this._normalizeStops(config);
+    if (!entries.length && !stops.length) {
+      throw new Error('Please define at least one GTFS2 sensor in stops, lines or entities');
     }
     this._config = {
       max_departures: 4,
@@ -403,9 +418,51 @@ export class M3eTransitCard extends LitElement {
       ...config,
     };
     this._showPrevious = Boolean(this._config.show_previous);
-    if (this._config.trips && this._config.trips.length > 0) {
+    const nextCollapsed: Record<string, boolean> = {};
+    stops.forEach((s, idx) => {
+      const key = `${s.entity}:${idx}`;
+      nextCollapsed[key] =
+        key in this._stopCollapsed ? this._stopCollapsed[key] : Boolean(s.collapsed);
+    });
+    this._stopCollapsed = nextCollapsed;
+    if (stops.length > 0 && !entries.length) {
+      this._viewMode = 'stops';
+    } else if (this._config.trips && this._config.trips.length > 0) {
+      this._viewMode = 'journeys';
+    } else if (stops.length > 0) {
+      this._viewMode = 'stops';
+    } else {
       this._viewMode = 'journeys';
     }
+  }
+
+  private _normalizeStops(config?: M3ETransitCardConfig): M3ETransitStopEntry[] {
+    if (!config) return [];
+    if (Array.isArray(config.stops) && config.stops.length > 0) {
+      return config.stops
+        .map((item) => (typeof item === 'string' ? { entity: item } : item))
+        .filter((s) => Boolean(s.entity))
+        .slice(0, MAX_TRANSIT_STOPS);
+    }
+    return [];
+  }
+
+  private _resolveStopEntries(): M3ETransitStopEntry[] {
+    const explicit = this._normalizeStops(this._config);
+    if (explicit.length > 0) return explicit;
+    if (!this.hass) return [];
+    return this._normalizeEntries(this._config)
+      .filter((e) => isGtfsLocalStopSensor(e.entity, this.hass!.states[e.entity]))
+      .slice(0, MAX_TRANSIT_STOPS)
+      .map((e) => ({ entity: e.entity }));
+  }
+
+  private _toggleStopCollapse(key: string, currentCollapsed: boolean): void {
+    triggerHaptic('selection');
+    this._stopCollapsed = {
+      ...this._stopCollapsed,
+      [key]: !currentCollapsed,
+    };
   }
 
   private _normalizeEntries(config?: M3ETransitCardConfig): M3ETransitLineEntry[] {
@@ -555,6 +612,7 @@ export class M3eTransitCard extends LitElement {
       changedProps.has('_config') ||
       changedProps.has('_nowMs') ||
       changedProps.has('_viewMode') ||
+      changedProps.has('_stopCollapsed') ||
       changedProps.has('_selectedLine') ||
       changedProps.has('_selectedTripKey') ||
       changedProps.has('_showPrevious') ||
@@ -581,7 +639,11 @@ export class M3eTransitCard extends LitElement {
       if (oldHass.language !== this.hass.language) return true;
       if (oldHass.themes?.darkMode !== this.hass.themes?.darkMode) return true;
       const entries = this._normalizeEntries(this._config);
-      return entries.some((e) => oldHass.states[e.entity] !== this.hass!.states[e.entity]);
+      const stops = this._normalizeStops(this._config);
+      return (
+        entries.some((e) => oldHass.states[e.entity] !== this.hass!.states[e.entity]) ||
+        stops.some((s) => oldHass.states[s.entity] !== this.hass!.states[s.entity])
+      );
     }
     return false;
   }
@@ -3057,15 +3119,262 @@ export class M3eTransitCard extends LitElement {
     `;
   }
 
+  private _collectStopGroups(): TransitStopGroup[] {
+    if (!this.hass) return [];
+    const it = this._isItalian();
+    const stopEntries = this._resolveStopEntries();
+    const maxPerStop = this._config?.max_departures ?? 4;
+
+    return stopEntries.map((stop, idx) => {
+      const key = `${stop.entity}:${idx}`;
+      const ent = this.hass!.states[stop.entity];
+      const attrs = (ent?.attributes ?? {}) as Record<string, unknown>;
+      const unavailable = !ent || ent.state === 'unavailable' || ent.state === 'unknown';
+      const title =
+        stop.name ||
+        cleanGtfsStr(
+          attrs.origin_station_stop_name ?? attrs.stop_name ?? attrs.friendly_name,
+        ) ||
+        stop.entity;
+
+      const rawDeps = unavailable ? [] : this._extractRawDepartures(ent, '');
+      const parsed: NormalizedDeparture[] = [];
+
+      rawDeps.forEach((raw, rIdx) => {
+        if (raw.no_boarding) return;
+        const depLine =
+          cleanGtfsStr(raw.route_short_name ?? raw.route ?? raw.route_id) || '?';
+        const { bg: depBg, fg: depFg } = this._resolveLineColor(
+          depLine,
+          undefined,
+          raw.route_color,
+          raw.route_text_color,
+        );
+        const depModeIcon = getModeIcon(
+          raw.route_type ?? (attrs.route_route_type as number | string | undefined),
+          raw.icon ?? cleanGtfsStr(attrs.icon),
+        );
+        const depRawStr = raw.departure_realtime || raw.departure_time || raw.departure;
+        const depMs = parseTimestampMs(depRawStr, this._nowMs);
+        const minutes =
+          typeof raw.minutes === 'number' && !Number.isNaN(raw.minutes)
+            ? Math.round(raw.minutes)
+            : depMs !== null
+              ? Math.round((depMs - this._nowMs) / 60000)
+              : 0;
+        if (minutes < 0 && !(raw.cancelled || raw.not_stopping)) return;
+        if ((raw.cancelled || raw.not_stopping) && minutes < -5) return;
+
+        let signedDeltaMin = 0;
+        let hasDelayInfo = false;
+        if (typeof raw.delay_minutes === 'number' && Number.isFinite(raw.delay_minutes)) {
+          signedDeltaMin = Math.round(raw.delay_minutes);
+          hasDelayInfo = true;
+        } else if (typeof raw.delay_realtime === 'number' && Number.isFinite(raw.delay_realtime)) {
+          signedDeltaMin = Math.round(raw.delay_realtime / 60);
+          hasDelayInfo = true;
+        } else if (typeof raw.delay_rt === 'number' && Number.isFinite(raw.delay_rt)) {
+          signedDeltaMin =
+            Math.abs(raw.delay_rt) > 60 ? Math.round(raw.delay_rt / 60) : Math.round(raw.delay_rt);
+          hasDelayInfo = true;
+        } else if (typeof raw.delay === 'number' && Number.isFinite(raw.delay)) {
+          signedDeltaMin =
+            Math.abs(raw.delay) > 60 ? Math.round(raw.delay / 60) : Math.round(raw.delay);
+          hasDelayInfo = true;
+        }
+
+        const isRealtime = Boolean(
+          raw.real_time || raw.is_realtime || raw.departure_realtime || hasDelayInfo,
+        );
+        let statusKind: NormalizedDeparture['statusKind'] = 'scheduled';
+        if (raw.cancelled) statusKind = 'cancelled';
+        else if (raw.not_stopping) statusKind = 'not_stopping';
+        else if (isRealtime && signedDeltaMin > 0) statusKind = 'delayed';
+        else if (isRealtime && signedDeltaMin < 0) statusKind = 'early';
+        else if (isRealtime) statusKind = 'on_time';
+
+        const departClock = formatClock(depRawStr);
+        const schedClock = formatClock(raw.scheduled_time || raw.departure_time || raw.departure);
+        const arrClock = raw.no_alighting
+          ? undefined
+          : formatClock(raw.arrival_realtime || raw.arrival_time || raw.arrival);
+
+        const originLabel = cleanGtfsStr(raw.origin_stop ?? raw.stop_name ?? title) || title;
+        const headsignLabel =
+          cleanGtfsStr(
+            raw.headsign ??
+              raw.trip_headsign ??
+              raw.destination_stop ??
+              raw.destination_stop_name ??
+              raw.destination,
+          ) || depLine;
+
+        parsed.push({
+          id: `${stop.entity}-stop-${rIdx}-${raw.trip_id ?? depLine}-${depRawStr ?? minutes}`,
+          entityId: stop.entity,
+          tripId: cleanGtfsStr(raw.trip_id) || undefined,
+          vehicleLabel:
+            cleanGtfsStr(raw.vehicle_label ?? raw.vehicle_id ?? raw.vehicle ?? raw.bus_id ?? raw.matricola) ||
+            undefined,
+          line: depLine,
+          lineBg: depBg,
+          lineFg: depFg,
+          modeIcon: depModeIcon,
+          origin: originLabel,
+          headsign: headsignLabel,
+          minutes,
+          departureClock: departClock,
+          scheduledClock: schedClock,
+          arrivalClock: arrClock,
+          durationMin: raw.duration_min,
+          statusKind,
+          deltaMin: Math.abs(signedDeltaMin),
+          signedDeltaMin,
+          shortTurnStop: cleanGtfsStr(raw.short_turn_stop) || undefined,
+          isRealtime,
+          occupancyLevel: 0,
+          originLat: toFiniteCoord(raw.origin_lat ?? attrs.latitude),
+          originLon: toFiniteCoord(raw.origin_lon ?? attrs.longitude),
+          stops: [],
+        });
+      });
+
+      parsed.sort((a, b) => a.minutes - b.minutes);
+      const upcoming = parsed.slice(0, maxPerStop);
+      const collapsed =
+        key in this._stopCollapsed ? this._stopCollapsed[key] : Boolean(stop.collapsed);
+
+      const distVal = typeof attrs.distance === 'number' && Number.isFinite(attrs.distance)
+        ? `${Math.round(attrs.distance)} m`
+        : '';
+      const countText = unavailable
+        ? it
+          ? 'Non disponibile'
+          : 'Unavailable'
+        : upcoming.length === 0
+          ? it
+            ? 'Nessuna partenza'
+            : 'No departures'
+          : `${upcoming.length} ${upcoming.length === 1 ? (it ? 'partenza' : 'departure') : it ? 'partenze' : 'departures'}`;
+      const subtitle = distVal ? `${distVal} · ${countText}` : countText;
+
+      return {
+        key,
+        entityId: stop.entity,
+        title,
+        subtitle,
+        unavailable,
+        departures: upcoming,
+        collapsed,
+      };
+    });
+  }
+
+  private _renderDepartureRow(dep: NormalizedDeparture, it: boolean) {
+    const isStruck = dep.statusKind === 'cancelled' || dep.statusKind === 'not_stopping';
+    const struckLabel =
+      dep.statusKind === 'cancelled'
+        ? it
+          ? 'Soppressa'
+          : 'Cancelled'
+        : dep.statusKind === 'not_stopping'
+          ? it
+            ? 'Non ferma qui'
+            : 'Not stopping here'
+          : '';
+    const matricolaText = dep.vehicleLabel || dep.tripId || '';
+
+    return html`
+      <button
+        type="button"
+        class=${classMap({
+          'seg-item': true,
+          struck: isStruck,
+          past: dep.minutes < 0 && !isStruck,
+        })}
+        @click=${() => this._openSheet('departure', dep)}
+      >
+        <span
+          class="line-monogram"
+          style=${styleMap({ backgroundColor: dep.lineBg, color: dep.lineFg })}
+        >
+          ${dep.line}
+        </span>
+
+        <div class="item-body">
+          <div class="item-headline-row">
+            <span class="item-headline">${dep.headsign}</span>
+            ${matricolaText
+              ? html`<span class="headline-matricola">${matricolaText}</span>`
+              : nothing}
+          </div>
+          <div class="item-supporting">
+            ${struckLabel
+              ? html`<span class=${classMap({ 'st-label': true, [dep.statusKind]: true })}>
+                  ${struckLabel}
+                </span>`
+              : nothing}
+            ${dep.departureClock
+              ? html`<span class=${classMap({ 'clock-val': true, struck: isStruck })}>
+                  ${struckLabel ? `· ${dep.departureClock}` : dep.departureClock}
+                </span>`
+              : nothing}
+            ${dep.signedDeltaMin !== 0 &&
+            dep.scheduledClock &&
+            dep.scheduledClock !== dep.departureClock &&
+            !isStruck
+              ? html`<span class="clock-val struck">(${dep.scheduledClock})</span>`
+              : nothing}
+            ${this._config?.show_duration && dep.arrivalClock && !isStruck
+              ? html`<span>→ ${dep.arrivalClock}</span>`
+              : nothing}
+            ${dep.shortTurnStop
+              ? html`<span class="short-turn">· ${dep.shortTurnStop}</span>`
+              : nothing}
+          </div>
+        </div>
+
+        <div
+          class=${classMap({
+            'item-trailing': true,
+            [dep.statusKind]: !isStruck,
+          })}
+        >
+          ${isStruck
+            ? html`<ha-icon class="struck-icon" icon="mdi:cancel"></ha-icon>`
+            : html`
+                <span class="eta-val">
+                  ${dep.minutes <= 0
+                    ? dep.minutes < 0
+                      ? `${Math.abs(dep.minutes)}`
+                      : it
+                        ? 'Ora'
+                        : 'Now'
+                    : dep.minutes}
+                </span>
+                ${dep.minutes !== 0
+                  ? html`<span class="eta-unit">
+                      ${dep.minutes < 0 ? (it ? 'fa' : 'ago') : 'min'}
+                    </span>`
+                  : nothing}
+              `}
+        </div>
+      </button>
+    `;
+  }
+
   protected render() {
     const it = this._isItalian();
     const { lineMetas, departures, journeys, alerts, defaultTitle, hasRealtime } =
       this._collectData();
+    const stopGroups = this._collectStopGroups();
+    const allStopDeps = stopGroups.flatMap((g) => g.departures);
+    const effectiveHasRealtime = hasRealtime || allStopDeps.some((d) => d.isRealtime);
 
     const title =
       this._config?.title ??
       this._config?.name ??
-      (defaultTitle || (it ? 'Trasporti' : 'Transit'));
+      (defaultTitle || stopGroups[0]?.title || (it ? 'Trasporti' : 'Transit'));
 
     const filteredDeps = this._selectedLine
       ? departures.filter((d) => d.line === this._selectedLine)
@@ -3105,7 +3414,7 @@ export class M3eTransitCard extends LitElement {
             <div class="title-col">
               <span class="card-title">${title}</span>
               <span class="feed-sub">
-                ${hasRealtime
+                ${effectiveHasRealtime
                   ? it
                     ? 'Tempo reale · GTFS-RT'
                     : 'Realtime · GTFS-RT'
@@ -3116,7 +3425,7 @@ export class M3eTransitCard extends LitElement {
             </div>
           </div>
 
-          ${this._config?.show_map !== false
+          ${this._config?.show_map !== false && lineMetas.length > 0
             ? html`
                 <button
                   type="button"
@@ -3130,7 +3439,7 @@ export class M3eTransitCard extends LitElement {
             : nothing}
         </div>
 
-        <!-- Official M3 Outlined Segmented Button (Linee | Viaggi) -->
+        <!-- Official M3 Outlined Segmented Button (Fermate | Viaggi) -->
         <div
           class="m3e-segmented-btn"
           role="group"
@@ -3138,17 +3447,17 @@ export class M3eTransitCard extends LitElement {
         >
           <button
             type="button"
-            class=${classMap({ 'm3e-seg-option': true, selected: this._viewMode === 'lines' })}
-            aria-pressed=${String(this._viewMode === 'lines')}
+            class=${classMap({ 'm3e-seg-option': true, selected: this._viewMode === 'stops' })}
+            aria-pressed=${String(this._viewMode === 'stops')}
             @pointerdown=${m3ePress}
             @click=${() => {
-              this._viewMode = 'lines';
+              this._viewMode = 'stops';
             }}
           >
-            <span class="m3e-seg-check-wrap ${this._viewMode === 'lines' ? 'is-shown' : ''}">
+            <span class="m3e-seg-check-wrap ${this._viewMode === 'stops' ? 'is-shown' : ''}">
               <ha-icon class="m3e-seg-check" icon="mdi:check"></ha-icon>
             </span>
-            <span>${it ? 'Linee' : 'Lines'}</span>
+            <span>${it ? 'Fermate' : 'Stops'}</span>
           </button>
 
           <button
@@ -3167,8 +3476,8 @@ export class M3eTransitCard extends LitElement {
           </button>
         </div>
 
-        <!-- M3 Filter Chips Row -->
-        ${this._viewMode === 'lines'
+        <!-- M3 Filter Chips Row (Journeys tab) -->
+        ${this._viewMode === 'journeys' && (lineMetas.length > 0 || uniqueTripKeys.length > 1)
           ? html`
               <div class="chips-row">
                 ${lineMetas.map((meta) => {
@@ -3206,6 +3515,27 @@ export class M3eTransitCard extends LitElement {
                   `;
                 })}
 
+                ${uniqueTripKeys.length > 1
+                  ? uniqueTripKeys.map((j) => {
+                      const key = `${j.from}→${j.to}`;
+                      const selected = this._selectedTripKey === key;
+                      return html`
+                        <button
+                          type="button"
+                          class=${classMap({ 'm3-filter-chip': true, selected })}
+                          @click=${() => {
+                            this._selectedTripKey = selected ? null : key;
+                          }}
+                        >
+                          <span class="chip-check-wrap ${selected ? 'is-shown' : ''}">
+                            <ha-icon class="chip-icon" icon="mdi:check"></ha-icon>
+                          </span>
+                          <span>${j.name}</span>
+                        </button>
+                      `;
+                    })
+                  : nothing}
+
                 ${previousDeps.length > 0
                   ? html`
                       <button
@@ -3222,30 +3552,7 @@ export class M3eTransitCard extends LitElement {
                   : nothing}
               </div>
             `
-          : uniqueTripKeys.length > 1
-            ? html`
-                <div class="chips-row">
-                  ${uniqueTripKeys.map((j) => {
-                    const key = `${j.from}→${j.to}`;
-                    const selected = this._selectedTripKey === key;
-                    return html`
-                      <button
-                        type="button"
-                        class=${classMap({ 'm3-filter-chip': true, selected })}
-                        @click=${() => {
-                          this._selectedTripKey = selected ? null : key;
-                        }}
-                      >
-                        <span class="chip-check-wrap ${selected ? 'is-shown' : ''}">
-                          <ha-icon class="chip-icon" icon="mdi:check"></ha-icon>
-                        </span>
-                        <span>${j.name}</span>
-                      </button>
-                    `;
-                  })}
-                </div>
-              `
-            : nothing}
+          : nothing}
 
         <!-- M3 Filled Card Alert Banner -->
         ${alerts.length > 0
@@ -3257,165 +3564,159 @@ export class M3eTransitCard extends LitElement {
             `
           : nothing}
 
-        <!-- M3 Expressive Segmented List Items -->
-        ${this._viewMode === 'lines'
+        <!-- Tab Content -->
+        ${this._viewMode === 'stops'
           ? html`
-              <div class="segmented-list">
-                ${visibleDeps.length === 0
+              <div class="stops-stack">
+                ${stopGroups.length === 0
                   ? html`
-                      <div class="seg-item empty">
-                        <ha-icon icon="mdi:bus-clock"></ha-icon>
-                        <span>${it ? 'Nessuna partenza prevista' : 'No upcoming departures'}</span>
+                      <div class="segmented-list">
+                        <div class="seg-item empty">
+                          <ha-icon icon="mdi:bus-stop-uncovered"></ha-icon>
+                          <span>
+                            ${it
+                              ? 'Aggiungi fino a 5 fermate GTFS2 dall’editor della card'
+                              : 'Add up to 5 GTFS2 stops in the card editor'}
+                          </span>
+                        </div>
                       </div>
                     `
-                  : visibleDeps.map((dep) => {
-                      const isStruck =
-                        dep.statusKind === 'cancelled' || dep.statusKind === 'not_stopping';
-
-                      const struckLabel =
-                        dep.statusKind === 'cancelled'
-                          ? it
-                            ? 'Soppressa'
-                            : 'Cancelled'
-                          : dep.statusKind === 'not_stopping'
-                            ? it
-                              ? 'Non ferma qui'
-                              : 'Not stopping here'
-                            : '';
-
-                      const matricolaText = dep.vehicleLabel || dep.tripId || '';
-
+                  : stopGroups.map((group) => {
+                      const nextDep = group.departures[0];
                       return html`
-                        <button
-                          type="button"
+                        <div
                           class=${classMap({
-                            'seg-item': true,
-                            struck: isStruck,
-                            past: dep.minutes < 0 && !isStruck,
+                            'stop-group': true,
+                            'is-collapsed': group.collapsed,
                           })}
-                          @click=${() => this._openSheet('departure', dep)}
                         >
-                          <span
-                            class="line-monogram"
-                            style=${styleMap({ backgroundColor: dep.lineBg, color: dep.lineFg })}
+                          <button
+                            type="button"
+                            class="stop-header"
+                            aria-expanded=${String(!group.collapsed)}
+                            @pointerdown=${m3ePress}
+                            @click=${() => this._toggleStopCollapse(group.key, group.collapsed)}
                           >
-                            ${dep.line}
-                          </span>
-
-                          <div class="item-body">
-                            <div class="item-headline-row">
-                              <span class="item-headline">${dep.headsign}</span>
-                              ${matricolaText
-                                ? html`<span class="headline-matricola">${matricolaText}</span>`
-                                : nothing}
+                            <ha-icon class="stop-icon" icon="mdi:bus-stop"></ha-icon>
+                            <div class="stop-title-col">
+                              <span class="stop-title">${group.title}</span>
+                              <span class="stop-sub">${group.subtitle}</span>
                             </div>
-                            <div class="item-supporting">
-                              ${struckLabel
-                                ? html`<span class=${classMap({ 'st-label': true, [dep.statusKind]: true })}>
-                                    ${struckLabel}
-                                  </span>`
-                                : nothing}
-                              ${dep.departureClock
-                                ? html`<span class=${classMap({ 'clock-val': true, struck: isStruck })}>
-                                    ${struckLabel ? `· ${dep.departureClock}` : dep.departureClock}
-                                  </span>`
-                                : nothing}
-                              ${dep.signedDeltaMin !== 0 &&
-                              dep.scheduledClock &&
-                              dep.scheduledClock !== dep.departureClock &&
-                              !isStruck
-                                ? html`<span class="clock-val struck">(${dep.scheduledClock})</span>`
-                                : nothing}
-                              ${this._config?.show_duration && dep.arrivalClock && !isStruck
-                                ? html`<span>→ ${dep.arrivalClock}</span>`
-                                : nothing}
-                              ${dep.shortTurnStop
-                                ? html`<span class="short-turn">· ${dep.shortTurnStop}</span>`
-                                : nothing}
-                            </div>
-                          </div>
-
-                          <div
-                            class=${classMap({
-                              'item-trailing': true,
-                              [dep.statusKind]: !isStruck,
-                            })}
-                          >
-                            ${isStruck
-                              ? html`<ha-icon class="struck-icon" icon="mdi:cancel"></ha-icon>`
-                              : html`
-                                  <span class="eta-val">
-                                    ${dep.minutes <= 0
-                                      ? dep.minutes < 0
-                                        ? `${Math.abs(dep.minutes)}`
-                                        : it
-                                          ? 'Ora'
-                                          : 'Now'
-                                      : dep.minutes}
+                            ${group.collapsed && nextDep
+                              ? html`
+                                  <span
+                                    class="stop-next-pill"
+                                    style=${styleMap({
+                                      backgroundColor: nextDep.lineBg,
+                                      color: nextDep.lineFg,
+                                    })}
+                                  >
+                                    ${nextDep.line} ·
+                                    ${nextDep.minutes <= 0
+                                      ? it
+                                        ? 'Ora'
+                                        : 'Now'
+                                      : `${nextDep.minutes}m`}
                                   </span>
-                                  ${dep.minutes !== 0
-                                    ? html`<span class="eta-unit">
-                                        ${dep.minutes < 0 ? (it ? 'fa' : 'ago') : 'min'}
-                                      </span>`
-                                    : nothing}
-                                `}
-                          </div>
-                        </button>
+                                `
+                              : nothing}
+                            <ha-icon
+                              class=${classMap({
+                                'stop-chevron': true,
+                                'is-collapsed': group.collapsed,
+                              })}
+                              icon="mdi:chevron-down"
+                            ></ha-icon>
+                          </button>
+
+                          ${group.collapsed
+                            ? nothing
+                            : html`
+                                <div class="segmented-list stop-body">
+                                  ${group.departures.length === 0
+                                    ? html`
+                                        <div class="seg-item empty">
+                                          <ha-icon icon="mdi:bus-clock"></ha-icon>
+                                          <span>
+                                            ${group.unavailable
+                                              ? it
+                                                ? 'Sensore fermata non disponibile'
+                                                : 'Stop sensor unavailable'
+                                              : it
+                                                ? 'Nessuna partenza prevista'
+                                                : 'No upcoming departures'}
+                                          </span>
+                                        </div>
+                                      `
+                                    : group.departures.map((dep) =>
+                                        this._renderDepartureRow(dep, it),
+                                      )}
+                                </div>
+                              `}
+                        </div>
                       `;
                     })}
               </div>
             `
           : html`
               <div class="segmented-list">
-                ${visibleJourneys.length === 0
+                ${visibleDeps.length === 0 && visibleJourneys.length === 0
                   ? html`
                       <div class="seg-item empty">
-                        <ha-icon icon="mdi:map-marker-path"></ha-icon>
-                        <span>${it ? 'Nessun viaggio disponibile' : 'No journeys available'}</span>
+                        <ha-icon icon="mdi:bus-clock"></ha-icon>
+                        <span>${it ? 'Nessuna partenza prevista' : 'No upcoming departures'}</span>
                       </div>
                     `
-                  : visibleJourneys.map(
-                      (j) => html`
-                        <button
-                          type="button"
-                          class="seg-item"
-                          @click=${() => this._openSheet('journey', undefined, j)}
-                        >
-                          <span
-                            class="line-monogram"
-                            style=${styleMap({
-                              backgroundColor: j.legs[0].lineBg,
-                              color: j.legs[0].lineFg,
-                            })}
-                          >
-                            ${j.legs[0].line}
-                          </span>
-
-                          <div class="item-body">
-                            <span class="item-headline">${j.from} → ${j.to}</span>
-                            <div class="item-supporting">
-                              <span>${j.legs.map((l) => l.line).join(' → ')}</span>
-                              ${j.totalDurationMin
-                                ? html`<span>· ${j.totalDurationMin} min</span>`
-                                : nothing}
-                              ${j.legs.length > 1
-                                ? html`<span>· ${j.legs.length - 1} ${it ? 'cambio' : 'transfer'}</span>`
-                                : nothing}
-                            </div>
-                          </div>
-
-                          <div class="item-trailing">
-                            <span class="eta-val">${j.minutesUntilDepart}</span>
-                            <span class="eta-unit">min</span>
-                          </div>
-                        </button>
-                      `,
-                    )}
+                  : visibleDeps.map((dep) => this._renderDepartureRow(dep, it))}
               </div>
+
+              ${visibleJourneys.length > 0
+                ? html`
+                    <div class="segmented-list journeys-extra">
+                      ${visibleJourneys.map(
+                        (j) => html`
+                          <button
+                            type="button"
+                            class="seg-item"
+                            @click=${() => this._openSheet('journey', undefined, j)}
+                          >
+                            <span
+                              class="line-monogram"
+                              style=${styleMap({
+                                backgroundColor: j.legs[0].lineBg,
+                                color: j.legs[0].lineFg,
+                              })}
+                            >
+                              ${j.legs[0].line}
+                            </span>
+
+                            <div class="item-body">
+                              <span class="item-headline">${j.from} → ${j.to}</span>
+                              <div class="item-supporting">
+                                <span>${j.legs.map((l) => l.line).join(' → ')}</span>
+                                ${j.totalDurationMin
+                                  ? html`<span>· ${j.totalDurationMin} min</span>`
+                                  : nothing}
+                                ${j.legs.length > 1
+                                  ? html`<span>· ${j.legs.length - 1} ${it ? 'cambio' : 'transfer'}</span>`
+                                  : nothing}
+                              </div>
+                            </div>
+
+                            <div class="item-trailing">
+                              <span class="eta-val">${j.minutesUntilDepart}</span>
+                              <span class="eta-unit">min</span>
+                            </div>
+                          </button>
+                        `,
+                      )}
+                    </div>
+                  `
+                : nothing}
             `}
       </ha-card>
 
-      ${this._popupOpen ? this._renderSheet(lineMetas, departures) : nothing}
+      ${this._popupOpen ? this._renderSheet(lineMetas, [...departures, ...allStopDeps]) : nothing}
     `;
   }
 
@@ -3666,6 +3967,102 @@ export class M3eTransitCard extends LitElement {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+      }
+
+      /* Collapsible Stops Tab */
+      .stops-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .stop-group {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .stop-header {
+        appearance: none;
+        border: none;
+        width: 100%;
+        text-align: left;
+        font-family: inherit;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 14px;
+        border-radius: 16px;
+        background-color: var(--md-sys-color-surface-container);
+        color: var(--md-sys-color-on-surface);
+        -webkit-tap-highlight-color: transparent;
+        transition:
+          background-color var(--m3e-spring-effects-fast),
+          border-radius var(--m3e-spring-spatial-fast);
+      }
+
+      .stop-group:not(.is-collapsed) .stop-header {
+        border-bottom-left-radius: 6px;
+        border-bottom-right-radius: 6px;
+      }
+
+      .stop-icon {
+        --mdc-icon-size: 20px;
+        color: var(--md-sys-color-primary);
+        flex-shrink: 0;
+      }
+
+      .stop-title-col {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+
+      .stop-title {
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 18px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .stop-sub {
+        font-size: 12px;
+        color: var(--md-sys-color-on-surface-variant);
+      }
+
+      .stop-next-pill {
+        padding: 3px 9px;
+        border-radius: 9999px;
+        font-size: 11.5px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        flex-shrink: 0;
+      }
+
+      .stop-chevron {
+        --mdc-icon-size: 20px;
+        color: var(--md-sys-color-on-surface-variant);
+        flex-shrink: 0;
+        transition: transform var(--m3e-spring-spatial-fast);
+        transform: rotate(180deg);
+      }
+
+      .stop-chevron.is-collapsed {
+        transform: rotate(0deg);
+      }
+
+      .stop-body .seg-item:first-child {
+        border-top-left-radius: 6px;
+        border-top-right-radius: 6px;
+      }
+
+      .journeys-extra {
+        margin-top: 8px;
       }
 
       /* M3 Expressive Segmented List Items */

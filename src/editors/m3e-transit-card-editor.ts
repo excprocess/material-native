@@ -3,6 +3,7 @@ import { customElement, property, state } from 'lit/decorators.js';
 import type {
   HomeAssistant,
   M3ETransitCardConfig,
+  M3ETransitStopEntry,
   M3ETransitTripConfig,
 } from '../types/home-assistant';
 import { getLocale } from '../utils/i18n';
@@ -24,6 +25,17 @@ import { buildM3BadgeTonalPalette } from '../utils/m3-color-harmony';
 interface PlaceRow {
   name: string;
   stops: string[];
+}
+
+const MAX_STOPS = 5;
+
+function normalizeStops(
+  raw?: Array<string | M3ETransitStopEntry>,
+): M3ETransitStopEntry[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((s) => (typeof s === 'string' ? { entity: s } : { ...s }))
+    .slice(0, MAX_STOPS);
 }
 
 function normalizeTrips(
@@ -292,6 +304,55 @@ export class M3ETransitCardEditor extends LitElement {
     this._emit(next);
   };
 
+  private _stopCandidateEntities(): string[] | undefined {
+    if (!this.hass) return undefined;
+    const selected = normalizeStops(this._config?.stops).map((s) => s.entity).filter(Boolean);
+    const localStops = Object.keys(this.hass.states).filter((id) =>
+      isGtfsLocalStopSensor(id, this.hass!.states[id]),
+    );
+    const anyGtfs = Object.keys(this.hass.states).filter((id) =>
+      isAnyGtfsSensor(id, this.hass!.states[id]),
+    );
+    const merged = Array.from(
+      new Set([...(localStops.length > 0 ? localStops : anyGtfs), ...anyGtfs, ...selected]),
+    );
+    return merged.length > 0 ? merged.sort((a, b) => a.localeCompare(b)) : undefined;
+  }
+
+  private _addStop(): void {
+    if (!this._config) return;
+    const stops = normalizeStops(this._config.stops);
+    if (stops.length >= MAX_STOPS) return;
+    stops.push({ entity: '' });
+    this._emit({ ...this._config, stops });
+  }
+
+  private _onStopChanged(idx: number, e: CustomEvent<{ value: Record<string, unknown> }>): void {
+    e.stopPropagation();
+    if (!this._config) return;
+    const stops = normalizeStops(this._config.stops);
+    if (!stops[idx]) return;
+    const v = e.detail.value ?? {};
+    const entry: M3ETransitStopEntry = {
+      entity: cleanGtfsStr(v.entity),
+      ...(cleanGtfsStr(v.name) ? { name: cleanGtfsStr(v.name) } : {}),
+      ...(v.collapsed === true ? { collapsed: true } : {}),
+    };
+    stops[idx] = entry;
+    this._emit({ ...this._config, stops });
+  }
+
+  private _removeStop(idx: number, ev: Event): void {
+    ev.stopPropagation();
+    if (!this._config) return;
+    const stops = normalizeStops(this._config.stops);
+    stops.splice(idx, 1);
+    const next: M3ETransitCardConfig = { ...this._config };
+    if (stops.length > 0) next.stops = stops;
+    else delete next.stops;
+    this._emit(next);
+  }
+
   private _addTrip(): void {
     if (!this._config) return;
     const trips = normalizeTrips(this._config.trips);
@@ -402,6 +463,8 @@ export class M3ETransitCardEditor extends LitElement {
           to: 'Fermata di arrivo',
           name: 'Nome personalizzato',
           stops: 'Fermate raggruppate',
+          entity: 'Sensore fermata GTFS2',
+          collapsed: 'Comprimi di default',
         }
       : {
           entities: 'GTFS2 sensors (routes or local stops)',
@@ -422,6 +485,8 @@ export class M3ETransitCardEditor extends LitElement {
           to: 'To stop',
           name: 'Custom name',
           stops: 'Grouped stops',
+          entity: 'GTFS2 stop sensor',
+          collapsed: 'Collapsed by default',
         };
     return labels[schema.name] ?? schema.name;
   };
@@ -439,12 +504,14 @@ export class M3ETransitCardEditor extends LitElement {
     const rides = this._editorRides();
     const placeOf = placeResolver(this._config.places);
     const trips = normalizeTrips(this._config.trips);
+    const stops = normalizeStops(this._config.stops);
+    const stopCandidates = this._stopCandidateEntities();
     const places = this._placeRows();
 
     const sourceSchema = [
       {
         name: 'entities',
-        required: true,
+        required: stops.length === 0,
         selector: {
           entity: {
             domain: 'sensor',
@@ -452,6 +519,26 @@ export class M3ETransitCardEditor extends LitElement {
             ...(gtfsCandidates ? { include_entities: gtfsCandidates } : {}),
           },
         },
+      },
+    ];
+
+    const stopSchema = [
+      {
+        name: 'entity',
+        selector: {
+          entity: {
+            domain: 'sensor',
+            ...(stopCandidates ? { include_entities: stopCandidates } : {}),
+          },
+        },
+      },
+      {
+        type: 'grid',
+        name: '',
+        schema: [
+          { name: 'name', selector: { text: {} } },
+          { name: 'collapsed', selector: { boolean: {} } },
+        ],
       },
     ];
 
@@ -648,7 +735,79 @@ export class M3ETransitCardEditor extends LitElement {
           </div>
         </ha-expansion-panel>
 
-        <!-- 2. Per-Line Native HA Color Pickers -->
+        <!-- 2. Stops Tab (max 5 GTFS2 local stop / vicinity sensors) -->
+        <ha-expansion-panel outlined>
+          <ha-icon slot="leading-icon" icon="mdi:bus-stop"></ha-icon>
+          <span slot="header">
+            ${isIt
+              ? `Fermate (${stops.length}/${MAX_STOPS})`
+              : `Stops (${stops.length}/${MAX_STOPS})`}
+          </span>
+          <div class="panel-body">
+            <div class="helper-note">
+              ${isIt
+                ? 'Aggiungi fino a 5 sensori fermata / vicinanza GTFS2 per il tab Fermate. Ogni fermata mostra i prossimi arrivi e si può espandere o comprimere.'
+                : 'Add up to 5 GTFS2 stop / vicinity sensors for the Stops tab. Each stop lists upcoming departures and can be expanded or collapsed.'}
+            </div>
+
+            <div class="nested-panels">
+              ${stops.map((stop, idx) => {
+                const ent = stop.entity ? this.hass?.states[stop.entity] : undefined;
+                const attrs = (ent?.attributes ?? {}) as Record<string, unknown>;
+                const stopLabel =
+                  stop.name ||
+                  cleanGtfsStr(
+                    attrs.origin_station_stop_name ?? attrs.stop_name ?? attrs.friendly_name,
+                  ) ||
+                  stop.entity ||
+                  (isIt ? `Fermata #${idx + 1}` : `Stop #${idx + 1}`);
+                return html`
+                  <ha-expansion-panel outlined expanded>
+                    <span slot="header" class="nested-header">
+                      <span>${stopLabel}</span>
+                      ${stop.entity
+                        ? html`<span class="nested-sub">${stop.entity}</span>`
+                        : nothing}
+                    </span>
+                    <ha-icon-button
+                      slot="icons"
+                      .label=${isIt ? 'Rimuovi' : 'Remove'}
+                      @click=${(ev: Event) => this._removeStop(idx, ev)}
+                    >
+                      <ha-icon icon="mdi:delete-outline"></ha-icon>
+                    </ha-icon-button>
+                    <div class="panel-body">
+                      <ha-form
+                        .hass=${this.hass}
+                        .data=${{
+                          entity: stop.entity ?? '',
+                          name: stop.name ?? '',
+                          collapsed: stop.collapsed === true,
+                        }}
+                        .schema=${stopSchema}
+                        .computeLabel=${this._computeLabel}
+                        @value-changed=${(e: CustomEvent<{ value: Record<string, unknown> }>) =>
+                          this._onStopChanged(idx, e)}
+                      ></ha-form>
+                    </div>
+                  </ha-expansion-panel>
+                `;
+              })}
+            </div>
+
+            <div class="action-row">
+              <ha-button
+                ?disabled=${stops.length >= MAX_STOPS}
+                @click=${() => this._addStop()}
+              >
+                <ha-icon slot="start" icon="mdi:plus"></ha-icon>
+                ${isIt ? 'Aggiungi fermata' : 'Add stop'}
+              </ha-button>
+            </div>
+          </div>
+        </ha-expansion-panel>
+
+        <!-- 3. Per-Line Native HA Color Pickers -->
         <ha-expansion-panel outlined>
           <ha-icon slot="leading-icon" icon="mdi:palette-outline"></ha-icon>
           <span slot="header">

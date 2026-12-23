@@ -879,6 +879,15 @@ export interface M3ETransitLineEntry {
   route_url?: string;
 }
 
+export interface M3ETransitStopEntry {
+  /** GTFS2 local stop / vicinity sensor entity ID */
+  entity: string;
+  /** Optional custom stop display name */
+  name?: string;
+  /** Whether this stop starts collapsed in the Stops tab (default: false) */
+  collapsed?: boolean;
+}
+
 export interface M3ETransitTripConfig {
   from: string;
   to: string;
@@ -889,6 +898,8 @@ export interface M3ETransitTripConfig {
 export interface M3ETransitCardConfig extends LovelaceCardConfig {
   /** GTFS2 line entries (entity IDs or objects with custom line/color/GeoJSON URLs) */
   lines?: Array<string | M3ETransitLineEntry>;
+  /** Up to 5 GTFS2 local stop / vicinity sensor entries for the Stops tab */
+  stops?: Array<string | M3ETransitStopEntry>;
   /** Shorthand list of GTFS2 / GTFS Realtime sensor entities */
   entities?: string[];
   /** Optional single entity shorthand */
