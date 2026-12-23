@@ -9,6 +9,8 @@ import {
 } from '../utils/ha-card-features';
 import './m3e-popup-header-editor';
 import './m3e-dynamic-icon-editor';
+import './m3e-optional-settings-editor';
+import type { M3eOptionalSettingsConfig } from './m3e-optional-settings-editor';
 import type { M3eDynamicIconConfig } from '../utils/dynamic-icon-paths';
 import type { M3EPopupHeaderConfig } from '../types/popup-header';
 import '../utils/m3e-feature-sub-editor';
@@ -390,6 +392,17 @@ export class M3EToggleCardEditor extends LitElement {
             this._emitConfig({ ...this._config, dynamic_icon: e.detail.value });
           }}
         ></m3e-dynamic-icon-editor>
+
+        <m3e-optional-settings-editor
+          .hass=${this.hass}
+          .options=${['auto_device_selectors']}
+          .value=${{ auto_device_selectors: Boolean(this._config.auto_device_selectors) }}
+          @m3e-optional-changed=${(e: CustomEvent<{ value: M3eOptionalSettingsConfig }>) => {
+            e.stopPropagation();
+            if (!this._config) return;
+            this._emitConfig({ ...this._config, ...e.detail.value });
+          }}
+        ></m3e-optional-settings-editor>
       </div>
     `;
   }

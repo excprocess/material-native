@@ -5,6 +5,8 @@ import type { M3EPopupHeaderConfig } from '../types/popup-header';
 import type { M3eDynamicIconConfig } from '../utils/dynamic-icon-paths';
 import './m3e-popup-header-editor';
 import './m3e-dynamic-icon-editor';
+import './m3e-optional-settings-editor';
+import type { M3eOptionalSettingsConfig, OptionalSettingKey } from './m3e-optional-settings-editor';
 
 export interface SchemaHeaderFormDef {
   schema: unknown[];
@@ -42,6 +44,7 @@ function resolveEntityId(cfg?: SchemaHeaderConfig): string | undefined {
 export function defineSchemaHeaderEditor(
   tagName: string,
   getForm: () => SchemaHeaderFormDef,
+  optionalKeys?: OptionalSettingKey[],
 ): void {
   if (customElements.get(tagName)) return;
 
@@ -117,6 +120,25 @@ export function defineSchemaHeaderEditor(
               this._emitConfig({ ...this._config, dynamic_icon: e.detail.value });
             }}
           ></m3e-dynamic-icon-editor>
+          ${optionalKeys && optionalKeys.length > 0
+            ? html`
+                <m3e-optional-settings-editor
+                  .hass=${this.hass}
+                  .options=${optionalKeys}
+                  .value=${{
+                    auto_device_selectors: Boolean(this._config.auto_device_selectors),
+                    hide_env_charts: Boolean(this._config.hide_env_charts),
+                    hide_battery_chart: Boolean(this._config.hide_battery_chart),
+                    hide_history_bar: Boolean(this._config.hide_history_bar),
+                  }}
+                  @m3e-optional-changed=${(e: CustomEvent<{ value: M3eOptionalSettingsConfig }>) => {
+                    e.stopPropagation();
+                    if (!this._config) return;
+                    this._emitConfig({ ...this._config, ...e.detail.value });
+                  }}
+                ></m3e-optional-settings-editor>
+              `
+            : ''}
         </div>
       `;
     }

@@ -4,7 +4,8 @@ import { m3eBaseStyles } from '../styles/m3e-tokens';
 import { m3eSelectorStyles } from '../styles/m3e-primitives';
 import type { HassEntity, HomeAssistant } from '../types/home-assistant';
 import './m3e-single-selector';
-import './m3e-sub-sheet';
+import './m3e-dialog';
+import './m3e-popup-header';
 import './m3e-option-selector';
 
 export interface DeviceSelectEntry {
@@ -85,8 +86,32 @@ export class M3EDeviceSelectors extends LitElement {
   @state() private _sheetOpen = false;
   @state() private _activeEntityId: string | null = null;
 
-  private _openSheet(eid: string): void {
-    this._activeEntityId = eid;
+  private _openSheet(item: DeviceSelectEntry): void {
+    const req = {
+      title: item.label,
+      options: item.options,
+      current: item.current === '—' ? '' : item.current,
+      entityId: item.entityId,
+      onSelect: (value: string) => {
+        if (value && this.hass) {
+          void this.hass.callService('select', 'select_option', {
+            entity_id: item.entityId,
+            option: value,
+          });
+        }
+      },
+    };
+    const ev = new CustomEvent('m3e-open-selector', {
+      detail: req,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+    this.dispatchEvent(ev);
+    if (ev.defaultPrevented) {
+      return;
+    }
+    this._activeEntityId = item.entityId;
     this._sheetOpen = true;
   }
 
@@ -109,7 +134,7 @@ export class M3EDeviceSelectors extends LitElement {
               .label=${items[0].label}
               .value=${items[0].current}
               ?disabled=${items[0].options.length === 0}
-              @m3e-open=${() => this._openSheet(items[0].entityId)}
+              @m3e-open=${() => this._openSheet(items[0])}
             ></m3e-single-selector>
           `
         : html`
@@ -120,26 +145,39 @@ export class M3EDeviceSelectors extends LitElement {
                     .label=${item.label}
                     .value=${item.current}
                     ?disabled=${item.options.length === 0}
-                    @m3e-open=${() => this._openSheet(item.entityId)}
+                    @m3e-open=${() => this._openSheet(item)}
                   ></m3e-single-selector>
                 `,
               )}
             </div>
           `}
 
-      <m3e-sub-sheet
+      <m3e-dialog
         .open=${this._sheetOpen && Boolean(active)}
-        .title=${active?.label ?? ''}
-        bodyMode="list"
-        @m3e-close=${() => this._closeSheet()}
-        @m3e-sub-closed=${() => {
+        archetype="single"
+        mobile-mode="sheet"
+        .draggable=${true}
+        @m3e-close=${(e: Event) => {
+          if (e.target !== e.currentTarget) return;
+          this._closeSheet();
+        }}
+        @m3e-closed=${(e: Event) => {
+          if (e.target !== e.currentTarget) return;
           this._sheetOpen = false;
           this._activeEntityId = null;
         }}
       >
+        <m3e-popup-header
+          slot="header"
+          .hass=${this.hass}
+          .fullscreen=${false}
+          .defaultTitle=${active?.label ?? ''}
+          @m3e-close=${() => this._closeSheet()}
+        ></m3e-popup-header>
         ${active
           ? html`
               <m3e-option-selector
+                slot="primary"
                 .headless=${true}
                 .showHandle=${false}
                 .options=${active.options.map((opt) => ({ value: opt, label: opt }))}
@@ -157,7 +195,7 @@ export class M3EDeviceSelectors extends LitElement {
               ></m3e-option-selector>
             `
           : nothing}
-      </m3e-sub-sheet>
+      </m3e-dialog>
     `;
   }
 

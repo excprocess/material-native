@@ -453,31 +453,36 @@ export class M3EPlantPopup extends LitElement {
             : nothing}
 
           <!-- 3. Extra Derived Metrics (DLI, VPD, Battery) -->
-          ${plant.extras.length > 0
-            ? html`
-                <div class="extra-grid">
-                  ${plant.extras.map(
-                    (ext) => html`
-                      <button
-                        type="button"
-                        class="extra-pill ${ext.isProblem ? 'is-problem' : ''}"
-                        @click=${() => this._openMoreInfo(ext.entity.entity_id)}
-                      >
-                        <span class="extra-pill-kicker">
-                          <ha-icon .icon=${getPlantMetricIcon(ext.key)}></ha-icon>
-                          <span>${ext.label}</span>
-                        </span>
-                        <span class="extra-pill-val">${ext.valueText}</span>
-                      </button>
-                    `,
-                  )}
-                </div>
-              `
-            : nothing}
+          ${(() => {
+            const visibleExtras = this.plantConfig?.hide_battery_chart
+              ? plant.extras.filter((ext) => ext.key !== 'battery')
+              : plant.extras;
+            return visibleExtras.length > 0
+              ? html`
+                  <div class="extra-grid">
+                    ${visibleExtras.map(
+                      (ext) => html`
+                        <button
+                          type="button"
+                          class="extra-pill ${ext.isProblem ? 'is-problem' : ''}"
+                          @click=${() => this._openMoreInfo(ext.entity.entity_id)}
+                        >
+                          <span class="extra-pill-kicker">
+                            <ha-icon .icon=${getPlantMetricIcon(ext.key)}></ha-icon>
+                            <span>${ext.label}</span>
+                          </span>
+                          <span class="extra-pill-val">${ext.valueText}</span>
+                        </button>
+                      `,
+                    )}
+                  </div>
+                `
+              : nothing;
+          })()}
 
           <!-- 4. Compact Shared M3E History Chart -->
             </div>
-            ${hasHistoryPane && activeMetric?.historyKind
+            ${!this.plantConfig?.hide_env_charts && hasHistoryPane && activeMetric?.historyKind
               ? html`
                   <div class="m3e-pane">
                     <m3e-history-chart

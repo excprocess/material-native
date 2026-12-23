@@ -20,6 +20,8 @@ import './m3e-popup-header-editor';
 import './m3e-dynamic-icon-editor';
 import type { M3eDynamicIconConfig } from '../utils/dynamic-icon-paths';
 import './m3e-alert-mode-editor';
+import './m3e-optional-settings-editor';
+import type { M3eOptionalSettingsConfig, OptionalSettingKey } from './m3e-optional-settings-editor';
 
 @customElement('m3e-status-card-editor')
 export class M3EStatusCardEditor extends LitElement {
@@ -1044,6 +1046,70 @@ export class M3EStatusCardEditor extends LitElement {
             this._emitConfig({ ...this._config, alert: e.detail.value });
           }}
         ></m3e-alert-mode-editor>
+
+        ${(() => {
+          const eid = this._config.entity ?? '';
+          const domain = eid.split('.')[0] ?? '';
+          const dc = String(this.hass?.states?.[eid]?.attributes?.device_class ?? '').toLowerCase();
+          const pt = this._config.popup_type ?? 'auto';
+          const opts: OptionalSettingKey[] = [];
+          if (pt === 'custom' || pt === 'sensor' || pt === 'auto' || domain === 'sensor' || domain === 'switch' || domain === 'binary_sensor') {
+            opts.push('auto_device_selectors');
+          }
+          if (
+            pt === 'sensor' ||
+            pt === 'plant' ||
+            pt === 'climate' ||
+            domain === 'sensor' ||
+            domain === 'plant' ||
+            domain === 'climate'
+          ) {
+            opts.push('hide_env_charts');
+          }
+          if (
+            pt === 'sensor' ||
+            pt === 'plant' ||
+            dc === 'battery' ||
+            domain === 'sensor' ||
+            domain === 'plant' ||
+            domain === 'binary_sensor'
+          ) {
+            opts.push('hide_battery_chart');
+          }
+          if (
+            pt === 'sensor' ||
+            pt === 'auto' ||
+            domain === 'binary_sensor' ||
+            domain === 'lock' ||
+            domain === 'cover' ||
+            domain === 'switch' ||
+            domain === 'input_boolean' ||
+            domain === 'sensor'
+          ) {
+            opts.push('hide_history_bar');
+          }
+          const optValue: M3eOptionalSettingsConfig = {
+            auto_device_selectors: Boolean(this._config.auto_device_selectors),
+            hide_env_charts: Boolean(this._config.hide_env_charts),
+            hide_battery_chart: Boolean(this._config.hide_battery_chart),
+            hide_history_bar: Boolean(this._config.hide_history_bar),
+          };
+          return html`
+            <m3e-optional-settings-editor
+              .hass=${this.hass}
+              .options=${opts}
+              .value=${optValue}
+              @m3e-optional-changed=${(e: CustomEvent<{ value: M3eOptionalSettingsConfig }>) => {
+                e.stopPropagation();
+                if (!this._config) return;
+                this._emitConfig({
+                  ...this._config,
+                  ...e.detail.value,
+                });
+              }}
+            ></m3e-optional-settings-editor>
+          `;
+        })()}
       </div>
     `;
   }

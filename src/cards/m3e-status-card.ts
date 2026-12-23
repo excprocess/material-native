@@ -627,6 +627,7 @@ export class M3EStatusCard extends LitElement {
       for (const sib of siblings) {
         const dc = String(sib.attributes.device_class ?? '');
         if (!preferredClasses.includes(dc)) continue;
+        if (dc === 'battery' && this._config?.hide_battery_chart) continue;
         if (
           dc === 'temperature' &&
           (HARDWARE_TEMP_RE.test(sib.entity_id) ||
@@ -1810,6 +1811,7 @@ export class M3EStatusCard extends LitElement {
 
     if (!isBinaryLike) {
       if (String(entity?.attributes.device_class ?? '').toLowerCase() === 'battery') {
+        if (this._config?.hide_battery_chart) return nothing;
         return html`
           <m3e-battery-chart
             .hass=${this.hass}
@@ -1822,6 +1824,7 @@ export class M3EStatusCard extends LitElement {
       }
       const resolved = this._resolveHistoryTarget();
       if (resolved) {
+        if (this._config?.hide_env_charts) return nothing;
         return html`
           <m3e-history-chart
             .hass=${this.hass}
@@ -1834,6 +1837,7 @@ export class M3EStatusCard extends LitElement {
     }
 
     if (!entity) return nothing;
+    if (this._config?.hide_history_bar) return nothing;
 
     if (isMultiStateEntity(entity)) {
       return html`
@@ -4843,24 +4847,40 @@ export class M3EStatusCard extends LitElement {
                                       }
                                     }}
                                   ></m3e-custom-popup>
-                                  <m3e-device-selectors
-                                    .hass=${this.hass}
-                                    .entityId=${this._config?.entity}
-                                    .excludeIds=${[
-                                      this._config?.custom_popup?.single_selector_entity,
-                                      ...(this._config?.custom_popup?.selectors ?? []).map(
-                                        (s) => s.entity,
-                                      ),
-                                    ].filter((id): id is string => Boolean(id))}
-                                  ></m3e-device-selectors>
+                                  ${this._config?.auto_device_selectors
+                                    ? html`
+                                        <m3e-device-selectors
+                                          .hass=${this.hass}
+                                          .entityId=${this._config?.entity}
+                                          .excludeIds=${[
+                                            this._config?.custom_popup?.single_selector_entity,
+                                            ...(this._config?.custom_popup?.selectors ?? []).map(
+                                              (s) => s.entity,
+                                            ),
+                                          ].filter((id): id is string => Boolean(id))}
+                                          @m3e-open-selector=${(e: CustomEvent<RemoteSelectorRequest>) => {
+                                            e.preventDefault();
+                                            this._openRemoteSelectorSheet(e.detail);
+                                          }}
+                                        ></m3e-device-selectors>
+                                      `
+                                    : nothing}
                                 `
                               : popupType === 'sensor' || popupType === 'custom'
                                 ? html`
                                     ${this._renderSensorPopup(icon)}
-                                    <m3e-device-selectors
-                                      .hass=${this.hass}
-                                      .entityId=${this._config?.entity}
-                                    ></m3e-device-selectors>
+                                    ${this._config?.auto_device_selectors
+                                      ? html`
+                                          <m3e-device-selectors
+                                            .hass=${this.hass}
+                                            .entityId=${this._config?.entity}
+                                            @m3e-open-selector=${(e: CustomEvent<RemoteSelectorRequest>) => {
+                                              e.preventDefault();
+                                              this._openRemoteSelectorSheet(e.detail);
+                                            }}
+                                          ></m3e-device-selectors>
+                                        `
+                                      : nothing}
                                   `
                                 : popupType === 'update'
                                   ? this._renderUpdatePopup(icon)
@@ -7133,10 +7153,13 @@ export class M3EStatusCard extends LitElement {
         z-index: 1;
       }
 
-      .gh-media-card-btn span,
-      .gh-media-pill-btn span {
+      .gh-media-card-btn > span:not(.m3e-ripple),
+      .gh-media-pill-btn > span:not(.m3e-ripple) {
         position: relative;
         z-index: 1;
+        flex: 1;
+        min-width: 0;
+        text-align: left;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;

@@ -2751,11 +2751,11 @@ test('selector primitives: Single/Multi geometry parity & m3e-device-selectors a
     const grid = devSel.shadowRoot?.querySelector('.m3e-selector-grid') as HTMLElement | null;
     const gridCols = grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length : 0;
 
-    // Tap first selector -> opens <m3e-sub-sheet>
+    // Tap first selector -> opens fallback <m3e-dialog> when standalone (never inline)
     const firstBtn = devSel.shadowRoot?.querySelector('m3e-single-selector')?.shadowRoot?.querySelector('button') as HTMLElement | null;
     firstBtn?.click();
     await devSel.updateComplete;
-    const subSheet = devSel.shadowRoot?.querySelector('m3e-sub-sheet') as any;
+    const subSheet = devSel.shadowRoot?.querySelector('m3e-dialog') as any;
     const subSheetOpened = Boolean(subSheet?.open);
 
     wrap.remove();
@@ -4253,6 +4253,9 @@ test('m3e-dynamic-icon: 20 SVG icons, unique clipPath IDs, normalization, WS min
         'sensor.temp_manual': { entity_id: 'sensor.temp_manual', state: '20', attributes: { device_class: 'temperature', unit_of_measurement: '°C' } },
         'sensor.temp_hist': { entity_id: 'sensor.temp_hist', state: '25', attributes: { device_class: 'temperature', unit_of_measurement: '°C' } },
         'light.desk': { entity_id: 'light.desk', state: 'off', attributes: {} },
+        'light.group_living': { entity_id: 'light.group_living', state: 'on', attributes: { brightness: 176 } }, // ~69%
+        'sensor.humidity_room': { entity_id: 'sensor.humidity_room', state: '78', attributes: { device_class: 'humidity', unit_of_measurement: '%' } },
+        'sensor.lux_room': { entity_id: 'sensor.lux_room', state: '50', attributes: { device_class: 'illuminance', unit_of_measurement: '%' } },
         'sensor.phone_batt': { entity_id: 'sensor.phone_batt', state: '75', attributes: { device_class: 'battery', unit_of_measurement: '%' } },
       },
       callWS: async (msg: any) => {
@@ -4265,8 +4268,9 @@ test('m3e-dynamic-icon: 20 SVG icons, unique clipPath IDs, normalization, WS min
       callService: async () => ({}),
     };
 
-    // 1. All 20 icons render valid SVG at full base contrast (opacity === 1) + unique clipPath IDs
+    // 1. All 20 icons render official Material Symbols viewBox="0 -960 960 960" at full base contrast (opacity === 1)
     const renderedIds: string[] = [];
+    const wrongViewBoxIds: string[] = [];
     const fadedBaseIds: string[] = [];
     for (const id of ALL_20) {
       const el = document.createElement('m3e-dynamic-icon') as any;
@@ -4276,9 +4280,9 @@ test('m3e-dynamic-icon: 20 SVG icons, unique clipPath IDs, normalization, WS min
       document.body.appendChild(el);
       await el.updateComplete;
       const svgEl = el.shadowRoot?.querySelector('svg');
-      const clip = el.shadowRoot?.querySelector('clipPath');
       const base = el.shadowRoot?.querySelector('.base-layer') as SVGElement | null;
-      if (svgEl && clip?.id) renderedIds.push(id);
+      if (svgEl) renderedIds.push(id);
+      if (svgEl?.getAttribute('viewBox') !== '0 -960 960 960') wrongViewBoxIds.push(id);
       if (!base || Number(getComputedStyle(base).opacity) < 0.99) fadedBaseIds.push(id);
       el.remove();
     }
@@ -4293,7 +4297,8 @@ test('m3e-dynamic-icon: 20 SVG icons, unique clipPath IDs, normalization, WS min
     const clip2 = dup2.shadowRoot?.querySelector('clipPath')?.id ?? '';
     dup1.remove(); dup2.remove();
 
-    // 2. Normalization: thermometer (10->0, 20->0.5, 30->1), lightbulb (off->0, 128->~0.5), battery (75->0.75)
+    // 2. Calibration checks:
+    // - thermometer: static lower bulb always present, monotonic stem y2 (-420 -> -595.5 -> -771)
     const thermo = document.createElement('m3e-dynamic-icon') as any;
     thermo.hass = hass;
     thermo.entityId = 'sensor.temp_manual';
@@ -4312,6 +4317,44 @@ test('m3e-dynamic-icon: 20 SVG icons, unique clipPath IDs, normalization, WS min
     const t30 = thermo.getAttribute('data-fill-level');
     const stemY2_100 = Number(thermo.shadowRoot?.querySelector('.stem-bar')?.getAttribute('y2') ?? NaN);
     thermo.remove();
+
+    // - light_group at 69%: calibrated clipPath rect strictly intermediate (0 < h < 560)
+    const lg = document.createElement('m3e-dynamic-icon') as any;
+    lg.hass = hass;
+    lg.entityId = 'light.group_living';
+    lg.config = { enabled: true, icon: 'light_group' };
+    document.body.appendChild(lg);
+    await lg.updateComplete;
+    const lgClipH = Number(lg.shadowRoot?.querySelector('clipPath rect')?.getAttribute('height') ?? NaN);
+    lg.remove();
+
+    // - water_drop at 78%: calibrated clipPath rect strictly intermediate (0 < h < 660)
+    const wd = document.createElement('m3e-dynamic-icon') as any;
+    wd.hass = hass;
+    wd.entityId = 'sensor.humidity_room';
+    wd.config = { enabled: true, icon: 'water_drop' };
+    document.body.appendChild(wd);
+    await wd.updateComplete;
+    const wdClipH = Number(wd.shadowRoot?.querySelector('clipPath rect')?.getAttribute('height') ?? NaN);
+    wd.remove();
+
+    // - sun: no horizontal clipPath rect, concentric radial core grows 0 -> 50% -> 100%, rays opacity >= 0.50
+    const sun = document.createElement('m3e-dynamic-icon') as any;
+    sun.hass = { ...hass, states: { ...hass.states, 'sensor.lux_room': { entity_id: 'sensor.lux_room', state: '0', attributes: { unit_of_measurement: '%' } } } };
+    sun.entityId = 'sensor.lux_room';
+    sun.config = { enabled: true, icon: 'sun' };
+    document.body.appendChild(sun);
+    await sun.updateComplete;
+    const sunHasFlatClip = Boolean(sun.shadowRoot?.querySelector('clipPath rect'));
+    const sunR0 = Number(sun.shadowRoot?.querySelector('.radial-core')?.getAttribute('r') ?? NaN);
+    const sunRaysOp0 = Number(getComputedStyle(sun.shadowRoot?.querySelector('.rays-layer') as SVGElement).opacity);
+    sun.hass = { ...hass, states: { ...hass.states, 'sensor.lux_room': { entity_id: 'sensor.lux_room', state: '50', attributes: { unit_of_measurement: '%' } } } };
+    await sun.updateComplete;
+    const sunR50 = Number(sun.shadowRoot?.querySelector('.radial-core')?.getAttribute('r') ?? NaN);
+    sun.hass = { ...hass, states: { ...hass.states, 'sensor.lux_room': { entity_id: 'sensor.lux_room', state: '100', attributes: { unit_of_measurement: '%' } } } };
+    await sun.updateComplete;
+    const sunR100 = Number(sun.shadowRoot?.querySelector('.radial-core')?.getAttribute('r') ?? NaN);
+    sun.remove();
 
     const bulb = document.createElement('m3e-dynamic-icon') as any;
     bulb.hass = hass;
@@ -4401,11 +4444,19 @@ test('m3e-dynamic-icon: 20 SVG icons, unique clipPath IDs, normalization, WS min
 
     return {
       renderedCount: renderedIds.length,
+      wrongViewBoxIds,
       fadedBaseIds,
       bulbStaticExists,
       stemY2_0,
       stemY2_50,
       stemY2_100,
+      lgClipH,
+      wdClipH,
+      sunHasFlatClip,
+      sunR0,
+      sunR50,
+      sunR100,
+      sunRaysOp0,
       clip1,
       clip2,
       t10,
@@ -4426,10 +4477,20 @@ test('m3e-dynamic-icon: 20 SVG icons, unique clipPath IDs, normalization, WS min
   });
 
   expect(res.renderedCount).toBe(20);
+  expect(res.wrongViewBoxIds).toEqual([]);
   expect(res.fadedBaseIds).toEqual([]);
   expect(res.bulbStaticExists).toBe(true);
   expect(res.stemY2_0).toBeGreaterThan(res.stemY2_50);
   expect(res.stemY2_50).toBeGreaterThan(res.stemY2_100);
+  expect(res.lgClipH).toBeGreaterThan(0);
+  expect(res.lgClipH).toBeLessThan(560);
+  expect(res.wdClipH).toBeGreaterThan(0);
+  expect(res.wdClipH).toBeLessThan(660);
+  expect(res.sunHasFlatClip).toBe(false);
+  expect(res.sunR0).toBe(0);
+  expect(res.sunR50).toBeGreaterThan(0);
+  expect(res.sunR100).toBeGreaterThan(res.sunR50);
+  expect(res.sunRaysOp0).toBeGreaterThanOrEqual(0.5);
   expect(res.clip1).toBeTruthy();
   expect(res.clip2).toBeTruthy();
   expect(res.clip1).not.toBe(res.clip2);
@@ -4590,5 +4651,336 @@ test('status-card media popup: Google Home layout (no Media & Controls, Open rem
 
   expect(pageErrors).toEqual([]);
 });
+
+test('stabilization batch: Todo Completed alignment, Device Selectors desktop pane & Optional editor, Alarmo fixes, Cast idle dedup, Open Integration ripple stability', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await waitHarnessReady(page);
+
+  const res = await page.evaluate(async () => {
+    // 1. Todo Completed alignment
+    const todo = document.createElement('m3e-todo-card') as any;
+    todo.setConfig({ type: 'custom:m3e-todo-card', entities: ['todo.shopping'] });
+    todo.hass = {
+      language: 'en',
+      states: {
+        'todo.shopping': {
+          entity_id: 'todo.shopping',
+          state: '1',
+          attributes: { friendly_name: 'Shopping', supported_features: 15 },
+        },
+      },
+      callWS: async (msg: any) => {
+        if (msg?.type === 'todo/item/list') {
+          return {
+            items: [
+              { uid: 'a1', summary: 'Buy organic milk', status: 'needs_action' },
+              { uid: 'c1', summary: 'Long completed task title that should cleanly ellipsis without overflowing card edges', status: 'completed' },
+            ],
+          };
+        }
+        return {};
+      },
+      callService: async () => ({}),
+    };
+    todo.style.width = '360px';
+    document.body.appendChild(todo);
+    await todo.updateComplete;
+    await new Promise((r) => setTimeout(r, 120));
+    await todo.updateComplete;
+    const compHeader = todo.shadowRoot?.querySelector('.completed-header') as HTMLButtonElement | null;
+    compHeader?.click();
+    await todo.updateComplete;
+    await new Promise((r) => setTimeout(r, 120));
+    const activeRow = todo.shadowRoot?.querySelector('.swipe-row:not(.is-completed-item)') as HTMLElement | null;
+    const completedRow = todo.shadowRoot?.querySelector('.swipe-row.is-completed-item') as HTMLElement | null;
+    const activeRect = activeRow?.getBoundingClientRect();
+    const completedRect = completedRow?.getBoundingClientRect();
+    const compHeaderRect = compHeader?.getBoundingClientRect();
+    todo.remove();
+
+    // 2. Device Selectors opt-in + desktop side-pane + Optional editor flags
+    const devHass: any = {
+      language: 'en',
+      devices: { dev_lamp: { id: 'dev_lamp', name: 'Desk Lamp' } },
+      entities: {
+        'sensor.desk_temp': { entity_id: 'sensor.desk_temp', device_id: 'dev_lamp' },
+        'select.desk_mode': { entity_id: 'select.desk_mode', device_id: 'dev_lamp' },
+        'sensor.desk_batt': { entity_id: 'sensor.desk_batt', device_id: 'dev_lamp' },
+      },
+      states: {
+        'sensor.desk_temp': { entity_id: 'sensor.desk_temp', state: '22.5', attributes: { friendly_name: 'Desk Temp', device_class: 'temperature', unit_of_measurement: '°C' } },
+        'select.desk_mode': { entity_id: 'select.desk_mode', state: 'Eco', attributes: { friendly_name: 'Desk Lamp Mode', options: ['Eco', 'Normal', 'Boost'] } },
+        'sensor.desk_batt': { entity_id: 'sensor.desk_batt', state: '85', attributes: { friendly_name: 'Desk Lamp Battery', device_class: 'battery', unit_of_measurement: '%' } },
+        'binary_sensor.front_door': { entity_id: 'binary_sensor.front_door', state: 'off', attributes: { friendly_name: 'Front Door', device_class: 'door' } },
+      },
+      callService: async () => ({}),
+      callWS: async () => ({}),
+    };
+
+    // Default: auto_device_selectors not set -> no m3e-device-selectors rendered
+    const cardDefault = document.createElement('m3e-status-card') as any;
+    cardDefault.setConfig({ type: 'custom:m3e-status-card', entity: 'sensor.desk_temp' });
+    cardDefault.hass = devHass;
+    document.body.appendChild(cardDefault);
+    await cardDefault.updateComplete;
+    cardDefault.openPopup?.();
+    await cardDefault.updateComplete;
+    await new Promise((r) => setTimeout(r, 150));
+    const hasDevSelectorsDefault = Boolean(cardDefault.shadowRoot?.querySelector('m3e-device-selectors'));
+    const hasEnvChartDefault = Boolean(cardDefault.shadowRoot?.querySelector('m3e-history-chart'));
+    cardDefault.remove();
+
+    // Enabled: auto_device_selectors: true -> desktop click opens side-pane on parent m3e-dialog (not inline)
+    const cardAuto = document.createElement('m3e-status-card') as any;
+    cardAuto.setConfig({
+      type: 'custom:m3e-status-card',
+      entity: 'sensor.desk_temp',
+      auto_device_selectors: true,
+      hide_env_charts: true,
+      hide_battery_chart: true,
+    });
+    cardAuto.hass = devHass;
+    document.body.appendChild(cardAuto);
+    await cardAuto.updateComplete;
+    cardAuto.openPopup?.();
+    await cardAuto.updateComplete;
+    await new Promise((r) => setTimeout(r, 150));
+    const devSelEl = cardAuto.shadowRoot?.querySelector('m3e-device-selectors') as HTMLElement | null;
+    const hasEnvChartHidden = Boolean(cardAuto.shadowRoot?.querySelector('m3e-history-chart'));
+    const singleSel = devSelEl?.shadowRoot?.querySelector('m3e-single-selector') as HTMLElement | null;
+    const triggerBtn = singleSel?.shadowRoot?.querySelector('button') as HTMLButtonElement | null;
+    triggerBtn?.click();
+    await cardAuto.updateComplete;
+    await new Promise((r) => setTimeout(r, 150));
+    const parentDialog = cardAuto.shadowRoot?.querySelector('m3e-dialog') as any;
+    const sidePaneSubSheet = cardAuto.shadowRoot?.querySelector('m3e-sub-sheet[slot="side-pane"]') as any;
+    const devSelOpenedInSidePane = Boolean(parentDialog?.hasSidePane && sidePaneSubSheet?.open);
+    const devSelInlineDialogOpen = Boolean(devSelEl?.shadowRoot?.querySelector('m3e-dialog[open]'));
+    cardAuto.remove();
+
+    // hide_history_bar on binary_sensor
+    const cardDoor = document.createElement('m3e-status-card') as any;
+    cardDoor.setConfig({ type: 'custom:m3e-status-card', entity: 'binary_sensor.front_door', hide_history_bar: true });
+    cardDoor.hass = devHass;
+    document.body.appendChild(cardDoor);
+    await cardDoor.updateComplete;
+    cardDoor.openPopup?.();
+    await cardDoor.updateComplete;
+    await new Promise((r) => setTimeout(r, 120));
+    const hasTimelineWhenHidden = Boolean(cardDoor.shadowRoot?.querySelector('m3e-timeline-track'));
+    cardDoor.remove();
+
+    // Optional editor present right below Alert Mode in status-card-editor
+    const StatusCls = customElements.get('m3e-status-card') as any;
+    const statusEd = StatusCls?.getConfigElement ? await StatusCls.getConfigElement() : null;
+    let optionalAfterAlert = false;
+    if (statusEd) {
+      statusEd.hass = devHass;
+      statusEd.setConfig({ type: 'custom:m3e-status-card', entity: 'sensor.desk_temp' });
+      document.body.appendChild(statusEd);
+      await statusEd.updateComplete;
+      const eds = Array.from(statusEd.shadowRoot?.querySelectorAll('m3e-alert-mode-editor, m3e-optional-settings-editor') ?? []);
+      optionalAfterAlert =
+        eds.length === 2 &&
+        eds[0].tagName === 'M3E-ALERT-MODE-EDITOR' &&
+        eds[1].tagName === 'M3E-OPTIONAL-SETTINGS-EDITOR';
+      statusEd.remove();
+    }
+
+    // 3. Alarmo: clean arming headline (no "• Night", no raw underscore), zero ring clipping, no open toggle animation
+    const alarmo = document.createElement('m3e-alarmo-popup') as any;
+    alarmo.entityId = 'alarm_control_panel.alarmo';
+    alarmo.hass = {
+      language: 'en',
+      services: { alarmo: { arm: {}, disarm: {} } },
+      localize: (k: string) => (k.endsWith('.arming') ? 'Arming' : ''),
+      states: {
+        'alarm_control_panel.alarmo': {
+          entity_id: 'alarm_control_panel.alarmo',
+          state: 'arming',
+          last_changed: new Date().toISOString(),
+          attributes: {
+            friendly_name: 'Alarmo',
+            supported_features: 1 | 2 | 4 | 32,
+            delay: 30,
+            next_state: 'armed_night',
+            open_sensors: null,
+          },
+        },
+      },
+      callWS: async () => null,
+      callService: async () => ({}),
+    };
+    document.body.appendChild(alarmo);
+    await alarmo.updateComplete;
+    alarmo.open();
+    await alarmo.updateComplete;
+    const alarmoHeadline = alarmo.shadowRoot?.querySelector('.hero-headline')?.textContent?.trim() ?? '';
+    const alarmoBodyHasNoAnim = Boolean(alarmo.shadowRoot?.querySelector('.alarmo-body.no-toggle-anim'));
+    const modeBtnEl = alarmo.shadowRoot?.querySelector('.mode-btn') as HTMLElement | null;
+    const modeBtnTransDur = modeBtnEl ? getComputedStyle(modeBtnEl).transitionDuration : '';
+    const cdSvg = alarmo.shadowRoot?.querySelector('.countdown-svg') as SVGSVGElement | null;
+    const cdArc = alarmo.shadowRoot?.querySelector('.cd-arc') as SVGCircleElement | null;
+    const vbParts = (cdSvg?.getAttribute('viewBox') ?? '0 0 0 0').split(/\s+/).map(Number);
+    const vbSize = vbParts[2] || 0;
+    const cdR = Number(cdArc?.getAttribute('r') ?? 0);
+    const cdStroke = Number(cdArc?.getAttribute('stroke-width') ?? 0);
+    alarmo.remove();
+
+    // 4. Cast header deduplication (Spotify idle vs playing)
+    const mp = document.createElement('m3e-media-popup') as any;
+    mp.entityId = 'media_player.spotify';
+    mp.playerIds = ['media_player.spotify', 'media_player.echo_dot'];
+    mp.hass = {
+      language: 'en',
+      states: {
+        'media_player.spotify': {
+          entity_id: 'media_player.spotify',
+          state: 'idle',
+          attributes: { friendly_name: 'Spotify', app_name: 'Spotify', volume_level: 0.4, source_list: ['Echo Dot'] },
+        },
+        'media_player.echo_dot': {
+          entity_id: 'media_player.echo_dot',
+          state: 'idle',
+          attributes: { friendly_name: 'Echo Dot', volume_level: 0.5 },
+        },
+      },
+      callService: async () => ({}),
+    };
+    document.body.appendChild(mp);
+    await mp.updateComplete;
+    mp.open();
+    await mp.updateComplete;
+    mp._castSheetRendered = true;
+    mp._castSheetOpen = true;
+    await mp.updateComplete;
+    const castIdleText = mp.shadowRoot?.querySelector('.cast-now-preview')?.textContent?.trim() ?? '';
+    mp.hass = {
+      ...mp.hass,
+      states: {
+        ...mp.hass.states,
+        'media_player.spotify': {
+          entity_id: 'media_player.spotify',
+          state: 'playing',
+          attributes: {
+            friendly_name: 'Spotify',
+            app_name: 'Spotify',
+            media_title: 'Shahmaran',
+            media_artist: 'Sevdaliza',
+            volume_level: 0.4,
+            source_list: ['Echo Dot'],
+          },
+        },
+      },
+    };
+    await mp.updateComplete;
+    const castPlayingTitle = mp.shadowRoot?.querySelector('.cast-mini-title')?.textContent?.trim() ?? '';
+    const castPlayingArtist = mp.shadowRoot?.querySelector('.cast-mini-artist')?.textContent?.trim() ?? '';
+    mp.remove();
+
+    // 5. Open [Integration] ripple click height stability
+    const mediaCard = document.createElement('m3e-status-card') as any;
+    mediaCard.setConfig({ type: 'custom:m3e-status-card', entity: 'media_player.echo_dot', popup_type: 'media' });
+    mediaCard.hass = {
+      language: 'en',
+      entities: {
+        'media_player.echo_dot': { entity_id: 'media_player.echo_dot', platform: 'alexa_media' },
+      },
+      states: {
+        'media_player.echo_dot': {
+          entity_id: 'media_player.echo_dot',
+          state: 'playing',
+          attributes: { friendly_name: 'Echo Dot', volume_level: 0.4, supported_features: 256 },
+        },
+      },
+      callService: async () => ({}),
+    };
+    document.body.appendChild(mediaCard);
+    await mediaCard.updateComplete;
+    mediaCard.openPopup?.();
+    await mediaCard.updateComplete;
+    await new Promise((r) => setTimeout(r, 200));
+    const openIntBtn = mediaCard.shadowRoot?.querySelector('[data-media-action="open-integration"]') as HTMLElement | null;
+    const hBefore = openIntBtn?.getBoundingClientRect().height ?? 0;
+    if (openIntBtn) {
+      const r = openIntBtn.getBoundingClientRect();
+      openIntBtn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
+    }
+    const hAfter = openIntBtn?.getBoundingClientRect().height ?? 0;
+    const rippleEl = openIntBtn?.querySelector('.m3e-ripple') as HTMLElement | null;
+    const ripplePos = rippleEl ? getComputedStyle(rippleEl).position : 'none';
+    mediaCard.remove();
+
+    return {
+      activeRect: activeRect ? { left: activeRect.left, width: activeRect.width } : null,
+      completedRect: completedRect ? { left: completedRect.left, width: completedRect.width } : null,
+      compHeaderRect: compHeaderRect ? { left: compHeaderRect.left, width: compHeaderRect.width } : null,
+      hasDevSelectorsDefault,
+      hasEnvChartDefault,
+      hasEnvChartHidden,
+      devSelOpenedInSidePane,
+      devSelInlineDialogOpen,
+      hasTimelineWhenHidden,
+      optionalAfterAlert,
+      alarmoHeadline,
+      alarmoBodyHasNoAnim,
+      modeBtnTransDur,
+      vbSize,
+      cdR,
+      cdStroke,
+      castIdleText,
+      castPlayingTitle,
+      castPlayingArtist,
+      hBefore,
+      hAfter,
+      ripplePos,
+    };
+  });
+
+  // 1. Todo Completed alignment
+  expect(res.activeRect).not.toBeNull();
+  expect(res.completedRect).not.toBeNull();
+  expect(res.compHeaderRect).not.toBeNull();
+  expect(Math.abs(res.activeRect!.left - res.completedRect!.left)).toBeLessThanOrEqual(1);
+  expect(Math.abs(res.activeRect!.width - res.completedRect!.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(res.activeRect!.left - res.compHeaderRect!.left)).toBeLessThanOrEqual(1);
+  expect(Math.abs(res.activeRect!.width - res.compHeaderRect!.width)).toBeLessThanOrEqual(1);
+
+  // 2. Device Selectors & Optional
+  expect(res.hasDevSelectorsDefault).toBe(false);
+  expect(res.hasEnvChartDefault).toBe(true);
+  expect(res.hasEnvChartHidden).toBe(false);
+  expect(res.devSelOpenedInSidePane).toBe(true);
+  expect(res.devSelInlineDialogOpen).toBe(false);
+  expect(res.hasTimelineWhenHidden).toBe(false);
+  expect(res.optionalAfterAlert).toBe(true);
+
+  // 3. Alarmo
+  expect(res.alarmoHeadline).not.toContain('•');
+  expect(res.alarmoHeadline).not.toContain('Night');
+  expect(res.alarmoHeadline).not.toContain('_');
+  expect(res.vbSize).toBeGreaterThanOrEqual(120);
+  expect(res.cdR + res.cdStroke / 2).toBeLessThanOrEqual(res.vbSize / 2);
+  expect(res.alarmoBodyHasNoAnim).toBe(true);
+  expect(res.modeBtnTransDur).toBe('0s');
+
+  // 4. Cast header dedup
+  expect(res.castIdleText).not.toContain('Spotify');
+  expect(res.castIdleText).toContain('Idle');
+  expect(res.castPlayingTitle).toBe('Shahmaran');
+  expect(res.castPlayingArtist).toBe('Sevdaliza');
+
+  // 5. Open Integration ripple stability
+  expect(res.hBefore).toBeGreaterThanOrEqual(60);
+  expect(res.hAfter).toBeLessThanOrEqual(72);
+  expect(Math.abs(res.hAfter - res.hBefore)).toBeLessThanOrEqual(2);
+  expect(res.ripplePos).toBe('absolute');
+
+  expect(pageErrors).toEqual([]);
+});
+
 
 

@@ -22,6 +22,8 @@ export interface PlantSensorOverrides {
   vpd_entity?: string;
   battery_entity?: string;
   next_watering_entity?: string;
+  hide_env_charts?: boolean;
+  hide_battery_chart?: boolean;
 }
 
 export interface ResolvedPlantMetric {

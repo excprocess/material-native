@@ -387,6 +387,7 @@ export interface M3EToggleCardConfig extends LovelaceCardConfig {
   features_position?: M3EFeaturesPosition;
   popup_fullscreen?: boolean;
   header?: M3EPopupHeaderConfig;
+  auto_device_selectors?: boolean;
 }
 
 export type M3ESettingButtonVariant = 'primary' | 'surface';
@@ -553,6 +554,7 @@ export interface M3ERemoteCardConfig extends LovelaceCardConfig {
   extra_buttons?: M3ERemoteButtonConfig[];
   toggles?: M3ERemoteToggleConfig[];
   selectors?: Array<string | M3ERemoteSelectorConfig>;
+  auto_device_selectors?: boolean;
 }
 
 export type M3EStatusBadgeStyle = 'glance' | 'glance_icon' | 'split' | 'dot' | 'alert';
@@ -797,6 +799,10 @@ export interface M3EStatusCardConfig extends LovelaceCardConfig {
   show_history?: boolean;
   popup_fullscreen?: boolean;
   header?: M3EPopupHeaderConfig;
+  auto_device_selectors?: boolean;
+  hide_env_charts?: boolean;
+  hide_battery_chart?: boolean;
+  hide_history_bar?: boolean;
 }
 
 export interface M3EHistoryCardConfig extends LovelaceCardConfig {
@@ -812,6 +818,8 @@ export interface M3EHistoryCardConfig extends LovelaceCardConfig {
   accent_color?: [number, number, number] | string;
   metric_label?: string;
   collapsible_legend?: boolean;
+  hide_env_charts?: boolean;
+  hide_battery_chart?: boolean;
 }
 
 export type M3EGalleryCarouselLayout = 'multi_browse' | 'hero' | 'center_hero' | 'uncontained';

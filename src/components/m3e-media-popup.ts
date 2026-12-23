@@ -438,11 +438,17 @@ export class M3EMediaPopup extends LitElement {
     const isMuted = Boolean(entity?.attributes.is_volume_muted);
     const deviceName =
       (entity?.attributes.friendly_name as string | undefined) || this.entityId || 'Media';
-    const mediaTitle = String(entity?.attributes.media_title ?? '').trim() || deviceName;
-    const mediaArtist =
+    const rawMediaTitle = String(entity?.attributes.media_title ?? '').trim();
+    const rawMediaArtist =
       String(entity?.attributes.media_artist ?? '').trim() ||
-      String(entity?.attributes.media_album_name ?? '').trim() ||
-      (isPlaying ? 'In riproduzione' : stateStr.charAt(0).toUpperCase() + stateStr.slice(1));
+      String(entity?.attributes.media_album_name ?? '').trim();
+    const stateLabel = isPlaying
+      ? 'In riproduzione'
+      : stateStr.charAt(0).toUpperCase() + stateStr.slice(1);
+    const mediaTitle = rawMediaTitle || deviceName;
+    const mediaArtist = rawMediaArtist || stateLabel;
+    const hasActiveMedia =
+      (stateStr === 'playing' || stateStr === 'paused') && Boolean(rawMediaTitle);
     const artwork = String(
       entity?.attributes.entity_picture_local || entity?.attributes.entity_picture || '',
     ).trim();
@@ -818,8 +824,33 @@ export class M3EMediaPopup extends LitElement {
                               </div>
                               <div class="cast-mini-meta">
                                 <div class="cast-mini-top">${this._renderAppBadge(entity)}</div>
-                                <div class="cast-mini-title">${mediaTitle}</div>
-                                <div class="cast-mini-artist">${mediaArtist}</div>
+                                ${hasActiveMedia
+                                  ? html`
+                                      <div class="cast-mini-title">${rawMediaTitle}</div>
+                                      ${rawMediaArtist
+                                        ? html`<div class="cast-mini-artist">${rawMediaArtist}</div>`
+                                        : nothing}
+                                    `
+                                  : (() => {
+                                      const appName = String(entity?.attributes.app_name ?? '').trim().toLowerCase();
+                                      const devLower = deviceName.trim().toLowerCase();
+                                      const shownInPlayerList = allPlayers.some((pid) => {
+                                        const st = this.hass?.states[pid];
+                                        const fn = String(st?.attributes.friendly_name || pid).trim().toLowerCase();
+                                        return fn === devLower;
+                                      });
+                                      const isRedundant =
+                                        shownInPlayerList ||
+                                        !devLower ||
+                                        (appName && devLower === appName) ||
+                                        devLower === 'spotify';
+                                      return isRedundant
+                                        ? html`<div class="cast-mini-title">${stateLabel}</div>`
+                                        : html`
+                                            <div class="cast-mini-title">${deviceName}</div>
+                                            <div class="cast-mini-artist">${stateLabel}</div>
+                                          `;
+                                    })()}
                               </div>
                             </div>
 

@@ -543,7 +543,7 @@ export class M3ETodoCard extends LitElement {
                       ></ha-icon>
                     </button>
                     <div class="m3e-collapse ${isCompletedOpen ? 'expanded' : ''}">
-                      <div class="todo-group-collapse-inner m3e-collapse-inner">
+                      <div class="m3e-collapse-inner">
                         <ul class="todo-items-ul">
                           ${completed.map((item, idx) =>
                             this._renderTodoRow(
@@ -991,7 +991,9 @@ export class M3ETodoCard extends LitElement {
       .completed-header {
         appearance: none;
         border: none;
-        width: 100%;
+        width: calc(100% - 40px);
+        margin-inline: 20px;
+        box-sizing: border-box;
         min-height: 44px;
         padding: 6px 16px;
         background: var(--md-sys-color-surface-container, #1f1f23);
@@ -1016,6 +1018,8 @@ export class M3ETodoCard extends LitElement {
         display: flex;
         align-items: center;
         gap: 10px;
+        min-width: 0;
+        overflow: hidden;
         --mdc-icon-size: 18px;
       }
 

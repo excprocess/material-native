@@ -1179,11 +1179,19 @@ export class M3ERemoteCard extends LitElement {
           `;
         })()}
 
-        <m3e-device-selectors
-          .hass=${this.hass}
-          .entityId=${this._config.remote_entity || this._config.media_player_entity}
-          .excludeIds=${guiSelectors.map((s) => s.entity)}
-        ></m3e-device-selectors>
+        ${this._config.auto_device_selectors
+          ? html`
+              <m3e-device-selectors
+                .hass=${this.hass}
+                .entityId=${this._config.remote_entity || this._config.media_player_entity}
+                .excludeIds=${guiSelectors.map((s) => s.entity)}
+                @m3e-open-selector=${(e: CustomEvent<RemoteSelectorRequest>) => {
+                  e.preventDefault();
+                  this._openSelectorDialog(e.detail, 'other');
+                }}
+              ></m3e-device-selectors>
+            `
+          : nothing}
       </ha-card>
 
       <!-- Unified Selector Sheet Dialog (Sources, Sound Mode & Custom Selectors) -->

@@ -23,7 +23,7 @@ export const m3ePrimitivesStyles = css`
   }
 
   .m3e-ripple {
-    position: absolute;
+    position: absolute !important;
     border-radius: 50%;
     background: currentColor;
     opacity: 0.12;

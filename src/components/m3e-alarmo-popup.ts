@@ -116,6 +116,7 @@ export class M3EAlarmoPopup extends LitElement {
   @state() private _countdownSec = 0;
   @state() private _wsReadyModes: string[] | null = null;
   @state() private _wsCountdownDelay = 0;
+  @state() private _suppressToggleAnim = true;
 
   @query('m3e-dialog') private _dialogEl?: M3EDialog;
 
@@ -124,6 +125,7 @@ export class M3EAlarmoPopup extends LitElement {
   private _highlightTimer: number | null = null;
   private _shakeTimer: number | null = null;
   private _countdownTimer: number | null = null;
+  private _animUnlockTimer: number | null = null;
   private _alarmoUnsub?: (() => void) | Promise<() => void>;
 
   public disconnectedCallback(): void {
@@ -167,16 +169,32 @@ export class M3EAlarmoPopup extends LitElement {
     this._wsCountdownDelay = 0;
     this._subSheetOpen = false;
     this._subSheetRendered = false;
+    this._suppressToggleAnim = true;
     this._open = true;
     this._subscribeAlarmo();
     this._syncCountdown();
     void this._fetchReadyModes();
     void this._fetchCountdown();
+    this._scheduleToggleAnimUnlock();
+  }
+
+  private _scheduleToggleAnimUnlock(): void {
+    if (this._animUnlockTimer !== null) {
+      window.clearTimeout(this._animUnlockTimer);
+      this._animUnlockTimer = null;
+    }
+    this._animUnlockTimer = window.setTimeout(() => {
+      this._animUnlockTimer = null;
+      if (this._open) {
+        this._suppressToggleAnim = false;
+      }
+    }, 220);
   }
 
   public close(): void {
     this._clearTimers();
     this._unsubscribeAlarmo();
+    this._suppressToggleAnim = true;
     this._open = false;
   }
 
@@ -338,6 +356,10 @@ export class M3EAlarmoPopup extends LitElement {
     if (this._countdownTimer !== null) {
       window.clearInterval(this._countdownTimer);
       this._countdownTimer = null;
+    }
+    if (this._animUnlockTimer !== null) {
+      window.clearTimeout(this._animUnlockTimer);
+      this._animUnlockTimer = null;
     }
   }
 
@@ -579,6 +601,31 @@ export class M3EAlarmoPopup extends LitElement {
     }
   }
 
+  private _localizeAlarmState(state: string): string {
+    const it = this._isIt;
+    const key = `component.alarm_control_panel.entity_component._.state.${state}`;
+    const localizeFn = (this.hass as unknown as { localize?: (k: string) => string } | undefined)?.localize;
+    const localized = typeof localizeFn === 'function' ? localizeFn(key) : '';
+    if (localized && localized !== key && !localized.includes('_')) {
+      return localized;
+    }
+    const fallbacks: Record<string, [string, string]> = {
+      disarmed: ['Disinserito', 'Disarmed'],
+      arming: ['Attivazione', 'Arming'],
+      pending: ['In attesa', 'Pending'],
+      triggered: ['Allarme attivo', 'Triggered'],
+      armed_home: ['Inserito in casa', 'Armed home'],
+      armed_away: ['Inserito fuori', 'Armed away'],
+      armed_night: ['Inserito notte', 'Armed night'],
+      armed_vacation: ['Inserito vacanza', 'Armed vacation'],
+      armed_custom_bypass: ['Inserito custom', 'Armed custom bypass'],
+    };
+    const pair = fallbacks[state];
+    if (pair) return it ? pair[0] : pair[1];
+    const cleaned = state.replace(/_/g, ' ').trim();
+    return cleaned ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1) : it ? 'Disinserito' : 'Disarmed';
+  }
+
   private _getStateVisuals(ent?: HassEntity): {
     icon: string;
     roleClass: string;
@@ -586,52 +633,69 @@ export class M3EAlarmoPopup extends LitElement {
   } {
     const it = this._isIt;
     const st = String(ent?.state ?? 'disarmed').toLowerCase();
-    const nextRaw = normalizeModeToken(String(ent?.attributes?.next_state ?? ''));
-    const nextDef = ALARM_MODES.find((m) => m.mode === nextRaw);
-    const nextLabel = nextDef ? (it ? nextDef.labelIt : nextDef.labelEn) : '';
+    const supportedModes = this._getSupportedModes(ent);
+    const modeShownInGrid = supportedModes.some((m) => m.mode === st);
 
     switch (st) {
       case 'armed_home':
-        return { icon: 'mdi:shield-home', roleClass: 'is-armed', headline: it ? 'In casa' : 'Armed home' };
+        return {
+          icon: 'mdi:shield-home',
+          roleClass: 'is-armed',
+          headline: modeShownInGrid ? (it ? 'Inserito' : 'Armed') : this._localizeAlarmState(st),
+        };
       case 'armed_away':
-        return { icon: 'mdi:shield-lock', roleClass: 'is-armed', headline: it ? 'Fuori' : 'Armed away' };
+        return {
+          icon: 'mdi:shield-lock',
+          roleClass: 'is-armed',
+          headline: modeShownInGrid ? (it ? 'Inserito' : 'Armed') : this._localizeAlarmState(st),
+        };
       case 'armed_night':
-        return { icon: 'mdi:weather-night', roleClass: 'is-armed', headline: it ? 'Notte' : 'Armed night' };
+        return {
+          icon: 'mdi:weather-night',
+          roleClass: 'is-armed',
+          headline: modeShownInGrid ? (it ? 'Inserito' : 'Armed') : this._localizeAlarmState(st),
+        };
       case 'armed_vacation':
-        return { icon: 'mdi:airplane', roleClass: 'is-armed', headline: it ? 'Vacanza' : 'Armed vacation' };
+        return {
+          icon: 'mdi:airplane',
+          roleClass: 'is-armed',
+          headline: modeShownInGrid ? (it ? 'Inserito' : 'Armed') : this._localizeAlarmState(st),
+        };
       case 'armed_custom_bypass':
         return {
           icon: 'mdi:shield',
           roleClass: 'is-armed',
-          headline: it ? 'Custom' : 'Custom bypass',
+          headline: modeShownInGrid ? (it ? 'Inserito' : 'Armed') : this._localizeAlarmState(st),
         };
       case 'arming':
         return {
           icon: 'mdi:shield-sync',
           roleClass: 'is-transition',
-          headline: nextLabel
-            ? `${it ? 'Attivazione' : 'Arming'} • ${nextLabel}`
-            : it
-              ? 'Attivazione'
-              : 'Arming',
+          headline: this._localizeAlarmState('arming'),
         };
       case 'pending':
         return {
           icon: 'mdi:timer-sand',
-          roleClass: 'is-transition',
-          headline: it ? 'In attesa' : 'Pending',
+          roleClass: 'is-pending',
+          headline: this._localizeAlarmState('pending'),
         };
       case 'triggered':
         return {
           icon: 'mdi:alarm-light',
           roleClass: 'is-triggered',
-          headline: it ? 'Allarme attivo' : 'Triggered',
+          headline: this._localizeAlarmState('triggered'),
+        };
+      case 'disarmed':
+        return {
+          icon: 'mdi:shield-off',
+          roleClass: 'is-disarmed',
+          headline: this._localizeAlarmState('disarmed'),
         };
       default:
         return {
           icon: 'mdi:shield-off',
           roleClass: 'is-disarmed',
-          headline: it ? 'Disattivato' : 'Disarmed',
+          headline: this._localizeAlarmState(st),
         };
     }
   }
@@ -815,7 +879,9 @@ export class M3EAlarmoPopup extends LitElement {
       showCountdown && effectiveDelay > 0
         ? Math.max(0, Math.min(1, this._countdownSec / effectiveDelay))
         : 0;
-    const r = 42;
+    const ringSize = 128;
+    const strokeW = 9;
+    const r = (ringSize - strokeW) / 2 - 1;
     const circ = 2 * Math.PI * r;
     const dashOffset = circ * (1 - ratio);
 
@@ -862,21 +928,21 @@ export class M3EAlarmoPopup extends LitElement {
           @m3e-close=${() => this.close()}
         ></m3e-popup-header>
 
-        <div slot="primary" class="alarmo-body">
+        <div slot="primary" class="alarmo-body ${this._suppressToggleAnim ? 'no-toggle-anim' : ''}">
           <!-- Hero Status & Optional Countdown Ring -->
           <div class="hero-stage ${heroRole}">
-            <div class="hero-icon-wrap">
+            <div class="hero-icon-wrap ${showCountdown ? 'has-countdown' : ''}">
               ${showCountdown
                 ? html`
-                    <svg class="countdown-svg" viewBox="0 0 96 96" aria-hidden="true">
-                      <circle class="cd-track" cx="48" cy="48" r=${r} fill="none" stroke-width="4" />
+                    <svg class="countdown-svg" viewBox="0 0 ${ringSize} ${ringSize}" aria-hidden="true">
+                      <circle class="cd-track" cx=${ringSize / 2} cy=${ringSize / 2} r=${r} fill="none" stroke-width=${strokeW} />
                       <circle
                         class="cd-arc"
-                        cx="48"
-                        cy="48"
+                        cx=${ringSize / 2}
+                        cy=${ringSize / 2}
                         r=${r}
                         fill="none"
-                        stroke-width="4"
+                        stroke-width=${strokeW}
                         stroke-linecap="round"
                         stroke-dasharray=${circ.toFixed(2)}
                         stroke-dashoffset=${dashOffset.toFixed(2)}
@@ -1096,10 +1162,16 @@ export class M3EAlarmoPopup extends LitElement {
         height: 72px;
         display: grid;
         place-items: center;
+        overflow: visible;
+      }
+
+      .hero-icon-wrap.has-countdown {
+        width: 128px;
+        height: 128px;
       }
 
       .hero-icon {
-        --mdc-icon-size: 56px;
+        --mdc-icon-size: 52px;
         color: var(--md-sys-color-on-surface-variant);
         transition: color 220ms cubic-bezier(0.2, 0, 0, 1);
       }
@@ -1109,36 +1181,56 @@ export class M3EAlarmoPopup extends LitElement {
       }
 
       .hero-stage.is-transition .hero-icon {
-        color: var(--md-sys-color-tertiary);
+        color: var(--md-sys-color-primary);
       }
 
+      .hero-stage.is-pending .hero-icon,
       .hero-stage.is-triggered .hero-icon {
         color: var(--md-sys-color-error);
       }
 
       .countdown-svg {
         position: absolute;
-        width: 96px;
-        height: 96px;
+        inset: 0;
+        width: 128px;
+        height: 128px;
         transform: rotate(-90deg);
+        overflow: visible;
         pointer-events: none;
       }
 
       .cd-track {
-        stroke: var(--md-sys-color-surface-container-highest);
+        stroke: var(--md-sys-color-secondary-container, var(--md-sys-color-surface-container-highest));
       }
 
       .cd-arc {
-        stroke: var(--md-sys-color-tertiary);
+        stroke: var(--md-sys-color-primary);
         transition: stroke-dashoffset 250ms linear;
+      }
+
+      .hero-stage.is-pending .cd-arc,
+      .hero-stage.is-triggered .cd-arc {
+        stroke: var(--md-sys-color-error);
       }
 
       .countdown-sec {
         font-family: var(--m3e-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
-        font-size: 16px;
+        font-size: 18px;
         font-weight: 600;
         font-variant-numeric: tabular-nums;
-        color: var(--md-sys-color-tertiary);
+        color: var(--md-sys-color-primary);
+      }
+
+      .hero-stage.is-pending .countdown-sec,
+      .hero-stage.is-triggered .countdown-sec {
+        color: var(--md-sys-color-error);
+      }
+
+      .alarmo-body.no-toggle-anim .mode-btn,
+      .alarmo-body.no-toggle-anim .ctx-chip,
+      .alarmo-body.no-toggle-anim .disarm-btn,
+      .alarmo-body.no-toggle-anim .hero-icon {
+        transition: none !important;
       }
 
       .hero-headline {

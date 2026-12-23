@@ -5,6 +5,8 @@ import type { M3EPlantCardConfig } from '../cards/m3e-plant-card';
 import { getLocale } from '../utils/i18n';
 import './m3e-popup-header-editor';
 import './m3e-dynamic-icon-editor';
+import './m3e-optional-settings-editor';
+import type { M3eOptionalSettingsConfig } from './m3e-optional-settings-editor';
 import type { M3eDynamicIconConfig } from '../utils/dynamic-icon-paths';
 
 @customElement('m3e-plant-card-editor')
@@ -304,6 +306,28 @@ export class M3EPlantCardEditor extends LitElement {
             );
           }}
         ></m3e-dynamic-icon-editor>
+
+        <m3e-optional-settings-editor
+          .hass=${this.hass}
+          .options=${['hide_env_charts', 'hide_battery_chart']}
+          .value=${{
+            hide_env_charts: Boolean(this._config.hide_env_charts),
+            hide_battery_chart: Boolean(this._config.hide_battery_chart),
+          }}
+          @m3e-optional-changed=${(e: CustomEvent<{ value: M3eOptionalSettingsConfig }>) => {
+            e.stopPropagation();
+            if (!this._config) return;
+            const next = { ...this._config, ...e.detail.value };
+            this._config = next;
+            this.dispatchEvent(
+              new CustomEvent('config-changed', {
+                detail: { config: next },
+                bubbles: true,
+                composed: true,
+              }),
+            );
+          }}
+        ></m3e-optional-settings-editor>
       </div>
     `;
   }

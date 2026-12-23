@@ -19,8 +19,11 @@ import '../components/m3e-loading-indicator';
 import '../components/m3e-popup-header';
 import '../components/m3e-toggle-control';
 import '../components/m3e-device-selectors';
+import '../components/m3e-sub-sheet';
+import '../components/m3e-option-selector';
 import '../components/m3e-dialog';
 import type { M3EDialog } from '../components/m3e-dialog';
+import type { RemoteSelectorRequest } from '../utils/remote-custom-controls';
 
 const LONG_PRESS_MS = 420;
 
@@ -31,6 +34,8 @@ export class M3EToggleCard extends LitElement {
   @state() private _pressed = false;
   @state() private _popupOpen = false;
   @state() private _featuresLoaded = false;
+  @state() private _selectorSheet: RemoteSelectorRequest | null = null;
+  @state() private _selectorSheetOpen = false;
 
   @query('m3e-dialog') private _dialogEl?: M3EDialog;
   @query('.toggle-tile') private _tileEl?: HTMLElement;
@@ -459,6 +464,7 @@ export class M3EToggleCard extends LitElement {
         .open=${this._popupOpen}
         .originRect=${this._popupOriginRect}
         .archetype=${this._config?.popup_fullscreen ? 'fullscreen' : 'single'}
+        .hasSidePane=${Boolean(this._selectorSheet)}
         @m3e-close=${(e: Event) => {
           if (e.target !== e.currentTarget) return;
           this._popupOpen = false;
@@ -466,6 +472,8 @@ export class M3EToggleCard extends LitElement {
         @m3e-closed=${(e: Event) => {
           if (e.target !== e.currentTarget) return;
           this._popupOpen = false;
+          this._selectorSheetOpen = false;
+          this._selectorSheet = null;
         }}
       >
         <m3e-popup-header
@@ -538,11 +546,50 @@ export class M3EToggleCard extends LitElement {
               `
             : nothing}
 
-          <m3e-device-selectors
-            .hass=${this.hass}
-            .entityId=${this._config.entity}
-          ></m3e-device-selectors>
+          ${this._config.auto_device_selectors
+            ? html`
+                <m3e-device-selectors
+                  .hass=${this.hass}
+                  .entityId=${this._config.entity}
+                  @m3e-open-selector=${(e: CustomEvent<RemoteSelectorRequest>) => {
+                    e.preventDefault();
+                    this._selectorSheet = e.detail;
+                    this._selectorSheetOpen = true;
+                  }}
+                ></m3e-device-selectors>
+              `
+            : nothing}
         </div>
+
+        ${this._selectorSheet
+          ? html`
+              <m3e-sub-sheet
+                slot="side-pane"
+                .open=${this._selectorSheetOpen}
+                .sheetTitle=${this._selectorSheet.title}
+                body-mode="list"
+                @m3e-close=${() => {
+                  this._selectorSheetOpen = false;
+                }}
+                @m3e-sub-closed=${() => {
+                  this._selectorSheetOpen = false;
+                  this._selectorSheet = null;
+                }}
+              >
+                <m3e-option-selector
+                  .headless=${true}
+                  .showHandle=${false}
+                  .options=${this._selectorSheet.options.map((opt) => ({ value: opt, label: opt }))}
+                  .value=${this._selectorSheet.current}
+                  @m3e-select=${(e: CustomEvent<{ value: string }>) => {
+                    const val = e.detail?.value;
+                    if (val) this._selectorSheet?.onSelect(val);
+                    this._selectorSheetOpen = false;
+                  }}
+                ></m3e-option-selector>
+              </m3e-sub-sheet>
+            `
+          : nothing}
       </m3e-dialog>
     `;
   }

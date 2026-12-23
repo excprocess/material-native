@@ -1,5 +1,7 @@
 import { LitElement, css, html, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
+import './m3e-optional-settings-editor';
+import type { M3eOptionalSettingsConfig } from './m3e-optional-settings-editor';
 import type { HomeAssistant } from '../types/home-assistant';
 import type {
   M3ERemoteButtonConfig,
@@ -433,6 +435,17 @@ export class M3ERemoteCardEditor extends LitElement {
             ></ha-form>
           </div>
         </ha-expansion-panel>
+
+        <m3e-optional-settings-editor
+          .hass=${this.hass}
+          .options=${['auto_device_selectors']}
+          .value=${{ auto_device_selectors: Boolean(this._config.auto_device_selectors) }}
+          @m3e-optional-changed=${(e: CustomEvent<{ value: M3eOptionalSettingsConfig }>) => {
+            e.stopPropagation();
+            if (!this._config) return;
+            this._emit({ ...this._config, ...e.detail.value });
+          }}
+        ></m3e-optional-settings-editor>
       </div>
     `;
   }
