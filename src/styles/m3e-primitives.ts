@@ -1185,80 +1185,6 @@ export const m3eSelectorStyles = css`
   .m3e-selector-grid > :only-child {
     grid-column: 1 / -1;
   }
-`;
-
-/**
- * Shared Alert Mode tonal roles & GPU-friendly breathing pulse primitive.
- * Pure Material 3 semantic color roles (zero hardcoded off-theme colors).
- */
-export const m3eAlertStyles = css`
-  .m3e-alert-tone-error {
-    --m3e-alert-bg: var(--md-sys-color-error-container, #93000a);
-    --m3e-alert-fg: var(--md-sys-color-on-error-container, #ffdad6);
-    --m3e-alert-accent: var(--md-sys-color-error, #ffb4ab);
-  }
-
-  .m3e-alert-tone-tertiary {
-    --m3e-alert-bg: var(--md-sys-color-tertiary-container, #633b48);
-    --m3e-alert-fg: var(--md-sys-color-on-tertiary-container, #ffd8e4);
-    --m3e-alert-accent: var(--md-sys-color-tertiary, #efb8c8);
-  }
-
-  .m3e-alert-tone-primary {
-    --m3e-alert-bg: var(--md-sys-color-primary-container, #364067);
-    --m3e-alert-fg: var(--md-sys-color-on-primary-container, #dce2ff);
-    --m3e-alert-accent: var(--md-sys-color-primary, #b5c4ff);
-  }
-
-  .m3e-alert-tone-secondary {
-    --m3e-alert-bg: var(--md-sys-color-secondary-container, #424659);
-    --m3e-alert-fg: var(--md-sys-color-on-secondary-container, #dee1f9);
-    --m3e-alert-accent: var(--md-sys-color-secondary, #c2c5dd);
-  }
-
-  .m3e-alert-active {
-    background: var(--m3e-alert-bg) !important;
-    color: var(--m3e-alert-fg) !important;
-    transition:
-      background-color 280ms cubic-bezier(0.2, 0, 0, 1),
-      color 280ms cubic-bezier(0.2, 0, 0, 1);
-  }
-
-  .m3e-alert-pulse {
-    position: relative;
-    overflow: hidden;
-  }
-
-  .m3e-alert-pulse::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    z-index: 0;
-    background: var(--m3e-alert-accent, var(--md-sys-color-error));
-    opacity: 0;
-    box-shadow: inset 0 0 0 2px var(--m3e-alert-accent, var(--md-sys-color-error));
-    animation: m3e-alert-breathe 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-    will-change: opacity;
-  }
-
-  @keyframes m3e-alert-breathe {
-    0%,
-    100% {
-      opacity: 0.04;
-    }
-    50% {
-      opacity: 0.22;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .m3e-alert-pulse::after {
-      animation: none;
-      opacity: 0.14;
-    }
-  }
 
   /* =========================================================================
      M3E COLLAPSIBLE SECTION (native CSS grid 0fr/1fr, zero jump/flicker)
@@ -1357,5 +1283,79 @@ export const m3eAlertStyles = css`
   .m3e-collapse-inner {
     overflow: hidden;
     min-height: 0;
+  }
+`;
+
+/**
+ * Shared Alert Mode tonal roles & GPU-friendly breathing pulse primitive.
+ * Pure Material 3 semantic color roles (zero hardcoded off-theme colors).
+ */
+export const m3eAlertStyles = css`
+  .m3e-alert-tone-error {
+    --m3e-alert-bg: var(--md-sys-color-error-container, #93000a);
+    --m3e-alert-fg: var(--md-sys-color-on-error-container, #ffdad6);
+    --m3e-alert-accent: var(--md-sys-color-error, #ffb4ab);
+  }
+
+  .m3e-alert-tone-tertiary {
+    --m3e-alert-bg: var(--md-sys-color-tertiary-container, #633b48);
+    --m3e-alert-fg: var(--md-sys-color-on-tertiary-container, #ffd8e4);
+    --m3e-alert-accent: var(--md-sys-color-tertiary, #efb8c8);
+  }
+
+  .m3e-alert-tone-primary {
+    --m3e-alert-bg: var(--md-sys-color-primary-container, #364067);
+    --m3e-alert-fg: var(--md-sys-color-on-primary-container, #dce2ff);
+    --m3e-alert-accent: var(--md-sys-color-primary, #b5c4ff);
+  }
+
+  .m3e-alert-tone-secondary {
+    --m3e-alert-bg: var(--md-sys-color-secondary-container, #424659);
+    --m3e-alert-fg: var(--md-sys-color-on-secondary-container, #dee1f9);
+    --m3e-alert-accent: var(--md-sys-color-secondary, #c2c5dd);
+  }
+
+  .m3e-alert-active {
+    background: var(--m3e-alert-bg) !important;
+    color: var(--m3e-alert-fg) !important;
+    transition:
+      background-color 280ms cubic-bezier(0.2, 0, 0, 1),
+      color 280ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .m3e-alert-pulse {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .m3e-alert-pulse::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 0;
+    background: var(--m3e-alert-accent, var(--md-sys-color-error));
+    opacity: 0;
+    box-shadow: inset 0 0 0 2px var(--m3e-alert-accent, var(--md-sys-color-error));
+    animation: m3e-alert-breathe 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    will-change: opacity;
+  }
+
+  @keyframes m3e-alert-breathe {
+    0%,
+    100% {
+      opacity: 0.04;
+    }
+    50% {
+      opacity: 0.22;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .m3e-alert-pulse::after {
+      animation: none;
+      opacity: 0.14;
+    }
   }
 `;
