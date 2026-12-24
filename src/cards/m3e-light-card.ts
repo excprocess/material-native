@@ -16,6 +16,11 @@ import '../components/m3e-loading-indicator';
 import '../components/m3e-option-selector';
 import '../components/m3e-color-selector';
 import '../components/m3e-popup-header';
+import '../components/m3e-dynamic-icon';
+import {
+  normalizeCoverIconLevel,
+  normalizeLightIconLevel,
+} from '../utils/dynamic-icon-levels';
 import '../components/m3e-sub-sheet';
 import '../components/m3e-dialog';
 import type { M3EDialog } from '../components/m3e-dialog';
@@ -971,7 +976,7 @@ export class M3ELightCard extends LitElement {
   /* =========================================================================
      ICONS
      ========================================================================= */
-  private _renderTileIcon(customIcon: string | undefined, isOn: boolean) {
+  private _renderTileIcon(customIcon: string | undefined, isOn: boolean, livePct?: number) {
     const dynCfg = (this._config as { dynamic_icon?: import('../utils/dynamic-icon-paths').M3eDynamicIconConfig } | undefined)?.dynamic_icon;
     if (dynCfg?.enabled) {
       return html`
@@ -987,7 +992,27 @@ export class M3ELightCard extends LitElement {
     if (customIcon && typeof customElements !== 'undefined' && customElements.get('ha-icon')) {
       return html`<ha-icon .icon=${customIcon}></ha-icon>`;
     }
-    if ((!this._isLight || this._config?.use_entity_icon) && this._entity && typeof customElements !== 'undefined') {
+    if (this._config?.use_entity_icon && this._entity && typeof customElements !== 'undefined') {
+      if (customElements.get('ha-state-icon')) {
+        return html`<ha-state-icon .hass=${this.hass} .stateObj=${this._entity}></ha-state-icon>`;
+      }
+      const attrIcon = this._entity.attributes.icon;
+      if (attrIcon && customElements.get('ha-icon')) {
+        return html`<ha-icon .icon=${attrIcon}></ha-icon>`;
+      }
+    }
+    const dom = this._entity?.entity_id.split('.')[0];
+    if (dom === 'cover') {
+      const coverInfo = normalizeCoverIconLevel(livePct, this._entity?.state);
+      return html`
+        <m3e-dynamic-icon
+          icon="blinds"
+          .level=${coverInfo.level}
+          .size=${24}
+        ></m3e-dynamic-icon>
+      `;
+    }
+    if (!this._isLight && this._entity && typeof customElements !== 'undefined') {
       if (customElements.get('ha-state-icon')) {
         return html`<ha-state-icon .hass=${this.hass} .stateObj=${this._entity}></ha-state-icon>`;
       }
@@ -1006,23 +1031,16 @@ export class M3ELightCard extends LitElement {
         </svg>
       `;
     }
-    return isOn
-      ? html`
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              fill="currentColor"
-              d="M12 2a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 2Zm-3 18a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-1H9v1Z"
-            />
-          </svg>
-        `
-      : html`
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              fill="currentColor"
-              d="M12 2a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 2Zm2 11.7-.5.35V16h-3v-1.95l-.5-.35a5 5 0 1 1 4 0ZM9 20a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-1H9v1Z"
-            />
-          </svg>
-        `;
+    const members = this._entity?.attributes?.entity_id;
+    const isGroup = Array.isArray(members) && members.length > 0;
+    const lightInfo = normalizeLightIconLevel(isOn, livePct, isGroup, true);
+    return html`
+      <m3e-dynamic-icon
+        .icon=${lightInfo.icon}
+        .level=${lightInfo.level}
+        .size=${24}
+      ></m3e-dynamic-icon>
+    `;
   }
 
   /* =========================================================================
@@ -1119,7 +1137,7 @@ export class M3ELightCard extends LitElement {
           <span class="bulb-icon">
             ${this._pending.isPending('toggle')
               ? html`<m3e-loading-indicator size="22"></m3e-loading-indicator>`
-              : this._renderTileIcon(customIcon, isOn)}
+              : this._renderTileIcon(customIcon, isOn, pct)}
           </span>
           <div class="meta">
             <span class="title">${name}</span>
@@ -1263,7 +1281,7 @@ export class M3ELightCard extends LitElement {
                             <div class="cover-pill-fill"></div>
                             <div class="cover-pill-center" aria-hidden="true">
                               <span class="cover-pill-icon">
-                                ${this._renderTileIcon(customIcon, isOn)}
+                                ${this._renderTileIcon(customIcon, isOn, pct)}
                               </span>
                               <span class="cover-pill-val">
                                 ${supportsLevel ? formattedVal : baseSubtitle}
@@ -1877,6 +1895,7 @@ export class M3ELightCard extends LitElement {
       }
 
       .cover-pill-icon ha-icon,
+      .cover-pill-icon m3e-dynamic-icon,
       .cover-pill-icon ha-state-icon,
       .cover-pill-icon svg {
         width: 26px;

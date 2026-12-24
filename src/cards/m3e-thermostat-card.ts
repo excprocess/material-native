@@ -10,6 +10,8 @@ import type {
 } from '../types/home-assistant';
 import type { M3EStatusCard } from './m3e-status-card';
 import './m3e-status-card';
+import '../components/m3e-dynamic-icon';
+import { normalizeClimateIconLevel } from '../utils/dynamic-icon-levels';
 import { t } from '../utils/i18n';
 import { defineSchemaHeaderEditor } from '../editors/m3e-schema-header-editor';
 
@@ -255,31 +257,25 @@ export class M3EThermostatCard extends LitElement {
       `;
     }
     const mode = String(this._entity?.state ?? 'off').toLowerCase();
+    const climateInfo = normalizeClimateIconLevel(this._entity);
 
     if (unavailable || tone === 'neutral') {
-      // Outlined thermometer icon for Offline / Off / Idle
       return html`
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path
-            fill="currentColor"
-            d="M15 13V5a3 3 0 0 0-6 0v8a5 5 0 1 0 6 0Zm-3 7a3 3 0 0 1-1.6-5.54l.6-.38V5a1 1 0 0 1 2 0v9.08l.6.38A3 3 0 0 1 12 20Z"
-          />
-        </svg>
+        <m3e-dynamic-icon
+          icon="thermometer"
+          .level=${unavailable ? 0 : climateInfo.level}
+          .size=${24}
+        ></m3e-dynamic-icon>
       `;
     }
 
     if (tone === 'heat') {
-      // 3 wavy heat lines matching Google Home heating plan
       return html`
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path
-            d="M7 19c1.4-2 1.4-4 0-6s-1.4-4 0-6M12 19c1.4-2 1.4-4 0-6s-1.4-4 0-6M17 19c1.4-2 1.4-4 0-6s-1.4-4 0-6"
-            stroke="currentColor"
-            stroke-width="2.1"
-            stroke-linecap="round"
-            fill="none"
-          />
-        </svg>
+        <m3e-dynamic-icon
+          .icon=${climateInfo.heating ? 'flame' : 'thermometer'}
+          .level=${climateInfo.level}
+          .size=${24}
+        ></m3e-dynamic-icon>
       `;
     }
 
@@ -553,7 +549,8 @@ export class M3EThermostatCard extends LitElement {
         flex-shrink: 0;
       }
 
-      .header-icon svg {
+      .header-icon svg,
+      .header-icon m3e-dynamic-icon {
         width: 22px;
         height: 22px;
       }

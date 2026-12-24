@@ -12,6 +12,8 @@ import { formatLastChanged } from '../utils/time';
 import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
 import '../components/m3e-loading-indicator';
 import '../components/m3e-popup-header';
+import '../components/m3e-dynamic-icon';
+import { normalizeLightIconLevel } from '../utils/dynamic-icon-levels';
 import '../components/m3e-sub-sheet';
 import '../components/m3e-dialog';
 import type { M3EDialog } from '../components/m3e-dialog';
@@ -671,7 +673,7 @@ export class M3ELightGroupCard extends LitElement {
     });
   }
 
-  private _renderGroupIcon(customIcon?: string) {
+  private _renderGroupIcon(customIcon?: string, avgPct = 0, isOn = false) {
     const dynCfg = (this._config as { dynamic_icon?: import('../utils/dynamic-icon-paths').M3eDynamicIconConfig } | undefined)?.dynamic_icon;
     if (dynCfg?.enabled) {
       return html`
@@ -696,14 +698,13 @@ export class M3ELightGroupCard extends LitElement {
         return html`<ha-icon .icon=${attrIcon}></ha-icon>`;
       }
     }
-    // Google Home multi-light group icon (floor lamp + pendant)
+    const groupInfo = normalizeLightIconLevel(isOn, avgPct, true, true);
     return html`
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path
-          fill="currentColor"
-          d="M5 11h4.5l-1.2-5H6.2L5 11Zm2.25 1v6H5v2h6.5v-2H9.25v-6h-2ZM15 4v3.2a3.5 3.5 0 0 0-2.5 3.3h7A3.5 3.5 0 0 0 17 7.2V4h-2Zm-1.2 8a2.2 2.2 0 0 0 4.4 0h-4.4Z"
-        />
-      </svg>
+      <m3e-dynamic-icon
+        icon="light_group"
+        .level=${groupInfo.level}
+        .size=${24}
+      ></m3e-dynamic-icon>
     `;
   }
 
@@ -761,7 +762,7 @@ export class M3ELightGroupCard extends LitElement {
             <span class="group-icon">
               ${this._pending.isPending('group')
                 ? html`<m3e-loading-indicator size="22"></m3e-loading-indicator>`
-                : this._renderGroupIcon(customIcon)}
+                : this._renderGroupIcon(customIcon, avgPct, isOn)}
             </span>
             <div class="meta">
               <span class="title">${name}</span>

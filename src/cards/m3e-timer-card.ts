@@ -12,6 +12,8 @@ import { triggerM3EPress } from '../utils/m3e-press';
 import { onM3ESwitchPointerDown } from '../utils/m3e-switch-drag';
 import '../components/m3e-loading-indicator';
 import '../components/m3e-popup-header';
+import '../components/m3e-dynamic-icon';
+import { normalizeTimerIconLevel } from '../utils/dynamic-icon-levels';
 
 export type TimerSourceKind = 'ha_timer' | 'voice_assist' | 'alexa' | 'google_home';
 
@@ -1346,6 +1348,20 @@ export class M3eTimerCard extends LitElement {
       }
     }
 
+    const isRinging = timer.state === 'ringing';
+    const isActive = timer.state === 'active';
+    if (!isRinging && timer.source !== 'voice_assist') {
+      const timerInfo = normalizeTimerIconLevel(timer.state, timer.remainingSec, timer.durationSec);
+      return html`
+        <m3e-dynamic-icon
+          class="leading-icon"
+          icon="timer"
+          .level=${timerInfo.level}
+          .size=${24}
+        ></m3e-dynamic-icon>
+      `;
+    }
+
     if (entObj) {
       return html`<ha-state-icon
         class="leading-icon"
@@ -1354,8 +1370,6 @@ export class M3eTimerCard extends LitElement {
       ></ha-state-icon>`;
     }
 
-    const isRinging = timer.state === 'ringing';
-    const isActive = timer.state === 'active';
     return html`<ha-icon
       class="leading-icon"
       .icon=${this._sourceIcon(timer.source, isRinging, isActive)}

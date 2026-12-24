@@ -39,6 +39,8 @@ export class M3EDynamicIcon extends LitElement {
   @property({ type: String, attribute: 'entity-id' }) public entityId?: string;
   @property({ attribute: false }) public entityIds?: string[];
   @property({ attribute: false }) public config?: M3eDynamicIconConfig;
+  @property({ type: String }) public icon?: DynamicIconId;
+  @property({ type: Number }) public level?: number;
   @property({ type: String, attribute: 'fallback-icon' }) public fallbackIcon?: string;
   @property({ type: Number }) public size = 24;
 
@@ -60,6 +62,7 @@ export class M3EDynamicIcon extends LitElement {
   }
 
   private _resolveIconId(): DynamicIconId | null {
+    if (this.icon && isDynamicIconId(this.icon)) return this.icon;
     if (!this.config?.enabled) return null;
     const explicit = this.config.icon;
     if (explicit && explicit !== 'auto') {
@@ -110,6 +113,9 @@ export class M3EDynamicIcon extends LitElement {
   }
 
   private _computeLevel(iconId: DynamicIconId): number {
+    if (typeof this.level === 'number' && Number.isFinite(this.level)) {
+      return clamp01(this.level);
+    }
     const def = DYNAMIC_ICON_CATALOG[iconId];
     const stateObj = this.entityId ? this.hass?.states?.[this.entityId] : undefined;
 

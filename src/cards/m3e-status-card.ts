@@ -12,6 +12,8 @@ import type {
   M3ESubtitleFormat,
 } from '../types/home-assistant';
 import '../components/m3e-popup-header';
+import '../components/m3e-dynamic-icon';
+import { normalizeVolumeIconLevel } from '../utils/dynamic-icon-levels';
 import '../components/m3e-device-selectors';
 import { renderM3EntityIcon } from '../utils/icons';
 import { executeNavigationTarget } from '../utils/navigation';
@@ -3276,12 +3278,12 @@ export class M3EStatusCard extends LitElement {
         >
           <div class="volume-pill-fill"></div>
           <div class="volume-pill-content">
-            <svg viewBox="0 0 24 24" class="mini-svg">
-              <path
-                fill="currentColor"
-                d="M3 9v6h4l5 5V4L7 9H3Zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02Z"
-              />
-            </svg>
+            <m3e-dynamic-icon
+              class="mini-svg"
+              icon="speaker"
+              .level=${normalizeVolumeIconLevel(vol, Boolean(entity?.attributes?.is_volume_muted), true).level}
+              .size=${22}
+            ></m3e-dynamic-icon>
             <span>${vol}%</span>
           </div>
         </div>
