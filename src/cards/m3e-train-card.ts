@@ -4,15 +4,11 @@ import { classMap } from 'lit/directives/class-map.js';
 import { triggerHaptic } from '../utils/haptics';
 import { styleMap } from 'lit/directives/style-map.js';
 import type { HassEntity, HomeAssistant, M3ETrainCardConfig } from '../types/home-assistant';
-import { m3eBaseStyles, m3eDialogStyles } from '../styles/m3e-tokens';
-import {
-  openModalDialog,
-  closeModalDialog,
-  forceCloseDialog,
-} from '../utils/dialog-motion';
-import { guardDialogTouchMove } from '../utils/scroll-lock';
+import { m3eBaseStyles } from '../styles/m3e-tokens';
 import { getLocale } from '../utils/i18n';
 import { m3ePress } from '../utils/m3e-press';
+import '../components/m3e-dialog';
+import type { M3EDialog } from '../components/m3e-dialog';
 import '../components/m3e-loading-indicator';
 
 interface RawTrainStop {
@@ -248,8 +244,7 @@ export class M3eTrainCard extends LitElement {
   @state() private _loadingDetailForNumber: string | null = null;
   @state() private _refreshState: 'idle' | 'loading' | 'done' | 'error' = 'idle';
 
-  @query('dialog.m3e-dialog') private _dialogEl?: HTMLDialogElement;
-  @query('.m3e-dialog-surface') private _surfaceEl?: HTMLElement;
+  @query('m3e-dialog') private _dialogEl?: M3EDialog;
 
   private _clockTimer?: number;
   private _refreshResetTimer?: number;
@@ -372,12 +367,14 @@ export class M3eTrainCard extends LitElement {
       window.clearTimeout(this._refreshResetTimer);
       this._refreshResetTimer = undefined;
     }
-    forceCloseDialog(this._dialogEl, this._surfaceEl, () => {
-      this._popupOpen = false;
-      this._isClosing = false;
-      this._activeTrainId = null;
-      this._loadingDetailForNumber = null;
-    });
+    this._dialogEl?.forceClose(() => this._resetTrainPopupState());
+  }
+
+  private _resetTrainPopupState(): void {
+    this._popupOpen = false;
+    this._isClosing = false;
+    this._activeTrainId = null;
+    this._loadingDetailForNumber = null;
   }
 
   protected shouldUpdate(changedProps: PropertyValues): boolean {
@@ -712,10 +709,7 @@ export class M3eTrainCard extends LitElement {
   }
 
   private async _openTrainPopup(train: NormalizedTrain): Promise<void> {
-    if (this._popupOpen && this._dialogEl) {
-      if (this._dialogEl.open && this._dialogEl.matches(':modal')) return;
-      this._popupOpen = false;
-    }
+    if (this._popupOpen) return;
     this._activeTrainId = train.id;
     this._refreshState = 'idle';
     this._popupOpen = true;
@@ -743,30 +737,12 @@ export class M3eTrainCard extends LitElement {
     } else {
       this._loadingDetailForNumber = null;
     }
-
-    await this.updateComplete;
-    if (this._dialogEl && this._surfaceEl) {
-      openModalDialog(this._dialogEl, this._surfaceEl, {
-        onRequestClose: () => this._closeTrainPopup(),
-        onForceReset: () => {
-          this._popupOpen = false;
-          this._isClosing = false;
-          this._activeTrainId = null;
-          this._loadingDetailForNumber = null;
-        },
-      });
-    }
   }
 
   private _closeTrainPopup(): void {
-    if (!this._dialogEl || !this._surfaceEl || this._isClosing) return;
+    if (!this._popupOpen || this._isClosing) return;
     this._isClosing = true;
-    closeModalDialog(this._dialogEl, this._surfaceEl, () => {
-      this._popupOpen = false;
-      this._isClosing = false;
-      this._activeTrainId = null;
-      this._loadingDetailForNumber = null;
-    });
+    this._popupOpen = false;
   }
 
   private async _handleRefreshEntity(train: NormalizedTrain): Promise<void> {
@@ -886,22 +862,20 @@ export class M3eTrainCard extends LitElement {
       : statusDesc || (it ? 'Stato rilevamento' : 'Tracking status');
 
     return html`
-      <dialog
-        class="m3e-dialog is-side-sheet"
-        @cancel=${(e: Event) => {
-          e.preventDefault();
-          this._closeTrainPopup();
+      <m3e-dialog
+        archetype="side-sheet"
+        .open=${this._popupOpen}
+        @m3e-close=${() => {
+          this._isClosing = true;
+          this._popupOpen = false;
         }}
-        @click=${(e: MouseEvent) => {
-          if (e.target === this._dialogEl) this._closeTrainPopup();
+        @m3e-closed=${(e: Event) => {
+          if (e.target !== e.currentTarget) return;
+          this._resetTrainPopupState();
         }}
       >
-        <div
-          class="m3e-dialog-surface train-sheet"
-          @touchmove=${(e: TouchEvent) => guardDialogTouchMove(e, this._dialogEl)}
-        >
-          <!-- Mandatory M3E Header: Bare Close Left | Left-aligned Title | In-Place Refresh Right -->
-          <div class="sheet-header">
+        <!-- Mandatory M3E Header: Bare Close Left | Left-aligned Title | In-Place Refresh Right -->
+        <div slot="header" class="sheet-header">
             <button
               type="button"
               class="m3e-close-btn"
@@ -939,6 +913,7 @@ export class M3eTrainCard extends LitElement {
             </button>
           </div>
 
+          <div slot="primary" class="train-sheet-body">
           <!-- Unified Hero Status Card + M3 Linear Progress Indicator -->
           <div class="hero-status-card">
             <div class="hero-status-top">
@@ -1054,8 +1029,8 @@ export class M3eTrainCard extends LitElement {
                     },
                   )}
           </div>
-        </div>
-      </dialog>
+          </div>
+      </m3e-dialog>
     `;
   }
 
@@ -1331,13 +1306,12 @@ export class M3eTrainCard extends LitElement {
         </div>
       </ha-card>
 
-      ${this._popupOpen ? this._renderPopup([...departures, ...arrivals], stationTitle) : nothing}
+      ${this._popupOpen || this._isClosing ? this._renderPopup([...departures, ...arrivals], stationTitle) : nothing}
     `;
   }
 
   static styles = [
     m3eBaseStyles,
-    m3eDialogStyles,
     css`
       :host {
         display: block;
@@ -1669,36 +1643,12 @@ export class M3eTrainCard extends LitElement {
         color: var(--md-sys-color-on-secondary-container);
       }
 
-      /* Modal Bottom Sheet */
-      .train-sheet {
+      /* Modal Bottom Sheet Body */
+      .train-sheet-body {
         display: flex;
         flex-direction: column;
         gap: 10px;
-        padding: var(--m3e-close-inset) var(--m3e-close-inset) calc(12px + env(safe-area-inset-bottom, 0px));
-        background-color: var(--md-sys-color-surface);
-        color: var(--md-sys-color-on-surface);
-      }
-
-      @media (max-width: 600px) {
-        dialog.m3e-dialog.is-side-sheet[open] {
-          inset: 0;
-          margin: 0;
-          width: 100vw;
-          max-width: 100vw;
-          height: 100dvh;
-          max-height: 100dvh;
-        }
-
-        dialog.m3e-dialog.is-side-sheet[open] .train-sheet {
-          height: 100dvh;
-          max-height: 100dvh;
-          border-radius: 0;
-          clip-path: none;
-          overflow-y: auto;
-          overscroll-behavior: contain;
-          --m3e-header-bleed-top: calc(var(--m3e-safe-top) + var(--m3e-close-inset));
-          padding-top: calc(var(--m3e-safe-top) + var(--m3e-close-inset));
-        }
+        min-width: 0;
       }
 
       .sheet-header {

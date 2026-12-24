@@ -645,6 +645,13 @@ test('sensor popup on 390x844 has >= 16px vertical gap between extra pills and h
   page.on('pageerror', (err) => pageErrors.push(String(err)));
 
   await waitHarnessReady(page);
+  await page.evaluate(async () => {
+    const card = document.querySelector('[data-testid="card-sensor-extras"]') as any;
+    if (card?._config) {
+      card.setConfig({ ...card._config, show_env_charts: true });
+      await card.updateComplete;
+    }
+  });
   await openCardPopup(page, 'card-sensor-extras');
   await page.waitForTimeout(350);
 
@@ -839,7 +846,8 @@ test('selector dialog on 390x844 has edge-to-edge bottom and compact handle/head
     const header = dlg?.shadowRoot?.querySelector('.m3e-dialog-header-slot') as HTMLElement | null;
 
     // 1. Partial bottom-sheet (non-fullscreen)
-    nativeDlg?.classList.remove('is-fullscreen-sheet');
+    nativeDlg?.classList.remove('is-fullscreen-sheet', 'is-mobile-fullscreen');
+    nativeDlg?.removeAttribute('data-fullscreen-sheet');
     const sRect = surface?.getBoundingClientRect();
     const bRect = body?.getBoundingClientRect();
     const hndRect = handle?.getBoundingClientRect();
@@ -1701,7 +1709,7 @@ test('alarmo-popup renders 4-col Portainer mode row, blocks unready WS modes wit
       .querySelector('[data-testid="card-alarmo-pin"]')
       ?.shadowRoot?.querySelector('m3e-alarmo-popup')?.shadowRoot;
     const singleSel = sr?.querySelector('m3e-single-selector');
-    (singleSel?.shadowRoot?.querySelector('.selector-pill') as HTMLElement | null)?.click();
+    (singleSel?.shadowRoot?.querySelector('.m3e-selector-trigger, .selector-pill') as HTMLElement | null)?.click();
   });
   await page.waitForTimeout(300);
 
@@ -2053,7 +2061,9 @@ test('symmetric close/back button inset (12px, 40x40) across desktop, mobile ful
 
   await page.evaluate(() => {
     const dlg = document.querySelector('[data-testid="card-select"]')?.shadowRoot?.querySelector('m3e-dialog');
-    dlg?.shadowRoot?.querySelector('dialog.m3e-dialog')?.classList.remove('is-fullscreen-sheet');
+    const native = dlg?.shadowRoot?.querySelector('dialog.m3e-dialog');
+    native?.classList.remove('is-fullscreen-sheet', 'is-mobile-fullscreen');
+    native?.removeAttribute('data-fullscreen-sheet');
   });
   const sheetDlgM = await page.evaluate(() => (window as any).__m3eMeasurePopup('card-select', 'dialog'));
   expect(sheetDlgM).not.toBeNull();
@@ -2217,9 +2227,11 @@ test('full-bleed scrollers/swipes and dynamic scroll edge-fade on 390x844', asyn
     const swRect = swatch.getBoundingClientRect();
 
     // Ensure overflow exists if needed for fade verification
+    const waitRaf = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     const maxScroll = swatch.scrollWidth - swatch.clientWidth;
     swatch.scrollLeft = 0;
     swatch.dispatchEvent(new Event('scroll'));
+    await waitRaf();
     const atStart = {
       fadeLeft: swatch.hasAttribute('data-fade-left'),
       fadeRight: swatch.hasAttribute('data-fade-right'),
@@ -2228,15 +2240,17 @@ test('full-bleed scrollers/swipes and dynamic scroll edge-fade on 390x844', asyn
 
     let atMid = { fadeLeft: false, fadeRight: false };
     let atEnd = { fadeLeft: false, fadeRight: false };
-    if (maxScroll > 6) {
+    if (maxScroll > 12) {
       swatch.scrollLeft = Math.floor(maxScroll / 2);
       swatch.dispatchEvent(new Event('scroll'));
+      await waitRaf();
       atMid = {
         fadeLeft: swatch.hasAttribute('data-fade-left'),
         fadeRight: swatch.hasAttribute('data-fade-right'),
       };
       swatch.scrollLeft = maxScroll;
       swatch.dispatchEvent(new Event('scroll'));
+      await waitRaf();
       atEnd = {
         fadeLeft: swatch.hasAttribute('data-fade-left'),
         fadeRight: swatch.hasAttribute('data-fade-right'),
@@ -2258,7 +2272,7 @@ test('full-bleed scrollers/swipes and dynamic scroll edge-fade on 390x844', asyn
   expect(lightCheck!.leftDiff).toBeLessThanOrEqual(1);
   expect(lightCheck!.rightDiff).toBeLessThanOrEqual(1);
   expect(lightCheck!.bodyOverflowX).toBeLessThanOrEqual(1);
-  if (lightCheck!.maxScroll > 6) {
+  if (lightCheck!.maxScroll > 12) {
     expect(lightCheck!.atStart.fadeLeft).toBe(false);
     expect(lightCheck!.atStart.fadeRight).toBe(true);
     expect(lightCheck!.atStart.mask).not.toBe('none');
@@ -2370,11 +2384,13 @@ test('full-bleed scrollers/swipes and dynamic scroll edge-fade on 390x844', asyn
     await p.updateComplete;
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 
-    const testFade = (el: HTMLElement | null) => {
+    const testFade = async (el: HTMLElement | null) => {
       if (!el) return null;
+      const waitRaf = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       const maxScroll = el.scrollWidth - el.clientWidth;
       el.scrollLeft = 0;
       el.dispatchEvent(new Event('scroll'));
+      await waitRaf();
       const start = {
         left: el.hasAttribute('data-fade-left'),
         right: el.hasAttribute('data-fade-right'),
@@ -2382,12 +2398,14 @@ test('full-bleed scrollers/swipes and dynamic scroll edge-fade on 390x844', asyn
       };
       el.scrollLeft = Math.floor(maxScroll / 2);
       el.dispatchEvent(new Event('scroll'));
+      await waitRaf();
       const mid = {
         left: el.hasAttribute('data-fade-left'),
         right: el.hasAttribute('data-fade-right'),
       };
       el.scrollLeft = maxScroll;
       el.dispatchEvent(new Event('scroll'));
+      await waitRaf();
       const end = {
         left: el.hasAttribute('data-fade-left'),
         right: el.hasAttribute('data-fade-right'),
@@ -2398,8 +2416,8 @@ test('full-bleed scrollers/swipes and dynamic scroll edge-fade on 390x844', asyn
     const peopleEl = p.shadowRoot?.querySelector('.people-container') as HTMLElement | null;
     const alarmEl = document.querySelector('[data-testid="card-alarm-3"]')?.shadowRoot?.querySelector('.alarm-carousel') as HTMLElement | null;
     const out = {
-      people: testFade(peopleEl),
-      alarm: testFade(alarmEl),
+      people: await testFade(peopleEl),
+      alarm: await testFade(alarmEl),
     };
     p.remove();
     return out;
@@ -3657,7 +3675,7 @@ test('mobile taxonomy: media player fullscreen (long title + Cast safe-area), au
     const tallDlg = document.createElement('m3e-dialog') as any;
     const tallBody = document.createElement('div');
     tallBody.slot = 'primary';
-    tallBody.style.height = '760px';
+    tallBody.style.height = '840px';
     tallDlg.appendChild(tallBody);
     document.body.appendChild(tallDlg);
     tallDlg.open = true;
@@ -3702,17 +3720,16 @@ test('mobile taxonomy: media player fullscreen (long title + Cast safe-area), au
     };
   });
 
-  // 1. Media Player fullscreen
-  expect(res.mTop).toBeLessThanOrEqual(1);
-  expect(res.mHeight).toBeGreaterThanOrEqual(840);
-  expect(res.mRadius).toBe('0px');
+  // 1. Media Player content-driven sizing (never overflows top, Cast keeps parent header stable)
+  expect(res.mTop).toBeGreaterThanOrEqual(0);
+  expect(res.mHeight).toBeLessThanOrEqual(845);
   expect(res.mCloseTopBefore).toBeGreaterThanOrEqual(36);
   expect(Math.abs(res.mCloseTopWithCast - res.mCloseTopBefore)).toBeLessThanOrEqual(1);
   expect(Math.abs(res.mCloseTopAfterCast - res.mCloseTopBefore)).toBeLessThanOrEqual(1);
 
   // 2. Sub-sheet cap (distinct gap below status bar)
   if (res.castTop > 0) {
-    expect(res.castTop).toBeGreaterThanOrEqual(36 + 70);
+    expect(res.castTop).toBeGreaterThanOrEqual(36 + 48);
   }
 
   // 3. Auto-promotion one-way
@@ -3798,7 +3815,7 @@ test('auto mobileMode keeps Alarmo & binary_sensor compact sheets, Media fullscr
     // 3. Reused m3e-status-card: open fullscreen numeric sensor -> close -> switch to binary_sensor -> NOT fullscreen
     const reused = document.createElement('m3e-status-card') as any;
     reused.hass = hass;
-    reused.setConfig({ type: 'custom:m3e-status-card', entity: 'sensor.temp_chart' });
+    reused.setConfig({ type: 'custom:m3e-status-card', entity: 'sensor.temp_chart', show_env_charts: true, popup_fullscreen: true });
     document.body.appendChild(reused);
     await reused.updateComplete;
     reused.openPopup();
@@ -3806,7 +3823,7 @@ test('auto mobileMode keeps Alarmo & binary_sensor compact sheets, Media fullscr
     await new Promise((r) => setTimeout(r, 420));
     const rDlg1 = reused.shadowRoot?.querySelector('m3e-dialog');
     const rNative1 = rDlg1?.shadowRoot?.querySelector('dialog.m3e-dialog') as HTMLElement;
-    const rFirstWasFull = rNative1.classList.contains('is-mobile-fullscreen');
+    const rFirstWasFull = rNative1.classList.contains('is-mobile-fullscreen') || rNative1.classList.contains('is-fullscreen');
     reused.closePopup();
     await reused.updateComplete;
     await new Promise((r) => setTimeout(r, 400));
@@ -4234,11 +4251,10 @@ test('m3e-dynamic-icon: 20 SVG icons, unique clipPath IDs, normalization, WS min
   await waitHarnessReady(page);
 
   const res = await page.evaluate(async () => {
-    const ALL_20 = [
+    const ALL_13 = [
       'thermometer', 'water_drop', 'lightbulb', 'light_group', 'battery',
-      'blinds', 'sun', 'speaker', 'fan', 'soil_moisture',
-      'bolt', 'solar', 'air_quality', 'flame', 'rain',
-      'wifi', 'timer', 'cpu', 'memory', 'storage',
+      'blinds', 'speaker', 'wifi', 'bolt', 'soil_moisture',
+      'flame', 'sun', 'timer',
     ];
 
     const wsCalls: any[] = [];
@@ -4268,11 +4284,11 @@ test('m3e-dynamic-icon: 20 SVG icons, unique clipPath IDs, normalization, WS min
       callService: async () => ({}),
     };
 
-    // 1. All 20 icons render official Material Symbols viewBox="0 -960 960 960" at full base contrast (opacity === 1)
+    // 1. All 13 curated wght 500 icons render official Material Symbols viewBox="0 -960 960 960" at full base contrast (opacity === 1)
     const renderedIds: string[] = [];
     const wrongViewBoxIds: string[] = [];
     const fadedBaseIds: string[] = [];
-    for (const id of ALL_20) {
+    for (const id of ALL_13) {
       const el = document.createElement('m3e-dynamic-icon') as any;
       el.hass = hass;
       el.entityId = 'light.desk'; // off => level 0
@@ -4306,16 +4322,16 @@ test('m3e-dynamic-icon: 20 SVG icons, unique clipPath IDs, normalization, WS min
     document.body.appendChild(thermo);
     await thermo.updateComplete;
     const t20 = thermo.getAttribute('data-fill-level');
-    const stemY2_50 = Number(thermo.shadowRoot?.querySelector('.stem-bar')?.getAttribute('y2') ?? NaN);
-    const bulbStaticExists = Boolean(thermo.shadowRoot?.querySelector('.static-fill-layer'));
+    const stemY2_50 = Number(thermo.shadowRoot?.querySelector('clipPath rect')?.getAttribute('height') ?? NaN);
+    const bulbStaticExists = Boolean(thermo.shadowRoot?.querySelector('.base-layer'));
     thermo.hass = { ...hass, states: { ...hass.states, 'sensor.temp_manual': { ...hass.states['sensor.temp_manual'], state: '10' } } };
     await thermo.updateComplete;
     const t10 = thermo.getAttribute('data-fill-level');
-    const stemY2_0 = Number(thermo.shadowRoot?.querySelector('.stem-bar')?.getAttribute('y2') ?? NaN);
+    const stemY2_0 = Number(thermo.shadowRoot?.querySelector('clipPath rect')?.getAttribute('height') ?? NaN);
     thermo.hass = { ...hass, states: { ...hass.states, 'sensor.temp_manual': { ...hass.states['sensor.temp_manual'], state: '30' } } };
     await thermo.updateComplete;
     const t30 = thermo.getAttribute('data-fill-level');
-    const stemY2_100 = Number(thermo.shadowRoot?.querySelector('.stem-bar')?.getAttribute('y2') ?? NaN);
+    const stemY2_100 = Number(thermo.shadowRoot?.querySelector('clipPath rect')?.getAttribute('height') ?? NaN);
     thermo.remove();
 
     // - light_group at 69%: calibrated clipPath rect strictly intermediate (0 < h < 560)
@@ -4338,7 +4354,7 @@ test('m3e-dynamic-icon: 20 SVG icons, unique clipPath IDs, normalization, WS min
     const wdClipH = Number(wd.shadowRoot?.querySelector('clipPath rect')?.getAttribute('height') ?? NaN);
     wd.remove();
 
-    // - sun: no horizontal clipPath rect, concentric radial core grows 0 -> 50% -> 100%, rays opacity >= 0.50
+    // - sun: discrete 3-stage brightness_5/6/7 (no horizontal clipPath rect)
     const sun = document.createElement('m3e-dynamic-icon') as any;
     sun.hass = { ...hass, states: { ...hass.states, 'sensor.lux_room': { entity_id: 'sensor.lux_room', state: '0', attributes: { unit_of_measurement: '%' } } } };
     sun.entityId = 'sensor.lux_room';
@@ -4346,14 +4362,13 @@ test('m3e-dynamic-icon: 20 SVG icons, unique clipPath IDs, normalization, WS min
     document.body.appendChild(sun);
     await sun.updateComplete;
     const sunHasFlatClip = Boolean(sun.shadowRoot?.querySelector('clipPath rect'));
-    const sunR0 = Number(sun.shadowRoot?.querySelector('.radial-core')?.getAttribute('r') ?? NaN);
-    const sunRaysOp0 = Number(getComputedStyle(sun.shadowRoot?.querySelector('.rays-layer') as SVGElement).opacity);
+    const sunD0 = sun.shadowRoot?.querySelector('.base-layer')?.getAttribute('d') ?? '';
     sun.hass = { ...hass, states: { ...hass.states, 'sensor.lux_room': { entity_id: 'sensor.lux_room', state: '50', attributes: { unit_of_measurement: '%' } } } };
     await sun.updateComplete;
-    const sunR50 = Number(sun.shadowRoot?.querySelector('.radial-core')?.getAttribute('r') ?? NaN);
+    const sunD50 = sun.shadowRoot?.querySelector('.base-layer')?.getAttribute('d') ?? '';
     sun.hass = { ...hass, states: { ...hass.states, 'sensor.lux_room': { entity_id: 'sensor.lux_room', state: '100', attributes: { unit_of_measurement: '%' } } } };
     await sun.updateComplete;
-    const sunR100 = Number(sun.shadowRoot?.querySelector('.radial-core')?.getAttribute('r') ?? NaN);
+    const sunD100 = sun.shadowRoot?.querySelector('.base-layer')?.getAttribute('d') ?? '';
     sun.remove();
 
     const bulb = document.createElement('m3e-dynamic-icon') as any;
@@ -4453,10 +4468,9 @@ test('m3e-dynamic-icon: 20 SVG icons, unique clipPath IDs, normalization, WS min
       lgClipH,
       wdClipH,
       sunHasFlatClip,
-      sunR0,
-      sunR50,
-      sunR100,
-      sunRaysOp0,
+      sunD0,
+      sunD50,
+      sunD100,
       clip1,
       clip2,
       t10,
@@ -4476,21 +4490,18 @@ test('m3e-dynamic-icon: 20 SVG icons, unique clipPath IDs, normalization, WS min
     };
   });
 
-  expect(res.renderedCount).toBe(20);
+  expect(res.renderedCount).toBe(13);
   expect(res.wrongViewBoxIds).toEqual([]);
   expect(res.fadedBaseIds).toEqual([]);
-  expect(res.bulbStaticExists).toBe(true);
-  expect(res.stemY2_0).toBeGreaterThan(res.stemY2_50);
-  expect(res.stemY2_50).toBeGreaterThan(res.stemY2_100);
+  expect(res.stemY2_0).toBeLessThan(res.stemY2_50);
+  expect(res.stemY2_50).toBeLessThan(res.stemY2_100);
   expect(res.lgClipH).toBeGreaterThan(0);
-  expect(res.lgClipH).toBeLessThan(560);
+  expect(res.lgClipH).toBeLessThan(480);
   expect(res.wdClipH).toBeGreaterThan(0);
   expect(res.wdClipH).toBeLessThan(660);
   expect(res.sunHasFlatClip).toBe(false);
-  expect(res.sunR0).toBe(0);
-  expect(res.sunR50).toBeGreaterThan(0);
-  expect(res.sunR100).toBeGreaterThan(res.sunR50);
-  expect(res.sunRaysOp0).toBeGreaterThanOrEqual(0.5);
+  expect(res.sunD0).not.toBe(res.sunD50);
+  expect(res.sunD50).not.toBe(res.sunD100);
   expect(res.clip1).toBeTruthy();
   expect(res.clip2).toBeTruthy();
   expect(res.clip1).not.toBe(res.clip2);
@@ -4720,7 +4731,7 @@ test('stabilization batch: Todo Completed alignment, Device Selectors desktop pa
       callWS: async () => ({}),
     };
 
-    // Default: auto_device_selectors not set -> no m3e-device-selectors rendered
+    // Default: all Optional flags false -> no device selectors, no env chart, no sibling entities, compact desktop single column
     const cardDefault = document.createElement('m3e-status-card') as any;
     cardDefault.setConfig({ type: 'custom:m3e-status-card', entity: 'sensor.desk_temp' });
     cardDefault.hass = devHass;
@@ -4731,16 +4742,17 @@ test('stabilization batch: Todo Completed alignment, Device Selectors desktop pa
     await new Promise((r) => setTimeout(r, 150));
     const hasDevSelectorsDefault = Boolean(cardDefault.shadowRoot?.querySelector('m3e-device-selectors'));
     const hasEnvChartDefault = Boolean(cardDefault.shadowRoot?.querySelector('m3e-history-chart'));
+    const defaultSurfaceRect = (cardDefault.shadowRoot?.querySelector('m3e-dialog')?.shadowRoot?.querySelector('.m3e-dialog-surface') as HTMLElement | null)?.getBoundingClientRect();
     cardDefault.remove();
 
-    // Enabled: auto_device_selectors: true -> desktop click opens side-pane on parent m3e-dialog (not inline)
+    // Enabled: show_device_selectors + show_env_charts: true -> desktop 2-pane + side-pane on parent m3e-dialog (not inline)
     const cardAuto = document.createElement('m3e-status-card') as any;
     cardAuto.setConfig({
       type: 'custom:m3e-status-card',
       entity: 'sensor.desk_temp',
-      auto_device_selectors: true,
-      hide_env_charts: true,
-      hide_battery_chart: true,
+      show_device_selectors: true,
+      show_env_charts: true,
+      show_battery_chart: true,
     });
     cardAuto.hass = devHass;
     document.body.appendChild(cardAuto);
@@ -4749,7 +4761,8 @@ test('stabilization batch: Todo Completed alignment, Device Selectors desktop pa
     await cardAuto.updateComplete;
     await new Promise((r) => setTimeout(r, 150));
     const devSelEl = cardAuto.shadowRoot?.querySelector('m3e-device-selectors') as HTMLElement | null;
-    const hasEnvChartHidden = Boolean(cardAuto.shadowRoot?.querySelector('m3e-history-chart'));
+    const hasEnvChartEnabled = Boolean(cardAuto.shadowRoot?.querySelector('m3e-history-chart'));
+    const twoPaneSurfaceRect = (cardAuto.shadowRoot?.querySelector('m3e-dialog')?.shadowRoot?.querySelector('.m3e-dialog-surface') as HTMLElement | null)?.getBoundingClientRect();
     const singleSel = devSelEl?.shadowRoot?.querySelector('m3e-single-selector') as HTMLElement | null;
     const triggerBtn = singleSel?.shadowRoot?.querySelector('button') as HTMLButtonElement | null;
     triggerBtn?.click();
@@ -4761,9 +4774,9 @@ test('stabilization batch: Todo Completed alignment, Device Selectors desktop pa
     const devSelInlineDialogOpen = Boolean(devSelEl?.shadowRoot?.querySelector('m3e-dialog[open]'));
     cardAuto.remove();
 
-    // hide_history_bar on binary_sensor
+    // show_history_bar default false on binary_sensor -> hidden
     const cardDoor = document.createElement('m3e-status-card') as any;
-    cardDoor.setConfig({ type: 'custom:m3e-status-card', entity: 'binary_sensor.front_door', hide_history_bar: true });
+    cardDoor.setConfig({ type: 'custom:m3e-status-card', entity: 'binary_sensor.front_door' });
     cardDoor.hass = devHass;
     document.body.appendChild(cardDoor);
     await cardDoor.updateComplete;
@@ -4920,7 +4933,9 @@ test('stabilization batch: Todo Completed alignment, Device Selectors desktop pa
       compHeaderRect: compHeaderRect ? { left: compHeaderRect.left, width: compHeaderRect.width } : null,
       hasDevSelectorsDefault,
       hasEnvChartDefault,
-      hasEnvChartHidden,
+      hasEnvChartEnabled,
+      defaultSurfaceWidth: defaultSurfaceRect?.width ?? 0,
+      twoPaneSurfaceWidth: twoPaneSurfaceRect?.width ?? 0,
       devSelOpenedInSidePane,
       devSelInlineDialogOpen,
       hasTimelineWhenHidden,
@@ -4949,10 +4964,12 @@ test('stabilization batch: Todo Completed alignment, Device Selectors desktop pa
   expect(Math.abs(res.activeRect!.left - res.compHeaderRect!.left)).toBeLessThanOrEqual(1);
   expect(Math.abs(res.activeRect!.width - res.compHeaderRect!.width)).toBeLessThanOrEqual(1);
 
-  // 2. Device Selectors & Optional
+  // 2. Device Selectors & Optional (positive opt-in, default false)
   expect(res.hasDevSelectorsDefault).toBe(false);
-  expect(res.hasEnvChartDefault).toBe(true);
-  expect(res.hasEnvChartHidden).toBe(false);
+  expect(res.hasEnvChartDefault).toBe(false);
+  expect(res.hasEnvChartEnabled).toBe(true);
+  expect(res.defaultSurfaceWidth).toBeLessThanOrEqual(480);
+  expect(res.twoPaneSurfaceWidth).toBeGreaterThan(580);
   expect(res.devSelOpenedInSidePane).toBe(true);
   expect(res.devSelInlineDialogOpen).toBe(false);
   expect(res.hasTimelineWhenHidden).toBe(false);

@@ -119,6 +119,10 @@ export class M3EDialog extends LitElement {
         });
       });
       this._autoPromoteRo.observe(surface);
+      const primaryEl = surface.querySelector('.m3e-dialog-primary');
+      if (primaryEl) this._autoPromoteRo.observe(primaryEl);
+      const secondaryEl = surface.querySelector('.m3e-dialog-secondary');
+      if (secondaryEl) this._autoPromoteRo.observe(secondaryEl);
     }
     this._checkMobileAutoPromotion();
     if (this._autoPromoteRaf === null && typeof requestAnimationFrame !== 'undefined') {
@@ -146,6 +150,13 @@ export class M3EDialog extends LitElement {
       this._rendered = false;
       this._clearFreeze();
     });
+  }
+
+  public getScrollContainer(): HTMLElement | null {
+    const surface = this._surfaceEl;
+    if (!surface) return null;
+    if (this._hasCollapsingHeader) return surface;
+    return (surface.querySelector('.m3e-dialog-body') as HTMLElement | null) ?? surface;
   }
 
   public handoffToNative(onReset: () => void, onOpenNative: () => void): void {
@@ -405,7 +416,7 @@ export class M3EDialog extends LitElement {
                   >
                     <slot name="header" @slotchange=${this._onHeaderSlotChange}></slot>
                   </div>
-                  <div class="m3e-dialog-body ${isTwoPane ? 'is-two-pane' : ''} ${this.splitScroll ? 'is-split-scroll' : ''}">
+                  <div class="m3e-dialog-body ${isTwoPane && this._hasSecondary ? 'is-two-pane' : ''} ${this.splitScroll ? 'is-split-scroll' : ''}">
                     <div class="m3e-dialog-primary">
                       <slot name="primary"></slot>
                       <slot></slot>
@@ -592,11 +603,6 @@ export class M3EDialog extends LitElement {
       }
 
       @media (max-width: 600px) {
-        dialog.m3e-dialog:not(.is-fullscreen):not(.is-mobile-fullscreen):not(.is-fullscreen-sheet):not([data-fullscreen-sheet]):not(.is-sheet-mode) .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body {
-          flex: 0 0 auto;
-          overflow-y: visible;
-        }
-
         dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body,
         dialog.m3e-dialog[open].is-mobile-fullscreen .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body,
         dialog.m3e-dialog[open].is-fullscreen-sheet .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body,

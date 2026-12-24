@@ -613,7 +613,9 @@ export class M3EStatusCard extends LitElement {
       'battery',
     ];
     const skipAutoSiblings = this._shouldUseCompactSensorHero(this._entity);
-    if (!skipAutoSiblings) {
+    const showDeviceEntities = Boolean(this._config?.show_device_entities);
+    const showBattery = Boolean(this._config?.show_battery_chart);
+    if (!skipAutoSiblings && (showDeviceEntities || showBattery)) {
       const siblings = this._getSiblingEntityIds()
         .map((id) => this.hass!.states[id])
         .filter((e): e is HassEntity => Boolean(e) && !seen.has(e.entity_id));
@@ -627,7 +629,11 @@ export class M3EStatusCard extends LitElement {
       for (const sib of siblings) {
         const dc = String(sib.attributes.device_class ?? '');
         if (!preferredClasses.includes(dc)) continue;
-        if (dc === 'battery' && this._config?.hide_battery_chart) continue;
+        if (dc === 'battery') {
+          if (!showBattery) continue;
+        } else if (!showDeviceEntities) {
+          continue;
+        }
         if (
           dc === 'temperature' &&
           (HARDWARE_TEMP_RE.test(sib.entity_id) ||
@@ -1799,6 +1805,26 @@ export class M3EStatusCard extends LitElement {
     `;
   }
 
+  private _canRenderHistoryContent(): boolean {
+    const entity = this._entity;
+    if (!entity) return false;
+    const isBinaryLike =
+      entity.entity_id.startsWith('binary_sensor.') ||
+      entity.entity_id.startsWith('lock.') ||
+      entity.entity_id.startsWith('cover.');
+
+    if (!isBinaryLike) {
+      if (String(entity.attributes.device_class ?? '').toLowerCase() === 'battery') {
+        return Boolean(this._config?.show_battery_chart);
+      }
+      if (this._resolveHistoryTarget()) {
+        return Boolean(this._config?.show_env_charts);
+      }
+    }
+
+    return Boolean(this._config?.show_history_bar);
+  }
+
   private _renderHistoryChart() {
     if (!this._popupRendered) return nothing;
     const entity = this._entity;
@@ -1811,7 +1837,7 @@ export class M3EStatusCard extends LitElement {
 
     if (!isBinaryLike) {
       if (String(entity?.attributes.device_class ?? '').toLowerCase() === 'battery') {
-        if (this._config?.hide_battery_chart) return nothing;
+        if (!this._config?.show_battery_chart) return nothing;
         return html`
           <m3e-battery-chart
             .hass=${this.hass}
@@ -1824,7 +1850,7 @@ export class M3EStatusCard extends LitElement {
       }
       const resolved = this._resolveHistoryTarget();
       if (resolved) {
-        if (this._config?.hide_env_charts) return nothing;
+        if (!this._config?.show_env_charts) return nothing;
         return html`
           <m3e-history-chart
             .hass=${this.hass}
@@ -1837,7 +1863,7 @@ export class M3EStatusCard extends LitElement {
     }
 
     if (!entity) return nothing;
-    if (this._config?.hide_history_bar) return nothing;
+    if (!this._config?.show_history_bar) return nothing;
 
     if (isMultiStateEntity(entity)) {
       return html`
@@ -2325,6 +2351,7 @@ export class M3EStatusCard extends LitElement {
   private _hasSensorHistoryPane(): boolean {
     const entity = this._entity;
     if (!entity || this._resolvedPopupType !== 'sensor') return false;
+    if (!this._canRenderHistoryContent()) return false;
     const hideRing = Boolean(this._toggleablePowerEntity);
     const useCompactHero = !hideRing && this._shouldUseCompactSensorHero(entity);
     const rawState = String(entity.state ?? '').trim();
@@ -2404,7 +2431,7 @@ export class M3EStatusCard extends LitElement {
     const compactSubLabel = this._entity?.attributes.device_class
       ? String(this._entity.attributes.device_class).replace(/^./, (c) => c.toUpperCase())
       : 'Status';
-    const showHistory = !(useCompactHero && hasValidTs);
+    const showHistory = !(useCompactHero && hasValidTs) && this._canRenderHistoryContent();
     const renderSiblings = (isLong: boolean) =>
       siblings.length > 0
         ? html`
@@ -4847,7 +4874,7 @@ export class M3EStatusCard extends LitElement {
                                       }
                                     }}
                                   ></m3e-custom-popup>
-                                  ${this._config?.auto_device_selectors
+                                  ${this._config?.show_device_selectors ?? this._config?.auto_device_selectors
                                     ? html`
                                         <m3e-device-selectors
                                           .hass=${this.hass}
@@ -4869,7 +4896,7 @@ export class M3EStatusCard extends LitElement {
                               : popupType === 'sensor' || popupType === 'custom'
                                 ? html`
                                     ${this._renderSensorPopup(icon)}
-                                    ${this._config?.auto_device_selectors
+                                    ${this._config?.show_device_selectors ?? this._config?.auto_device_selectors
                                       ? html`
                                           <m3e-device-selectors
                                             .hass=${this.hass}
@@ -5250,6 +5277,7 @@ export class M3EStatusCard extends LitElement {
       }
 
       .tile-icon ha-icon,
+      .tile-icon m3e-dynamic-icon,
       .tile-icon svg {
         width: 24px;
         height: 24px;
@@ -5967,9 +5995,11 @@ export class M3EStatusCard extends LitElement {
       }
 
       .sensor-ring-icon svg,
-      .sensor-ring-icon ha-icon {
+      .sensor-ring-icon ha-icon,
+      .sensor-ring-icon m3e-dynamic-icon {
         width: 28px;
         height: 28px;
+        --mdc-icon-size: 28px;
       }
 
       .sensor-stat-card {
@@ -6128,9 +6158,11 @@ export class M3EStatusCard extends LitElement {
       }
 
       .sensor-stat-icon svg,
-      .sensor-stat-icon ha-icon {
+      .sensor-stat-icon ha-icon,
+      .sensor-stat-icon m3e-dynamic-icon {
         width: 24px;
         height: 24px;
+        --mdc-icon-size: 24px;
       }
 
       .sensor-stat-body {

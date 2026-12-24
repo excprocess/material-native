@@ -62,8 +62,8 @@ export class M3EDynamicIcon extends LitElement {
   private _resolveIconId(): DynamicIconId | null {
     if (!this.config?.enabled) return null;
     const explicit = this.config.icon;
-    if (explicit && explicit !== 'auto' && isDynamicIconId(explicit)) {
-      return explicit;
+    if (explicit && explicit !== 'auto') {
+      return isDynamicIconId(explicit) ? explicit : null;
     }
     return detectDynamicIcon(this.hass, this.entityId, this.entityIds);
   }
@@ -120,18 +120,19 @@ export class M3EDynamicIcon extends LitElement {
           ? this.entityIds
           : Array.isArray(stateObj?.attributes?.entity_id)
             ? (stateObj!.attributes.entity_id as string[])
-            : this.entityId
+            : this.entityId && this.entityId.startsWith('light.')
               ? [this.entityId]
               : [];
-      if (members.length === 0) return 0;
-      let sum = 0;
-      for (const mid of members) {
-        const st = this.hass?.states?.[mid];
-        if (!st || st.state !== 'on') continue;
-        const b = Number(st.attributes?.brightness);
-        sum += Number.isFinite(b) ? clamp01(b / 255) : 1;
+      if (members.length > 0) {
+        let sum = 0;
+        for (const mid of members) {
+          const st = this.hass?.states?.[mid];
+          if (!st || st.state !== 'on') continue;
+          const b = Number(st.attributes?.brightness);
+          sum += Number.isFinite(b) ? clamp01(b / 255) : 1;
+        }
+        return clamp01(sum / members.length);
       }
-      return clamp01(sum / members.length);
     }
 
     if (!stateObj) return 0;
@@ -149,8 +150,9 @@ export class M3EDynamicIcon extends LitElement {
 
     if (domain === 'cover') {
       const pos = Number(attrs.current_position);
-      if (Number.isFinite(pos)) return clamp01(pos / 100);
-      return rawState === 'open' ? 1 : 0;
+      // Cover semantics: position 100 = fully open (blinds up -> fill 0), position 0 = closed (blinds down -> fill 1)
+      if (Number.isFinite(pos)) return clamp01(1 - pos / 100);
+      return rawState === 'closed' ? 1 : 0;
     }
 
     if (domain === 'fan') {
@@ -257,6 +259,7 @@ export class M3EDynamicIcon extends LitElement {
     const cavityH = Math.max(0, fillBottom - fillTop);
 
     let clipDefs: unknown = '';
+    let baseLayer: unknown = svg`<path class="base-layer" d=${def.basePath} fill="currentColor" />`;
     let dynamicLayer: unknown = '';
 
     if (def.fillMode === 'vertical-up' || def.fillMode === 'vertical-down') {
@@ -270,17 +273,75 @@ export class M3EDynamicIcon extends LitElement {
         </defs>
       `;
       dynamicLayer = svg`<path class="fill-layer" d=${def.fillPath} fill="currentColor" clip-path="url(#${this._clipId})" />`;
-    } else if (def.fillMode === 'radial-clip' && def.radialCore) {
-      const { cx, cy, maxR } = def.radialCore;
-      const r = maxR * level;
+    } else if (def.fillMode === 'horizontal-right' && def.horizBounds) {
+      const { fillLeft, fillRight } = def.horizBounds;
+      const span = Math.max(0, fillRight - fillLeft);
+      const rw = span * level;
       clipDefs = svg`
         <defs>
           <clipPath id=${this._clipId}>
-            <circle class="clip-circle" cx=${cx} cy=${cy} r=${r.toFixed(1)} />
+            <rect class="clip-rect" x=${fillLeft.toFixed(1)} y="-960" width=${rw.toFixed(1)} height="960" />
           </clipPath>
         </defs>
       `;
       dynamicLayer = svg`<path class="fill-layer" d=${def.fillPath} fill="currentColor" clip-path="url(#${this._clipId})" />`;
+    } else if (def.fillMode === 'dual-group' && def.dualGroup) {
+      const { frontTransform, backTransform, knockoutStroke } = def.dualGroup;
+      const rh = cavityH * level;
+      const ry = fillBottom - rh;
+      const maskId = `m3e-di-lg-mask-${this._clipId}`;
+      clipDefs = svg`
+        <defs>
+          <clipPath id=${this._clipId}>
+            <rect class="clip-rect" x="0" y=${ry.toFixed(1)} width="960" height=${rh.toFixed(1)} />
+          </clipPath>
+          <mask id=${maskId} maskUnits="userSpaceOnUse" x="0" y="-960" width="960" height="960">
+            <rect x="0" y="-960" width="960" height="960" fill="white" />
+            <g transform=${frontTransform}>
+              <path d=${def.fillPath} fill="black" stroke="black" stroke-width=${knockoutStroke} stroke-linejoin="round" />
+            </g>
+          </mask>
+        </defs>
+      `;
+      baseLayer = svg`
+        <g class="base-layer">
+          <g mask="url(#${maskId})">
+            <g transform=${backTransform}>
+              <path d=${def.basePath} fill="currentColor" />
+              <path class="fill-layer" d=${def.fillPath} fill="currentColor" clip-path="url(#${this._clipId})" />
+            </g>
+          </g>
+          <g transform=${frontTransform}>
+            <path d=${def.basePath} fill="currentColor" />
+            <path class="fill-layer" d=${def.fillPath} fill="currentColor" clip-path="url(#${this._clipId})" />
+          </g>
+        </g>
+      `;
+      dynamicLayer = '';
+    } else if (def.fillMode === 'multi-vertical-up' && def.clipRegions) {
+      clipDefs = svg`
+        <defs>
+          <clipPath id=${this._clipId}>
+            ${def.clipRegions.map((reg) => {
+              const span = Math.max(0, reg.fillBottom - reg.fillTop);
+              const rh = span * level;
+              const ry = reg.fillBottom - rh;
+              return svg`<rect class="clip-rect" x=${reg.x} y=${ry.toFixed(1)} width=${reg.width} height=${rh.toFixed(1)} />`;
+            })}
+          </clipPath>
+        </defs>
+      `;
+      dynamicLayer = svg`<path class="fill-layer" d=${def.fillPath} fill="currentColor" clip-path="url(#${this._clipId})" />`;
+    } else if (def.fillMode === 'bar-up' && def.barRect) {
+      const { x, width, fillBottom: fb, fillTop: ft, rx } = def.barRect;
+      const span = Math.max(0, fb - ft);
+      const rh = span * level;
+      const ry = fb - rh;
+      const effRx = Math.min(rx, rh / 2);
+      dynamicLayer =
+        rh > 1
+          ? svg`<rect class="bar-fill" x=${x} y=${ry.toFixed(1)} width=${width} height=${rh.toFixed(1)} rx=${effRx.toFixed(1)} ry=${effRx.toFixed(1)} fill="currentColor" />`
+          : '';
     } else if (def.fillMode === 'stem' && def.stemLine) {
       const { x, bottomY, topY, width } = def.stemLine;
       const currentY = bottomY - (bottomY - topY) * level;
@@ -297,35 +358,52 @@ export class M3EDynamicIcon extends LitElement {
           style="opacity:${level > 0.005 ? 1 : 0};"
         />
       `;
-    } else if (def.fillMode === 'radial-core' && def.radialCore) {
-      const { cx, cy, maxR } = def.radialCore;
-      const r = maxR * level;
-      dynamicLayer = svg`<circle class="radial-core" cx=${cx} cy=${cy} r=${r.toFixed(1)} fill="currentColor" />`;
     } else if (def.fillMode === 'steps' && def.steps) {
       dynamicLayer = def.steps.map((st) => {
         const active = level >= st.threshold;
-        const op = active ? 1 : (st.inactiveOpacity ?? 0.28);
+        const op = active ? 1 : (st.inactiveOpacity ?? 0.22);
         return svg`<path class="step-layer" d=${st.path} fill="currentColor" style="opacity:${op};" />`;
       });
+    } else if (def.fillMode === 'stages' && def.stages) {
+      const chosen = def.stages.find((s) => level <= s.maxLevel) ?? def.stages[def.stages.length - 1];
+      baseLayer = svg`<path class="base-layer" d=${chosen.path} fill="currentColor" />`;
+    } else if (def.fillMode === 'pie' && def.pieDial) {
+      const { cx, cy, r } = def.pieDial;
+      if (level >= 0.995) {
+        dynamicLayer = svg`<circle class="pie-wedge" cx=${cx} cy=${cy} r=${r} fill="currentColor" />`;
+      } else if (level > 0.005) {
+        const angleRad = level * Math.PI * 2;
+        const startX = cx;
+        const startY = cy - r;
+        const endX = cx + r * Math.sin(angleRad);
+        const endY = cy - r * Math.cos(angleRad);
+        const largeArc = level > 0.5 ? 1 : 0;
+        const pieD = `M ${cx} ${cy} L ${startX.toFixed(1)} ${startY.toFixed(1)} A ${r} ${r} 0 ${largeArc} 1 ${endX.toFixed(1)} ${endY.toFixed(1)} Z`;
+        dynamicLayer = svg`<path class="pie-wedge" d=${pieD} fill="currentColor" />`;
+      }
     }
+
+    const sizeStyle = this.size !== 24 ? `width:${this.size}px;height:${this.size}px;` : '';
+
+    const bodyContent = svg`
+      ${baseLayer}
+      ${def.staticFillPath
+        ? svg`<path class="static-fill-layer" d=${def.staticFillPath} fill="currentColor" />`
+        : ''}
+      ${dynamicLayer}
+    `;
 
     return html`
       <svg
         class="dyn-svg"
-        width=${this.size}
-        height=${this.size}
+        style=${sizeStyle}
         viewBox="0 -960 960 960"
         aria-hidden="true"
       >
         ${clipDefs}
-        ${svg`<path class="base-layer" d=${def.basePath} fill="currentColor" />`}
-        ${def.staticFillPath
-          ? svg`<path class="static-fill-layer" d=${def.staticFillPath} fill="currentColor" />`
-          : ''}
-        ${dynamicLayer}
-        ${def.raysPath
-          ? svg`<path class="rays-layer" d=${def.raysPath} fill="currentColor" style="opacity:${(0.5 + level * 0.5).toFixed(2)};" />`
-          : ''}
+        ${def.svgTransform
+          ? svg`<g class="icon-transform" transform=${def.svgTransform}>${bodyContent}</g>`
+          : bodyContent}
       </svg>
     `;
   }
@@ -335,6 +413,8 @@ export class M3EDynamicIcon extends LitElement {
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      width: var(--mdc-icon-size, 24px);
+      height: var(--mdc-icon-size, 24px);
       line-height: 0;
       color: inherit;
       flex-shrink: 0;
@@ -344,40 +424,38 @@ export class M3EDynamicIcon extends LitElement {
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      width: 100%;
+      height: 100%;
       color: inherit;
     }
 
     .dyn-svg {
       display: block;
+      width: 100%;
+      height: 100%;
       overflow: visible;
     }
 
-    .base-layer,
-    .static-fill-layer {
+    .base-layer {
       opacity: 1;
     }
 
     .clip-rect,
-    .clip-circle,
-    .radial-core,
+    .bar-fill,
     .stem-bar,
-    .step-layer,
-    .rays-layer {
+    .step-layer {
       transition:
         y 320ms cubic-bezier(0.2, 0, 0, 1),
         y2 320ms cubic-bezier(0.2, 0, 0, 1),
         height 320ms cubic-bezier(0.2, 0, 0, 1),
-        r 320ms cubic-bezier(0.2, 0, 0, 1),
         opacity 320ms cubic-bezier(0.2, 0, 0, 1);
     }
 
     @media (prefers-reduced-motion: reduce) {
       .clip-rect,
-      .clip-circle,
-      .radial-core,
+      .bar-fill,
       .stem-bar,
-      .step-layer,
-      .rays-layer {
+      .step-layer {
         transition: none;
       }
     }

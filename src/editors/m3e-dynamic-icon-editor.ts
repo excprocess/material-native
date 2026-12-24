@@ -198,9 +198,8 @@ export class M3EDynamicIconEditor extends LitElement {
           ${enabled && def
             ? html`
                 <div class="preview-row">
-                  <svg class="preview-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-                    ${svg`<path d=${def.basePath} fill="currentColor" opacity="0.28" />`}
-                    ${svg`<path d=${def.fillPath} fill="currentColor" />`}
+                  <svg class="preview-svg" width="24" height="24" viewBox="0 -960 960 960" aria-hidden="true">
+                    ${svg`<path d=${def.basePath} fill="currentColor" />`}
                   </svg>
                   <div class="preview-meta">
                     <span class="preview-title">${it ? def.labelIt : def.labelEn}</span>

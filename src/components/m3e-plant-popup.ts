@@ -302,7 +302,8 @@ export class M3EPlantPopup extends LitElement {
             ? 'Sensori dedicati'
             : 'Dedicated sensors';
 
-    const hasHistoryPane = Boolean(this.showHistory && activeMetric?.historyKind);
+    const showEnvCharts = Boolean(this.plantConfig?.show_env_charts);
+    const hasHistoryPane = Boolean(this.showHistory && showEnvCharts && activeMetric?.historyKind);
 
     return html`
       <dialog
@@ -454,9 +455,10 @@ export class M3EPlantPopup extends LitElement {
 
           <!-- 3. Extra Derived Metrics (DLI, VPD, Battery) -->
           ${(() => {
-            const visibleExtras = this.plantConfig?.hide_battery_chart
-              ? plant.extras.filter((ext) => ext.key !== 'battery')
-              : plant.extras;
+            const showBattery = Boolean(this.plantConfig?.show_battery_chart);
+            const visibleExtras = showBattery
+              ? plant.extras
+              : plant.extras.filter((ext) => ext.key !== 'battery');
             return visibleExtras.length > 0
               ? html`
                   <div class="extra-grid">
@@ -482,7 +484,7 @@ export class M3EPlantPopup extends LitElement {
 
           <!-- 4. Compact Shared M3E History Chart -->
             </div>
-            ${!this.plantConfig?.hide_env_charts && hasHistoryPane && activeMetric?.historyKind
+            ${hasHistoryPane && activeMetric?.historyKind
               ? html`
                   <div class="m3e-pane">
                     <m3e-history-chart

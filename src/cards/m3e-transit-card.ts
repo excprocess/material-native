@@ -10,16 +10,11 @@ import type {
   M3ETransitLineEntry,
   M3ETransitStopEntry,
 } from '../types/home-assistant';
-import { m3eBaseStyles, m3eDialogStyles } from '../styles/m3e-tokens';
-import {
-  openModalDialog,
-  closeModalDialog,
-  forceCloseDialog,
-  handoffToNativeDialog,
-} from '../utils/dialog-motion';
-import { guardDialogTouchMove } from '../utils/scroll-lock';
+import { m3eBaseStyles } from '../styles/m3e-tokens';
 import { getLocale } from '../utils/i18n';
 import { m3ePress } from '../utils/m3e-press';
+import '../components/m3e-dialog';
+import type { M3EDialog } from '../components/m3e-dialog';
 import '../components/m3e-loading-indicator';
 import {
   cleanGtfsStr,
@@ -373,8 +368,7 @@ export class M3eTransitCard extends LitElement {
   @state() private _legMap: Map<string, GtfsParsedLeg> = new Map();
   @state() private _creepTick = 0;
 
-  @query('dialog.m3e-dialog') private _dialogEl?: HTMLDialogElement;
-  @query('.m3e-dialog-surface') private _surfaceEl?: HTMLElement;
+  @query('m3e-dialog') private _dialogEl?: M3EDialog;
 
   private _identityCache = new Map<
     string,
@@ -562,14 +556,18 @@ export class M3eTransitCard extends LitElement {
     }
     this._stopCreepTimer();
     this._clearHaMapState();
-    forceCloseDialog(this._dialogEl, this._surfaceEl, () => {
-      this._popupOpen = false;
-      this._isClosing = false;
-      this._activeDep = null;
-      this._activeDepId = null;
-      this._activeJourney = null;
-      this._scrolledDepKey = null;
-    });
+    this._dialogEl?.forceClose(() => this._resetSheetState());
+  }
+
+  private _resetSheetState(): void {
+    this._stopCreepTimer();
+    this._clearHaMapState();
+    this._popupOpen = false;
+    this._isClosing = false;
+    this._activeDep = null;
+    this._activeDepId = null;
+    this._activeJourney = null;
+    this._scrolledDepKey = null;
   }
 
   protected updated(changedProps: PropertyValues): void {
@@ -2302,10 +2300,7 @@ export class M3eTransitCard extends LitElement {
     journey?: NormalizedJourney,
     lineMetas?: TransitLineMeta[],
   ): Promise<void> {
-    if (this._popupOpen && this._dialogEl) {
-      if (this._dialogEl.open && this._dialogEl.matches(':modal')) return;
-      this._popupOpen = false;
-    }
+    if (this._popupOpen) return;
     this._sheetMode = mode;
     this._activeDep = dep ?? null;
     this._activeDepId = dep?.id ?? null;
@@ -2329,33 +2324,18 @@ export class M3eTransitCard extends LitElement {
     if (mode === 'map') {
       this._watchHaMap();
     }
-    if (this._dialogEl && this._surfaceEl) {
-      openModalDialog(this._dialogEl, this._surfaceEl, {
-        onRequestClose: () => this._closeSheet(),
-        onForceReset: () => {
-          this._stopCreepTimer();
-          this._clearHaMapState();
-          this._popupOpen = false;
-          this._isClosing = false;
-          this._activeDep = null;
-          this._activeDepId = null;
-          this._activeJourney = null;
-          this._scrolledDepKey = null;
-        },
-      });
-      if (mode === 'departure') {
-        this._scrollToBusPosition(false);
-      }
+    if (mode === 'departure') {
+      this._scrollToBusPosition(false);
     }
   }
 
   private _scrollToBusPosition(smooth = false): void {
     window.requestAnimationFrame(() => {
-      if (!this._popupOpen || this._sheetMode !== 'departure' || !this._dialogEl?.open) return;
-      const surface = this._surfaceEl;
-      if (!surface) return;
-      const surfRect = surface.getBoundingClientRect();
-      if (surfRect.height <= 0) return;
+      if (!this._popupOpen || this._sheetMode !== 'departure') return;
+      const scrollEl = this._dialogEl?.getScrollContainer();
+      if (!scrollEl) return;
+      const scrollRect = scrollEl.getBoundingClientRect();
+      if (scrollRect.height <= 0) return;
 
       const list = this.renderRoot.querySelector('.dep-stops-list') as HTMLElement | null;
       const busEl = list?.querySelector('.dep-bus-marker') as HTMLElement | null;
@@ -2366,13 +2346,13 @@ export class M3eTransitCard extends LitElement {
       if (!targetEl) return;
 
       const targetRect = targetEl.getBoundingClientRect();
-      const relTop = targetRect.top - surfRect.top + surface.scrollTop;
-      const scrollTop = Math.max(0, relTop - surface.clientHeight / 2 + targetRect.height / 2);
+      const relTop = targetRect.top - scrollRect.top + scrollEl.scrollTop;
+      const scrollTop = Math.max(0, relTop - scrollEl.clientHeight / 2 + targetRect.height / 2);
 
-      if (smooth && typeof surface.scrollTo === 'function') {
-        surface.scrollTo({ top: scrollTop, behavior: 'smooth' });
+      if (smooth && typeof scrollEl.scrollTo === 'function') {
+        scrollEl.scrollTo({ top: scrollTop, behavior: 'smooth' });
       } else {
-        surface.scrollTop = scrollTop;
+        scrollEl.scrollTop = scrollTop;
       }
 
       if (busEl) {
@@ -2399,18 +2379,11 @@ export class M3eTransitCard extends LitElement {
   }
 
   private _closeSheet(): void {
-    if (!this._dialogEl || !this._surfaceEl || this._isClosing) return;
+    if (!this._popupOpen || this._isClosing) return;
     this._isClosing = true;
+    this._popupOpen = false;
     this._stopCreepTimer();
     this._clearHaMapState();
-    closeModalDialog(this._dialogEl, this._surfaceEl, () => {
-      this._popupOpen = false;
-      this._isClosing = false;
-      this._activeDep = null;
-      this._activeDepId = null;
-      this._activeJourney = null;
-      this._scrolledDepKey = null;
-    });
   }
 
   private async _handleRefreshDeparture(dep: NormalizedDeparture): Promise<void> {
@@ -2673,17 +2646,8 @@ export class M3eTransitCard extends LitElement {
 
   private _openMoreInfo(entityId: string): void {
     this._clearHaMapState();
-    handoffToNativeDialog(
-      this._dialogEl,
-      this._surfaceEl,
-      () => {
-        this._popupOpen = false;
-        this._isClosing = false;
-        this._activeDep = null;
-        this._activeDepId = null;
-        this._activeJourney = null;
-        this._scrolledDepKey = null;
-      },
+    this._dialogEl?.handoffToNative(
+      () => this._resetSheetState(),
       () => {
         this.dispatchEvent(
           new CustomEvent('hass-more-info', {
@@ -2791,22 +2755,22 @@ export class M3eTransitCard extends LitElement {
     const moreInfoEntity = journey?.entityId || lineMetas[0]?.entityId;
 
     return html`
-      <dialog
-        class="m3e-dialog is-side-sheet"
-        @cancel=${(e: Event) => {
-          e.preventDefault();
-          this._closeSheet();
+      <m3e-dialog
+        archetype="side-sheet"
+        .open=${this._popupOpen}
+        @m3e-close=${() => {
+          this._isClosing = true;
+          this._popupOpen = false;
+          this._stopCreepTimer();
+          this._clearHaMapState();
         }}
-        @click=${(e: MouseEvent) => {
-          if (e.target === this._dialogEl) this._closeSheet();
+        @m3e-closed=${(e: Event) => {
+          if (e.target !== e.currentTarget) return;
+          this._resetSheetState();
         }}
       >
-        <div
-          class="m3e-dialog-surface transit-sheet"
-          @touchmove=${(e: TouchEvent) => guardDialogTouchMove(e, this._dialogEl)}
-        >
-          <!-- Mandatory M3E Header: Bare Close Left | Left-aligned Title | Action Right -->
-          <div class="sheet-header">
+        <!-- Mandatory M3E Header: Bare Close Left | Left-aligned Title | Action Right -->
+        <div slot="header" class="sheet-header">
             <button
               type="button"
               class="m3e-close-btn"
@@ -2907,6 +2871,7 @@ export class M3eTransitCard extends LitElement {
                 : nothing}
           </div>
 
+          <div slot="primary" class="transit-sheet-body">
           <!-- Native HA Map Pane -->
           ${this._sheetMode === 'map'
             ? html`
@@ -3217,8 +3182,8 @@ export class M3eTransitCard extends LitElement {
                 </div>
               `
             : nothing}
-        </div>
-      </dialog>
+          </div>
+      </m3e-dialog>
     `;
   }
 
@@ -3864,13 +3829,12 @@ export class M3eTransitCard extends LitElement {
             `}
       </ha-card>
 
-      ${this._popupOpen ? this._renderSheet(lineMetas, [...departures, ...allStopDeps]) : nothing}
+      ${this._popupOpen || this._isClosing ? this._renderSheet(lineMetas, [...departures, ...allStopDeps]) : nothing}
     `;
   }
 
   static styles = [
     m3eBaseStyles,
-    m3eDialogStyles,
     css`
       :host {
         display: block;
@@ -4360,14 +4324,12 @@ export class M3eTransitCard extends LitElement {
         --mdc-icon-size: 22px;
       }
 
-      /* Modal Bottom Sheet */
-      .transit-sheet {
+      /* Modal Bottom Sheet Body */
+      .transit-sheet-body {
         display: flex;
         flex-direction: column;
-        gap: 8px;
-        padding: var(--m3e-close-inset) var(--m3e-close-inset) calc(12px + env(safe-area-inset-bottom, 0px));
-        background-color: var(--md-sys-color-surface);
-        color: var(--md-sys-color-on-surface);
+        gap: 10px;
+        min-width: 0;
       }
 
       .sheet-header {
@@ -4746,8 +4708,6 @@ export class M3eTransitCard extends LitElement {
         flex-direction: column;
         gap: 4px;
         padding: 4px 0;
-        max-height: 220px;
-        overflow-y: auto;
       }
 
       .inter-stop-row {

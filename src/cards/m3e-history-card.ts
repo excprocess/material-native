@@ -1685,8 +1685,8 @@ export class M3EHistoryCard extends LitElement {
   protected render() {
     if (!this._config) return nothing;
     const style = this._effectiveChartStyle();
-    if (style === 'battery' && this._config.hide_battery_chart) return nothing;
-    if (style !== 'battery' && this._config.hide_env_charts) return nothing;
+    if (style === 'battery' && this._config.show_battery_chart === false) return nothing;
+    if (style !== 'battery' && this._config.show_env_charts === false) return nothing;
     return html`
       <ha-card
         class="history-card ${this._config.transparent ? 'is-transparent' : ''} ${this._config.compact ? 'is-compact' : ''}"

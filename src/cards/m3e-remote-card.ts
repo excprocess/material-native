@@ -1179,7 +1179,7 @@ export class M3ERemoteCard extends LitElement {
           `;
         })()}
 
-        ${this._config.auto_device_selectors
+        ${this._config.show_device_selectors ?? this._config.auto_device_selectors
           ? html`
               <m3e-device-selectors
                 .hass=${this.hass}

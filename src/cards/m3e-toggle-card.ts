@@ -519,7 +519,7 @@ export class M3EToggleCard extends LitElement {
             }}
           ></m3e-toggle-control>
 
-          ${powerSiblings.length > 0
+          ${this._config.show_device_entities && powerSiblings.length > 0
             ? html`
                 <div class="telemetry-stack">
                   ${powerSiblings.map(
@@ -546,7 +546,7 @@ export class M3EToggleCard extends LitElement {
               `
             : nothing}
 
-          ${this._config.auto_device_selectors
+          ${this._config.show_device_selectors ?? this._config.auto_device_selectors
             ? html`
                 <m3e-device-selectors
                   .hass=${this.hass}
@@ -717,6 +717,7 @@ export class M3EToggleCard extends LitElement {
       }
 
       .tile-icon ha-icon,
+      .tile-icon m3e-dynamic-icon,
       .tile-icon svg {
         width: 24px;
         height: 24px;

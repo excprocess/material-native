@@ -3,10 +3,11 @@ import { customElement, property } from 'lit/decorators.js';
 import type { HomeAssistant } from '../types/home-assistant';
 
 export interface M3eOptionalSettingsConfig {
-  auto_device_selectors?: boolean;
-  hide_env_charts?: boolean;
-  hide_battery_chart?: boolean;
-  hide_history_bar?: boolean;
+  show_device_selectors?: boolean;
+  show_device_entities?: boolean;
+  show_env_charts?: boolean;
+  show_battery_chart?: boolean;
+  show_history_bar?: boolean;
 }
 
 export type OptionalSettingKey = keyof M3eOptionalSettingsConfig;
@@ -25,16 +26,18 @@ export class M3EOptionalSettingsEditor extends LitElement {
     const it = this._isIt;
     const labels: Record<string, string> = it
       ? {
-          auto_device_selectors: 'Auto-rileva selettori dello stesso dispositivo',
-          hide_env_charts: 'Disattiva grafici Temp / Umidità / Suolo',
-          hide_battery_chart: 'Disattiva grafici / sezione Batteria',
-          hide_history_bar: 'Disattiva barra cronologia (History bar)',
+          show_device_selectors: 'Mostra selettori dispositivo',
+          show_device_entities: 'Mostra entità dello stesso dispositivo',
+          show_env_charts: 'Mostra grafici Temp / Umidità / Suolo',
+          show_battery_chart: 'Mostra sezione / grafico Batteria',
+          show_history_bar: 'Mostra barra cronologia',
         }
       : {
-          auto_device_selectors: 'Auto-detect same-device selectors',
-          hide_env_charts: 'Disable Temp / Humidity / Soil charts',
-          hide_battery_chart: 'Disable Battery chart / section',
-          hide_history_bar: 'Disable history bar',
+          show_device_selectors: 'Show device selectors',
+          show_device_entities: 'Show related device entities',
+          show_env_charts: 'Show Temp / Humidity / Soil charts',
+          show_battery_chart: 'Show Battery section / chart',
+          show_history_bar: 'Show history bar',
         };
     return labels[schema.name] ?? schema.name;
   };

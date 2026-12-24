@@ -395,12 +395,19 @@ export class M3EToggleCardEditor extends LitElement {
 
         <m3e-optional-settings-editor
           .hass=${this.hass}
-          .options=${['auto_device_selectors']}
-          .value=${{ auto_device_selectors: Boolean(this._config.auto_device_selectors) }}
+          .options=${['show_device_selectors', 'show_device_entities']}
+          .value=${{
+            show_device_selectors: Boolean(
+              this._config.show_device_selectors ?? this._config.auto_device_selectors,
+            ),
+            show_device_entities: Boolean(this._config.show_device_entities),
+          }}
           @m3e-optional-changed=${(e: CustomEvent<{ value: M3eOptionalSettingsConfig }>) => {
             e.stopPropagation();
             if (!this._config) return;
-            this._emitConfig({ ...this._config, ...e.detail.value });
+            const next = { ...this._config, ...e.detail.value };
+            delete next.auto_device_selectors;
+            this._emitConfig(next);
           }}
         ></m3e-optional-settings-editor>
       </div>

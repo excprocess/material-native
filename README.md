@@ -31,9 +31,9 @@
 ### Multi-State Activity History
 - `<m3e-multistate-popup>` renders a Google Home–style **Activity** timeline grouped by day (*Today*, *Yesterday*, date) with compact period filter chips (`Today`, `Yesterday`, `7d`, `30d`).
 
-### Dynamic Icons (20 Material Symbols Rounded)
-- `<m3e-dynamic-icon>` + `<m3e-dynamic-icon-editor>` (opt-in, right below **Header Settings**) provide 20 dual-layer SVG icons with smooth fill progression (`320ms cubic-bezier(0.2, 0, 0, 1)`, respecting `prefers-reduced-motion`):
-  `thermometer`, `water_drop`, `lightbulb`, `light_group`, `battery`, `blinds`, `sun`, `speaker`, `fan`, `soil_moisture`, `bolt`, `solar`, `air_quality`, `flame`, `rain`, `wifi`, `timer`, `cpu`, `memory`, `storage`.
+### Dynamic Icons (13 Curated Material Symbols Rounded · Weight 500)
+- `<m3e-dynamic-icon>` + `<m3e-dynamic-icon-editor>` (opt-in, right below **Header Settings**) provide 13 official `@material-symbols/svg-500` rounded dual-layer SVG icons (`viewBox="0 -960 960 960"`) with full-contrast `currentColor` parity and smooth progression (`320ms cubic-bezier(0.2, 0, 0, 1)`, respecting `prefers-reduced-motion`):
+  `thermometer`, `water_drop`, `lightbulb`, `light_group`, `battery`, `blinds`, `speaker`, `wifi`, `bolt`, `soil_moisture`, `flame`, `sun`, `timer`.
 - Supports native `0–100%` scales automatically, manual `min`/`max` for open-scale sensors, and opt-in **Long-Term Statistics** calibration (`auto_history: true`, `recorder/statistics_during_period` using `types: ['min', 'max']`, 1–30 days, 50ms micro-batching, 30-minute cache, and anti-jump `minSpan`).
 
 ### Alert Mode

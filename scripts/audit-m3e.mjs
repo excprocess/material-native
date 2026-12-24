@@ -196,8 +196,6 @@ const legacyDialogFiles = new Set([
   'm3e-people-card.ts',
   'm3e-timer-card.ts',
   'm3e-todo-card.ts',
-  'm3e-train-card.ts',
-  'm3e-transit-card.ts',
   'm3e-plant-popup.ts',
   'm3e-selector-feature.ts',
 ]);

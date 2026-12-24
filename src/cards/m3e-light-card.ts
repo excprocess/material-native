@@ -1607,6 +1607,7 @@ export class M3ELightCard extends LitElement {
       }
 
       .bulb-icon ha-icon,
+      .bulb-icon m3e-dynamic-icon,
       .bulb-icon svg {
         width: 24px;
         height: 24px;

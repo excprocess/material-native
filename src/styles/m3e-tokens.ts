@@ -450,13 +450,13 @@ export const m3eDialogStyles = css`
     dialog.m3e-dialog:not(.is-fullscreen):not(.is-mobile-fullscreen):not(.is-sheet-mode) {
       height: auto;
       min-height: 0;
-      max-height: none;
+      max-height: var(--m3e-dialog-mobile-max-height, 100dvh);
     }
 
     dialog.m3e-dialog:not(.is-fullscreen):not(.is-mobile-fullscreen):not(.is-sheet-mode) .m3e-dialog-surface {
       height: auto;
       min-height: 0;
-      max-height: none;
+      max-height: var(--m3e-dialog-mobile-max-height, 100dvh);
     }
 
     dialog.m3e-dialog.is-sheet-mode {

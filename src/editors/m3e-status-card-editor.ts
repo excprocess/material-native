@@ -1054,7 +1054,7 @@ export class M3EStatusCardEditor extends LitElement {
           const pt = this._config.popup_type ?? 'auto';
           const opts: OptionalSettingKey[] = [];
           if (pt === 'custom' || pt === 'sensor' || pt === 'auto' || domain === 'sensor' || domain === 'switch' || domain === 'binary_sensor') {
-            opts.push('auto_device_selectors');
+            opts.push('show_device_selectors', 'show_device_entities');
           }
           if (
             pt === 'sensor' ||
@@ -1064,7 +1064,7 @@ export class M3EStatusCardEditor extends LitElement {
             domain === 'plant' ||
             domain === 'climate'
           ) {
-            opts.push('hide_env_charts');
+            opts.push('show_env_charts');
           }
           if (
             pt === 'sensor' ||
@@ -1074,7 +1074,7 @@ export class M3EStatusCardEditor extends LitElement {
             domain === 'plant' ||
             domain === 'binary_sensor'
           ) {
-            opts.push('hide_battery_chart');
+            opts.push('show_battery_chart');
           }
           if (
             pt === 'sensor' ||
@@ -1086,13 +1086,16 @@ export class M3EStatusCardEditor extends LitElement {
             domain === 'input_boolean' ||
             domain === 'sensor'
           ) {
-            opts.push('hide_history_bar');
+            opts.push('show_history_bar');
           }
           const optValue: M3eOptionalSettingsConfig = {
-            auto_device_selectors: Boolean(this._config.auto_device_selectors),
-            hide_env_charts: Boolean(this._config.hide_env_charts),
-            hide_battery_chart: Boolean(this._config.hide_battery_chart),
-            hide_history_bar: Boolean(this._config.hide_history_bar),
+            show_device_selectors: Boolean(
+              this._config.show_device_selectors ?? this._config.auto_device_selectors,
+            ),
+            show_device_entities: Boolean(this._config.show_device_entities),
+            show_env_charts: Boolean(this._config.show_env_charts),
+            show_battery_chart: Boolean(this._config.show_battery_chart),
+            show_history_bar: Boolean(this._config.show_history_bar),
           };
           return html`
             <m3e-optional-settings-editor
@@ -1102,10 +1105,12 @@ export class M3EStatusCardEditor extends LitElement {
               @m3e-optional-changed=${(e: CustomEvent<{ value: M3eOptionalSettingsConfig }>) => {
                 e.stopPropagation();
                 if (!this._config) return;
-                this._emitConfig({
+                const next: M3EStatusCardConfig = {
                   ...this._config,
                   ...e.detail.value,
-                });
+                };
+                delete next.auto_device_selectors;
+                this._emitConfig(next);
               }}
             ></m3e-optional-settings-editor>
           `;

@@ -387,6 +387,9 @@ export interface M3EToggleCardConfig extends LovelaceCardConfig {
   features_position?: M3EFeaturesPosition;
   popup_fullscreen?: boolean;
   header?: M3EPopupHeaderConfig;
+  show_device_selectors?: boolean;
+  show_device_entities?: boolean;
+  /** @deprecated Use show_device_selectors */
   auto_device_selectors?: boolean;
 }
 
@@ -554,6 +557,8 @@ export interface M3ERemoteCardConfig extends LovelaceCardConfig {
   extra_buttons?: M3ERemoteButtonConfig[];
   toggles?: M3ERemoteToggleConfig[];
   selectors?: Array<string | M3ERemoteSelectorConfig>;
+  show_device_selectors?: boolean;
+  /** @deprecated Use show_device_selectors */
   auto_device_selectors?: boolean;
 }
 
@@ -799,10 +804,13 @@ export interface M3EStatusCardConfig extends LovelaceCardConfig {
   show_history?: boolean;
   popup_fullscreen?: boolean;
   header?: M3EPopupHeaderConfig;
+  show_device_selectors?: boolean;
+  show_device_entities?: boolean;
+  show_env_charts?: boolean;
+  show_battery_chart?: boolean;
+  show_history_bar?: boolean;
+  /** @deprecated Use show_device_selectors */
   auto_device_selectors?: boolean;
-  hide_env_charts?: boolean;
-  hide_battery_chart?: boolean;
-  hide_history_bar?: boolean;
 }
 
 export interface M3EHistoryCardConfig extends LovelaceCardConfig {
@@ -818,8 +826,8 @@ export interface M3EHistoryCardConfig extends LovelaceCardConfig {
   accent_color?: [number, number, number] | string;
   metric_label?: string;
   collapsible_legend?: boolean;
-  hide_env_charts?: boolean;
-  hide_battery_chart?: boolean;
+  show_env_charts?: boolean;
+  show_battery_chart?: boolean;
 }
 
 export type M3EGalleryCarouselLayout = 'multi_browse' | 'hero' | 'center_hero' | 'uncontained';

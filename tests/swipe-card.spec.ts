@@ -36,8 +36,10 @@ const SANDBOX_HTML = `<!doctype html>
 
 test.beforeAll(async () => {
   viteServer = await createServer({
+    configFile: false,
+    cacheDir: 'node_modules/.vite-test-swipe',
     root: process.cwd(),
-    server: { port: 0, host: '127.0.0.1' },
+    server: { port: 0, host: '127.0.0.1', strictPort: false },
     logLevel: 'silent',
     plugins: [
       {

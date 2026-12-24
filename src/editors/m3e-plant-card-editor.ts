@@ -309,10 +309,10 @@ export class M3EPlantCardEditor extends LitElement {
 
         <m3e-optional-settings-editor
           .hass=${this.hass}
-          .options=${['hide_env_charts', 'hide_battery_chart']}
+          .options=${['show_env_charts', 'show_battery_chart']}
           .value=${{
-            hide_env_charts: Boolean(this._config.hide_env_charts),
-            hide_battery_chart: Boolean(this._config.hide_battery_chart),
+            show_env_charts: Boolean(this._config.show_env_charts),
+            show_battery_chart: Boolean(this._config.show_battery_chart),
           }}
           @m3e-optional-changed=${(e: CustomEvent<{ value: M3eOptionalSettingsConfig }>) => {
             e.stopPropagation();

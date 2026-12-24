@@ -126,10 +126,13 @@ export function defineSchemaHeaderEditor(
                   .hass=${this.hass}
                   .options=${optionalKeys}
                   .value=${{
-                    auto_device_selectors: Boolean(this._config.auto_device_selectors),
-                    hide_env_charts: Boolean(this._config.hide_env_charts),
-                    hide_battery_chart: Boolean(this._config.hide_battery_chart),
-                    hide_history_bar: Boolean(this._config.hide_history_bar),
+                    show_device_selectors: Boolean(
+                      this._config.show_device_selectors ?? this._config.auto_device_selectors,
+                    ),
+                    show_device_entities: Boolean(this._config.show_device_entities),
+                    show_env_charts: Boolean(this._config.show_env_charts),
+                    show_battery_chart: Boolean(this._config.show_battery_chart),
+                    show_history_bar: Boolean(this._config.show_history_bar),
                   }}
                   @m3e-optional-changed=${(e: CustomEvent<{ value: M3eOptionalSettingsConfig }>) => {
                     e.stopPropagation();

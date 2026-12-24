@@ -1064,6 +1064,7 @@ export class M3ELightGroupCard extends LitElement {
       }
 
       .group-icon ha-icon,
+      .group-icon m3e-dynamic-icon,
       .group-icon svg {
         width: 24px;
         height: 24px;
