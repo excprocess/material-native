@@ -27,7 +27,6 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - Refactor: Refactor m3eAlertStyles: Reorganize and restore alert styles with improved structure and maintainability [dist/m3e-cards.js]
 
 ## Notes
-- New feature: feat: enhance multistate timeline card with improved UI and functionality [dist/m3e-cards.js]
 - New feature: feat: add m3e-single-selector component for single selection UI [dist/m3e-cards.js]
 - New feature: feat: Implement schema-based header editor for popup components [dist/m3e-cards.js]
 - New feature: Add error context and trace for failed Playwright test on alarmo-popup rendering [dist/m3e-cards.js]
@@ -37,28 +36,29 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - New feature: feat: add m3e-collapse component with styled header and grid collapse functionality [dist/m3e-cards.js]
 - New feature: feat: add DynamicIconStatsService for fetching and caching min-max statistics [dist/m3e-cards.js]
 - New feature: Add tests for m3e-dynamic-icon and status-card media popup functionality [dist/m3e-cards.js]
+- New feature: feat: add optional settings editor and enhance plant data interface [dist/m3e-cards.js]
 
 ## Key files
 - `dist/m3e-cards.js`
 - `.agents/skills/material-3-expressive/SKILL.md`
 - `src/cards/m3e-status-card.ts`
 - `src/types/home-assistant.ts`
+- `src/cards/m3e-remote-card.ts`
 - `src/cards/m3e-light-card.ts`
 - `src/components/m3e-dialog.ts`
 - `tests/layout.spec.ts`
 - `src/cards/m3e-alarm-card.ts`
-- `src/cards/m3e-remote-card.ts`
+- `src/components/m3e-media-popup.ts`
 - `src/cards/m3e-transit-card.ts`
 - `src/cards/m3e-calendar-card.ts`
-- `src/components/m3e-media-popup.ts`
 - `src/editors/m3e-status-card-editor.ts`
+- `src/cards/m3e-todo-card.ts`
 - `src/styles/m3e-tokens.ts`
 - `src/index.ts`
 - `src/cards/m3e-timer-card.ts`
-- `src/cards/m3e-todo-card.ts`
+- `src/cards/m3e-history-card.ts`
 - `src/cards/m3e-distribution-card.ts`
 - `src/cards/m3e-gallery-card.ts`
-- `src/cards/m3e-history-card.ts`
 
 ## Open questions
 - None logged yet.

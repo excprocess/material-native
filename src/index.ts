@@ -22,6 +22,7 @@ import './cards/m3e-stack-card';
 import './cards/m3e-status-badge';
 import './cards/m3e-gallery-card';
 import './cards/m3e-status-card';
+import './cards/m3e-swipe-card';
 import './cards/m3e-tabs-card';
 import './cards/m3e-thermostat-card';
 import './cards/m3e-timeline-card';
@@ -67,6 +68,7 @@ export { M3ESettingButtonCard } from './cards/m3e-setting-button-card';
 export { M3EStackCard } from './cards/m3e-stack-card';
 export { M3EStatusBadge } from './cards/m3e-status-badge';
 export { M3EStatusCard } from './cards/m3e-status-card';
+export { M3ESwipeCard } from './cards/m3e-swipe-card';
 export { M3ETabsCard } from './cards/m3e-tabs-card';
 export { M3EThermostatCard } from './cards/m3e-thermostat-card';
 export { M3ETimelineCard } from './cards/m3e-timeline-card';
@@ -106,6 +108,10 @@ export type {
   M3EStackItemConfig,
   M3EStatusCardConfig,
   M3EStatusPopupType,
+  M3ESwipeCardConfig,
+  M3ESwipeIndicatorPosition,
+  M3ESwipeIndicatorStyle,
+  M3ESwipeTransitionStyle,
   M3ETabItemConfig,
   M3ETabsCardConfig,
   M3EThermostatCardConfig,
@@ -539,6 +545,14 @@ registerCard({
   name: 'Tabs Card',
   description:
     'Flat Material 3 Expressive animated tab pills (up to 4 tabs) with morphing active indicator, 12-column card grid per tab, and native HA drag-and-drop / Add card editor.',
+  preview: true,
+});
+
+registerCard({
+  type: 'm3e-swipe-card',
+  name: 'Swipe Card',
+  description:
+    'Lightweight native CSS Scroll Snap swipe container with Material 3 Expressive spring-physics Liquid Bubble & Elastic Worm SVG page indicators, visibility conditions, auto-height, reset-after, and state entity sync.',
   preview: true,
 });
 

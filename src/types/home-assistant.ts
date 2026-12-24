@@ -1132,3 +1132,21 @@ export interface M3EMultistateTimelineCardConfig extends LovelaceCardConfig {
   tap_action?: 'popup' | 'more-info' | 'none';
   transparent?: boolean;
 }
+
+export type M3ESwipeIndicatorStyle = 'liquid' | 'worm';
+export type M3ESwipeIndicatorPosition = 'bottom' | 'top' | 'overlay_bottom' | 'none';
+export type M3ESwipeTransitionStyle = 'none' | 'scale' | 'depth';
+
+export interface M3ESwipeCardConfig extends LovelaceCardConfig {
+  cards: LovelaceCardConfig[];
+  indicator_style?: M3ESwipeIndicatorStyle;
+  indicator_position?: M3ESwipeIndicatorPosition;
+  transition_style?: M3ESwipeTransitionStyle;
+  card_spacing?: number;
+  peek?: number;
+  start_card?: number;
+  auto_height?: boolean;
+  reset_after?: number;
+  enable_mouse_drag?: boolean;
+  state_entity?: string;
+}

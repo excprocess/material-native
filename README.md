@@ -79,6 +79,7 @@
 | **Calendar Card** | `custom:m3e-calendar-card` | Agenda & Month Calendar | Dedicated |
 | **Pop-up Card** | `custom:m3e-popup-card` | Trigger Tile for Custom Multi-Card Popups | Dedicated |
 | **Tabs Card** | `custom:m3e-tabs-card` | Segmented Tabbed Container | Dedicated |
+| **Swipe Card** | `custom:m3e-swipe-card` | Horizontal Swipe Container (M3E Liquid Bubble / Elastic Worm) | Dedicated |
 | **Status Badge** | `custom:m3e-status-badge` | Unified `48px` Header/Section Badge | Schema |
 | **Timeline Feature** | `custom:m3e-timeline-feature` | Card Feature (`binary_sensor` 24h bar) | Feature Editor |
 | **Selector Feature** | `custom:m3e-selector-feature` | Card Feature (`select` / `input_select`) | Feature Editor |
@@ -414,4 +415,5 @@ npm run test:ui     # Playwright visual & layout verification suite
 - **Google Home** Android UI & **Android Settings** (`MainSwitchBar`)
 - [`Nerwyn/material-you-utilities`](https://github.com/Nerwyn/material-you-utilities) — Material You dynamic theming tokens for Home Assistant
 - [`Pulpyyyy/gtfs2-live-card`](https://github.com/Pulpyyyy/gtfs2-live-card) — GTFS2 GeoJSON conventions and transit map visualization
+- [`nutteloost/simple-swipe-card`](https://github.com/nutteloost/simple-swipe-card) — Swipe container ergonomics, visibility conditions, and state synchronization inspiration for `m3e-swipe-card`
 - [`vingerha/gtfs2`](https://github.com/vingerha/gtfs2), [`alandtse/alexa_media_player`](https://github.com/alandtse/alexa_media_player), [`nielsfaber/alarmo`](https://github.com/nielsfaber/alarmo), and [`Olen/homeassistant-plant`](https://github.com/Olen/homeassistant-plant) — optional Home Assistant integrations supported natively by dedicated cards/popups.
