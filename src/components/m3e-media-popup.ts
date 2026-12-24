@@ -46,6 +46,7 @@ export class M3EMediaPopup extends LitElement {
   @property({ attribute: false }) public headerConfig?: M3EPopupHeaderConfig;
   @property({ type: Boolean }) public fullscreen = false;
   @property({ type: Boolean }) public hideCastToggle = false;
+  @property({ type: Boolean }) public castOnly = false;
 
   @state() private _open = false;
   @state() private _castSheetOpen = false;
@@ -487,6 +488,187 @@ export class M3EMediaPopup extends LitElement {
       ? `--mp-accent: ${this._palette.accent}; --mp-on-accent: ${this._palette.onAccent};`
       : '';
 
+    const renderCastBody = () => html`
+                <div class="cast-sheet-body">
+                            <!-- Mini Now Playing Preview -->
+                            <div class="cast-now-preview">
+                              <div class="cast-mini-art">
+                                ${artwork
+                                  ? html`<img src=${artwork} alt="" />`
+                                  : html`
+                                      <svg viewBox="0 0 24 24">
+                                        <path
+                                          fill="currentColor"
+                                          d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6Z"
+                                        />
+                                      </svg>
+                                    `}
+                              </div>
+                              <div class="cast-mini-meta">
+                                <div class="cast-mini-top">${this._renderAppBadge(entity)}</div>
+                                ${hasActiveMedia
+                                  ? html`
+                                      <div class="cast-mini-title">${rawMediaTitle}</div>
+                                      ${rawMediaArtist
+                                        ? html`<div class="cast-mini-artist">${rawMediaArtist}</div>`
+                                        : nothing}
+                                    `
+                                  : (() => {
+                                      const appName = String(entity?.attributes.app_name ?? '').trim().toLowerCase();
+                                      const devLower = deviceName.trim().toLowerCase();
+                                      const shownInPlayerList = allPlayers.some((pid) => {
+                                        const st = this.hass?.states[pid];
+                                        const fn = String(st?.attributes.friendly_name || pid).trim().toLowerCase();
+                                        return fn === devLower;
+                                      });
+                                      const isRedundant =
+                                        shownInPlayerList ||
+                                        !devLower ||
+                                        (appName && devLower === appName) ||
+                                        devLower === 'spotify';
+                                      return isRedundant
+                                        ? html`<div class="cast-mini-title">${stateLabel}</div>`
+                                        : html`
+                                            <div class="cast-mini-title">${deviceName}</div>
+                                            <div class="cast-mini-artist">${stateLabel}</div>
+                                          `;
+                                    })()}
+                              </div>
+                            </div>
+
+                            <!-- Output Devices (M3 Expressive Pill = Selected, 20px = Unselected) -->
+                            <div class="cast-list" role="radiogroup" aria-label="Dispositivi Cast">
+                            ${allPlayers.map((pid) => {
+                              const st = this.hass?.states[pid];
+                              const selected = pid === this.entityId;
+                              const friendlyName =
+                                (st?.attributes.friendly_name as string | undefined) || pid;
+                              const name = friendlyName;
+                              const pVol =
+                                typeof st?.attributes.volume_level === 'number'
+                                  ? Math.round(st.attributes.volume_level * 100)
+                                  : null;
+                              const isTv =
+                                st?.attributes.device_class === 'tv' ||
+                                pid.toLowerCase().includes('tv') ||
+                                pid.toLowerCase().includes('chromecast') ||
+                                friendlyName.toLowerCase().includes('tv') ||
+                                friendlyName.toLowerCase().includes('chromecast');
+
+                              const displayVol =
+                                selected && this._volPct !== null ? this._volPct : pVol;
+
+                              if (selected && displayVol !== null) {
+                                return html`
+                                  <div
+                                    class="cast-row is-selected is-vol-slider ${this._volDragging ? 'is-dragging' : ''}"
+                                    role="slider"
+                                    tabindex="0"
+                                    aria-label="${name} volume"
+                                    aria-valuemin="0"
+                                    aria-valuemax="100"
+                                    aria-valuenow=${String(displayVol)}
+                                    @pointerdown=${this._onVolDown}
+                                    @pointermove=${this._onVolMove}
+                                    @pointerup=${this._onVolUp}
+                                    @pointercancel=${this._onVolUp}
+                                  >
+                                    <span
+                                      class="cast-row-fill"
+                                      style="transform: scaleX(${(displayVol / 100).toFixed(4)});"
+                                    ></span>
+                                    <span class="cast-row-inner">
+                                      <span class="cast-row-left">
+                                        <svg viewBox="0 0 24 24" class="cast-dev-icon" aria-hidden="true">
+                                          <path
+                                            fill="currentColor"
+                                            d=${isTv
+                                              ? 'M21 3H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5v2h8v-2h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Zm0 14H3V5h18v12Z'
+                                              : 'M3 9v6h4l5 5V4L7 9H3Zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02Z'}
+                                          />
+                                        </svg>
+                                        <span class="cast-row-text">
+                                          <span class="cast-row-name">${name}</span>
+                                          <span class="cast-row-sub">${displayVol}%</span>
+                                        </span>
+                                      </span>
+                                      <span class="cast-check checked" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24">
+                                          <path
+                                            fill="currentColor"
+                                            d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2Z"
+                                          />
+                                        </svg>
+                                      </span>
+                                    </span>
+                                  </div>
+                                `;
+                              }
+
+                              return html`
+                                <button
+                                  type="button"
+                                  class="cast-row ${selected ? 'is-selected' : ''}"
+                                  role="radio"
+                                  aria-checked=${String(selected)}
+                                  @click=${() => this._selectPlayer(pid)}
+                                >
+                                  <span class="cast-row-inner">
+                                    <span class="cast-row-left">
+                                      <svg viewBox="0 0 24 24" class="cast-dev-icon" aria-hidden="true">
+                                        <path
+                                          fill="currentColor"
+                                          d=${isTv
+                                            ? 'M21 3H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5v2h8v-2h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Zm0 14H3V5h18v12Z'
+                                            : 'M3 9v6h4l5 5V4L7 9H3Zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02Z'}
+                                        />
+                                      </svg>
+                                      <span class="cast-row-text">
+                                        <span class="cast-row-name">${name}</span>
+                                      </span>
+                                    </span>
+                                    <span class="cast-check ${selected ? 'checked' : ''}" aria-hidden="true">
+                                      ${selected
+                                        ? html`
+                                            <svg viewBox="0 0 24 24">
+                                              <path
+                                                fill="currentColor"
+                                                d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2Z"
+                                              />
+                                            </svg>
+                                          `
+                                        : nothing}
+                                    </span>
+                                  </span>
+                                </button>
+                              `;
+                            })}
+                          </div>
+
+                          <!-- Sources (Unified M3 Option Selector - Variant A Standard) -->
+                          ${sourceList.length > 0
+                            ? html`
+                                <div class="cast-section-label">${t(this.hass, 'sources')}</div>
+                                <m3e-option-selector
+                                  variant="standard"
+                                  .headless=${true}
+                                  .ariaLabel=${t(this.hass, 'sources')}
+                                  .caseInsensitive=${false}
+                                  .options=${sourceList.map((src) => ({ value: src, label: src }))}
+                                  .selectedValue=${currentSource}
+                                  .pendingValue=${this._pendingSource ?? ''}
+                                  @m3e-select=${(e: CustomEvent<{ value: string }>) =>
+                                    this._selectSource(e.detail.value)}
+                                ></m3e-option-selector>
+                              `
+                            : nothing}
+                          </div>
+    `;
+
+    if (this.castOnly) {
+      return renderCastBody();
+    }
+
     return html`
       <m3e-dialog
         class="is-media-2pane ${!this.hideCastToggle && this._castSheetRendered ? 'has-cast-pane' : ''}"
@@ -807,180 +989,7 @@ export class M3EMediaPopup extends LitElement {
                         this._castSheetRendered = false;
                       }}
                     >
-                <div class="cast-sheet-body">
-                            <!-- Mini Now Playing Preview -->
-                            <div class="cast-now-preview">
-                              <div class="cast-mini-art">
-                                ${artwork
-                                  ? html`<img src=${artwork} alt="" />`
-                                  : html`
-                                      <svg viewBox="0 0 24 24">
-                                        <path
-                                          fill="currentColor"
-                                          d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6Z"
-                                        />
-                                      </svg>
-                                    `}
-                              </div>
-                              <div class="cast-mini-meta">
-                                <div class="cast-mini-top">${this._renderAppBadge(entity)}</div>
-                                ${hasActiveMedia
-                                  ? html`
-                                      <div class="cast-mini-title">${rawMediaTitle}</div>
-                                      ${rawMediaArtist
-                                        ? html`<div class="cast-mini-artist">${rawMediaArtist}</div>`
-                                        : nothing}
-                                    `
-                                  : (() => {
-                                      const appName = String(entity?.attributes.app_name ?? '').trim().toLowerCase();
-                                      const devLower = deviceName.trim().toLowerCase();
-                                      const shownInPlayerList = allPlayers.some((pid) => {
-                                        const st = this.hass?.states[pid];
-                                        const fn = String(st?.attributes.friendly_name || pid).trim().toLowerCase();
-                                        return fn === devLower;
-                                      });
-                                      const isRedundant =
-                                        shownInPlayerList ||
-                                        !devLower ||
-                                        (appName && devLower === appName) ||
-                                        devLower === 'spotify';
-                                      return isRedundant
-                                        ? html`<div class="cast-mini-title">${stateLabel}</div>`
-                                        : html`
-                                            <div class="cast-mini-title">${deviceName}</div>
-                                            <div class="cast-mini-artist">${stateLabel}</div>
-                                          `;
-                                    })()}
-                              </div>
-                            </div>
-
-                            <!-- Output Devices (M3 Expressive Pill = Selected, 20px = Unselected) -->
-                            <div class="cast-list" role="radiogroup" aria-label="Dispositivi Cast">
-                            ${allPlayers.map((pid) => {
-                              const st = this.hass?.states[pid];
-                              const selected = pid === this.entityId;
-                              const friendlyName =
-                                (st?.attributes.friendly_name as string | undefined) || pid;
-                              const name = friendlyName;
-                              const pVol =
-                                typeof st?.attributes.volume_level === 'number'
-                                  ? Math.round(st.attributes.volume_level * 100)
-                                  : null;
-                              const isTv =
-                                st?.attributes.device_class === 'tv' ||
-                                pid.toLowerCase().includes('tv') ||
-                                pid.toLowerCase().includes('chromecast') ||
-                                friendlyName.toLowerCase().includes('tv') ||
-                                friendlyName.toLowerCase().includes('chromecast');
-
-                              const displayVol =
-                                selected && this._volPct !== null ? this._volPct : pVol;
-
-                              if (selected && displayVol !== null) {
-                                return html`
-                                  <div
-                                    class="cast-row is-selected is-vol-slider ${this._volDragging ? 'is-dragging' : ''}"
-                                    role="slider"
-                                    tabindex="0"
-                                    aria-label="${name} volume"
-                                    aria-valuemin="0"
-                                    aria-valuemax="100"
-                                    aria-valuenow=${String(displayVol)}
-                                    @pointerdown=${this._onVolDown}
-                                    @pointermove=${this._onVolMove}
-                                    @pointerup=${this._onVolUp}
-                                    @pointercancel=${this._onVolUp}
-                                  >
-                                    <span
-                                      class="cast-row-fill"
-                                      style="transform: scaleX(${(displayVol / 100).toFixed(4)});"
-                                    ></span>
-                                    <span class="cast-row-inner">
-                                      <span class="cast-row-left">
-                                        <svg viewBox="0 0 24 24" class="cast-dev-icon" aria-hidden="true">
-                                          <path
-                                            fill="currentColor"
-                                            d=${isTv
-                                              ? 'M21 3H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5v2h8v-2h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Zm0 14H3V5h18v12Z'
-                                              : 'M3 9v6h4l5 5V4L7 9H3Zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02Z'}
-                                          />
-                                        </svg>
-                                        <span class="cast-row-text">
-                                          <span class="cast-row-name">${name}</span>
-                                          <span class="cast-row-sub">${displayVol}%</span>
-                                        </span>
-                                      </span>
-                                      <span class="cast-check checked" aria-hidden="true">
-                                        <svg viewBox="0 0 24 24">
-                                          <path
-                                            fill="currentColor"
-                                            d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2Z"
-                                          />
-                                        </svg>
-                                      </span>
-                                    </span>
-                                  </div>
-                                `;
-                              }
-
-                              return html`
-                                <button
-                                  type="button"
-                                  class="cast-row ${selected ? 'is-selected' : ''}"
-                                  role="radio"
-                                  aria-checked=${String(selected)}
-                                  @click=${() => this._selectPlayer(pid)}
-                                >
-                                  <span class="cast-row-inner">
-                                    <span class="cast-row-left">
-                                      <svg viewBox="0 0 24 24" class="cast-dev-icon" aria-hidden="true">
-                                        <path
-                                          fill="currentColor"
-                                          d=${isTv
-                                            ? 'M21 3H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5v2h8v-2h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Zm0 14H3V5h18v12Z'
-                                            : 'M3 9v6h4l5 5V4L7 9H3Zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02Z'}
-                                        />
-                                      </svg>
-                                      <span class="cast-row-text">
-                                        <span class="cast-row-name">${name}</span>
-                                      </span>
-                                    </span>
-                                    <span class="cast-check ${selected ? 'checked' : ''}" aria-hidden="true">
-                                      ${selected
-                                        ? html`
-                                            <svg viewBox="0 0 24 24">
-                                              <path
-                                                fill="currentColor"
-                                                d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2Z"
-                                              />
-                                            </svg>
-                                          `
-                                        : nothing}
-                                    </span>
-                                  </span>
-                                </button>
-                              `;
-                            })}
-                          </div>
-
-                          <!-- Sources (Unified M3 Option Selector - Variant A Standard) -->
-                          ${sourceList.length > 0
-                            ? html`
-                                <div class="cast-section-label">${t(this.hass, 'sources')}</div>
-                                <m3e-option-selector
-                                  variant="standard"
-                                  .headless=${true}
-                                  .ariaLabel=${t(this.hass, 'sources')}
-                                  .caseInsensitive=${false}
-                                  .options=${sourceList.map((src) => ({ value: src, label: src }))}
-                                  .selectedValue=${currentSource}
-                                  .pendingValue=${this._pendingSource ?? ''}
-                                  @m3e-select=${(e: CustomEvent<{ value: string }>) =>
-                                    this._selectSource(e.detail.value)}
-                                ></m3e-option-selector>
-                              `
-                            : nothing}
-                          </div>
+                      ${renderCastBody()}
 
                           <!-- Bottom Actions: Stop casting + Done -->
                           <div slot="footer" class="cast-sheet-footer">

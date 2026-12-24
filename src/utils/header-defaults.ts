@@ -2,7 +2,6 @@ import type { HomeAssistant } from '../types/home-assistant';
 import type { M3EHeaderActionConfig } from '../types/popup-header';
 
 const TURN_ON_OFF_MASK = 128 | 256; // MediaPlayer / Climate SUPPORT_TURN_ON | SUPPORT_TURN_OFF
-const TOGGLEABLE_DOMAINS = new Set(['light', 'switch', 'input_boolean', 'fan', 'humidifier']);
 const HISTORY_DOMAINS = new Set([
   'alarm_control_panel',
   'lock',
@@ -15,7 +14,32 @@ const HISTORY_DOMAINS = new Set([
   'sensor',
 ]);
 
-/** Returns true if the entity supports a generic power/toggle button in the popup header. */
+/** Returns true if a `light.*` entity supports continuous dimming/color (slider body, not switch-only). */
+function isDimmableLight(stateObj: { attributes?: Record<string, unknown> }): boolean {
+  const attrs = stateObj.attributes ?? {};
+  const modes = attrs.supported_color_modes;
+  if (Array.isArray(modes) && modes.length > 0) {
+    return modes.some((m) => String(m).toLowerCase() !== 'onoff');
+  }
+  if (attrs.brightness !== undefined && attrs.brightness !== null) return true;
+  // Fallback when mock/entity omits supported_color_modes: check SUPPORT_BRIGHTNESS (1) if present
+  const features = Number(attrs.supported_features ?? 0);
+  if (features > 0) return (features & 1) !== 0;
+  return true;
+}
+
+/**
+ * Returns true if the entity should show a default Power (On/Off) button in the popup header.
+ *
+ * Excluded (body already renders a dedicated On/Off switch):
+ * - switch, input_boolean, automation, fan, humidifier, siren, valve
+ * - toggle-only light.* (`supported_color_modes: ['onoff']`)
+ *
+ * Kept (body renders slider/dial/player without a dedicated On/Off switch):
+ * - dimmable light.*
+ * - media_player.* with TURN_ON/TURN_OFF feature bits
+ * - climate.* with `'off'` hvac_mode or TURN_ON/TURN_OFF feature bits
+ */
 export function entitySupportsHeaderPower(
   hass: HomeAssistant | undefined,
   entityId: string | undefined,
@@ -24,7 +48,9 @@ export function entitySupportsHeaderPower(
   const stateObj = hass.states[entityId];
   if (!stateObj) return false;
   const domain = entityId.split('.')[0];
-  if (TOGGLEABLE_DOMAINS.has(domain)) return true;
+  if (domain === 'light') {
+    return isDimmableLight(stateObj);
+  }
   if (domain === 'media_player') {
     const features = Number(stateObj.attributes?.supported_features ?? 0);
     return (features & TURN_ON_OFF_MASK) !== 0;
@@ -83,13 +109,14 @@ export function resolveDefaultHeaderButtons(
   hass: HomeAssistant | undefined,
   entityId: string | undefined,
   extraDefaults?: M3EHeaderActionConfig[],
+  options?: { hidePower?: boolean },
 ): M3EHeaderActionConfig[] {
   const buttons: M3EHeaderActionConfig[] = [];
   const trimmedId = entityId?.trim();
   const isIt = String(hass?.language ?? '').toLowerCase().startsWith('it');
 
   if (trimmedId) {
-    if (entitySupportsHeaderPower(hass, trimmedId)) {
+    if (!options?.hidePower && entitySupportsHeaderPower(hass, trimmedId)) {
       buttons.push({
         id: 'power',
         shape: 'power_circle',

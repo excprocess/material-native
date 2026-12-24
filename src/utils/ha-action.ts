@@ -1,7 +1,21 @@
 import type { HomeAssistant } from '../types/home-assistant';
-import type { M3ECardInternalAction, M3EHeaderActionConfig } from '../types/popup-header';
+import type {
+  M3ECardInternalAction,
+  M3EHeaderActionConfig,
+  M3EHeaderSubActionDetail,
+  M3EHeaderSubActionType,
+} from '../types/popup-header';
 import { executeNavigationTarget } from './navigation';
 import { openM3EHistoryOverlay } from '../components/m3e-multistate-popup';
+import type { M3EHistoryStyle } from './history-style';
+
+const HEADER_SUB_ACTIONS = new Set<string>([
+  'm3e-history',
+  'm3e-device-selectors',
+  'm3e-entity-popup',
+  'm3e-remote',
+  'm3e-cast',
+]);
 
 export const DEFAULT_ACTIVE_STATES: readonly string[] = [
   'on',
@@ -106,10 +120,26 @@ export function executeHeaderAction(
     return;
   }
 
-  if (type === 'm3e-history') {
+  if (HEADER_SUB_ACTIONS.has(type)) {
     const entityId = extractTargetEntity(rawAction) ?? fallbackEntityId;
     if (!entityId) return;
-    openM3EHistoryOverlay(hass, entityId);
+    const rawStyle = typeof actionObj.history_style === 'string' ? actionObj.history_style : 'auto';
+    const detail: M3EHeaderSubActionDetail = {
+      action: type as M3EHeaderSubActionType,
+      entityId,
+      hass,
+      ...(type === 'm3e-history' ? { historyStyle: rawStyle as M3EHistoryStyle } : {}),
+    };
+    const ev = new CustomEvent<M3EHeaderSubActionDetail>('m3e-header-sub-action', {
+      detail,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+    host.dispatchEvent(ev);
+    if (!ev.defaultPrevented && type === 'm3e-history') {
+      openM3EHistoryOverlay(hass, entityId);
+    }
     return;
   }
 

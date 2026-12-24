@@ -36,6 +36,9 @@ interface RawHaCalendarEvent {
   uid?: string;
   recurrence_id?: string;
   rrule?: string;
+  editable?: boolean;
+  read_only?: boolean;
+  readonly?: boolean;
 }
 
 interface CalendarEventItem {
@@ -54,6 +57,85 @@ interface CalendarEventItem {
   timeLabel: string;
   endTimeLabel: string;
   sortMinutes: number;
+  editable?: boolean;
+  readOnly?: boolean;
+}
+
+interface CalendarEventLike {
+  entityId?: string;
+  entity_id?: string;
+  uid?: string;
+  editable?: boolean;
+  readOnly?: boolean;
+  read_only?: boolean;
+  readonly?: boolean;
+}
+
+interface CalendarReadOnlyConfig {
+  editable?: boolean;
+  read_only?: boolean;
+  readonly?: boolean;
+}
+
+function checkCalendarEventCapability(
+  hass: HomeAssistant | undefined,
+  event: CalendarEventLike | null | undefined,
+  calendarEntityId: string | undefined,
+  featureBit: number,
+  cardConfig?: CalendarReadOnlyConfig,
+): boolean {
+  if (!hass?.states || !event) return false;
+  if (
+    event.editable === false ||
+    event.readOnly === true ||
+    event.read_only === true ||
+    event.readonly === true ||
+    cardConfig?.editable === false ||
+    cardConfig?.read_only === true ||
+    cardConfig?.readonly === true
+  ) {
+    return false;
+  }
+  const uid = typeof event.uid === 'string' ? event.uid.trim() : '';
+  if (!uid) return false;
+
+  const entityId = (event.entity_id || event.entityId || calendarEntityId || '').trim();
+  if (!entityId) return false;
+
+  const stateObj = hass.states[entityId];
+  if (!stateObj) return false;
+  const st = String(stateObj.state ?? '').toLowerCase();
+  if (st === 'unavailable' || st === 'unknown') return false;
+  if (
+    stateObj.attributes?.read_only === true ||
+    stateObj.attributes?.readonly === true ||
+    stateObj.attributes?.editable === false
+  ) {
+    return false;
+  }
+
+  const features = Number(stateObj.attributes?.supported_features ?? 0);
+  return (features & featureBit) !== 0;
+}
+
+/** Single source of truth: returns true only if the event's source calendar supports UPDATE_EVENT and event has a valid uid. */
+export function canEditCalendarEvent(
+  hass: HomeAssistant | undefined,
+  event: CalendarEventLike | null | undefined,
+  calendarEntityId?: string,
+  cardConfig?: CalendarReadOnlyConfig,
+): boolean {
+  return checkCalendarEventCapability(hass, event, calendarEntityId, CAL_FEATURE_UPDATE, cardConfig);
+}
+
+/** Single source of truth: returns true only if the event's source calendar supports DELETE_EVENT and event has a valid uid. */
+export function canDeleteCalendarEvent(
+  hass: HomeAssistant | undefined,
+  event: CalendarEventLike | null | undefined,
+  calendarEntityId?: string,
+  cardConfig?: CalendarReadOnlyConfig,
+): boolean {
+  return checkCalendarEventCapability(hass, event, calendarEntityId, CAL_FEATURE_DELETE, cardConfig);
 }
 
 interface CalendarMeta {
@@ -366,6 +448,8 @@ export class M3ECalendarCard extends LitElement {
       timeLabel,
       endTimeLabel,
       sortMinutes,
+      editable: raw.editable,
+      readOnly: raw.read_only === true || raw.readonly === true,
     };
   }
 
@@ -950,9 +1034,12 @@ export class M3ECalendarCard extends LitElement {
   ) {
     const it = this._isIt;
     const rowKey = `${ev.dateKey}::${ev.key}`;
-    const isSwiped = this._swipe.openKey === rowKey;
-    const canDelete = Boolean(meta?.canDelete && ev.uid);
-    const openX = canDelete ? SWIPE_OPEN_X : SWIPE_OPEN_SINGLE_X;
+    const cfgFlags = this._config as CalendarReadOnlyConfig | undefined;
+    const canEdit = canEditCalendarEvent(this.hass, ev, ev.entityId, cfgFlags);
+    const canDelete = canDeleteCalendarEvent(this.hass, ev, ev.entityId, cfgFlags);
+    const canSwipe = canEdit || canDelete;
+    const isSwiped = canSwipe && this._swipe.openKey === rowKey;
+    const openX = canEdit && canDelete ? SWIPE_OPEN_X : canSwipe ? SWIPE_OPEN_SINGLE_X : 0;
     const isMultiDayEvent = ev.startDateKey !== ev.endDateKey;
     const timeText = isMultiDayEvent
       ? ev.allDay
@@ -964,49 +1051,72 @@ export class M3ECalendarCard extends LitElement {
 
     return html`
       <li
-        class="swipe-li ${isSwiped ? 'is-swiped' : ''}"
+        class="swipe-li ${radiusClass} ${isSwiped ? 'is-swiped' : ''} ${canSwipe ? '' : 'is-no-swipe'}"
         style="--swipe-progress: ${isSwiped ? 1 : 0}"
       >
-        <div class="swipe-actions">
-          <button
-            type="button"
-            class="swipe-action-btn edit"
-            aria-label=${it ? `Modifica ${ev.title}` : `Edit ${ev.title}`}
-            @click=${(e: MouseEvent) => {
-              e.stopPropagation();
-              this._swipe.close();
-              this._openEditPopup(ev, (e.currentTarget as HTMLElement).getBoundingClientRect());
-            }}
-          >
-            <ha-icon icon="mdi:pencil"></ha-icon>
-          </button>
-          ${canDelete
-            ? html`
-                <button
-                  type="button"
-                  class="swipe-action-btn delete"
-                  aria-label=${it ? `Elimina ${ev.title}` : `Delete ${ev.title}`}
-                  @click=${(e: MouseEvent) => {
-                    e.stopPropagation();
-                    this._deleteEvent(ev);
-                  }}
-                >
-                  <ha-icon icon="mdi:delete-outline"></ha-icon>
-                </button>
-              `
-            : nothing}
-        </div>
+        ${canSwipe
+          ? html`
+              <div class="swipe-actions">
+                ${canEdit
+                  ? html`
+                      <button
+                        type="button"
+                        class="swipe-action-btn edit"
+                        aria-label=${it ? `Modifica ${ev.title}` : `Edit ${ev.title}`}
+                        @click=${(e: MouseEvent) => {
+                          e.stopPropagation();
+                          this._swipe.close();
+                          this._openEditPopup(
+                            ev,
+                            (e.currentTarget as HTMLElement).getBoundingClientRect(),
+                          );
+                        }}
+                      >
+                        <ha-icon icon="mdi:pencil"></ha-icon>
+                      </button>
+                    `
+                  : nothing}
+                ${canDelete
+                  ? html`
+                      <button
+                        type="button"
+                        class="swipe-action-btn delete"
+                        aria-label=${it ? `Elimina ${ev.title}` : `Delete ${ev.title}`}
+                        @click=${(e: MouseEvent) => {
+                          e.stopPropagation();
+                          this._deleteEvent(ev);
+                        }}
+                      >
+                        <ha-icon icon="mdi:delete-outline"></ha-icon>
+                      </button>
+                    `
+                  : nothing}
+              </div>
+            `
+          : nothing}
 
         <div
-          class="event-row ${radiusClass}"
+          class="event-row ${radiusClass} ${canSwipe ? '' : 'is-readonly'}"
           style="transform: translate3d(${isSwiped ? openX : 0}px, 0, 0)"
-          @pointerdown=${(e: PointerEvent) => this._swipe.onPointerDown(e, rowKey, openX)}
-          @pointermove=${(e: PointerEvent) => this._swipe.onPointerMove(e)}
-          @pointerup=${() => this._swipe.onPointerUp()}
-          @pointercancel=${() => this._swipe.onPointerCancel()}
+          @pointerdown=${(e: PointerEvent) => {
+            if (!canSwipe) return;
+            this._swipe.onPointerDown(e, rowKey, openX);
+          }}
+          @pointermove=${(e: PointerEvent) => {
+            if (!canSwipe) return;
+            this._swipe.onPointerMove(e);
+          }}
+          @pointerup=${() => {
+            if (!canSwipe) return;
+            this._swipe.onPointerUp();
+          }}
+          @pointercancel=${() => {
+            if (!canSwipe) return;
+            this._swipe.onPointerCancel();
+          }}
           @click=${(e: MouseEvent) => {
-            if (this._swipe.consumeSuppressedClick()) return;
-            if (this._swipe.openKey === rowKey) {
+            if (canSwipe && this._swipe.consumeSuppressedClick()) return;
+            if (canSwipe && this._swipe.openKey === rowKey) {
               this._swipe.close();
               return;
             }
@@ -1032,9 +1142,12 @@ export class M3ECalendarCard extends LitElement {
     if (!this._popupOpen || !this._draft) return nothing;
     const it = this._isIt;
     const draft = this._draft;
-    const meta = metas.find((m) => m.entityId === draft.entityId);
     const writableMetas = metas.filter((m) => m.canCreate);
-    const canDelete = draft.mode === 'edit' && Boolean(meta?.canDelete && draft.uid);
+    const cfgFlags = this._config as CalendarReadOnlyConfig | undefined;
+    const canEdit =
+      draft.mode === 'create' || canEditCalendarEvent(this.hass, draft, draft.entityId, cfgFlags);
+    const canDelete =
+      draft.mode === 'edit' && canDeleteCalendarEvent(this.hass, draft, draft.entityId, cfgFlags);
 
     const dtSchema = draft.allDay
       ? [
@@ -1073,20 +1186,26 @@ export class M3ECalendarCard extends LitElement {
               ? it
                 ? 'Nuovo evento'
                 : 'New event'
-              : it
-                ? 'Modifica evento'
-                : 'Edit event'}
-            .defaultActions=${[
-              {
-                id: 'save',
-                shape: 'pill_text',
-                label: this._saving ? (it ? 'Salvo...' : 'Saving...') : it ? 'Salva' : 'Save',
-                tap_action: { action: 'card-action', card_action: 'save' },
-              },
-            ]}
+              : canEdit
+                ? it
+                  ? 'Modifica evento'
+                  : 'Edit event'
+                : it
+                  ? 'Dettagli evento'
+                  : 'Event details'}
+            .defaultActions=${canEdit
+              ? [
+                  {
+                    id: 'save',
+                    shape: 'pill_text',
+                    label: this._saving ? (it ? 'Salvo...' : 'Saving...') : it ? 'Salva' : 'Save',
+                    tap_action: { action: 'card-action', card_action: 'save' },
+                  },
+                ]
+              : []}
             @m3e-close=${() => this._closePopup()}
             @m3e-header-card-action=${(e: CustomEvent<{ action: string }>) => {
-              if (e.detail.action === 'save' && !this._saving) this._saveDraft();
+              if (e.detail.action === 'save' && canEdit && !this._saving) this._saveDraft();
             }}
           ></m3e-popup-header>
 
@@ -1116,8 +1235,10 @@ export class M3ECalendarCard extends LitElement {
             <input
               type="text"
               .value=${draft.title}
+              ?readonly=${!canEdit}
               placeholder=${it ? 'Aggiungi titolo' : 'Add title'}
               @input=${(e: InputEvent) => {
+                if (!canEdit) return;
                 this._draft = { ...draft, title: (e.target as HTMLInputElement).value };
               }}
             />
@@ -1135,12 +1256,15 @@ export class M3ECalendarCard extends LitElement {
                 class="m3e-switch ${draft.allDay ? 'is-on' : ''}"
                 aria-checked=${String(draft.allDay)}
                 aria-label=${it ? 'Tutto il giorno' : 'All day'}
+                ?disabled=${!canEdit}
                 @pointerdown=${(e: PointerEvent) => {
+                  if (!canEdit) return;
                   onM3ESwitchPointerDown(e, draft.allDay, (next) => {
                     this._draft = { ...draft, allDay: next };
                   });
                 }}
                 @click=${() => {
+                  if (!canEdit) return;
                   this._draft = { ...draft, allDay: !draft.allDay };
                 }}
               >
@@ -1167,8 +1291,10 @@ export class M3ECalendarCard extends LitElement {
               <input
                 type="text"
                 .value=${draft.location}
+                ?readonly=${!canEdit}
                 placeholder=${it ? 'Aggiungi luogo' : 'Add location'}
                 @input=${(e: InputEvent) => {
+                  if (!canEdit) return;
                   this._draft = { ...draft, location: (e.target as HTMLInputElement).value };
                 }}
               />
@@ -1646,8 +1772,9 @@ export class M3ECalendarCard extends LitElement {
       .swipe-li {
         position: relative;
         overflow: hidden;
-        width: 100%;
-        padding-inline: 20px;
+        margin-inline: 20px;
+        width: calc(100% - 40px);
+        padding-inline: 0;
         box-sizing: border-box;
         user-select: none;
         --swipe-progress: 0;
@@ -1657,7 +1784,7 @@ export class M3ECalendarCard extends LitElement {
         position: absolute;
         top: 0;
         bottom: 0;
-        right: 20px;
+        right: 0;
         display: flex;
         align-items: center;
         gap: 6px;
@@ -1712,6 +1839,11 @@ export class M3ECalendarCard extends LitElement {
 
       .event-row:active {
         cursor: grabbing;
+      }
+
+      .event-row.is-readonly,
+      .event-row.is-readonly:active {
+        cursor: pointer;
       }
 
       .radius-single {

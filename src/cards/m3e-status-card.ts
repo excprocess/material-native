@@ -230,6 +230,7 @@ const COOKIE_INNER_PATH = buildScallopedCookiePath(34, 34, 30.5, 2.8, 12, 144);
 export class M3EStatusCard extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
   @property({ type: Boolean }) public popupOnly = false;
+  @property({ type: Boolean }) public embeddedPopup = false;
   @state() private _config?: M3EStatusCardConfig;
   @state() private _pressed = false;
   @state() private _dtHour = 7;
@@ -4613,6 +4614,96 @@ export class M3EStatusCard extends LitElement {
     const alertClasses = getAlertClasses(alertActive, this._config.alert);
     const showChevron = hasAffordance && this._config.show_chevron !== false;
 
+    const primaryContent = html`
+      ${popupType === 'power_strip'
+        ? this._renderPowerStripPopup()
+        : popupType === 'container'
+          ? this._renderContainerPopup(icon)
+          : popupType === 'counter'
+            ? this._renderCounterPopup()
+            : popupType === 'input_number'
+              ? this._renderInputNumberPopup()
+              : popupType === 'input_datetime'
+                ? this._renderInputDatetimePopup()
+                : popupType === 'selector'
+                  ? this._renderSelectorPopup()
+                  : popupType === 'lock'
+                    ? html`
+                        <m3e-lock-popup
+                          .hass=${this.hass}
+                          .entityId=${this._config?.entity}
+                          .doorSensorEntity=${this._config?.door_sensor_entity}
+                        ></m3e-lock-popup>
+                      `
+                    : popupType === 'custom' && this._hasCustomPopupModules()
+                      ? html`
+                          <m3e-custom-popup
+                            .hass=${this.hass}
+                            .entityId=${this._config?.entity}
+                            .config=${this._config?.custom_popup}
+                            @m3e-open-selector=${(e: CustomEvent<RemoteSelectorRequest>) =>
+                              this._openRemoteSelectorSheet(e.detail)}
+                            @hass-more-info=${(e: CustomEvent<{ entityId?: string }>) => {
+                              if (e.detail?.entityId) {
+                                e.stopPropagation();
+                                this._openEntityMoreInfo(e.detail.entityId);
+                              }
+                            }}
+                          ></m3e-custom-popup>
+                          ${this._config?.show_device_selectors ?? this._config?.auto_device_selectors
+                            ? html`
+                                <m3e-device-selectors
+                                  .hass=${this.hass}
+                                  .entityId=${this._config?.entity}
+                                  .excludeIds=${[
+                                    this._config?.custom_popup?.single_selector_entity,
+                                    ...(this._config?.custom_popup?.selectors ?? []).map(
+                                      (s) => s.entity,
+                                    ),
+                                  ].filter((id): id is string => Boolean(id))}
+                                  @m3e-open-selector=${(e: CustomEvent<RemoteSelectorRequest>) => {
+                                    e.preventDefault();
+                                    this._openRemoteSelectorSheet(e.detail);
+                                  }}
+                                ></m3e-device-selectors>
+                              `
+                            : nothing}
+                        `
+                      : popupType === 'sensor' || popupType === 'custom'
+                        ? html`
+                            ${this._renderSensorPopup(icon)}
+                            ${this._config?.show_device_selectors ?? this._config?.auto_device_selectors
+                              ? html`
+                                  <m3e-device-selectors
+                                    .hass=${this.hass}
+                                    .entityId=${this._config?.entity}
+                                    @m3e-open-selector=${(e: CustomEvent<RemoteSelectorRequest>) => {
+                                      e.preventDefault();
+                                      this._openRemoteSelectorSheet(e.detail);
+                                    }}
+                                  ></m3e-device-selectors>
+                                `
+                              : nothing}
+                          `
+                        : popupType === 'update'
+                          ? this._renderUpdatePopup(icon)
+                          : popupType === 'climate'
+                            ? this._renderClimatePopup()
+                            : popupType === 'remote'
+                              ? this._renderRemotePopup()
+                              : this._renderMediaPopup()}
+    `;
+
+    if (this.embeddedPopup) {
+      return html`
+        <div class="status-dialog-primary">${primaryContent}</div>
+        ${this._renderClimateSheetOverlay()}
+        ${this._renderRemoteSheetOverlay()}
+        ${this._renderMediaRemoteOverlay()}
+        ${this._renderSocketPaneOverlay()}
+      `;
+    }
+
     return html`
       ${this.popupOnly
         ? nothing
@@ -4839,83 +4930,7 @@ export class M3EStatusCard extends LitElement {
               slot="primary"
               class="status-dialog-primary ${sensorAdaptive === 'auto-2pane' || sensorAdaptive === 'history-2pane' ? 'is-status-2pane' : ''}"
             >
-              ${popupType === 'power_strip'
-                ? this._renderPowerStripPopup()
-                : popupType === 'container'
-                  ? this._renderContainerPopup(icon)
-                  : popupType === 'counter'
-                    ? this._renderCounterPopup()
-                    : popupType === 'input_number'
-                      ? this._renderInputNumberPopup()
-                      : popupType === 'input_datetime'
-                        ? this._renderInputDatetimePopup()
-                        : popupType === 'selector'
-                          ? this._renderSelectorPopup()
-                          : popupType === 'lock'
-                            ? html`
-                                <m3e-lock-popup
-                                  .hass=${this.hass}
-                                  .entityId=${this._config?.entity}
-                                  .doorSensorEntity=${this._config?.door_sensor_entity}
-                                ></m3e-lock-popup>
-                              `
-                            : popupType === 'custom' && this._hasCustomPopupModules()
-                              ? html`
-                                  <m3e-custom-popup
-                                    .hass=${this.hass}
-                                    .entityId=${this._config?.entity}
-                                    .config=${this._config?.custom_popup}
-                                    @m3e-open-selector=${(e: CustomEvent<RemoteSelectorRequest>) =>
-                                      this._openRemoteSelectorSheet(e.detail)}
-                                    @hass-more-info=${(e: CustomEvent<{ entityId?: string }>) => {
-                                      if (e.detail?.entityId) {
-                                        e.stopPropagation();
-                                        this._openEntityMoreInfo(e.detail.entityId);
-                                      }
-                                    }}
-                                  ></m3e-custom-popup>
-                                  ${this._config?.show_device_selectors ?? this._config?.auto_device_selectors
-                                    ? html`
-                                        <m3e-device-selectors
-                                          .hass=${this.hass}
-                                          .entityId=${this._config?.entity}
-                                          .excludeIds=${[
-                                            this._config?.custom_popup?.single_selector_entity,
-                                            ...(this._config?.custom_popup?.selectors ?? []).map(
-                                              (s) => s.entity,
-                                            ),
-                                          ].filter((id): id is string => Boolean(id))}
-                                          @m3e-open-selector=${(e: CustomEvent<RemoteSelectorRequest>) => {
-                                            e.preventDefault();
-                                            this._openRemoteSelectorSheet(e.detail);
-                                          }}
-                                        ></m3e-device-selectors>
-                                      `
-                                    : nothing}
-                                `
-                              : popupType === 'sensor' || popupType === 'custom'
-                                ? html`
-                                    ${this._renderSensorPopup(icon)}
-                                    ${this._config?.show_device_selectors ?? this._config?.auto_device_selectors
-                                      ? html`
-                                          <m3e-device-selectors
-                                            .hass=${this.hass}
-                                            .entityId=${this._config?.entity}
-                                            @m3e-open-selector=${(e: CustomEvent<RemoteSelectorRequest>) => {
-                                              e.preventDefault();
-                                              this._openRemoteSelectorSheet(e.detail);
-                                            }}
-                                          ></m3e-device-selectors>
-                                        `
-                                      : nothing}
-                                  `
-                                : popupType === 'update'
-                                  ? this._renderUpdatePopup(icon)
-                                  : popupType === 'climate'
-                                    ? this._renderClimatePopup()
-                                    : popupType === 'remote'
-                                      ? this._renderRemotePopup()
-                                      : this._renderMediaPopup()}
+              ${primaryContent}
             </div>
 
             ${this._renderClimateSheetOverlay()}

@@ -13,6 +13,7 @@ import {
 } from '../utils/entity-display';
 import { computeBadgeProgress } from '../utils/badge-progress';
 import { buildM3BadgeTonalPalette } from '../utils/m3-color-harmony';
+import { buildDelegatedStatusCardConfig } from '../utils/status-popup-shared';
 import { t } from '../utils/i18n';
 
 const DEFAULT_ACTIVE_STATES = new Set([
@@ -155,189 +156,9 @@ export class M3EStatusBadge extends LitElement {
     };
   }
 
-  public static getConfigForm() {
-    return {
-      schema: [
-        { name: 'entity', required: true, selector: { entity: {} } },
-        {
-          type: 'expandable',
-          name: '',
-          flatten: true,
-          icon: 'mdi:text-short',
-          title: 'Content',
-          schema: [
-            {
-              name: 'badge_style',
-              selector: {
-                select: {
-                  mode: 'dropdown',
-                  options: [
-                    { value: 'glance', label: 'Glance Mini (Cerchio · At a Glance)' },
-                    { value: 'glance_icon', label: 'Glance Mini Solo Icona (Cerchio compatto)' },
-                    { value: 'split', label: 'Split Tonal Pill (Fitbit Squircle · Telemetria)' },
-                    { value: 'dot', label: 'Minimal Dot Badge (Ultra-compatto con pallino)' },
-                  ],
-                },
-              },
-            },
-            {
-              name: 'name',
-              selector: { entity_name: {} },
-              context: { entity: 'entity' },
-            },
-            { name: 'icon', selector: { icon: {} } },
-            {
-              type: 'grid',
-              name: '',
-              schema: [
-                { name: 'use_entity_icon', selector: { boolean: {} } },
-                { name: 'hide_state', selector: { boolean: {} } },
-              ],
-            },
-            {
-              name: 'state_content',
-              selector: { ui_state_content: { allow_name: false } },
-              context: { filter_entity: 'entity' },
-            },
-            { name: 'active_state', selector: { text: {} } },
-          ],
-        },
-        {
-          type: 'expandable',
-          name: '',
-          flatten: true,
-          icon: 'mdi:palette',
-          title: 'Colori & Modalità Alert',
-          schema: [
-            {
-              name: 'base_color',
-              selector: { ui_color: { default_color: 'state', include_state: true } },
-            },
-            { name: 'alert_color', selector: { boolean: {} } },
-            {
-              name: 'alert_custom_color',
-              selector: { ui_color: { default_color: 'red', include_none: true } },
-            },
-            {
-              name: 'alert_attribute',
-              selector: { attribute: {} },
-              context: { filter_entity: 'entity' },
-            },
-            {
-              type: 'grid',
-              name: '',
-              schema: [
-                {
-                  name: 'alert_operator',
-                  selector: {
-                    select: {
-                      mode: 'dropdown',
-                      options: [
-                        { value: 'equals', label: 'Uguale a (stato/valore)' },
-                        { value: 'not_equals', label: 'Diverso da' },
-                        { value: 'above', label: 'Maggiore di (>)' },
-                        { value: 'below', label: 'Minore di (<)' },
-                        { value: 'changed', label: 'Quando cambia (o diverso da)' },
-                      ],
-                    },
-                  },
-                },
-                { name: 'alert_value', selector: { text: {} } },
-              ],
-            },
-          ],
-        },
-        {
-          type: 'expandable',
-          name: '',
-          flatten: true,
-          icon: 'mdi:progress-clock',
-          title: 'Progress (Entity Progress Badge)',
-          schema: [
-            {
-              type: 'grid',
-              name: '',
-              schema: [
-                { name: 'progress_enabled', selector: { boolean: {} } },
-                { name: 'progress_start_now', selector: { boolean: {} } },
-              ],
-            },
-            { name: 'progress_start_last_changed', selector: { boolean: {} } },
-            { name: 'progress_entity', selector: { entity: {} } },
-            { name: 'progress_start_entity', selector: { entity: {} } },
-            { name: 'progress_start_value', selector: { text: {} } },
-            { name: 'progress_end_entity', selector: { entity: {} } },
-            { name: 'progress_end_value', selector: { text: {} } },
-            {
-              type: 'grid',
-              name: '',
-              schema: [
-                { name: 'progress_invert', selector: { boolean: {} } },
-                { name: 'progress_show_percent', selector: { boolean: {} } },
-              ],
-            },
-            { name: 'progress_show_entity_state', selector: { boolean: {} } },
-          ],
-        },
-        {
-          type: 'expandable',
-          name: '',
-          flatten: true,
-          icon: 'mdi:gesture-tap',
-          title: 'Interactions',
-          schema: [
-            {
-              name: 'tap_action',
-              selector: {
-                select: {
-                  mode: 'dropdown',
-                  options: [
-                    { value: 'popup', label: 'Apri popup M3E' },
-                    { value: 'more-info', label: 'Dettagli Home Assistant (More-info)' },
-                    { value: 'toggle', label: 'Toggle stato' },
-                    { value: 'navigate', label: 'Naviga / Apri Pop-up (#hash)' },
-                    { value: 'none', label: 'Nessuna azione' },
-                  ],
-                },
-              },
-            },
-            { name: 'navigation_path', selector: { navigation: {} } },
-          ],
-        },
-      ],
-      computeLabel: (schema: { name: string }) => {
-        const labels: Record<string, string> = {
-          entity: 'Entità',
-          badge_style: 'Stile Badge (Material 3 Expressive)',
-          name: 'Nome',
-          icon: 'Icona personalizzata (vuoto = automatica)',
-          use_entity_icon: 'Usa icona entità HA (al posto di Google Home)',
-          hide_state: 'Nascondi stato',
-          alert_color: 'Attiva modalità Alert quando l’entità è attiva',
-          base_color: 'Colore base badge (armonizzato Material 3)',
-          alert_custom_color: 'Colore modalità Alert (vuoto = Errore M3)',
-          alert_attribute: 'Attributo da monitorare per Alert (vuoto = stato principale)',
-          alert_operator: 'Condizione Alert',
-          alert_value: 'Valore / soglia Alert (opzionale per "Quando cambia")',
-          state_content: 'Contenuto stato (stato / attributi)',
-          active_state: 'Stati attivi personalizzati (es. on,open,problem)',
-          tap_action: 'Azione al tocco',
-          navigation_path: 'Percorso dashboard o #hash Pop-up',
-          progress_enabled: 'Abilita Entity Progress Badge',
-          progress_start_now: 'Partenza da ora (sveglie / remaining time)',
-          progress_start_last_changed: 'Partenza da ultima modifica (da avvio on a spegnimento)',
-          progress_entity: 'Entità progresso (vuoto = entità principale, es. history_stats)',
-          progress_start_entity: 'Entità valore iniziale (numero, counter, data/ora)',
-          progress_start_value: 'Valore iniziale fisso (es. 0, 07:30, now)',
-          progress_end_entity: 'Entità valore finale (numero, counter, data/ora, timer)',
-          progress_end_value: 'Valore finale fisso (es. 100, 22:00, minuti max)',
-          progress_invert: 'Inverti barra (100% → 0%)',
-          progress_show_percent: 'Mostra percentuale (%)',
-          progress_show_entity_state: 'Mostra stato entità progresso nella barra',
-        };
-        return labels[schema.name] ?? schema.name;
-      },
-    };
+  public static async getConfigElement(): Promise<HTMLElement> {
+    await import('../editors/m3e-status-badge-editor');
+    return document.createElement('m3e-status-badge-editor');
   }
 
   protected shouldUpdate(changedProps: PropertyValues): boolean {
@@ -522,12 +343,7 @@ export class M3EStatusBadge extends LitElement {
     const host = this._popupHost;
     if (!host) return;
     host.hass = this.hass;
-    host.setConfig({
-      type: 'custom:m3e-status-card',
-      entity: this._config.entity,
-      ...(this._config.name ? { name: this._config.name } : {}),
-      ...(this._config.active_state ? { active_state: this._config.active_state } : {}),
-    });
+    host.setConfig(buildDelegatedStatusCardConfig(this._config));
     await host.updateComplete;
     await host.openPopup(this._badgeEl?.getBoundingClientRect());
   }

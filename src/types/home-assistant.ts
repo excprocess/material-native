@@ -608,6 +608,29 @@ export interface M3EStatusBadgeConfig extends LovelaceCardConfig {
   progress_show_percent?: boolean;
   /** Display the state of `progress_entity` in the badge value instead of the primary entity's state */
   progress_show_entity_state?: boolean;
+  /** Shared popup configuration (1:1 parity with M3EStatusCardConfig) */
+  popup_type?: M3EStatusPopupType;
+  popup_fullscreen?: boolean;
+  header?: M3EPopupHeaderConfig;
+  popup_header?: M3EPopupHeaderConfig;
+  custom_popup?: Record<string, unknown>;
+  extra_entities?: string[];
+  secondary_entity?: string;
+  status_entity?: string;
+  door_sensor_entity?: string;
+  outdoor_entity?: string;
+  remote_entity?: string;
+  remote_device?: string;
+  remote_config?: Record<string, unknown>;
+  option_icons?: Array<{ option: string; icon: string }>;
+  dynamic_icon?: import('../utils/dynamic-icon-paths').M3eDynamicIconConfig;
+  /** Shared Optional popup toggles (opt-in, default false) */
+  show_device_selectors?: boolean;
+  auto_device_selectors?: boolean;
+  show_device_entities?: boolean;
+  show_env_charts?: boolean;
+  show_battery_chart?: boolean;
+  show_history_bar?: boolean;
 }
 
 export interface M3ECustomPopupSelectorItem {

@@ -35,9 +35,26 @@ export interface M3EHeaderActionConfig {
   /** Entity used to determine active state for power_circle / morph_toggle / switch */
   state_entity?: string;
   active_states?: string[];
+  /** Optional history style override for tap/hold `m3e-history` actions */
+  history_style?: 'auto' | 'line' | 'capsule' | 'battery' | 'multistate';
+  hold_history_style?: 'auto' | 'line' | 'capsule' | 'battery' | 'multistate';
   /** Standard HA Lovelace action config or internal card action */
   tap_action: Record<string, unknown> | M3ECardInternalAction;
   hold_action?: Record<string, unknown> | M3ECardInternalAction;
+}
+
+export type M3EHeaderSubActionType =
+  | 'm3e-history'
+  | 'm3e-device-selectors'
+  | 'm3e-entity-popup'
+  | 'm3e-remote'
+  | 'm3e-cast';
+
+export interface M3EHeaderSubActionDetail {
+  action: M3EHeaderSubActionType;
+  entityId: string;
+  hass?: import('./home-assistant').HomeAssistant;
+  historyStyle?: 'auto' | 'line' | 'capsule' | 'battery' | 'multistate';
 }
 
 export interface M3EPopupHeaderConfig {

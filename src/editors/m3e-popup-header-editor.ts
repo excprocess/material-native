@@ -3,6 +3,10 @@ import { customElement, property, state } from 'lit/decorators.js';
 import type { HomeAssistant } from '../types/home-assistant';
 import { resolveDefaultHeaderButtons } from '../utils/header-defaults';
 import {
+  buildHistoryStyleOptions,
+  type M3EHistoryStyle,
+} from '../utils/history-style';
+import {
   STATEFUL_HEADER_ACTION_SHAPES,
   WIDE_HEADER_ACTION_SHAPES,
   type M3ECardInternalAction,
@@ -29,6 +33,10 @@ const SHAPE_OPTIONS: Array<{ value: M3EHeaderActionShape; labelIt: string; label
 const ACTION_TYPES = [
   { value: 'toggle', labelIt: 'Attiva/Disattiva (toggle)', labelEn: 'Toggle' },
   { value: 'm3e-history', labelIt: 'Cronologia M3E', labelEn: 'M3E History' },
+  { value: 'm3e-device-selectors', labelIt: 'Selettori Dispositivo M3E', labelEn: 'M3E Device Selectors' },
+  { value: 'm3e-entity-popup', labelIt: 'Popup Entità M3E', labelEn: 'M3E Entity Popup' },
+  { value: 'm3e-remote', labelIt: 'Telecomando M3E', labelEn: 'M3E Remote' },
+  { value: 'm3e-cast', labelIt: 'Cast M3E', labelEn: 'M3E Cast' },
   { value: 'more-info', labelIt: 'Dettagli (more-info)', labelEn: 'More info' },
   { value: 'navigate', labelIt: 'Naviga (navigate)', labelEn: 'Navigate' },
   { value: 'url', labelIt: 'Apri URL', labelEn: 'Open URL' },
@@ -46,6 +54,7 @@ type ActionFormRow = {
   state_entity: string;
   tap_action_type: string;
   tap_entity: string;
+  tap_history_style: M3EHistoryStyle;
   tap_navigation_path: string;
   tap_url_path: string;
   tap_service: string;
@@ -53,6 +62,7 @@ type ActionFormRow = {
   tap_card_action: string;
   hold_action_type: string;
   hold_entity: string;
+  hold_history_style: M3EHistoryStyle;
   hold_navigation_path: string;
   hold_url_path: string;
   hold_service: string;
@@ -72,6 +82,7 @@ export class M3EPopupHeaderEditor extends LitElement {
     return this.value;
   }
   @property({ type: Boolean }) public fullscreen = false;
+  @property({ type: Boolean }) public hideDefaultPower = false;
   @property({ type: String }) public entityId?: string;
   @property({ attribute: false }) public defaultActions: M3EHeaderActionConfig[] = [];
   @property({ attribute: false }) public cardActionOptions: M3EHeaderCardActionOption[] = [];
@@ -83,7 +94,9 @@ export class M3EPopupHeaderEditor extends LitElement {
   }
 
   private get _effectiveDefaultActions(): M3EHeaderActionConfig[] {
-    return resolveDefaultHeaderButtons(this.hass, this.entityId, this.defaultActions);
+    return resolveDefaultHeaderButtons(this.hass, this.entityId, this.defaultActions, {
+      hidePower: this.hideDefaultPower,
+    });
   }
 
   private get _explicitActions(): M3EHeaderActionConfig[] | undefined {
@@ -277,6 +290,7 @@ export class M3EPopupHeaderEditor extends LitElement {
       state_entity: it ? 'Entità stato (on/off)' : 'State entity (on/off)',
       tap_action_type: it ? 'Azione tocco (tap)' : 'Tap action',
       tap_entity: it ? 'Entità azione' : 'Action entity',
+      tap_history_style: it ? 'Stile cronologia' : 'History style',
       tap_navigation_path: it ? 'Percorso / #hash' : 'Path / #hash',
       tap_url_path: 'URL',
       tap_service: it ? 'Servizio (dominio.azione)' : 'Service (domain.action)',
@@ -284,6 +298,7 @@ export class M3EPopupHeaderEditor extends LitElement {
       tap_card_action: it ? 'Azione interna card' : 'Card action',
       hold_action_type: it ? 'Azione pressione lunga (hold)' : 'Hold action',
       hold_entity: it ? 'Entità azione (hold)' : 'Action entity (hold)',
+      hold_history_style: it ? 'Stile cronologia (hold)' : 'History style (hold)',
       hold_navigation_path: it ? 'Percorso / #hash (hold)' : 'Path / #hash (hold)',
       hold_url_path: 'URL (hold)',
       hold_service: it ? 'Servizio hold (dominio.azione)' : 'Hold service (domain.action)',
@@ -310,6 +325,7 @@ export class M3EPopupHeaderEditor extends LitElement {
       state_entity: action.state_entity ?? '',
       tap_action_type: normType(tap.action),
       tap_entity: String(tap.entity ?? ''),
+      tap_history_style: (String(tap.history_style ?? action.history_style ?? 'auto') as M3EHistoryStyle),
       tap_navigation_path: String(tap.navigation_path ?? ''),
       tap_url_path: String(tap.url_path ?? ''),
       tap_service: String(tap.perform_action ?? tap.service ?? ''),
@@ -317,6 +333,7 @@ export class M3EPopupHeaderEditor extends LitElement {
       tap_card_action: String(tap.card_action ?? ''),
       hold_action_type: normType(hold.action),
       hold_entity: String(hold.entity ?? ''),
+      hold_history_style: (String(hold.history_style ?? action.hold_history_style ?? 'auto') as M3EHistoryStyle),
       hold_navigation_path: String(hold.navigation_path ?? ''),
       hold_url_path: String(hold.url_path ?? ''),
       hold_service: String(hold.perform_action ?? hold.service ?? ''),
@@ -334,6 +351,7 @@ export class M3EPopupHeaderEditor extends LitElement {
     serviceEntity: string,
     cardAction: string,
     prev?: Record<string, unknown>,
+    historyStyle?: M3EHistoryStyle,
   ): Record<string, unknown> | M3ECardInternalAction {
     if (type === 'card-action') {
       return { action: 'card-action', card_action: cardAction };
@@ -361,6 +379,12 @@ export class M3EPopupHeaderEditor extends LitElement {
       }
       return obj;
     }
+    if (type === 'm3e-history') {
+      const obj: Record<string, unknown> = { action: 'm3e-history' };
+      if (entity) obj.entity = entity;
+      if (historyStyle && historyStyle !== 'auto') obj.history_style = historyStyle;
+      return obj;
+    }
     return entity ? { action: type, entity } : { action: type };
   }
 
@@ -378,6 +402,7 @@ export class M3EPopupHeaderEditor extends LitElement {
             row.hold_service_entity,
             row.hold_card_action,
             prev.hold_action as Record<string, unknown> | undefined,
+            row.hold_history_style,
           )
         : undefined;
 
@@ -388,6 +413,14 @@ export class M3EPopupHeaderEditor extends LitElement {
       label: row.label || undefined,
       aria_label: row.aria_label || undefined,
       state_entity: row.state_entity || undefined,
+      history_style:
+        row.tap_action_type === 'm3e-history' && row.tap_history_style && row.tap_history_style !== 'auto'
+          ? row.tap_history_style
+          : undefined,
+      hold_history_style:
+        row.hold_action_type === 'm3e-history' && row.hold_history_style && row.hold_history_style !== 'auto'
+          ? row.hold_history_style
+          : undefined,
       tap_action: this._buildActionObject(
         row.tap_action_type,
         row.tap_entity,
@@ -397,6 +430,7 @@ export class M3EPopupHeaderEditor extends LitElement {
         row.tap_service_entity,
         row.tap_card_action,
         prev.tap_action as Record<string, unknown> | undefined,
+        row.tap_history_style,
       ),
       hold_action: holdObj,
     };
@@ -468,7 +502,26 @@ export class M3EPopupHeaderEditor extends LitElement {
           { name: `${prefix}_service`, selector: { text: {} } },
           { name: `${prefix}_service_entity`, selector: { entity: {} } },
         );
-      } else if (actionType === 'toggle' || actionType === 'more-info' || actionType === 'm3e-history') {
+      } else if (actionType === 'm3e-history') {
+        schema.push({ name: `${prefix}_entity`, selector: { entity: {} } });
+        const targetEntity = (prefix === 'tap' ? row.tap_entity : row.hold_entity) || this.entityId;
+        schema.push({
+          name: `${prefix}_history_style`,
+          selector: {
+            select: {
+              mode: 'dropdown',
+              options: buildHistoryStyleOptions(this.hass, targetEntity, it),
+            },
+          },
+        });
+      } else if (
+        actionType === 'toggle' ||
+        actionType === 'more-info' ||
+        actionType === 'm3e-device-selectors' ||
+        actionType === 'm3e-entity-popup' ||
+        actionType === 'm3e-remote' ||
+        actionType === 'm3e-cast'
+      ) {
         schema.push({ name: `${prefix}_entity`, selector: { entity: {} } });
       }
     };

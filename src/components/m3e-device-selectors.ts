@@ -82,6 +82,7 @@ export class M3EDeviceSelectors extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
   @property({ type: String }) public entityId?: string;
   @property({ attribute: false }) public excludeIds?: string[];
+  @property({ type: Boolean }) public showEmptyState = false;
 
   @state() private _sheetOpen = false;
   @state() private _activeEntityId: string | null = null;
@@ -121,7 +122,16 @@ export class M3EDeviceSelectors extends LitElement {
 
   protected override render() {
     const items = getDeviceSelectEntities(this.hass, this.entityId, this.excludeIds);
-    if (items.length === 0) return nothing;
+    if (items.length === 0) {
+      if (!this.showEmptyState) return nothing;
+      const isIt = String(this.hass?.language ?? 'it').toLowerCase().startsWith('it');
+      return html`
+        <div class="m3e-devsel-empty">
+          <ha-icon icon="mdi:tune-variant"></ha-icon>
+          <span>${isIt ? 'Nessun selettore disponibile per questo dispositivo.' : 'No device selectors available for this device.'}</span>
+        </div>
+      `;
+    }
 
     const active = this._activeEntityId
       ? items.find((item) => item.entityId === this._activeEntityId)
@@ -209,6 +219,21 @@ export class M3EDeviceSelectors extends LitElement {
       }
       :host:empty {
         display: none;
+      }
+      .m3e-devsel-empty {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        padding: 28px 16px;
+        text-align: center;
+        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
+        font-size: 14px;
+      }
+      .m3e-devsel-empty ha-icon {
+        --mdc-icon-size: 28px;
+        opacity: 0.7;
       }
     `,
   ];

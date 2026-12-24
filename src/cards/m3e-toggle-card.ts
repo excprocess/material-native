@@ -481,6 +481,7 @@ export class M3EToggleCard extends LitElement {
           .hass=${this.hass}
           .config=${this._config?.header}
           .fullscreen=${Boolean(this._config?.popup_fullscreen)}
+          .hideDefaultPower=${true}
           .defaultTitle=${name}
           .defaultSubtitle=${lastChanged || ''}
           .entityId=${this._config?.entity}

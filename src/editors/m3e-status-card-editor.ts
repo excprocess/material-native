@@ -21,7 +21,12 @@ import './m3e-dynamic-icon-editor';
 import type { M3eDynamicIconConfig } from '../utils/dynamic-icon-paths';
 import './m3e-alert-mode-editor';
 import './m3e-optional-settings-editor';
-import type { M3eOptionalSettingsConfig, OptionalSettingKey } from './m3e-optional-settings-editor';
+import {
+  STATUS_POPUP_TYPE_FIELD,
+  resolveStatusPopupType,
+  renderSharedPopupHeaderControls,
+  renderSharedOptionalControls,
+} from '../utils/status-popup-shared';
 
 @customElement('m3e-status-card-editor')
 export class M3EStatusCardEditor extends LitElement {
@@ -46,121 +51,13 @@ export class M3EStatusCardEditor extends LitElement {
   }
 
   private _resolvedType(): Exclude<M3EStatusPopupType, 'auto'> {
-    const cfg = this._config?.popup_type ?? 'auto';
-    if (cfg !== 'auto') return cfg;
-    const id = this._config?.entity ?? '';
-    if (id.startsWith('input_select.') || id.startsWith('select.')) return 'selector';
-    if (id.startsWith('counter.')) return 'counter';
-    if (id.startsWith('input_number.') || id.startsWith('number.')) return 'input_number';
-    if (id.startsWith('input_datetime.') || id.startsWith('time.')) return 'input_datetime';
-    if (id.startsWith('climate.')) return 'climate';
-    if (id.startsWith('alarm_control_panel.')) return 'alarm';
-    if (id.startsWith('plant.')) return 'plant';
-    if (id.startsWith('update.')) return 'update';
-    if (id.startsWith('media_player.')) return 'media';
-    if (id.startsWith('remote.')) {
-      const deviceId = this.hass?.entities?.[id]?.device_id;
-      if (deviceId && this.hass?.entities) {
-        for (const [eid, entry] of Object.entries(this.hass.entities)) {
-          if (entry.device_id === deviceId && eid.startsWith('media_player.')) {
-            return 'media';
-          }
-        }
-      }
-      return 'remote';
-    }
-    if (id && this.hass?.entities) {
-      const deviceId = this.hass.entities[id]?.device_id;
-      if (deviceId) {
-        const targetDeviceIds = new Set<string>([deviceId]);
-        if (
-          this.hass.devices &&
-          this.hass.devices[deviceId]?.model?.toLowerCase() !== 'endpoint'
-        ) {
-          for (const dev of Object.values(this.hass.devices)) {
-            if (dev.via_device_id === deviceId) {
-              targetDeviceIds.add(dev.id);
-            }
-          }
-        }
-        let hasRecreateOrKill = false;
-        let hasDockerSig = false;
-        let hasStackContainers = false;
-        for (const [eid, entry] of Object.entries(this.hass.entities)) {
-          if (!entry.device_id || !targetDeviceIds.has(entry.device_id)) continue;
-          const low = eid.toLowerCase();
-          if (
-            low.startsWith('button.') &&
-            (low.includes('recreate') ||
-              low.includes('kill') ||
-              low.includes('ricrea') ||
-              low.includes('update_stack'))
-          ) {
-            hasRecreateOrKill = true;
-          }
-          if (
-            low.includes('image_version') ||
-            low.includes('docker_event') ||
-            low.includes('out_of_memory')
-          ) {
-            hasDockerSig = true;
-          }
-          if (low.startsWith('sensor.') && low.endsWith('_containers')) {
-            hasStackContainers = true;
-          }
-        }
-        if (
-          hasRecreateOrKill ||
-          hasDockerSig ||
-          (hasStackContainers && id.toLowerCase().endsWith('_stack'))
-        ) {
-          return 'container';
-        }
-      }
-    }
-    if (
-      id.startsWith('sensor.') ||
-      id.startsWith('binary_sensor.') ||
-      id.startsWith('switch.') ||
-      id.startsWith('input_boolean.') ||
-      id.startsWith('light.') ||
-      id.startsWith('fan.')
-    ) {
-      return 'sensor';
-    }
-    return 'none';
+    return resolveStatusPopupType(this.hass, this._config?.entity, this._config?.popup_type);
   }
 
   private _buildEntitySchema(): unknown[] {
     return [
       { name: 'entity', required: true, selector: { entity: {} } },
-      {
-        name: 'popup_type',
-        selector: {
-          select: {
-            mode: 'dropdown',
-            options: [
-              { value: 'auto', label: 'Automatico (in base al dispositivo)' },
-              { value: 'alarm', label: 'Allarme / Alarmo (Pannello M3E)' },
-              { value: 'container', label: 'Container / Docker (Portainer)' },
-              { value: 'counter', label: 'Counter (3 pulsanti M3)' },
-              { value: 'input_number', label: 'Input Number (Slider M3 nativo)' },
-              { value: 'input_datetime', label: 'Input Datetime / Orario (Orologio M3 24h)' },
-              { value: 'power_strip', label: 'Power Strip (Multipresa a 2 colonne)' },
-              { value: 'selector', label: 'Selettore (Scelta opzioni M3 Expressive)' },
-              { value: 'custom', label: 'Personalizzata (stato/attributi liberi)' },
-              { value: 'sensor', label: 'Sensore (Anello di stato + Storico)' },
-              { value: 'update', label: 'Aggiornamento (Later / Update)' },
-              { value: 'climate', label: 'Clima / Termostato (Dial + Mode)' },
-              { value: 'lock', label: 'Serratura / Lock (Sblocco sicuro)' },
-              { value: 'plant', label: 'Pianta (Olen Plant / Sensori singoli)' },
-              { value: 'remote', label: 'Telecomando / TV (Rocker + Pulsanti)' },
-              { value: 'media', label: 'Media / Speaker (Player + Volume)' },
-              { value: 'none', label: 'Nessun popup' },
-            ],
-          },
-        },
-      },
+      STATUS_POPUP_TYPE_FIELD,
     ];
   }
 
@@ -995,35 +892,23 @@ export class M3EStatusCardEditor extends LitElement {
           </div>
         </ha-expansion-panel>
 
-        <ha-form
-          .hass=${this.hass}
-          .data=${{ popup_fullscreen: Boolean(this._config.popup_fullscreen) }}
-          .schema=${[{ name: 'popup_fullscreen', selector: { boolean: {} } }]}
-          .computeLabel=${() => 'Apri popup a schermo intero'}
-          @value-changed=${(e: CustomEvent<{ value: { popup_fullscreen?: boolean } }>) => {
+        ${renderSharedPopupHeaderControls({
+          hass: this.hass,
+          entityId: this._config.entity,
+          header: this._config.header,
+          fullscreen: Boolean(this._config.popup_fullscreen),
+          onFullscreenChanged: (full) => {
             if (!this._config) return;
             this._emitConfig({
               ...this._config,
-              popup_fullscreen: e.detail.value.popup_fullscreen || undefined,
+              popup_fullscreen: full || undefined,
             });
-          }}
-        ></ha-form>
-
-        <m3e-popup-header-editor
-          .hass=${this.hass}
-          .entityId=${this._config.entity}
-          .value=${this._config.header}
-          .fullscreen=${Boolean(this._config.popup_fullscreen)}
-          .cardActionOptions=${[
-            { value: 'toggle_power', label: 'Accendi / Spegni entità', icon: 'mdi:power' },
-            { value: 'history', label: 'Cronologia', icon: 'mdi:history' },
-          ]}
-          @m3e-header-changed=${(e: CustomEvent<{ value: M3EStatusCardConfig['header'] }>) => {
-            e.stopPropagation();
+          },
+          onHeaderChanged: (header) => {
             if (!this._config) return;
-            this._emitConfig({ ...this._config, header: e.detail.value });
-          }}
-        ></m3e-popup-header-editor>
+            this._emitConfig({ ...this._config, header });
+          },
+        })}
 
         <m3e-dynamic-icon-editor
           .hass=${this.hass}
@@ -1047,74 +932,21 @@ export class M3EStatusCardEditor extends LitElement {
           }}
         ></m3e-alert-mode-editor>
 
-        ${(() => {
-          const eid = this._config.entity ?? '';
-          const domain = eid.split('.')[0] ?? '';
-          const dc = String(this.hass?.states?.[eid]?.attributes?.device_class ?? '').toLowerCase();
-          const pt = this._config.popup_type ?? 'auto';
-          const opts: OptionalSettingKey[] = [];
-          if (pt === 'custom' || pt === 'sensor' || pt === 'auto' || domain === 'sensor' || domain === 'switch' || domain === 'binary_sensor') {
-            opts.push('show_device_selectors', 'show_device_entities');
-          }
-          if (
-            pt === 'sensor' ||
-            pt === 'plant' ||
-            pt === 'climate' ||
-            domain === 'sensor' ||
-            domain === 'plant' ||
-            domain === 'climate'
-          ) {
-            opts.push('show_env_charts');
-          }
-          if (
-            pt === 'sensor' ||
-            pt === 'plant' ||
-            dc === 'battery' ||
-            domain === 'sensor' ||
-            domain === 'plant' ||
-            domain === 'binary_sensor'
-          ) {
-            opts.push('show_battery_chart');
-          }
-          if (
-            pt === 'sensor' ||
-            pt === 'auto' ||
-            domain === 'binary_sensor' ||
-            domain === 'lock' ||
-            domain === 'cover' ||
-            domain === 'switch' ||
-            domain === 'input_boolean' ||
-            domain === 'sensor'
-          ) {
-            opts.push('show_history_bar');
-          }
-          const optValue: M3eOptionalSettingsConfig = {
-            show_device_selectors: Boolean(
-              this._config.show_device_selectors ?? this._config.auto_device_selectors,
-            ),
-            show_device_entities: Boolean(this._config.show_device_entities),
-            show_env_charts: Boolean(this._config.show_env_charts),
-            show_battery_chart: Boolean(this._config.show_battery_chart),
-            show_history_bar: Boolean(this._config.show_history_bar),
-          };
-          return html`
-            <m3e-optional-settings-editor
-              .hass=${this.hass}
-              .options=${opts}
-              .value=${optValue}
-              @m3e-optional-changed=${(e: CustomEvent<{ value: M3eOptionalSettingsConfig }>) => {
-                e.stopPropagation();
-                if (!this._config) return;
-                const next: M3EStatusCardConfig = {
-                  ...this._config,
-                  ...e.detail.value,
-                };
-                delete next.auto_device_selectors;
-                this._emitConfig(next);
-              }}
-            ></m3e-optional-settings-editor>
-          `;
-        })()}
+        ${renderSharedOptionalControls({
+          hass: this.hass,
+          entityId: this._config.entity,
+          popupType: this._config.popup_type,
+          config: this._config,
+          onOptionalChanged: (value) => {
+            if (!this._config) return;
+            const next: M3EStatusCardConfig = {
+              ...this._config,
+              ...value,
+            };
+            delete next.auto_device_selectors;
+            this._emitConfig(next);
+          },
+        })}
       </div>
     `;
   }

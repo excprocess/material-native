@@ -375,6 +375,7 @@ export class M3EToggleCardEditor extends LitElement {
           .entityId=${this._config.entity}
           .value=${this._config.header}
           .fullscreen=${Boolean(this._config.popup_fullscreen)}
+          .hideDefaultPower=${true}
           @m3e-header-changed=${(e: CustomEvent<{ value: M3EPopupHeaderConfig }>) => {
             e.stopPropagation();
             if (!this._config) return;

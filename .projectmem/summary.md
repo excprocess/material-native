@@ -9,8 +9,7 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - No issues logged yet.
 
 ## Decisions
-- ...5 earlier decisions not shown (`pjm search`, or `search_events(query)` via MCP)
-- Refactor: Refactor button styles across multiple components to improve responsiveness and visual feedback [dist/m3e-cards.js]
+- ...6 earlier decisions not shown (`pjm search`, or `search_events(query)` via MCP)
 - Refactor: Refactor M3E cards and components for improved functionality and styling [dist/m3e-cards.js]
 - Refactor: refactor: update card imports and enhance CSS minification [dist/m3e-cards.js]
 - Refactor: refactor: update card imports and enhance CSS minification [src/cards/m3e-tabs-card.ts]
@@ -25,6 +24,7 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - Refactor: Refactor code structure for improved readability and maintainability [dist/m3e-cards.js]
 - Refactor: refactor: streamline collapsible components and improve dialog sizing [dist/m3e-cards.js]
 - Refactor: Refactor m3eAlertStyles: Reorganize and restore alert styles with improved structure and maintainability [dist/m3e-cards.js]
+- Refactor: Refactor code structure for improved readability and maintainability [dist/m3e-cards.js]
 
 ## Notes
 - New feature: feat: Implement schema-based header editor for popup components [dist/m3e-cards.js]
@@ -43,10 +43,10 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - `.agents/skills/material-3-expressive/SKILL.md`
 - `src/cards/m3e-status-card.ts`
 - `src/types/home-assistant.ts`
-- `src/cards/m3e-remote-card.ts`
-- `src/cards/m3e-light-card.ts`
 - `src/components/m3e-dialog.ts`
 - `tests/layout.spec.ts`
+- `src/cards/m3e-remote-card.ts`
+- `src/cards/m3e-light-card.ts`
 - `src/cards/m3e-alarm-card.ts`
 - `src/components/m3e-media-popup.ts`
 - `src/cards/m3e-transit-card.ts`

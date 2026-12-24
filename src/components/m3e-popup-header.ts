@@ -29,6 +29,7 @@ export class M3EPopupHeader extends LitElement {
   @property({ type: String }) public entityId?: string;
   @property({ type: Boolean }) public preview = false;
   @property({ type: Boolean }) public hideClose = false;
+  @property({ type: Boolean }) public hideDefaultPower = false;
   @property({ type: Boolean, attribute: 'over-media' }) public overMedia = false;
 
   @state() private _renderedTitleTemplate = '';
@@ -212,7 +213,9 @@ export class M3EPopupHeader extends LitElement {
   private get _resolvedActions(): M3EHeaderActionConfig[] {
     const explicit = this.config?.actions ?? this.config?.buttons;
     if (explicit !== undefined) return explicit;
-    return resolveDefaultHeaderButtons(this.hass, this.entityId, this.defaultActions);
+    return resolveDefaultHeaderButtons(this.hass, this.entityId, this.defaultActions, {
+      hidePower: this.hideDefaultPower,
+    });
   }
 
   private _isIt(): boolean {
@@ -365,7 +368,11 @@ export class M3EPopupHeader extends LitElement {
     this._holdTimer = window.setTimeout(() => {
       this._holdTimer = null;
       this._holdFired = true;
-      executeHeaderAction(this, this.hass, action.hold_action, this.entityId);
+      const holdAct =
+        action.hold_action && action.hold_history_style && !('history_style' in action.hold_action)
+          ? { ...action.hold_action, history_style: action.hold_history_style }
+          : action.hold_action;
+      executeHeaderAction(this, this.hass, holdAct, this.entityId);
     }, HOLD_DELAY_MS);
   }
 
@@ -382,7 +389,11 @@ export class M3EPopupHeader extends LitElement {
     if (action.shape === 'power' || action.shape === 'power_circle') {
       triggerHaptic('medium');
     }
-    executeHeaderAction(this, this.hass, action.tap_action, this.entityId);
+    const tapAct =
+      action.tap_action && action.history_style && !('history_style' in action.tap_action)
+        ? { ...action.tap_action, history_style: action.history_style }
+        : action.tap_action;
+    executeHeaderAction(this, this.hass, tapAct, this.entityId);
   }
 
   private _renderAction(action: M3EHeaderActionConfig) {

@@ -11,6 +11,8 @@ import {
   handoffToNativeDialog,
   openModalDialog,
 } from '../utils/dialog-motion';
+import type { M3EHeaderSubActionDetail } from '../types/popup-header';
+import './m3e-header-action-sheet';
 
 export type M3EDialogArchetype =
   | 'single'
@@ -43,6 +45,8 @@ export class M3EDialog extends LitElement {
   @state() private _hasSecondary = false;
   @state() private _hasCollapsingHeader = false;
   @state() private _autoPromotedFullscreen = false;
+  @state() private _headerSubAction: M3EHeaderSubActionDetail | null = null;
+  @state() private _headerSubOpen = false;
 
   @query('dialog.m3e-dialog') private _dialogEl?: HTMLDialogElement;
   @query('.m3e-dialog-surface') private _surfaceEl?: HTMLElement;
@@ -139,6 +143,8 @@ export class M3EDialog extends LitElement {
     this._frozenMobileFullscreen = null;
     this._autoPromotedFullscreen = false;
     this._backdropPressStarted = false;
+    this._headerSubAction = null;
+    this._headerSubOpen = false;
     this._detachAutoPromote();
     if (this._dialogEl) this._dialogEl.style.width = '';
   }
@@ -356,9 +362,17 @@ export class M3EDialog extends LitElement {
     this._hasCollapsingHeader = collapsing;
   };
 
+  private _onHeaderSubAction = (e: CustomEvent<M3EHeaderSubActionDetail>): void => {
+    if (!e.detail?.entityId) return;
+    e.preventDefault();
+    e.stopPropagation();
+    this._headerSubAction = e.detail;
+    this._headerSubOpen = true;
+  };
+
   protected render() {
     const effectiveArchetype = this._frozenArchetype ?? this.archetype;
-    const effectiveHasSidePane = this._frozenHasSidePane ?? this.hasSidePane;
+    const effectiveHasSidePane = (this._frozenHasSidePane ?? this.hasSidePane) || Boolean(this._headerSubAction);
     const effectiveMobileFullscreen =
       this._frozenMobileFullscreen ??
       (this.mobileFullscreen ||
@@ -394,6 +408,7 @@ export class M3EDialog extends LitElement {
         @hass-more-info=${() => {
           if (this.open) this._requestClose();
         }}
+        @m3e-header-sub-action=${this._onHeaderSubAction}
       >
         ${this._rendered
           ? html`
@@ -427,6 +442,21 @@ export class M3EDialog extends LitElement {
                   </div>
                 </div>
                 <slot name="side-pane"></slot>
+                ${this._headerSubAction
+                  ? html`
+                      <m3e-header-action-sheet
+                        .open=${this._headerSubOpen}
+                        .actionDetail=${this._headerSubAction}
+                        @m3e-close=${() => {
+                          this._headerSubOpen = false;
+                        }}
+                        @m3e-sub-closed=${() => {
+                          this._headerSubAction = null;
+                          this._headerSubOpen = false;
+                        }}
+                      ></m3e-header-action-sheet>
+                    `
+                  : nothing}
               </div>
             `
           : nothing}
