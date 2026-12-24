@@ -3812,10 +3812,23 @@ test('auto mobileMode keeps Alarmo & binary_sensor compact sheets, Media fullscr
     const dIsFull = dNative.classList.contains('is-mobile-fullscreen') || dNative.classList.contains('is-fullscreen');
     door.remove();
 
-    // 3. Reused m3e-status-card: open fullscreen numeric sensor -> close -> switch to binary_sensor -> NOT fullscreen
+    // 3. Reused m3e-status-card: open auto-promoted overflowing selector -> close -> switch to binary_sensor -> NOT fullscreen
     const reused = document.createElement('m3e-status-card') as any;
-    reused.hass = hass;
-    reused.setConfig({ type: 'custom:m3e-status-card', entity: 'sensor.temp_chart', show_env_charts: true, popup_fullscreen: true });
+    reused.hass = {
+      ...hass,
+      states: {
+        ...hass.states,
+        'select.long_scenes': {
+          entity_id: 'select.long_scenes',
+          state: 'Scene 1',
+          attributes: {
+            friendly_name: 'Long Scenes',
+            options: Array.from({ length: 16 }, (_, i) => `Scene ${i + 1}`),
+          },
+        },
+      },
+    };
+    reused.setConfig({ type: 'custom:m3e-status-card', entity: 'select.long_scenes' });
     document.body.appendChild(reused);
     await reused.updateComplete;
     reused.openPopup();
@@ -3823,7 +3836,7 @@ test('auto mobileMode keeps Alarmo & binary_sensor compact sheets, Media fullscr
     await new Promise((r) => setTimeout(r, 420));
     const rDlg1 = reused.shadowRoot?.querySelector('m3e-dialog');
     const rNative1 = rDlg1?.shadowRoot?.querySelector('dialog.m3e-dialog') as HTMLElement;
-    const rFirstWasFull = rNative1.classList.contains('is-mobile-fullscreen') || rNative1.classList.contains('is-fullscreen');
+    const rFirstWasFull = rNative1.classList.contains('is-mobile-fullscreen');
     reused.closePopup();
     await reused.updateComplete;
     await new Promise((r) => setTimeout(r, 400));
