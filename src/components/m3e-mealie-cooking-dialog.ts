@@ -4,6 +4,7 @@ import type { HomeAssistant } from '../types/home-assistant';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
 import { getLocale } from '../utils/i18n';
 import { m3ePress } from '../utils/m3e-press';
+import { m3eCollapsibleStyles } from '../utils/m3e-collapsible';
 import {
   extractStepDurations,
   formatCookCountdown,
@@ -16,6 +17,7 @@ import './m3e-dialog';
 import './m3e-popup-header';
 import './m3e-dynamic-icon';
 import './m3e-linear-progress';
+import './m3e-checkbox';
 
 @customElement('m3e-mealie-cooking-dialog')
 export class M3EMealieCookingDialog extends LitElement {
@@ -489,6 +491,7 @@ export class M3EMealieCookingDialog extends LitElement {
                       type="button"
                       class="cook-checklist-toggle"
                       aria-expanded=${String(this._ingredientsExpanded)}
+                      @pointerdown=${m3ePress}
                       @click=${() => {
                         this._ingredientsExpanded = !this._ingredientsExpanded;
                       }}
@@ -499,46 +502,46 @@ export class M3EMealieCookingDialog extends LitElement {
                           : `All ingredients (${checkedCount} / ${ingredients.length})`}
                       </span>
                       <ha-icon
-                        icon=${this._ingredientsExpanded ? 'mdi:chevron-up' : 'mdi:chevron-down'}
+                        class="m3e-collapsible-chevron ${this._ingredientsExpanded ? 'is-open' : ''}"
+                        icon="mdi:chevron-down"
                       ></ha-icon>
                     </button>
 
-                    ${this._ingredientsExpanded
-                      ? html`
-                          <div class="cook-ing-list">
-                            ${ingredients.map((ing, idx) => {
-                              const isChecked = this.checkedIngredients.has(idx);
-                              const segClass =
-                                ingredients.length === 1
-                                  ? 'is-single'
-                                  : idx === 0
-                                    ? 'is-first'
-                                    : idx === ingredients.length - 1
-                                      ? 'is-last'
-                                      : 'is-mid';
-                              return html`
-                                ${ing.title
-                                  ? html`<div class="cook-ing-section">${ing.title}</div>`
-                                  : nothing}
-                                <button
-                                  type="button"
-                                  role="checkbox"
-                                  aria-checked=${String(isChecked)}
-                                  class="cook-ing-row ${segClass} ${isChecked ? 'is-checked' : ''}"
-                                  @click=${() => this._emitToggleIngredient(idx)}
-                                >
-                                  <span class="cook-checkbox ${isChecked ? 'is-checked' : ''}">
-                                    ${isChecked ? html`<ha-icon icon="mdi:check"></ha-icon>` : nothing}
-                                  </span>
-                                  <span class="cook-ing-text">
-                                    ${formatIngredientText(ing, scale, true, lang)}
-                                  </span>
-                                </button>
-                              `;
-                            })}
-                          </div>
-                        `
-                      : nothing}
+                    <div class="m3e-collapsible ${this._ingredientsExpanded ? 'is-open' : ''}">
+                      <div class="m3e-collapsible-inner">
+                        <div class="cook-ing-list">
+                          ${ingredients.map((ing, idx) => {
+                            const isChecked = this.checkedIngredients.has(idx);
+                            const text = formatIngredientText(ing, scale, true, lang);
+                            const segClass =
+                              ingredients.length === 1
+                                ? 'is-single'
+                                : idx === 0
+                                  ? 'is-first'
+                                  : idx === ingredients.length - 1
+                                    ? 'is-last'
+                                    : 'is-mid';
+                            return html`
+                              ${ing.title
+                                ? html`<div class="cook-ing-section">${ing.title}</div>`
+                                : nothing}
+                              <div
+                                class="cook-ing-row ${segClass} ${isChecked ? 'is-checked' : ''}"
+                                @click=${() => this._emitToggleIngredient(idx)}
+                              >
+                                <m3e-checkbox
+                                  .checked=${isChecked}
+                                  .label=${text}
+                                  @click=${(e: MouseEvent) => e.stopPropagation()}
+                                  @m3e-change=${() => this._emitToggleIngredient(idx)}
+                                ></m3e-checkbox>
+                                <span class="cook-ing-text">${text}</span>
+                              </div>
+                            `;
+                          })}
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 `
               : nothing}
@@ -583,6 +586,7 @@ export class M3EMealieCookingDialog extends LitElement {
 
   static override styles = [
     m3eBaseStyles,
+    m3eCollapsibleStyles,
     css`
       :host {
         display: contents;
@@ -686,17 +690,21 @@ export class M3EMealieCookingDialog extends LitElement {
         text-decoration: line-through;
       }
 
-      /* Integrated Timer */
+      /* Integrated Timer — flat on surface with subtle divider (zero card-in-card box) */
       .cook-timer-section {
         display: flex;
         flex-direction: column;
         gap: 12px;
-        padding: 16px;
-        border-radius: 24px;
-        background: var(--md-sys-color-surface-container, #1f1f24);
+        padding: 16px 0 4px;
+        border-top: 1px solid var(--md-sys-color-outline-variant, #44474e);
+        background: transparent;
+        border-radius: 0;
       }
 
       .cook-timer-section.is-finished {
+        padding: 14px 16px;
+        border-top-color: transparent;
+        border-radius: 18px;
         background: var(--md-sys-color-tertiary-container, #5a3d5a);
       }
 

@@ -4,6 +4,7 @@ import type { HomeAssistant, M3EMealieCardConfig } from '../types/home-assistant
 import { m3eBaseStyles } from '../styles/m3e-tokens';
 import { getLocale } from '../utils/i18n';
 import { m3ePress } from '../utils/m3e-press';
+import { m3eCollapsibleStyles } from '../utils/m3e-collapsible';
 import {
   addIngredientsToShoppingList,
   buildMealieImageUrl,
@@ -14,6 +15,7 @@ import {
 } from '../utils/mealie-core';
 import './m3e-dialog';
 import './m3e-popup-header';
+import './m3e-checkbox';
 
 @customElement('m3e-mealie-recipe-dialog')
 export class M3EMealieRecipeDialog extends LitElement {
@@ -215,29 +217,31 @@ export class M3EMealieRecipeDialog extends LitElement {
                           type="button"
                           class="section-toggle"
                           aria-expanded=${String(this._timesOpen)}
+                          @pointerdown=${m3ePress}
                           @click=${() => {
                             this._timesOpen = !this._timesOpen;
                           }}
                         >
                           <span>${it ? 'Tempi' : 'Times'}</span>
                           <ha-icon
-                            icon=${this._timesOpen ? 'mdi:chevron-up' : 'mdi:chevron-down'}
+                            class="m3e-collapsible-chevron ${this._timesOpen ? 'is-open' : ''}"
+                            icon="mdi:chevron-down"
                           ></ha-icon>
                         </button>
-                        ${this._timesOpen
-                          ? html`
-                              <div class="seg-stack">
-                                ${timeRows.map(
-                                  (r, idx) => html`
-                                    <div class="seg-row ${segCls(idx, timeRows.length)}">
-                                      <span class="seg-label">${r.label}</span>
-                                      <span class="seg-val">${r.value}</span>
-                                    </div>
-                                  `,
-                                )}
-                              </div>
-                            `
-                          : nothing}
+                        <div class="m3e-collapsible ${this._timesOpen ? 'is-open' : ''}">
+                          <div class="m3e-collapsible-inner">
+                            <div class="seg-stack">
+                              ${timeRows.map(
+                                (r, idx) => html`
+                                  <div class="seg-row ${segCls(idx, timeRows.length)}">
+                                    <span class="seg-label">${r.label}</span>
+                                    <span class="seg-val">${r.value}</span>
+                                  </div>
+                                `,
+                              )}
+                            </div>
+                          </div>
+                        </div>
                       </section>
                     `
                   : nothing}
@@ -278,6 +282,7 @@ export class M3EMealieRecipeDialog extends LitElement {
                     type="button"
                     class="section-toggle"
                     aria-expanded=${String(this._ingredientsOpen)}
+                    @pointerdown=${m3ePress}
                     @click=${() => {
                       this._ingredientsOpen = !this._ingredientsOpen;
                     }}
@@ -288,70 +293,70 @@ export class M3EMealieRecipeDialog extends LitElement {
                         : `Ingredients (${ingredients.length})`}
                     </span>
                     <ha-icon
-                      icon=${this._ingredientsOpen ? 'mdi:chevron-up' : 'mdi:chevron-down'}
+                      class="m3e-collapsible-chevron ${this._ingredientsOpen ? 'is-open' : ''}"
+                      icon="mdi:chevron-down"
                     ></ha-icon>
                   </button>
 
-                  ${this._ingredientsOpen
-                    ? html`
-                        <div class="servings-stepper">
-                          <button
-                            type="button"
-                            class="stepper-btn is-left"
-                            aria-label=${it ? 'Riduci porzioni' : 'Decrease servings'}
-                            ?disabled=${this.servings <= 1}
-                            @pointerdown=${m3ePress}
-                            @click=${() => this._emitServings(this.servings - 1)}
-                          >
-                            <ha-icon icon="mdi:minus"></ha-icon>
-                          </button>
-                          <span class="stepper-val">
-                            ${this.servings}
-                            ${it
-                              ? this.servings === 1
-                                ? 'porzione'
-                                : 'porzioni'
-                              : this.servings === 1
-                                ? 'serving'
-                                : 'servings'}
-                          </span>
-                          <button
-                            type="button"
-                            class="stepper-btn is-right"
-                            aria-label=${it ? 'Aumenta porzioni' : 'Increase servings'}
-                            @pointerdown=${m3ePress}
-                            @click=${() => this._emitServings(this.servings + 1)}
-                          >
-                            <ha-icon icon="mdi:plus"></ha-icon>
-                          </button>
-                        </div>
+                  <div class="m3e-collapsible ${this._ingredientsOpen ? 'is-open' : ''}">
+                    <div class="m3e-collapsible-inner">
+                      <div class="servings-stepper">
+                        <button
+                          type="button"
+                          class="stepper-btn is-left"
+                          aria-label=${it ? 'Riduci porzioni' : 'Decrease servings'}
+                          ?disabled=${this.servings <= 1}
+                          @pointerdown=${m3ePress}
+                          @click=${() => this._emitServings(this.servings - 1)}
+                        >
+                          <ha-icon icon="mdi:minus"></ha-icon>
+                        </button>
+                        <span class="stepper-val">
+                          ${this.servings}
+                          ${it
+                            ? this.servings === 1
+                              ? 'porzione'
+                              : 'porzioni'
+                            : this.servings === 1
+                              ? 'serving'
+                              : 'servings'}
+                        </span>
+                        <button
+                          type="button"
+                          class="stepper-btn is-right"
+                          aria-label=${it ? 'Aumenta porzioni' : 'Increase servings'}
+                          @pointerdown=${m3ePress}
+                          @click=${() => this._emitServings(this.servings + 1)}
+                        >
+                          <ha-icon icon="mdi:plus"></ha-icon>
+                        </button>
+                      </div>
 
-                        <div class="seg-stack">
-                          ${ingredients.map((ing, idx) => {
-                            const isChecked = this.checkedIngredients.has(idx);
-                            return html`
-                              ${ing.title
-                                ? html`<div class="ing-group-title">${ing.title}</div>`
-                                : nothing}
-                              <button
-                                type="button"
-                                role="checkbox"
-                                aria-checked=${String(isChecked)}
-                                class="seg-row is-checkable ${segCls(idx, ingredients.length)} ${isChecked ? 'is-checked' : ''}"
-                                @click=${() => this._emitToggleIngredient(idx)}
-                              >
-                                <span class="m3-checkbox ${isChecked ? 'is-checked' : ''}">
-                                  ${isChecked ? html`<ha-icon icon="mdi:check"></ha-icon>` : nothing}
-                                </span>
-                                <span class="ing-text">
-                                  ${formatIngredientText(ing, scale, true, lang)}
-                                </span>
-                              </button>
-                            `;
-                          })}
-                        </div>
-                      `
-                    : nothing}
+                      <div class="seg-stack">
+                        ${ingredients.map((ing, idx) => {
+                          const isChecked = this.checkedIngredients.has(idx);
+                          const text = formatIngredientText(ing, scale, true, lang);
+                          return html`
+                            ${ing.title
+                              ? html`<div class="ing-group-title">${ing.title}</div>`
+                              : nothing}
+                            <div
+                              class="seg-row is-checkable ${segCls(idx, ingredients.length)} ${isChecked ? 'is-checked' : ''}"
+                              @click=${() => this._emitToggleIngredient(idx)}
+                            >
+                              <m3e-checkbox
+                                .checked=${isChecked}
+                                .label=${text}
+                                @click=${(e: MouseEvent) => e.stopPropagation()}
+                                @m3e-change=${() => this._emitToggleIngredient(idx)}
+                              ></m3e-checkbox>
+                              <span class="ing-text">${text}</span>
+                            </div>
+                          `;
+                        })}
+                      </div>
+                    </div>
+                  </div>
                 </section>
               `
             : nothing}
@@ -363,6 +368,7 @@ export class M3EMealieRecipeDialog extends LitElement {
                     type="button"
                     class="section-toggle"
                     aria-expanded=${String(this._instructionsOpen)}
+                    @pointerdown=${m3ePress}
                     @click=${() => {
                       this._instructionsOpen = !this._instructionsOpen;
                     }}
@@ -373,27 +379,28 @@ export class M3EMealieRecipeDialog extends LitElement {
                         : `Instructions (${instructions.length} steps)`}
                     </span>
                     <ha-icon
-                      icon=${this._instructionsOpen ? 'mdi:chevron-up' : 'mdi:chevron-down'}
+                      class="m3e-collapsible-chevron ${this._instructionsOpen ? 'is-open' : ''}"
+                      icon="mdi:chevron-down"
                     ></ha-icon>
                   </button>
 
-                  ${this._instructionsOpen
-                    ? html`
-                        <div class="seg-stack">
-                          ${instructions.map(
-                            (st, idx) => html`
-                              <div class="seg-row is-step ${segCls(idx, instructions.length)}">
-                                <span class="step-badge">
-                                  ${it ? `Passo ${idx + 1}` : `Step ${idx + 1}`}
-                                  ${st.title ? ` · ${st.title}` : ''}
-                                </span>
-                                <span class="step-text">${st.text || ''}</span>
-                              </div>
-                            `,
-                          )}
-                        </div>
-                      `
-                    : nothing}
+                  <div class="m3e-collapsible ${this._instructionsOpen ? 'is-open' : ''}">
+                    <div class="m3e-collapsible-inner">
+                      <div class="seg-stack">
+                        ${instructions.map(
+                          (st, idx) => html`
+                            <div class="seg-row is-step ${segCls(idx, instructions.length)}">
+                              <span class="step-badge">
+                                ${it ? `Passo ${idx + 1}` : `Step ${idx + 1}`}
+                                ${st.title ? ` · ${st.title}` : ''}
+                              </span>
+                              <span class="step-text">${st.text || ''}</span>
+                            </div>
+                          `,
+                        )}
+                      </div>
+                    </div>
+                  </div>
                 </section>
               `
             : nothing}
@@ -405,29 +412,31 @@ export class M3EMealieRecipeDialog extends LitElement {
                     type="button"
                     class="section-toggle"
                     aria-expanded=${String(this._notesOpen)}
+                    @pointerdown=${m3ePress}
                     @click=${() => {
                       this._notesOpen = !this._notesOpen;
                     }}
                   >
                     <span>${it ? 'Note' : 'Notes'}</span>
                     <ha-icon
-                      icon=${this._notesOpen ? 'mdi:chevron-up' : 'mdi:chevron-down'}
+                      class="m3e-collapsible-chevron ${this._notesOpen ? 'is-open' : ''}"
+                      icon="mdi:chevron-down"
                     ></ha-icon>
                   </button>
-                  ${this._notesOpen
-                    ? html`
-                        <div class="seg-stack">
-                          ${notes.map(
-                            (n, idx) => html`
-                              <div class="seg-row is-step ${segCls(idx, notes.length)}">
-                                ${n.title ? html`<span class="step-badge">${n.title}</span>` : nothing}
-                                <span class="step-text">${n.text}</span>
-                              </div>
-                            `,
-                          )}
-                        </div>
-                      `
-                    : nothing}
+                  <div class="m3e-collapsible ${this._notesOpen ? 'is-open' : ''}">
+                    <div class="m3e-collapsible-inner">
+                      <div class="seg-stack">
+                        ${notes.map(
+                          (n, idx) => html`
+                            <div class="seg-row is-step ${segCls(idx, notes.length)}">
+                              ${n.title ? html`<span class="step-badge">${n.title}</span>` : nothing}
+                              <span class="step-text">${n.text}</span>
+                            </div>
+                          `,
+                        )}
+                      </div>
+                    </div>
+                  </div>
                 </section>
               `
             : nothing}
@@ -454,6 +463,7 @@ export class M3EMealieRecipeDialog extends LitElement {
 
   static override styles = [
     m3eBaseStyles,
+    m3eCollapsibleStyles,
     css`
       :host {
         display: contents;
@@ -643,23 +653,6 @@ export class M3EMealieRecipeDialog extends LitElement {
       .seg-row.is-checkable.is-checked .ing-text {
         text-decoration: line-through;
         opacity: 0.55;
-      }
-
-      .m3-checkbox {
-        flex-shrink: 0;
-        width: 20px;
-        height: 20px;
-        border-radius: 6px;
-        border: 2px solid var(--md-sys-color-outline, #8e9099);
-        display: grid;
-        place-items: center;
-        --mdc-icon-size: 14px;
-      }
-
-      .m3-checkbox.is-checked {
-        background: var(--md-sys-color-primary, #a8c7fa);
-        border-color: var(--md-sys-color-primary, #a8c7fa);
-        color: var(--md-sys-color-on-primary, #062e6f);
       }
 
       .seg-row.is-step {

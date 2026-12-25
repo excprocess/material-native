@@ -288,10 +288,6 @@ export interface M3ESliderEditorConfig {
 const SLIDER_COMPATIBLE_DOMAINS = new Set([
   'number',
   'input_number',
-  'media_player',
-  'fan',
-  'light',
-  'cover',
 ]);
 
 export function supportsSliderSettings(
@@ -299,7 +295,7 @@ export function supportsSliderSettings(
   popupType?: M3EStatusPopupType,
 ): boolean {
   const domain = String(entityId ?? '').split('.')[0];
-  if (popupType === 'media' || popupType === 'input_number') return true;
+  if (popupType === 'input_number') return true;
   return SLIDER_COMPATIBLE_DOMAINS.has(domain);
 }
 

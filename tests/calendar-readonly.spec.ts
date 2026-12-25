@@ -218,11 +218,20 @@ for (const vp of [
       const detailOpenForEditable = Boolean(detailDlg?.open);
       const editorOpenWhenClickingRow = Boolean(card.shadowRoot!.querySelector('dialog.m3e-dialog[open]'));
       const detailText = card.shadowRoot!.querySelector('.event-detail-body')?.textContent ?? '';
-      const detailHasEdit = Boolean(card.shadowRoot!.querySelector('.detail-action-btn.is-edit'));
-      const detailHasDelete = Boolean(card.shadowRoot!.querySelector('.detail-action-btn.is-delete'));
+      const detailHdrForEdit = card.shadowRoot!.querySelector(
+        'm3e-dialog.event-detail-dialog m3e-popup-header',
+      ) as HTMLElement | null;
+      const editActionBtn = detailHdrForEdit?.shadowRoot?.querySelector(
+        'button[aria-label="Modifica"], button[aria-label="Edit"]',
+      ) as HTMLButtonElement | null;
+      const deleteActionBtn = detailHdrForEdit?.shadowRoot?.querySelector(
+        'button[aria-label="Elimina"], button[aria-label="Delete"]',
+      ) as HTMLButtonElement | null;
+      const detailHasEdit = Boolean(editActionBtn);
+      const detailHasDelete = Boolean(deleteActionBtn);
 
-      // Click 'Modifica' inside detail sub-popup -> transitions to pre-filled editor
-      (card.shadowRoot!.querySelector('.detail-action-btn.is-edit') as HTMLButtonElement).click();
+      // Click 'Modifica' inside detail sub-popup header -> transitions to pre-filled editor
+      editActionBtn!.click();
       await card.updateComplete;
       await new Promise((r) => setTimeout(r, 200));
       const transitionedToEditor = Boolean(card.shadowRoot!.querySelector('dialog.m3e-dialog[open]'));
@@ -245,7 +254,12 @@ for (const vp of [
       const detailOpenForReadonly = Boolean(
         (card.shadowRoot!.querySelector('m3e-dialog.event-detail-dialog') as any)?.open,
       );
-      const readonlyDetailHasActions = Boolean(card.shadowRoot!.querySelector('.event-detail-actions'));
+      const detailHdrRo = card.shadowRoot!.querySelector('m3e-dialog.event-detail-dialog m3e-popup-header') as HTMLElement | null;
+      const readonlyDetailHasActions = Boolean(
+        detailHdrRo?.shadowRoot?.querySelector(
+          'button[aria-label="Modifica"], button[aria-label="Edit"], button[aria-label="Elimina"], button[aria-label="Delete"]',
+        ),
+      );
       // Close via header X button
       const detailHdr = card.shadowRoot!.querySelector('m3e-dialog.event-detail-dialog m3e-popup-header') as any;
       const closeBtn = detailHdr?.shadowRoot?.querySelector('button.close-btn, button') as HTMLButtonElement | null;

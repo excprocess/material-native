@@ -867,25 +867,23 @@ export class M3EMediaPopup extends LitElement {
                   ? html`
                       <m3e-slider
                         class="gh-vol-pill ${isMuted ? 'is-muted' : ''}"
-                        size="expressive"
+                        variant="pill"
                         label="Volume"
                         .min=${0}
                         .max=${100}
                         .step=${1}
-                        .unit=${'%'}
-                        .showValueLabel=${true}
                         .value=${this._liveVolPct ?? displayVol}
                         .valueLabel=${isMuted ? t(this.hass, 'muted') : `${this._liveVolPct ?? displayVol}%`}
                         @m3e-slider-input=${(e: CustomEvent<{ value: number }>) => {
                           this._liveVolPct = e.detail.value;
                         }}
-                        @m3e-slider-change=${(e: CustomEvent<{ value: number }>) => {
+                        @m3e-slider-commit=${(e: CustomEvent<{ value: number }>) => {
                           this._liveVolPct = null;
                           this._call('volume_set', { volume_level: e.detail.value / 100 });
                         }}
                       >
                         <button
-                          slot="icon"
+                          slot="leading"
                           type="button"
                           class="gh-vol-mute-btn ${isMuted ? 'is-muted' : ''}"
                           aria-label=${isMuted ? t(this.hass, 'unmute') : t(this.hass, 'mute')}

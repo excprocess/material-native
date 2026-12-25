@@ -358,36 +358,97 @@ export class M3EAlarmoPopup extends LitElement {
       window.clearInterval(this._countdownTimer);
       this._countdownTimer = null;
     }
+    this._stopCountdownRaf();
     if (this._animUnlockTimer !== null) {
       window.clearTimeout(this._animUnlockTimer);
       this._animUnlockTimer = null;
     }
   }
 
+  private _countdownRafId: number | null = null;
+  private _countdownEndMs = 0;
+  private _countdownTotalMs = 0;
+
+  private _stopCountdownRaf(): void {
+    if (this._countdownRafId !== null && typeof cancelAnimationFrame !== 'undefined') {
+      cancelAnimationFrame(this._countdownRafId);
+      this._countdownRafId = null;
+    }
+  }
+
   private _syncCountdown(): void {
     const ent = this._entity;
     const st = String(ent?.state ?? '').toLowerCase();
-    const delay = Number(ent?.attributes?.delay ?? 0);
+    const attrDelay = Number(ent?.attributes?.delay ?? 0);
+    const delay = attrDelay > 0 ? attrDelay : this._wsCountdownDelay;
     if (!this._open || (st !== 'arming' && st !== 'pending') || !Number.isFinite(delay) || delay <= 0) {
       if (this._countdownTimer !== null) {
         window.clearInterval(this._countdownTimer);
         this._countdownTimer = null;
       }
+      this._stopCountdownRaf();
+      this._countdownEndMs = 0;
+      this._countdownTotalMs = 0;
       this._countdownSec = 0;
       return;
     }
 
-    const computeRem = () => {
-      const updatedMs = ent?.last_changed ? Date.parse(ent.last_changed) : Date.now();
-      const elapsed = Math.max(0, (Date.now() - updatedMs) / 1000);
-      return Math.max(0, Math.ceil(delay - elapsed));
-    };
+    const updatedMs = ent?.last_changed ? Date.parse(ent.last_changed) : Date.now();
+    const totalMs = delay * 1000;
+    const endMs = updatedMs + totalMs;
+    this._countdownTotalMs = totalMs;
+    this._countdownEndMs = endMs;
 
-    this._countdownSec = computeRem();
-    if (this._countdownTimer === null) {
-      this._countdownTimer = window.setInterval(() => {
-        this._countdownSec = computeRem();
-      }, 250);
+    const computeRemMs = () => Math.max(0, this._countdownEndMs - Date.now());
+    const remMs0 = computeRemMs();
+    this._countdownSec = Math.ceil(remMs0 / 1000);
+
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (reducedMotion) {
+      this._stopCountdownRaf();
+      if (this._countdownTimer === null) {
+        this._countdownTimer = window.setInterval(() => {
+          const nextSec = Math.ceil(computeRemMs() / 1000);
+          if (nextSec !== this._countdownSec) this._countdownSec = nextSec;
+        }, 250);
+      }
+      return;
+    }
+
+    if (this._countdownTimer !== null) {
+      window.clearInterval(this._countdownTimer);
+      this._countdownTimer = null;
+    }
+
+    if (this._countdownRafId === null && typeof requestAnimationFrame !== 'undefined') {
+      const tick = () => {
+        if (!this._open || this._countdownTotalMs <= 0) {
+          this._countdownRafId = null;
+          return;
+        }
+        const remMs = computeRemMs();
+        const nextSec = Math.ceil(remMs / 1000);
+        if (nextSec !== this._countdownSec) {
+          this._countdownSec = nextSec;
+        }
+        const ring = this.shadowRoot?.querySelector('m3e-circular-progress.countdown-ring') as
+          | (HTMLElement & { value: number; max: number })
+          | null;
+        if (ring) {
+          ring.max = 100;
+          ring.value = Math.max(0, Math.min(100, (remMs / this._countdownTotalMs) * 100));
+        }
+        if (remMs > 0) {
+          this._countdownRafId = requestAnimationFrame(tick);
+        } else {
+          this._countdownRafId = null;
+        }
+      };
+      this._countdownRafId = requestAnimationFrame(tick);
     }
   }
 
@@ -876,9 +937,13 @@ export class M3EAlarmoPopup extends LitElement {
 
     const showCountdown =
       (stateStr === 'arming' || stateStr === 'pending') && effectiveDelay > 0;
+    const remMsNow =
+      showCountdown && this._countdownEndMs > 0
+        ? Math.max(0, this._countdownEndMs - Date.now())
+        : this._countdownSec * 1000;
     const ratio =
       showCountdown && effectiveDelay > 0
-        ? Math.max(0, Math.min(1, this._countdownSec / effectiveDelay))
+        ? Math.max(0, Math.min(1, remMsNow / (effectiveDelay * 1000)))
         : 0;
     const ringSize = 128;
     const strokeW = 9;
@@ -886,7 +951,6 @@ export class M3EAlarmoPopup extends LitElement {
     const areas = this._allAreaIds;
     const areaName = String(ent?.attributes?.friendly_name || entityId);
 
-    const subModeDef = ALARM_MODES.find((m) => m.mode === this._pendingAction);
     const subSheetTitle =
       this._subSheetKind === 'area'
         ? it
@@ -896,7 +960,9 @@ export class M3EAlarmoPopup extends LitElement {
           ? it
             ? `Disattiva ${title}`
             : `Disarm ${title}`
-          : `${it ? 'Attiva' : 'Arm'} • ${subModeDef ? (it ? subModeDef.labelIt : subModeDef.labelEn) : ''}`;
+          : it
+            ? 'Attiva'
+            : 'Arm';
 
     return html`
       <m3e-dialog
@@ -934,11 +1000,12 @@ export class M3EAlarmoPopup extends LitElement {
                 ? html`
                     <m3e-circular-progress
                       class="countdown-ring"
-                      .value=${Math.round(ratio * 100)}
+                      .value=${ratio * 100}
                       .max=${100}
                       .size=${ringSize}
                       thickness="thick"
                       .strokeWidth=${strokeW}
+                      .continuous=${true}
                     >
                       <ha-icon class="hero-icon" .icon=${heroIcon}></ha-icon>
                     </m3e-circular-progress>

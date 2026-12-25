@@ -311,9 +311,8 @@ export class M3EPlantPopup extends LitElement {
 
     return html`
       <div class="slider-block is-range">
-        <div class="slider-label-row">
+        <div class="slider-label-row is-range-header">
           <span>${isIt ? 'Intervallo ottimale' : 'Optimal range'}</span>
-          <strong>${fmt(liveMin)} – ${fmt(liveMax)}</strong>
         </div>
         <m3e-slider
           mode="range"
@@ -356,13 +355,6 @@ export class M3EPlantPopup extends LitElement {
             }
           }}
         ></m3e-slider>
-        <div class="range-chips-row">
-          <span class="range-chip">Min ${fmt(liveMin)}</span>
-          ${referenceVal !== null
-            ? html`<span class="range-chip is-current">${isIt ? 'Attuale' : 'Now'} ${fmt(referenceVal)}</span>`
-            : nothing}
-          <span class="range-chip">Max ${fmt(liveMax)}</span>
-        </div>
       </div>
     `;
   }
@@ -1191,6 +1183,10 @@ export class M3EPlantPopup extends LitElement {
         align-items: baseline;
         font-size: 13.5px;
         color: var(--md-sys-color-on-surface-variant);
+      }
+
+      .slider-label-row.is-range-header {
+        margin-bottom: 36px;
       }
 
       .slider-label-row strong {

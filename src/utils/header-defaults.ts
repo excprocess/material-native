@@ -51,10 +51,6 @@ export function entitySupportsHeaderPower(
   if (domain === 'light') {
     return isDimmableLight(stateObj);
   }
-  if (domain === 'media_player') {
-    const features = Number(stateObj.attributes?.supported_features ?? 0);
-    return (features & TURN_ON_OFF_MASK) !== 0;
-  }
   if (domain === 'climate') {
     const hvacModes = stateObj.attributes?.hvac_modes;
     if (Array.isArray(hvacModes)) return hvacModes.includes('off');

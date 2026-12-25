@@ -117,6 +117,9 @@ const SANDBOX_HTML = `<!doctype html>
       import '/src/components/m3e-slider.ts';
       import '/src/components/m3e-dynamic-icon.ts';
       import '/src/components/m3e-plant-popup.ts';
+      import '/src/components/m3e-media-popup.ts';
+      import '/src/cards/m3e-status-card.ts';
+      import '/src/cards/m3e-light-card.ts';
       import '/src/editors/m3e-status-card-editor.ts';
       window.__SLIDER_READY__ = true;
     </script>
@@ -432,7 +435,7 @@ test('Plant Popup Thresholds uses single range m3e-slider & editor exposes slide
   expect(haCalls[0].data.entity_id).toBe('number.monstera_max_soil_moisture');
   expect(haCalls[0].data.value).toBeGreaterThanOrEqual(65);
 
-  // 2. Editor conditional visibility (shown for number.*, hidden for binary_sensor.*)
+  // 2. Editor conditional visibility (shown for number.*, hidden for media_player/fan/cover/binary_sensor)
   const editorVisibility = await page.evaluate(async () => {
     const ed = document.createElement('m3e-status-card-editor') as HTMLElement & {
       hass: unknown;
@@ -440,18 +443,153 @@ test('Plant Popup Thresholds uses single range m3e-slider & editor exposes slide
       updateComplete: Promise<boolean>;
     };
     ed.hass = { language: 'it', states: {} };
-    ed.setConfig({ type: 'custom:m3e-status-card', entity: 'number.target_temp' });
     document.getElementById('mount')!.appendChild(ed);
-    await ed.updateComplete;
-    const forNumber = Boolean(ed.shadowRoot!.querySelector('[data-slider-settings-panel]'));
-
-    ed.setConfig({ type: 'custom:m3e-status-card', entity: 'binary_sensor.front_door' });
-    await ed.updateComplete;
-    const forBinary = Boolean(ed.shadowRoot!.querySelector('[data-slider-settings-panel]'));
-    return { forNumber, forBinary };
+    const checkEntity = async (entity: string) => {
+      ed.setConfig({ type: 'custom:m3e-status-card', entity });
+      await ed.updateComplete;
+      return Boolean(ed.shadowRoot!.querySelector('[data-slider-settings-panel]'));
+    };
+    return {
+      forNumber: await checkEntity('number.target_temp'),
+      forMedia: await checkEntity('media_player.living_room'),
+      forFan: await checkEntity('fan.bedroom'),
+      forCover: await checkEntity('cover.blinds'),
+      forBinary: await checkEntity('binary_sensor.front_door'),
+    };
   });
   expect(editorVisibility.forNumber).toBe(true);
+  expect(editorVisibility.forMedia).toBe(false);
+  expect(editorVisibility.forFan).toBe(false);
+  expect(editorVisibility.forCover).toBe(false);
   expect(editorVisibility.forBinary).toBe(false);
+
+  // 3. Restored Google Home custom sliders for Volume (Status Card & Media Popup), Fan & Cover
+  const ghRestoreCheck = await page.evaluate(async () => {
+    const volCalls: Array<{ domain: string; service: string; data: Record<string, unknown> }> = [];
+    const hass = {
+      language: 'it',
+      states: {
+        'media_player.speaker': {
+          entity_id: 'media_player.speaker',
+          state: 'playing',
+          attributes: {
+            friendly_name: 'Speaker',
+            volume_level: 0.4,
+            supported_features: 4,
+            media_duration: 180,
+            media_position: 45,
+          },
+        },
+        'cover.living_blinds': {
+          entity_id: 'cover.living_blinds',
+          state: 'open',
+          attributes: { friendly_name: 'Tapparella', current_position: 50, supported_features: 4 },
+        },
+        'fan.bedroom_fan': {
+          entity_id: 'fan.bedroom_fan',
+          state: 'on',
+          attributes: { friendly_name: 'Ventilatore', percentage: 60, supported_features: 1 },
+        },
+      },
+      callService(domain: string, service: string, data: Record<string, unknown>) {
+        volCalls.push({ domain, service, data });
+        return Promise.resolve();
+      },
+    };
+
+    // Status Card media popup -> uses .volume-pill (NOT <m3e-slider>) + dynamic speaker icon
+    const sc = document.createElement('m3e-status-card') as HTMLElement & {
+      hass: unknown;
+      setConfig: (c: unknown) => void;
+      openPopup: () => void;
+      updateComplete: Promise<boolean>;
+    };
+    sc.setConfig({ type: 'custom:m3e-status-card', entity: 'media_player.speaker', popup_type: 'media' });
+    sc.hass = hass;
+    document.getElementById('mount')!.appendChild(sc);
+    await sc.updateComplete;
+    sc.openPopup();
+    await sc.updateComplete;
+    await new Promise((r) => setTimeout(r, 120));
+    const volPill = sc.shadowRoot!.querySelector('.volume-pill[role="slider"]') as HTMLElement | null;
+    const statusHasM3eSlider = Boolean(sc.shadowRoot!.querySelector('.modular-stack m3e-slider'));
+    const statusHasDynSpeaker = Boolean(volPill?.querySelector('m3e-dynamic-icon[icon="speaker"]'));
+    if (volPill) {
+      const r = volPill.getBoundingClientRect();
+      volPill.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 7, clientX: r.left + r.width * 0.7, clientY: r.top + r.height / 2 }));
+      volPill.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerId: 7, clientX: r.left + r.width * 0.7, clientY: r.top + r.height / 2 }));
+    }
+    sc.remove();
+
+    // Media Popup -> uses variant="pill" Google Home volume + <m3e-linear-progress>
+    const mp = document.createElement('m3e-media-popup') as HTMLElement & {
+      hass: unknown;
+      entityId: string;
+      open: () => void;
+      updateComplete: Promise<boolean>;
+    };
+    mp.entityId = 'media_player.speaker';
+    mp.hass = hass;
+    document.getElementById('mount')!.appendChild(mp);
+    await mp.updateComplete;
+    mp.open();
+    await mp.updateComplete;
+    await new Promise((r) => setTimeout(r, 120));
+    const mpVol = mp.shadowRoot!.querySelector('m3e-slider.gh-vol-pill') as (HTMLElement & { variant: string }) | null;
+    const mpHasLinearProg = Boolean(mp.shadowRoot!.querySelector('m3e-linear-progress'));
+    mp.remove();
+
+    // Cover & Fan (m3e-light-card) -> custom Google Home tile/capsule slider (NOT <m3e-slider>)
+    const coverCard = document.createElement('m3e-light-card') as HTMLElement & {
+      hass: unknown;
+      setConfig: (c: unknown) => void;
+      updateComplete: Promise<boolean>;
+    };
+    coverCard.setConfig({ type: 'custom:m3e-light-card', entity: 'cover.living_blinds' });
+    coverCard.hass = hass;
+    document.getElementById('mount')!.appendChild(coverCard);
+    await coverCard.updateComplete;
+    const coverHasM3eSlider = Boolean(coverCard.shadowRoot!.querySelector('m3e-slider'));
+    const coverHasTileSlider = Boolean(coverCard.shadowRoot!.querySelector('ha-card[role="slider"]'));
+    coverCard.remove();
+
+    const fanCard = document.createElement('m3e-light-card') as HTMLElement & {
+      hass: unknown;
+      setConfig: (c: unknown) => void;
+      updateComplete: Promise<boolean>;
+    };
+    fanCard.setConfig({ type: 'custom:m3e-light-card', entity: 'fan.bedroom_fan' });
+    fanCard.hass = hass;
+    document.getElementById('mount')!.appendChild(fanCard);
+    await fanCard.updateComplete;
+    const fanHasM3eSlider = Boolean(fanCard.shadowRoot!.querySelector('m3e-slider'));
+    const fanHasTileSlider = Boolean(fanCard.shadowRoot!.querySelector('ha-card[role="slider"]'));
+    fanCard.remove();
+
+    return {
+      hasVolPill: Boolean(volPill),
+      statusHasM3eSlider,
+      statusHasDynSpeaker,
+      volCall: volCalls[0] ?? null,
+      mpVolVariant: mpVol?.variant ?? '',
+      mpHasLinearProg,
+      coverHasM3eSlider,
+      coverHasTileSlider,
+      fanHasM3eSlider,
+      fanHasTileSlider,
+    };
+  });
+
+  expect(ghRestoreCheck.hasVolPill).toBe(true);
+  expect(ghRestoreCheck.statusHasM3eSlider).toBe(false);
+  expect(ghRestoreCheck.statusHasDynSpeaker).toBe(true);
+  expect(ghRestoreCheck.volCall?.service).toBe('volume_set');
+  expect(ghRestoreCheck.mpVolVariant).toBe('pill');
+  expect(ghRestoreCheck.mpHasLinearProg).toBe(true);
+  expect(ghRestoreCheck.coverHasM3eSlider).toBe(false);
+  expect(ghRestoreCheck.coverHasTileSlider).toBe(true);
+  expect(ghRestoreCheck.fanHasM3eSlider).toBe(false);
+  expect(ghRestoreCheck.fanHasTileSlider).toBe(true);
   expect(errors).toEqual([]);
 });
 

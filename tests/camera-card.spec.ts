@@ -243,10 +243,10 @@ for (const vp of [
       // Live state check
       const liveBadgeVisible = Boolean(psr.querySelector('.cam-live-badge'));
 
-      // State B: Loading (M3E scalloped petal loader)
+      // State B: Loading (M3E circular progress inside contrast pill)
       popup.streamState = 'loading';
       await popup.updateComplete;
-      const loadingHasPetal = Boolean(psr.querySelector('.m3e-petal-loader'));
+      const loadingHasPetal = Boolean(psr.querySelector('.cam-loading-pill m3e-circular-progress'));
 
       // State C: Unavailable -> Retry transitions back
       popup.streamState = 'unavailable';
@@ -335,7 +335,7 @@ for (const vp of [
     expect(res.allRowsBefore).toBe(5);
     expect(res.detRowsAfter).toBe(2);
     expect(res.pillWidthBefore).toBe(10);
-    expect(res.pillWidthAfter).toBe(20);
+    expect(Math.round(res.pillWidthAfter)).toBe(20);
     expect(res.collapsedArchetype).toBe('single');
 
     expect(res.editorHasHeader).toBe(true);

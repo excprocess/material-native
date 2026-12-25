@@ -20,6 +20,8 @@ import {
 import './m3e-dialog';
 import './m3e-popup-header';
 import './m3e-device-selectors';
+import './m3e-date-nav';
+import './m3e-circular-progress';
 
 const pad2 = (n: number): string => String(n).padStart(2, '0');
 const toDateKey = (d: Date): string =>
@@ -50,6 +52,7 @@ export class M3ECameraPopup extends LitElement {
   @state() private _internalStreamPhase: 'loading' | 'live' | 'unavailable' = 'loading';
   @state() private _muted = true;
   @state() private _cacheBust = 0;
+  @state() private _isFullscreen = false;
 
   @query('.cam-stream-slot') private _streamSlotEl?: HTMLElement;
   @query('.cam-viewport') private _viewportEl?: HTMLElement;
@@ -58,8 +61,23 @@ export class M3ECameraPopup extends LitElement {
   private _loadToken = 0;
   private _streamTimer: number | null = null;
 
+  private _onFullscreenChange = (): void => {
+    const fsEl = document.fullscreenElement;
+    const active = Boolean(fsEl && (fsEl === this._viewportEl || fsEl === this));
+    this._isFullscreen = active;
+    if (this._streamEl) {
+      this._streamEl.fitMode = active ? 'contain' : 'cover';
+    }
+  };
+
+  public override connectedCallback(): void {
+    super.connectedCallback();
+    document.addEventListener('fullscreenchange', this._onFullscreenChange);
+  }
+
   public disconnectedCallback(): void {
     super.disconnectedCallback();
+    document.removeEventListener('fullscreenchange', this._onFullscreenChange);
     this._loadToken++;
     this._clearStreamTimer();
     this._streamEl = null;
@@ -178,32 +196,6 @@ export class M3ECameraPopup extends LitElement {
     }
   }
 
-  private _shiftDay(delta: number): void {
-    const [y, m, d] = this._selectedDateKey.split('-').map(Number);
-    const next = toDateKey(new Date(y, (m || 1) - 1, (d || 1) + delta));
-    const today = toDateKey(new Date());
-    if (next > today) return;
-    this._selectedDateKey = next;
-  }
-
-  private _formatDayLabel(key: string): string {
-    const it = this._locale === 'it';
-    const today = toDateKey(new Date());
-    if (key === today) return it ? 'Oggi' : 'Today';
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    if (key === toDateKey(yesterday)) return it ? 'Ieri' : 'Yesterday';
-    const [y, m, d] = key.split('-').map(Number);
-    try {
-      return new Intl.DateTimeFormat(it ? 'it-IT' : 'en-US', {
-        day: 'numeric',
-        month: 'short',
-      }).format(new Date(y, (m || 1) - 1, d || 1));
-    } catch {
-      return key;
-    }
-  }
-
   private _retryStream(): void {
     this._cacheBust = Date.now();
     this.streamState = 'auto';
@@ -275,7 +267,6 @@ export class M3ECameraPopup extends LitElement {
     const hasSecondary =
       this.showTimeline || this.showDeviceSelectors || relatedEntities.length > 0;
     const todayKey = toDateKey(new Date());
-    const isToday = this._selectedDateKey >= todayKey;
 
     return html`
       <m3e-dialog
@@ -313,7 +304,7 @@ export class M3ECameraPopup extends LitElement {
 
         <!-- Primary pane: 16/9 Video Viewport + Controls -->
         <div slot="primary" class="cam-primary-pane">
-          <div class="cam-viewport is-phase-${phase}">
+          <div class="cam-viewport is-phase-${phase} ${this._isFullscreen ? 'is-fullscreen' : ''}">
             <div class="cam-stream-slot ${phase === 'live' ? 'is-visible' : ''}"></div>
 
             ${snapUrl
@@ -353,37 +344,35 @@ export class M3ECameraPopup extends LitElement {
                     <button
                       type="button"
                       class="cam-ctrl-btn"
-                      aria-label=${it ? 'Aggiorna stream' : 'Refresh stream'}
-                      @pointerdown=${m3ePress}
-                      @click=${() => this._retryStream()}
-                    >
-                      <ha-icon icon="mdi:refresh"></ha-icon>
-                    </button>
-                    <button
-                      type="button"
-                      class="cam-ctrl-btn"
-                      aria-label=${it ? 'Schermo intero' : 'Fullscreen'}
+                      aria-label=${this._isFullscreen
+                        ? it
+                          ? 'Esci da schermo intero'
+                          : 'Exit fullscreen'
+                        : it
+                          ? 'Schermo intero'
+                          : 'Fullscreen'}
                       @pointerdown=${m3ePress}
                       @click=${() => this._toggleFullscreen()}
                     >
-                      <ha-icon icon="mdi:fullscreen"></ha-icon>
+                      <ha-icon
+                        icon=${this._isFullscreen ? 'mdi:fullscreen-exit' : 'mdi:fullscreen'}
+                      ></ha-icon>
                     </button>
                   </div>
                 `
               : phase === 'loading'
                 ? html`
                     <div class="cam-state-overlay is-loading">
-                      <div class="m3e-petal-loader" aria-hidden="true">
-                        <svg viewBox="0 0 48 48" width="48" height="48">
-                          <path
-                            fill="currentColor"
-                            d="M24 2C27.2 2 29.4 4.8 32.1 5.9C34.8 7 38.2 6.2 40.4 8.4C42.6 10.6 41.8 14 42.9 16.7C44 19.4 46.8 21.6 46.8 24.8C46.8 28 44 30.2 42.9 32.9C41.8 35.6 42.6 39 40.4 41.2C38.2 43.4 34.8 42.6 32.1 43.7C29.4 44.8 27.2 47.6 24 47.6C20.8 47.6 18.6 44.8 15.9 43.7C13.2 42.6 9.8 43.4 7.6 41.2C5.4 39 6.2 35.6 5.1 32.9C4 30.2 1.2 28 1.2 24.8C1.2 21.6 4 19.4 5.1 16.7C6.2 14 5.4 10.6 7.6 8.4C9.8 6.2 13.2 7 15.9 5.9C18.6 4.8 20.8 2 24 2Z"
-                          />
-                        </svg>
+                      <div class="cam-loading-pill">
+                        <m3e-circular-progress
+                          indeterminate
+                          size="34"
+                          strokeWidth="3.5"
+                        ></m3e-circular-progress>
+                        <span class="cam-loading-text">
+                          ${it ? 'Connessione alla videocamera…' : 'Connecting to camera…'}
+                        </span>
                       </div>
-                      <span class="cam-loading-text">
-                        ${it ? 'Connessione alla videocamera…' : 'Connecting to camera…'}
-                      </span>
                     </div>
                   `
                 : html`
@@ -418,42 +407,14 @@ export class M3ECameraPopup extends LitElement {
                 ${this.showTimeline
                   ? html`
                       <div class="cam-timeline-controls">
-                        <div class="cam-day-pill">
-                          <button
-                            type="button"
-                            class="day-step-btn"
-                            aria-label=${it ? 'Giorno precedente' : 'Previous day'}
-                            @pointerdown=${m3ePress}
-                            @click=${() => this._shiftDay(-1)}
-                          >
-                            <ha-icon icon="mdi:chevron-left"></ha-icon>
-                          </button>
-                          <label class="day-label-btn">
-                            <ha-icon icon="mdi:calendar-today"></ha-icon>
-                            <span>${this._formatDayLabel(this._selectedDateKey)}</span>
-                            <input
-                              type="date"
-                              class="day-input-hidden"
-                              .value=${this._selectedDateKey}
-                              max=${todayKey}
-                              aria-label=${it ? 'Seleziona giorno' : 'Select day'}
-                              @change=${(e: Event) => {
-                                const val = (e.target as HTMLInputElement).value;
-                                if (val && val <= todayKey) this._selectedDateKey = val;
-                              }}
-                            />
-                          </label>
-                          <button
-                            type="button"
-                            class="day-step-btn"
-                            aria-label=${it ? 'Giorno successivo' : 'Next day'}
-                            ?disabled=${isToday}
-                            @pointerdown=${m3ePress}
-                            @click=${() => this._shiftDay(1)}
-                          >
-                            <ha-icon icon="mdi:chevron-right"></ha-icon>
-                          </button>
-                        </div>
+                        <m3e-date-nav
+                          .value=${this._selectedDateKey}
+                          .maxDate=${todayKey}
+                          .locale=${this._locale}
+                          @m3e-date-change=${(e: CustomEvent<{ value: string }>) => {
+                            this._selectedDateKey = e.detail.value;
+                          }}
+                        ></m3e-date-nav>
 
                         <div class="cam-filter-actions">
                           <button
@@ -490,7 +451,7 @@ export class M3ECameraPopup extends LitElement {
                       <div class="cam-divider"></div>
 
                       <div
-                        class="cam-timeline-list ${this._compactDensity ? 'is-compact' : ''}"
+                        class="cam-timeline-list ${this._compactDensity ? 'is-compact' : ''} ${this._loadingTimeline ? 'is-loading' : ''}"
                       >
                         ${this._loadingTimeline
                           ? html`<div class="cam-empty">
@@ -518,6 +479,7 @@ export class M3ECameraPopup extends LitElement {
                                     type="button"
                                     class="cam-tl-row ${isSelected ? 'is-selected' : ''} is-kind-${seg.kind}"
                                     data-segment-id=${seg.id}
+                                    @pointerdown=${m3ePress}
                                     @click=${() => {
                                       this._selectedSegId = isSelected ? null : seg.id;
                                     }}
@@ -608,7 +570,25 @@ export class M3ECameraPopup extends LitElement {
         aspect-ratio: 16 / 9;
         border-radius: 20px;
         overflow: hidden;
-        background: var(--md-sys-color-surface-container-lowest, #0e0e11);
+        background: var(--md-sys-color-scrim, #000000);
+      }
+
+      .cam-viewport:fullscreen,
+      .cam-viewport.is-fullscreen {
+        width: 100%;
+        height: 100%;
+        aspect-ratio: auto;
+        border-radius: 0;
+        background: var(--md-sys-color-scrim, #000000);
+      }
+
+      .cam-viewport::backdrop {
+        background: var(--md-sys-color-scrim, #000000);
+      }
+
+      .cam-viewport:fullscreen .cam-snapshot-layer,
+      .cam-viewport.is-fullscreen .cam-snapshot-layer {
+        object-fit: contain;
       }
 
       .cam-stream-slot,
@@ -711,38 +691,44 @@ export class M3ECameraPopup extends LitElement {
         gap: 10px;
         padding: 16px;
         text-align: center;
+        background: color-mix(in srgb, var(--md-sys-color-scrim, #000000) 68%, transparent);
+        backdrop-filter: blur(8px);
       }
 
-      .m3e-petal-loader {
-        width: 48px;
-        height: 48px;
-        border-radius: 9999px;
-        display: grid;
-        place-items: center;
-        color: var(--md-sys-color-primary-container, #38497e);
-        animation: cam-petal-spin 3.2s linear infinite;
+      .cam-loading-pill {
+        display: inline-flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        padding: 14px 20px;
+        border-radius: 20px;
+        background: color-mix(in srgb, var(--md-sys-color-scrim, #000000) 76%, transparent);
+        color: #ffffff;
+        --m3e-progress-color: #ffffff;
+        --m3e-progress-track-color: rgba(255, 255, 255, 0.24);
       }
 
       .cam-loading-text {
         font-size: 13px;
         font-weight: 500;
-        color: var(--md-sys-color-on-surface, #e3e2e6);
+        color: #ffffff;
       }
 
       .cam-unavail-icon {
         --mdc-icon-size: 28px;
-        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
+        color: rgba(255, 255, 255, 0.78);
       }
 
       .cam-unavail-title {
         font-size: 15px;
         font-weight: 600;
-        color: var(--md-sys-color-on-surface, #e3e2e6);
+        color: #ffffff;
       }
 
       .cam-unavail-sub {
         font-size: 12px;
-        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
+        color: rgba(255, 255, 255, 0.76);
         max-width: 260px;
       }
 
@@ -780,56 +766,6 @@ export class M3ECameraPopup extends LitElement {
         justify-content: space-between;
         gap: 8px;
         flex-shrink: 0;
-      }
-
-      .cam-day-pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 2px;
-        padding: 2px 4px;
-        border-radius: 9999px;
-        background: var(--md-sys-color-surface-container-high, #282a2f);
-        color: var(--md-sys-color-on-surface, #e3e2e6);
-      }
-
-      .day-step-btn {
-        appearance: none;
-        border: 0;
-        width: 30px;
-        height: 30px;
-        border-radius: 9999px;
-        background: transparent;
-        color: inherit;
-        display: grid;
-        place-items: center;
-        cursor: pointer;
-        --mdc-icon-size: 18px;
-      }
-
-      .day-step-btn:disabled {
-        opacity: 0.32;
-        cursor: default;
-      }
-
-      .day-label-btn {
-        position: relative;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 4px 8px;
-        font-size: 13px;
-        font-weight: 500;
-        cursor: pointer;
-        --mdc-icon-size: 15px;
-      }
-
-      .day-input-hidden {
-        position: absolute;
-        inset: 0;
-        opacity: 0;
-        cursor: pointer;
-        width: 100%;
-        height: 100%;
       }
 
       .cam-filter-actions {
@@ -870,10 +806,15 @@ export class M3ECameraPopup extends LitElement {
       .cam-timeline-list {
         display: flex;
         flex-direction: column;
-        min-height: 0;
+        min-height: 220px;
         flex: 1 1 auto;
         overflow-y: auto;
         touch-action: pan-y;
+        transition: opacity 160ms cubic-bezier(0.2, 0, 0, 1);
+      }
+
+      .cam-timeline-list.is-loading {
+        opacity: 0.55;
       }
 
       .cam-empty {
@@ -1020,21 +961,12 @@ export class M3ECameraPopup extends LitElement {
         }
       }
 
-      @keyframes cam-petal-spin {
-        from {
-          transform: rotate(0deg);
-        }
-        to {
-          transform: rotate(360deg);
-        }
-      }
-
       @media (prefers-reduced-motion: reduce) {
-        .cam-live-dot,
-        .m3e-petal-loader {
+        .cam-live-dot {
           animation: none;
         }
-        .cam-tl-pill {
+        .cam-tl-pill,
+        .cam-timeline-list {
           transition: none;
         }
       }

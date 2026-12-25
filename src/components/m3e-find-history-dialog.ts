@@ -45,6 +45,7 @@ export class M3EFindHistoryDialog extends LitElement {
 
   private _mapEl: HaMapElement | null = null;
   private _loadToken = 0;
+  private _loadedKey = '';
 
   private get _locale(): 'it' | 'en' {
     return getLocale(this.hass);
@@ -100,10 +101,15 @@ export class M3EFindHistoryDialog extends LitElement {
 
   private async _loadDayHistory(): Promise<void> {
     if (!this.hass || !this.entityId) return;
+    const reqKey = `${this.entityId}|${this._selectedDateKey}`;
+    const isSameDay = reqKey === this._loadedKey && this._stops.length > 0;
     const token = ++this._loadToken;
-    this._loading = true;
+    // Never flash white/clear timeline when refreshing the already-loaded day
+    if (!isSameDay) {
+      this._loading = true;
+      this._selectedStopIdx = null;
+    }
     this._error = '';
-    this._selectedStopIdx = null;
 
     const [y, m, d] = this._selectedDateKey.split('-').map(Number);
     const dateObj = new Date(y, (m || 1) - 1, d || 1);
@@ -112,6 +118,7 @@ export class M3EFindHistoryDialog extends LitElement {
       const rawPoints = await fetchDayLocationHistory(this.hass, this.entityId, dateObj);
       if (token !== this._loadToken) return;
       const grouped = groupIntoStops(rawPoints);
+      this._loadedKey = reqKey;
       this._trailPoints = grouped.trailPoints;
       this._stops = grouped.stops;
       this._loading = false;
@@ -165,17 +172,17 @@ export class M3EFindHistoryDialog extends LitElement {
     }
     mapEl.entities = [];
 
-    if (this._trailPoints.length >= 2) {
-      mapEl.paths = [
-        {
-          points: this._trailPoints,
-          color: accent,
-          ...(this._trailPoints.length >= 3 ? { gradualOpacity: 0.6 } : {}),
-        },
-      ];
-    } else {
-      mapEl.paths = [];
-    }
+    const nextPaths =
+      this._trailPoints.length >= 2
+        ? [
+            {
+              points: [...this._trailPoints],
+              color: accent,
+              ...(this._trailPoints.length >= 3 ? { gradualOpacity: 0.6 } : {}),
+            },
+          ]
+        : [];
+    mapEl.paths = nextPaths;
 
     const locations: HaMapEditableLocation[] = this._stops.map((stop, idx) => {
       const isSelected = this._selectedStopIdx === idx;
@@ -210,7 +217,17 @@ export class M3EFindHistoryDialog extends LitElement {
         element: marker,
       };
     });
-    mapEl.editableLocations = locations;
+    mapEl.editableLocations = [...locations];
+
+    // Re-assert fresh array references once ha-map finishes upgrading/rendering
+    const uc = (mapEl as unknown as { updateComplete?: Promise<unknown> }).updateComplete;
+    if (uc) {
+      void uc.then(() => {
+        if (!this.open || this._mapEl !== mapEl) return;
+        mapEl.paths = [...nextPaths];
+        mapEl.editableLocations = [...locations];
+      });
+    }
   }
 
   private _fitFullRoute(): void {

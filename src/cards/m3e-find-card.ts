@@ -239,10 +239,28 @@ export class M3EFindCard extends LitElement {
     const mapSig = `${activeId}|${lat}|${lon}|${zoom}|${interactive ? 1 : 0}`;
     if (mapSig !== this._lastMapSig) {
       this._lastMapSig = mapSig;
-      this._mapEl.entities = [{ entity: activeId, focus: true }];
-      if (hasValidCoords(stateObj)) {
-        requestAnimationFrame(() => {
-          recenterCardMap(this._mapEl, lat, lon, zoom, FIT_PADDING_CARD);
+      const mapEl = this._mapEl;
+      const applyEntities = () => {
+        if (!this.isConnected || this._mapEl !== mapEl || !this.hass) return;
+        mapEl.hass = this.hass;
+        mapEl.darkMode = Boolean(this.hass.themes?.darkMode);
+        mapEl.zoom = zoom;
+        mapEl.entities = [{ entity: activeId, focus: true }];
+        if (hasValidCoords(stateObj)) {
+          requestAnimationFrame(() => {
+            recenterCardMap(mapEl, lat, lon, zoom, FIT_PADDING_CARD);
+          });
+        }
+      };
+      applyEntities();
+      const uc = (mapEl as unknown as { updateComplete?: Promise<unknown> }).updateComplete;
+      if (uc) {
+        void uc.then(() => {
+          if (this._lastMapSig === mapSig) applyEntities();
+        });
+      } else if (typeof customElements !== 'undefined' && !customElements.get('ha-map')) {
+        void customElements.whenDefined('ha-map').then(() => {
+          if (this._lastMapSig === mapSig) applyEntities();
         });
       }
     }

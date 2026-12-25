@@ -334,6 +334,7 @@ export class M3eTimerCard extends LitElement {
     }
     forceCloseDialog(this._dialogEl, this._surfaceEl ?? null, () => {
       this._popupOpen = false;
+    this._stopPopupRingRaf();
       this._isClosing = false;
     });
   }
@@ -493,14 +494,15 @@ export class M3eTimerCard extends LitElement {
   }
 
   private _syncTicker(): void {
-    const hasActive = this._resolveAllTimers().some((t) => t.state === 'active');
+    const timers = this._resolveAllTimers();
+    const hasActive = timers.some((t) => t.state === 'active');
     if (hasActive && !this._tickTimer) {
       this._nowMs = Date.now();
       this._tickTimer = window.setInterval(() => {
         this._nowMs = Date.now();
-        const timers = this._resolveAllTimers();
+        const curTimers = this._resolveAllTimers();
         let stillActive = false;
-        for (const t of timers) {
+        for (const t of curTimers) {
           if (t.state === 'active') {
             if (t.finishesAtMs !== null && this._nowMs >= t.finishesAtMs) {
               this._triggerRinging(t.id);
@@ -514,6 +516,59 @@ export class M3eTimerCard extends LitElement {
     } else if (!hasActive && this._tickTimer) {
       this._stopTicker();
     }
+    this._syncPopupRingRaf(timers);
+  }
+
+  private _popupRingRafId: number | null = null;
+
+  private _stopPopupRingRaf(): void {
+    if (this._popupRingRafId !== null && typeof cancelAnimationFrame !== 'undefined') {
+      cancelAnimationFrame(this._popupRingRafId);
+      this._popupRingRafId = null;
+    }
+  }
+
+  private _syncPopupRingRaf(timers: ResolvedTimer[]): void {
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const activePopupTimer =
+      this._popupOpen && !reducedMotion
+        ? timers.find((t) => t.id === this._popupTimer?.id && t.state === 'active' && t.finishesAtMs !== null)
+        : undefined;
+    if (!activePopupTimer) {
+      this._stopPopupRingRaf();
+      return;
+    }
+    if (this._popupRingRafId !== null || typeof requestAnimationFrame === 'undefined') return;
+    const tick = () => {
+      if (!this._popupOpen) {
+        this._popupRingRafId = null;
+        return;
+      }
+      const latest = this._resolveAllTimers().find(
+        (t) => t.id === this._popupTimer?.id && t.state === 'active' && t.finishesAtMs !== null,
+      );
+      if (!latest || latest.finishesAtMs === null) {
+        this._popupRingRafId = null;
+        return;
+      }
+      const remSec = Math.max(0, (latest.finishesAtMs - Date.now()) / 1000);
+      const ring = this.shadowRoot?.querySelector('m3e-circular-progress.popup-ring-progress') as
+        | (HTMLElement & { value: number; max: number })
+        | null;
+      if (ring) {
+        ring.max = Math.max(1, latest.durationSec);
+        ring.value = remSec;
+      }
+      if (remSec > 0) {
+        this._popupRingRafId = requestAnimationFrame(tick);
+      } else {
+        this._popupRingRafId = null;
+      }
+    };
+    this._popupRingRafId = requestAnimationFrame(tick);
   }
 
   private _stopTicker(): void {
@@ -521,6 +576,7 @@ export class M3eTimerCard extends LitElement {
       window.clearInterval(this._tickTimer);
       this._tickTimer = undefined;
     }
+    this._stopPopupRingRaf();
   }
 
   private _triggerRinging(timerId: string): void {
@@ -1090,9 +1146,11 @@ export class M3eTimerCard extends LitElement {
         // ignore
       }
       this._popupOpen = false;
+    this._stopPopupRingRaf();
     }
     this._seedPopup(mode, timer);
     this._popupOpen = true;
+    this._syncTicker();
     this._isClosing = false;
     await this.updateComplete;
     if (this._dialogEl) {
@@ -1101,6 +1159,7 @@ export class M3eTimerCard extends LitElement {
         onRequestClose: () => this._closePopup(),
         onForceReset: () => {
           this._popupOpen = false;
+    this._stopPopupRingRaf();
           this._isClosing = false;
         },
       });
@@ -1112,6 +1171,7 @@ export class M3eTimerCard extends LitElement {
     this._isClosing = true;
     closeModalDialog(this._dialogEl, this._surfaceEl ?? null, () => {
       this._popupOpen = false;
+    this._stopPopupRingRaf();
       this._isClosing = false;
     });
   }
@@ -1713,6 +1773,7 @@ export class M3eTimerCard extends LitElement {
                       .size=${148}
                       thickness="thick"
                       .strokeWidth=${10}
+                      .continuous=${isActive}
                     >
                       <div class="readout">
                         <span class="popup-time">${formatSeconds(displaySec)}</span>

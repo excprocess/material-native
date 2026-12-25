@@ -23,7 +23,12 @@ const MOBILE_QUERY = '(max-width: 600px)';
 const SPRING_STIFFNESS = 380;
 const SPRING_DAMPING = 34;
 const DEAD_ZONE_PX = 6;
-const BODY_HANDOFF_PX = 8;
+const BODY_HANDOFF_PX = 12;
+
+function getViewportHeight(): number {
+  if (typeof window === 'undefined') return 844;
+  return Math.round(window.visualViewport?.height || window.innerHeight || 844);
+}
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
@@ -48,6 +53,17 @@ function isMobileViewport(): boolean {
     typeof window.matchMedia === 'function' &&
     window.matchMedia(MOBILE_QUERY).matches
   );
+}
+
+function isFormFieldFocused(): boolean {
+  if (typeof document === 'undefined') return false;
+  let active: Element | null = document.activeElement;
+  while (active && active.shadowRoot && active.shadowRoot.activeElement) {
+    active = active.shadowRoot.activeElement;
+  }
+  if (!active) return false;
+  const tag = active.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 }
 
 /**
@@ -84,6 +100,7 @@ export class SheetDetentController {
   private _dragActivated = false;
   private _dragMode: 'detent' | 'dismiss' | null = null;
   private _captureEl: HTMLElement | null = null;
+  private _bodyStartScrollTop = 0;
 
   constructor(opts: SheetDetentOptions) {
     this._opts = opts;
@@ -104,7 +121,7 @@ export class SheetDetentController {
     if (startedFullscreen && isMobileViewport()) {
       this._detent = 'expanded';
       this._p = 1;
-      const vh = window.innerHeight || 844;
+      const vh = getViewportHeight();
       this._restHeight = Math.round(vh * 0.78);
     } else {
       this._detent = 'resting';
@@ -160,6 +177,14 @@ export class SheetDetentController {
     }
     this._pendingFrame = false;
     this._dirtyFrame = false;
+    const surface = this._opts.getSurface();
+    if (surface && typeof surface.getAnimations === 'function') {
+      try {
+        for (const anim of surface.getAnimations()) anim.cancel();
+      } catch {
+        // ignore
+      }
+    }
   }
 
   public toggleDetent(): void {
@@ -210,12 +235,17 @@ export class SheetDetentController {
     if (!isMobileViewport()) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (!this._isExpandable()) return;
+    if (isFormFieldFocused()) return;
     // Do not hijack interactive sliders/inputs inside body
     for (const node of e.composedPath()) {
       if (!(node instanceof Element)) continue;
       if (node.tagName === 'INPUT' || node.tagName === 'TEXTAREA' || node.tagName === 'SELECT') return;
       if (node.getAttribute('role') === 'slider') return;
     }
+    const scroller = this._opts.getScroller?.() ?? null;
+    this._bodyStartScrollTop = scroller ? scroller.scrollTop : 0;
+    // Never hijack a touch that started while scrolled down (prevents momentum-scroll header jump)
+    if (this._detent === 'expanded' && this._bodyStartScrollTop > 1) return;
     this._beginPointerTracking(e, 'body');
   }
 
@@ -232,8 +262,11 @@ export class SheetDetentController {
   }
 
   private _ensureRestHeight(): number {
-    const vh = window.innerHeight || 844;
+    const vh = getViewportHeight();
     if (this._restHeight !== null && this._restHeight > 0 && this._restHeight < vh - 20) {
+      return this._restHeight;
+    }
+    if (this._dragActivated && this._restHeight !== null) {
       return this._restHeight;
     }
     const surface = this._opts.getSurface();
@@ -320,8 +353,8 @@ export class SheetDetentController {
         const hasOverflow = scroller ? scroller.scrollHeight > scroller.clientHeight + 2 : false;
 
         if (this._startDetent === 'expanded') {
-          // Only hand off to detent collapse when scrolled to the very top and dragging DOWN
-          if (scrollTop > 1 || dy <= 0) {
+          // Only hand off to detent collapse when scrollTop was ALREADY <= 1 at touch start and dragging DOWN
+          if (this._bodyStartScrollTop > 1 || scrollTop > 1 || dy <= 0) {
             this._detachWindowListeners();
             this._activePointerId = null;
             return;
@@ -354,7 +387,7 @@ export class SheetDetentController {
       }
     }
 
-    const vh = window.innerHeight || 844;
+    const vh = getViewportHeight();
     const restH = this._ensureRestHeight();
     const travel = Math.max(80, vh - restH);
 
@@ -482,7 +515,7 @@ export class SheetDetentController {
   private _applyFrameToDom(): void {
     const surface = this._opts.getSurface();
     if (!surface) return;
-    const vh = window.innerHeight || 844;
+    const vh = getViewportHeight();
     const restH = this._ensureRestHeight();
     const p = clamp(this._p, 0, 1);
     const cornerP = smoothstepCorner(p);
@@ -562,7 +595,7 @@ export class SheetDetentController {
       return;
     }
 
-    const vh = window.innerHeight || 844;
+    const vh = getViewportHeight();
     const restH = this._ensureRestHeight();
     const travel = Math.max(80, vh - restH);
 

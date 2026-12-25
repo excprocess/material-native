@@ -1870,22 +1870,30 @@ export class M3EGalleryCard extends LitElement {
       }
 
       @media (max-width: 600px) {
-        dialog.m3e-dialog.gallery-dialog {
+        dialog.m3e-dialog.gallery-dialog,
+        dialog.m3e-dialog.gallery-dialog[open] {
           position: fixed;
           inset: 0;
-          margin: auto 0 0 0;
-          width: 100%;
+          margin: 0;
+          padding: 0;
+          width: 100vw;
           max-width: 100vw;
-          max-height: 92dvh;
+          height: 100dvh;
+          max-height: 100dvh;
         }
 
-        .m3e-dialog-surface.gallery-dialog-surface {
+        dialog.m3e-dialog.gallery-dialog .m3e-dialog-surface.gallery-dialog-surface,
+        dialog.m3e-dialog.gallery-dialog[open] .m3e-dialog-surface.gallery-dialog-surface {
           --preview-max-w: 100vw;
-          --preview-max-h: min(86dvh, 740px);
+          --preview-max-h: 100dvh;
           width: 100%;
-          padding: 0;
-          border-radius: 28px 28px 0 0;
-          clip-path: inset(0 round 28px 28px 0 0);
+          height: 100dvh;
+          min-height: 100dvh;
+          max-width: 100vw;
+          max-height: 100dvh;
+          padding: var(--m3e-safe-top, 0px) 0 0 0;
+          border-radius: 0;
+          clip-path: none;
         }
 
         .preview-footer {

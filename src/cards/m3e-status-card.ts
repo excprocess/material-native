@@ -1518,6 +1518,59 @@ export class M3EStatusCard extends LitElement {
     return typeof v === 'number' ? Math.round(v * 100) : 0;
   }
 
+  private _onVolPointerDown = (e: PointerEvent): void => {
+    if (e.button !== 0) return;
+    const el = e.currentTarget as HTMLElement;
+    try {
+      el.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore synthetic pointer errors
+    }
+    if (this._volPendingTimer !== null) {
+      window.clearTimeout(this._volPendingTimer);
+      this._volPendingTimer = null;
+    }
+    this._volDragging = true;
+    this._updateVolFromPointer(e.clientX, el, false);
+  };
+
+  private _onVolPointerMove = (e: PointerEvent): void => {
+    if (!this._volDragging) return;
+    this._updateVolFromPointer(e.clientX, e.currentTarget as HTMLElement, false);
+  };
+
+  private _onVolPointerUp = (e: PointerEvent): void => {
+    if (!this._volDragging) return;
+    const el = e.currentTarget as HTMLElement;
+    try {
+      if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore synthetic pointer errors
+    }
+    this._updateVolFromPointer(e.clientX, el, true);
+    this._volDragging = false;
+    this._volBaseline = this._mediaEntity?.attributes.volume_level;
+    // Keep optimistic percentage for up to 10s until HA pushes updated volume_level
+    this._volPendingTimer = window.setTimeout(() => {
+      this._volPct = null;
+      this._volPendingTimer = null;
+    }, 10000);
+  };
+
+  private _updateVolFromPointer(clientX: number, el: HTMLElement, commit: boolean): void {
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const pct = Math.round(Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)) * 100);
+    this._volPct = pct;
+    const media = this._mediaEntity;
+    if (commit && this.hass && media) {
+      this.hass.callService('media_player', 'volume_set', {
+        entity_id: media.entity_id,
+        volume_level: Number((pct / 100).toFixed(2)),
+      });
+    }
+  }
+
   private _openMoreInfo(entityId: string, view?: 'info' | 'history' | 'settings'): void {
     this._dialogEl?.handoffToNative(
       () => {
@@ -3274,52 +3327,32 @@ export class M3EStatusCard extends LitElement {
         : nothing}
 
       <div class="modular-stack">
-        <!-- 2. Volume slider (M3E expressive slider with live dynamic speaker icon) -->
-        <m3e-slider
-          class="gh-media-vol-slider"
-          data-media-action="slider"
-          .size=${this._config?.slider_style === 'standard' ? 'standard' : 'expressive'}
-          .ticks=${this._config?.slider_ticks ?? 'never'}
-          .showValueLabel=${this._config?.slider_value_label !== false}
-          label="Volume"
-          .min=${0}
-          .max=${100}
-          .step=${1}
-          .unit=${'%'}
-          .value=${vol}
-          .valueLabel=${`${vol}%`}
-          @m3e-slider-input=${(e: CustomEvent<{ value: number }>) => {
-            if (this._volPendingTimer !== null) {
-              window.clearTimeout(this._volPendingTimer);
-              this._volPendingTimer = null;
-            }
-            this._volPct = e.detail.value;
-          }}
-          @m3e-slider-change=${(e: CustomEvent<{ value: number }>) => {
-            const next = e.detail.value;
-            this._volPct = next;
-            this._volBaseline = this._mediaEntity?.attributes.volume_level;
-            if (this.hass && entityId) {
-              void this.hass.callService('media_player', 'volume_set', {
-                entity_id: entityId,
-                volume_level: Number((next / 100).toFixed(2)),
-              });
-            }
-            if (this._volPendingTimer !== null) window.clearTimeout(this._volPendingTimer);
-            this._volPendingTimer = window.setTimeout(() => {
-              this._volPct = null;
-              this._volPendingTimer = null;
-            }, 10000);
-          }}
+        <!-- 2. Volume slider pill (9999px Google Home native style) -->
+        <div
+          class="volume-pill ${this._volDragging ? 'is-dragging' : ''}"
+          style="--vol-pct: ${vol}%;"
+          role="slider"
+          tabindex="0"
+          aria-label="Volume"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow=${vol}
+          @pointerdown=${this._onVolPointerDown}
+          @pointermove=${this._onVolPointerMove}
+          @pointerup=${this._onVolPointerUp}
+          @pointercancel=${this._onVolPointerUp}
         >
-          <m3e-dynamic-icon
-            slot="icon"
-            class="mini-svg"
-            icon="speaker"
-            .level=${normalizeVolumeIconLevel(vol, Boolean(entity?.attributes?.is_volume_muted), true).level}
-            .size=${22}
-          ></m3e-dynamic-icon>
-        </m3e-slider>
+          <div class="volume-pill-fill"></div>
+          <div class="volume-pill-content">
+            <m3e-dynamic-icon
+              class="mini-svg"
+              icon="speaker"
+              .level=${normalizeVolumeIconLevel(vol, Boolean(entity?.attributes?.is_volume_muted), true).level}
+              .size=${22}
+            ></m3e-dynamic-icon>
+            <span>${vol}%</span>
+          </div>
+        </div>
 
         <!-- 3. Open remote (only when device has an active associated remote.* entity) -->
         ${associatedRemote

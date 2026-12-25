@@ -218,6 +218,70 @@ export async function importMealieRecipeUrl(
   return resp?.recipe ?? null;
 }
 
+export interface MealieMealplanEntry {
+  mealplan_id?: number | string;
+  id?: number | string;
+  entry_date?: string;
+  date?: string;
+  entry_type?: MealieEntryType | string;
+  title?: string | null;
+  description?: string | null;
+  recipe?: MealieRecipe | null;
+  recipe_id?: string | null;
+}
+
+export async function fetchMealieMealplan(
+  hass: HomeAssistant,
+  options: { startDate?: string; endDate?: string; configEntryId?: string } = {},
+): Promise<MealieMealplanEntry[]> {
+  const payload: Record<string, unknown> = {};
+  if (options.startDate) payload.start_date = options.startDate;
+  if (options.endDate) payload.end_date = options.endDate;
+  const resp = await callMealieService<{ mealplan?: MealieMealplanEntry[] }>(
+    hass,
+    'get_mealplan',
+    payload,
+    options.configEntryId,
+    true,
+  );
+  return Array.isArray(resp?.mealplan) ? resp!.mealplan! : [];
+}
+
+export async function setMealieMealplan(
+  hass: HomeAssistant,
+  options: {
+    date: string;
+    entryType: MealieEntryType;
+    recipeId?: string;
+    noteTitle?: string;
+    noteText?: string;
+    configEntryId?: string;
+  },
+): Promise<void> {
+  const payload: Record<string, unknown> = {
+    date: options.date,
+    entry_type: options.entryType,
+  };
+  if (options.recipeId) payload.recipe_id = options.recipeId;
+  if (options.noteTitle?.trim()) payload.note_title = options.noteTitle.trim();
+  if (options.noteText?.trim()) payload.note_text = options.noteText.trim();
+  await callMealieService(hass, 'set_mealplan', payload, options.configEntryId, false);
+}
+
+export async function deleteMealieMealplan(
+  hass: HomeAssistant,
+  mealplanId: number | string,
+  configEntryId?: string,
+): Promise<void> {
+  await callMealieService(
+    hass,
+    'delete_mealplan',
+    { mealplan_id: mealplanId },
+    configEntryId,
+    false,
+  );
+}
+
 export async function addRecipeToMealplanToday(
   hass: HomeAssistant,
   recipeId: string,
@@ -228,13 +292,7 @@ export async function addRecipeToMealplanToday(
   const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
     now.getDate(),
   ).padStart(2, '0')}`;
-  await callMealieService(
-    hass,
-    'set_mealplan',
-    { date, entry_type: entryType, recipe_id: recipeId },
-    configEntryId,
-    false,
-  );
+  await setMealieMealplan(hass, { date, entryType, recipeId, configEntryId });
 }
 
 export async function addIngredientsToShoppingList(
@@ -426,6 +484,81 @@ function resolveUnitLabel(unit: MealieRecipeUnit | string | null | undefined): s
   return unit.name || '';
 }
 
+const UNICODE_FRACTION_VALUES: Record<string, number> = {
+  '⅛': 0.125,
+  '¼': 0.25,
+  '⅓': 1 / 3,
+  '⅜': 0.375,
+  '½': 0.5,
+  '⅝': 0.625,
+  '⅔': 2 / 3,
+  '¾': 0.75,
+  '⅞': 0.875,
+};
+
+/**
+ * Scales a leading textual quantity in unparsed ingredient strings such as:
+ * - "3 cucchiai di okara di soia"
+ * - "1,5 cucchiai di olio"
+ * - "1/2 bicchiere di latte"
+ * - "1 1/2 tazze di acqua"
+ * - "250g di farina"
+ * Leaves non-quantified items ("Tritatutto", "Sale q.b.") untouched.
+ */
+export function scaleLeadingQuantityText(raw: string, scale = 1, lang = 'it'): string {
+  const trimmed = raw.trim();
+  if (!trimmed || !Number.isFinite(scale) || scale <= 0 || Math.abs(scale - 1) < 0.0001) {
+    return trimmed;
+  }
+
+  // 1. Mixed fraction: "1 1/2 ..."
+  const mixed = trimmed.match(/^(\d+)\s+(\d+)\s*\/\s*(\d+)([\s\S]*)$/);
+  if (mixed) {
+    const den = Number(mixed[3]);
+    if (den > 0) {
+      const val = Number(mixed[1]) + Number(mixed[2]) / den;
+      return `${formatScaledQuantity(val * scale, lang)}${mixed[4]}`;
+    }
+  }
+
+  // 2. Simple fraction: "1/2 ..."
+  const frac = trimmed.match(/^(\d+)\s*\/\s*(\d+)([\s\S]*)$/);
+  if (frac) {
+    const den = Number(frac[2]);
+    if (den > 0) {
+      const val = Number(frac[1]) / den;
+      return `${formatScaledQuantity(val * scale, lang)}${frac[3]}`;
+    }
+  }
+
+  // 3. Unicode fraction: "½ ..." or "1 ½ ..."
+  const ufrac = trimmed.match(/^(?:(\d+)\s*)?([⅛¼⅓⅜½⅝⅔¾⅞])([\s\S]*)$/);
+  if (ufrac) {
+    const whole = ufrac[1] ? Number(ufrac[1]) : 0;
+    const fVal = UNICODE_FRACTION_VALUES[ufrac[2]] ?? 0;
+    const val = whole + fVal;
+    if (val > 0) {
+      return `${formatScaledQuantity(val * scale, lang)}${ufrac[3]}`;
+    }
+  }
+
+  // 4. Integer or decimal (supports '.' and ',', attached or spaced units like "250g" or "3 cucchiai")
+  const num = trimmed.match(/^(\d+(?:[.,]\d+)?)([\s\S]*)$/);
+  if (num) {
+    const rest = num[2];
+    // Avoid scaling things like "1° passo" or bare numbers followed by ':' (ratios/times)
+    if (rest && !/^[\s\p{L}]/u.test(rest)) {
+      return trimmed;
+    }
+    const val = Number(num[1].replace(',', '.'));
+    if (Number.isFinite(val) && val > 0) {
+      return `${formatScaledQuantity(val * scale, lang)}${rest}`;
+    }
+  }
+
+  return trimmed;
+}
+
 export function formatIngredientText(
   ing: MealieRecipeIngredient,
   scale = 1,
@@ -436,11 +569,20 @@ export function formatIngredientText(
   const unitStr = resolveUnitLabel(ing.unit);
   const foodName = ing.food?.name?.trim() || '';
 
-  if (!hasQty && !foodName) {
-    return (ing.display || ing.note || ing.original_text || '').trim();
+  if (!hasQty) {
+    const rawFallback = (ing.display || ing.note || ing.original_text || '').trim();
+    if (!foodName) {
+      return scaleLeadingQuantityText(rawFallback, scale, lang);
+    }
+    const core = [unitStr, foodName].filter(Boolean).join(' ');
+    const note = ing.note?.trim();
+    if (appendNote && note && !core.toLowerCase().includes(note.toLowerCase())) {
+      return scaleLeadingQuantityText(`${core} (${note})`, scale, lang);
+    }
+    return scaleLeadingQuantityText(core || rawFallback, scale, lang);
   }
 
-  const qtyStr = hasQty ? formatScaledQuantity((ing.quantity as number) * scale, lang) : '';
+  const qtyStr = formatScaledQuantity((ing.quantity as number) * scale, lang);
   const core = [qtyStr, unitStr, foodName].filter(Boolean).join(' ');
   const note = ing.note?.trim();
   if (appendNote && note && !core.toLowerCase().includes(note.toLowerCase())) {

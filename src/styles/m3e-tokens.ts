@@ -546,13 +546,11 @@ export const m3eDialogStyles = css`
       box-sizing: border-box;
     }
 
-    dialog.m3e-dialog:not(.is-fullscreen) {
-      transition:
-        width 360ms cubic-bezier(0.2, 0, 0, 1),
-        max-width 360ms cubic-bezier(0.2, 0, 0, 1);
-    }
-
-    /* Unified Right Supporting Pane for nested option selectors & sub-sheets on desktop */
+    /* Unified Right Supporting Pane for nested option selectors & sub-sheets on desktop.
+     * Width is driven strictly by content (fit-content): the primary .m3e-dialog-surface
+     * locks its exact resting width (flex: 0 0 auto) while only the side-pane wrapper
+     * animates its width from 0 to --m3e-side-pane-width. Zero competing transitions,
+     * zero primary compression, zero vertical bounce. */
     dialog.m3e-dialog[open].has-side-pane {
       display: flex;
       flex-direction: row;
@@ -564,20 +562,16 @@ export const m3eDialogStyles = css`
     }
 
     dialog.m3e-dialog[open].has-side-pane:not(.is-fullscreen):not(.is-side-sheet) {
-      width: min(var(--m3e-dialog-max-width), calc(100vw - 32px));
-      max-width: min(var(--m3e-dialog-max-width), calc(100vw - 32px));
+      width: fit-content;
+      max-width: calc(100vw - 32px);
     }
 
     dialog.m3e-dialog[open].has-side-pane:not(.is-fullscreen) {
       max-height: min(86dvh, 740px);
     }
 
-    dialog.m3e-dialog[open].has-side-pane:not(.is-fullscreen):not(.is-side-sheet):not(.is-wide-2pane) {
-      --m3e-dialog-max-width: min(800px, 92vw);
-    }
-
     dialog.m3e-dialog[open].is-wide-2pane.has-side-pane:not(.is-fullscreen) {
-      --m3e-dialog-max-width: min(860px, 94vw);
+      --m3e-dialog-primary-width: min(500px, calc(100vw - 48px));
     }
 
     dialog.m3e-dialog[open].is-wide-2pane.has-side-pane .m3e-adaptive-panes {
@@ -585,7 +579,8 @@ export const m3eDialogStyles = css`
     }
 
     dialog.m3e-dialog[open].is-side-sheet.has-side-pane:not(.is-fullscreen) {
-      --m3e-side-sheet-width: min(760px, 94vw);
+      width: fit-content;
+      max-width: min(780px, 94vw);
       border-radius: 28px 0 0 28px;
     }
 
@@ -596,9 +591,11 @@ export const m3eDialogStyles = css`
     }
 
     dialog.m3e-dialog[open].has-side-pane .m3e-dialog-surface {
-      flex: 1 1 auto;
+      flex: 0 0 auto;
+      flex-shrink: 0;
+      width: var(--m3e-dialog-primary-width, min(var(--m3e-dialog-max-width, 440px), calc(100vw - 48px)));
+      max-width: calc(100vw - 32px);
       min-width: 0;
-      max-width: none;
       border-radius: 0;
       clip-path: none;
       box-shadow: none;
@@ -607,6 +604,12 @@ export const m3eDialogStyles = css`
       flex-direction: column;
       min-height: 0;
       overflow-y: auto;
+    }
+
+    dialog.m3e-dialog[open].is-fullscreen.has-side-pane .m3e-dialog-surface {
+      flex: 1 1 auto;
+      width: auto;
+      max-width: none;
     }
 
     dialog.m3e-dialog[open].has-side-pane .m3e-side-pane-backdrop {
@@ -654,27 +657,6 @@ export const m3eDialogStyles = css`
 
     dialog.m3e-dialog[open].has-side-pane .m3e-side-pane.is-closing > * {
       animation: m3eSidePaneContentOut 180ms cubic-bezier(0.3, 0, 0.8, 0.15) forwards;
-    }
-
-    dialog.m3e-dialog[open].has-side-pane:has(.m3e-side-pane.is-closing):not(.is-fullscreen):not(.is-side-sheet):not(.is-wide-2pane),
-    dialog.m3e-dialog[open].has-side-pane:has(m3e-sub-sheet[closing]):not(.is-fullscreen):not(.is-side-sheet):not(.is-wide-2pane) {
-      --m3e-dialog-max-width: 440px;
-      transition-duration: 240ms;
-      transition-timing-function: cubic-bezier(0.3, 0, 0.8, 0.15);
-    }
-
-    dialog.m3e-dialog[open].is-wide-2pane.has-side-pane:has(.m3e-side-pane.is-closing):not(.is-fullscreen),
-    dialog.m3e-dialog[open].is-wide-2pane.has-side-pane:has(m3e-sub-sheet[closing]):not(.is-fullscreen) {
-      --m3e-dialog-max-width: var(--m3e-dialog-wide-width, 840px);
-      transition-duration: 240ms;
-      transition-timing-function: cubic-bezier(0.3, 0, 0.8, 0.15);
-    }
-
-    dialog.m3e-dialog[open].is-side-sheet.has-side-pane:has(.m3e-side-pane.is-closing):not(.is-fullscreen),
-    dialog.m3e-dialog[open].is-side-sheet.has-side-pane:has(m3e-sub-sheet[closing]):not(.is-fullscreen) {
-      --m3e-side-sheet-width: 420px;
-      transition-duration: 240ms;
-      transition-timing-function: cubic-bezier(0.3, 0, 0.8, 0.15);
     }
 
     dialog.m3e-dialog.is-closing .m3e-side-pane,

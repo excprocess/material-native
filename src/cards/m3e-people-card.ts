@@ -74,6 +74,7 @@ export class M3EPeopleCard extends LitElement {
   private _dragMoved = false;
   private _dragStartX = 0;
   private _dragScrollLeft = 0;
+  private _backdropPressStarted = false;
 
   public setConfig(config: M3EPeopleCardConfig): void {
     if (!config) {
@@ -736,8 +737,20 @@ export class M3EPeopleCard extends LitElement {
     return html`
       <dialog
         class="m3e-dialog people-dialog"
+        @pointerdown=${(e: PointerEvent) => {
+          this._backdropPressStarted =
+            e.target === this._dialogEl && e.composedPath()[0] === this._dialogEl;
+        }}
+        @pointercancel=${() => {
+          this._backdropPressStarted = false;
+        }}
         @click=${(e: MouseEvent) => {
-          if (e.target === this._dialogEl) this._closeMapPopup();
+          const started = this._backdropPressStarted;
+          this._backdropPressStarted = false;
+          if (!started) return;
+          if (e.target === this._dialogEl && e.composedPath()[0] === this._dialogEl) {
+            this._closeMapPopup();
+          }
         }}
         @cancel=${(e: Event) => {
           e.preventDefault();
@@ -1426,10 +1439,23 @@ export class M3EPeopleCard extends LitElement {
       }
 
       @media (max-width: 600px) {
+        dialog.m3e-dialog.people-dialog[open] {
+          display: flex;
+          flex-direction: column;
+          justify-content: flex-end;
+          width: 100vw;
+          max-width: 100vw;
+          margin: auto 0 0 0;
+        }
+
+        dialog.m3e-dialog.people-dialog[open] .m3e-dialog-surface.people-dialog-surface,
         .m3e-dialog-surface.people-dialog-surface {
           padding: 0;
+          width: 100%;
           max-width: 100%;
           height: min(78dvh, 640px);
+          min-height: min(78dvh, 640px);
+          opacity: 1;
         }
       }
     `,

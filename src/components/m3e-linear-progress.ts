@@ -232,7 +232,9 @@ export class M3ELinearProgress extends LitElement {
     const waveAmp = isWavyActive ? (this.animated ? 3.2 : 1.8) : 0;
     const showActive = !this.indeterminate && p > 0.005 && activeEnd > left;
     const showInactive = !this.indeterminate && p < 0.995 && right > inactiveStart + 1;
-    const showStop = this.showStopIndicator && !this.indeterminate && p < 0.98;
+    const showStop =
+      this.showStopIndicator && !this.interactive && !this.indeterminate && p < 0.98;
+    const thumbX = Math.max(left, Math.min(right - 4, splitX - 2));
 
     return html`
       <div
@@ -325,7 +327,7 @@ export class M3ELinearProgress extends LitElement {
                 ${this.interactive
                   ? svg`<rect
                       class="lin-thumb ${this._dragging ? 'is-dragging' : ''}"
-                      x=${(splitX - 2).toFixed(1)}
+                      x=${thumbX.toFixed(1)}
                       y=${(cy - 8).toFixed(1)}
                       width="4"
                       height="16"

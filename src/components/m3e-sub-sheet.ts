@@ -601,7 +601,8 @@ export class M3ESubSheet extends LitElement {
         :host([data-rendered]) {
           display: flex;
           flex-direction: column;
-          flex: 0 0 var(--m3e-side-pane-width, 360px);
+          flex: 0 0 auto;
+          flex-shrink: 0;
           width: var(--m3e-side-pane-width, 360px);
           max-width: var(--m3e-side-pane-width, 360px);
           min-height: 0;
@@ -609,11 +610,11 @@ export class M3ESubSheet extends LitElement {
           overflow: hidden;
           background: var(--m3e-sub-sheet-bg, var(--md-sys-color-surface, #131316));
           box-sizing: border-box;
-          animation: m3eSubSheetDesktopIn 360ms cubic-bezier(0.05, 0.7, 0.1, 1) both;
+          animation: m3eSubSheetDesktopIn 300ms cubic-bezier(0.2, 0, 0, 1) both;
         }
 
         :host([data-rendered][closing]) {
-          animation: m3eSubSheetDesktopOut 240ms cubic-bezier(0.3, 0, 0.8, 0.15) forwards;
+          animation: m3eSubSheetDesktopOut 220ms cubic-bezier(0.3, 0, 0.8, 0.15) forwards;
         }
 
         .sub-sheet-overlay {
@@ -625,9 +626,9 @@ export class M3ESubSheet extends LitElement {
         }
 
         .sheet {
-          flex: 1 1 auto;
-          width: 100%;
-          max-width: 100%;
+          flex: 0 0 auto;
+          width: var(--m3e-side-pane-width, 360px);
+          max-width: var(--m3e-side-pane-width, 360px);
           min-width: var(--m3e-side-pane-width, 360px);
           min-height: 0;
           max-height: 100%;

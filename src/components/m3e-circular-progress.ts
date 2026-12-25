@@ -20,6 +20,8 @@ export class M3ECircularProgress extends LitElement {
   @property({ type: Number }) public strokeWidth?: number;
   /** Optional visual gap in px between active and inactive rounded caps (default 4px, auto-scaled for large rings). */
   @property({ type: Number }) public gapPx?: number;
+  /** Disable CSS transitions when driven continuously at 60fps via requestAnimationFrame. */
+  @property({ type: Boolean, reflect: true }) public continuous = false;
 
   protected override render() {
     const size = Math.max(12, Number(this.size) || 48);
@@ -125,7 +127,7 @@ export class M3ECircularProgress extends LitElement {
 
     return html`
       <div
-        class="circ-root"
+        class="circ-root ${this.continuous ? 'is-continuous' : ''}"
         role="progressbar"
         aria-valuemin="0"
         aria-valuemax=${String(maxVal)}
@@ -178,6 +180,10 @@ export class M3ECircularProgress extends LitElement {
         var(--md-sys-color-secondary-container, var(--md-sys-color-surface-container-highest, #34343c))
       );
       stroke-linecap: round;
+      transition:
+        stroke-dasharray 260ms var(--m3e-ease-standard, cubic-bezier(0.2, 0, 0, 1)),
+        stroke-dashoffset 260ms var(--m3e-ease-standard, cubic-bezier(0.2, 0, 0, 1)),
+        transform 260ms var(--m3e-ease-standard, cubic-bezier(0.2, 0, 0, 1));
     }
 
     .active-arc {
@@ -185,11 +191,14 @@ export class M3ECircularProgress extends LitElement {
       stroke: var(--m3e-circular-progress-color, var(--md-sys-color-primary, #a8c7fa));
       stroke-linecap: round;
       transition:
-        stroke-dasharray 180ms cubic-bezier(0.2, 0, 0, 1),
-        stroke-dashoffset 180ms cubic-bezier(0.2, 0, 0, 1);
+        stroke-dasharray 260ms var(--m3e-ease-standard, cubic-bezier(0.2, 0, 0, 1)),
+        stroke-dashoffset 260ms var(--m3e-ease-standard, cubic-bezier(0.2, 0, 0, 1)),
+        transform 260ms var(--m3e-ease-standard, cubic-bezier(0.2, 0, 0, 1));
     }
 
-    .active-arc.is-indeterminate {
+    .active-arc.is-indeterminate,
+    .circ-root.is-continuous .active-arc,
+    .circ-root.is-continuous .track-arc {
       transition: none;
     }
 
@@ -218,7 +227,8 @@ export class M3ECircularProgress extends LitElement {
       .circ-svg.is-indeterminate {
         animation: none;
       }
-      .active-arc {
+      .active-arc,
+      .track-arc {
         transition: none;
       }
     }

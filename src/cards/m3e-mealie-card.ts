@@ -5,9 +5,9 @@ import { m3eBaseStyles } from '../styles/m3e-tokens';
 import { getLocale } from '../utils/i18n';
 import { m3ePress } from '../utils/m3e-press';
 import { ScrollFadeController } from '../utils/scroll-fade';
+import { SwipeRowController } from '../utils/swipe-row';
 import {
   addIngredientsToShoppingList,
-  addRecipeToMealplanToday,
   buildMealieImageUrl,
   buildMealieRecipeWebUrl,
   fetchMealieRecipeDetail,
@@ -19,7 +19,9 @@ import {
 } from '../utils/mealie-core';
 import '../components/m3e-mealie-recipe-dialog';
 import '../components/m3e-mealie-cooking-dialog';
-import '../components/m3e-sub-sheet';
+import '../components/m3e-mealie-plan-dialog';
+
+const MEALIE_SWIPE_OPEN_X = -164;
 
 @customElement('m3e-mealie-card')
 export class M3EMealieCard extends LitElement {
@@ -53,14 +55,15 @@ export class M3EMealieCard extends LitElement {
   @state() private _servings = 1;
   @state() private _checkedIngredients = new Set<number>();
 
-  // Quick actions sub-sheet for more_vert
-  @state() private _menuRecipe: MealieRecipe | null = null;
-  @state() private _menuMounted = false;
-  @state() private _menuOpen = false;
-  @state() private _menuStatus = '';
+  // Meal plan dialog state (Two-Phase Close Lifecycle)
+  @state() private _planRecipe: MealieRecipe | null = null;
+  @state() private _planMounted = false;
+  @state() private _planOpen = false;
+  @state() private _swipeToast = '';
 
   @query('.cat-strip') private _catStripEl?: HTMLElement;
 
+  private _swipe = new SwipeRowController(this);
   private _fetchToken = 0;
   private _hasFetched = false;
   private readonly _scrollFade = new ScrollFadeController(this);
@@ -286,11 +289,42 @@ export class M3EMealieCard extends LitElement {
     }
   }
 
-  private _openQuickMenu(recipe: MealieRecipe): void {
-    this._menuRecipe = recipe;
-    this._menuStatus = '';
-    this._menuMounted = true;
-    this._menuOpen = true;
+  private _openPlanDialog(recipe: MealieRecipe): void {
+    this._swipe.close();
+    this._planRecipe = recipe;
+    this._planMounted = true;
+    this._planOpen = true;
+  }
+
+  private async _quickAddShopping(recipe: MealieRecipe): Promise<void> {
+    this._swipe.close();
+    if (!this.hass) return;
+    const it = this._locale === 'it';
+    try {
+      const full =
+        (await fetchMealieRecipeDetail(
+          this.hass,
+          recipe.slug || recipe.recipe_id!,
+          this._config?.config_entry_id,
+        )) ?? recipe;
+      await addIngredientsToShoppingList(this.hass, full, {
+        configEntryId: this._config?.config_entry_id,
+        shoppingListId: this._config?.default_shopping_list_id,
+        shoppingListEntity: this._config?.shopping_list_entity,
+        lang: this.hass.language || this._locale,
+      });
+      this._swipeToast = it
+        ? 'Ingredienti aggiunti alla lista spesa'
+        : 'Ingredients added to shopping list';
+      window.setTimeout(() => {
+        this._swipeToast = '';
+      }, 2600);
+    } catch {
+      this._swipeToast = it ? 'Errore lista spesa' : 'Shopping list error';
+      window.setTimeout(() => {
+        this._swipeToast = '';
+      }, 2600);
+    }
   }
 
   private _toggleIngredientCheck(index: number): void {
@@ -530,63 +564,167 @@ export class M3EMealieCard extends LitElement {
                           ? formatMealieDuration(r.total_time_seconds, r.total_time, true)
                           : '';
                         const metaLine = this._buildMetaLine(r);
+                        const isSwiped = this._swipe.openKey === key;
+                        const canShop = Boolean(
+                          this._config?.shopping_list_entity || this._config?.default_shopping_list_id,
+                        );
+                        const webUrl = buildMealieRecipeWebUrl(r, this._config);
 
                         return html`
-                          <div
-                            class="recipe-row ${segCls}"
-                            role="button"
-                            tabindex="0"
-                            @pointerdown=${m3ePress}
-                            @click=${() => void this._openRecipe(r, false)}
-                            @keydown=${(e: KeyboardEvent) => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.preventDefault();
-                                void this._openRecipe(r, false);
-                              }
-                            }}
-                          >
-                            ${showImages
-                              ? html`
-                                  <div class="recipe-thumb">
-                                    ${imgUrl
-                                      ? html`<img
-                                          src=${imgUrl}
-                                          alt=${r.name}
-                                          loading="lazy"
-                                          @error=${() => {
-                                            const next = new Set(this._failedImgs);
-                                            next.add(key);
-                                            this._failedImgs = next;
-                                          }}
-                                        />`
-                                      : html`<ha-icon icon="mdi:silverware-fork-knife"></ha-icon>`}
-                                  </div>
-                                `
-                              : nothing}
-
-                            <div class="recipe-info">
-                              <span class="recipe-title">${r.name}</span>
-                              ${metaLine
-                                ? html`<span class="recipe-meta">${metaLine}</span>`
-                                : nothing}
-                            </div>
-
-                            <div class="recipe-trail">
-                              ${totalTime
-                                ? html`<span class="recipe-total">${totalTime}</span>`
-                                : nothing}
+                          <div class="recipe-swipe-wrap ${segCls}">
+                            <div class="recipe-swipe-actions" aria-hidden=${String(!isSwiped)}>
                               <button
                                 type="button"
-                                class="row-more-btn"
-                                aria-label=${it ? 'Azioni ricetta' : 'Recipe actions'}
-                                @pointerdown=${(e: PointerEvent) => e.stopPropagation()}
+                                class="swipe-circle-btn is-cook"
+                                aria-label=${it ? 'Modalità cucina' : 'Cooking mode'}
+                                title=${it ? 'Modalità cucina' : 'Cooking mode'}
+                                @pointerdown=${(e: PointerEvent) => {
+                                  e.stopPropagation();
+                                  m3ePress(e);
+                                }}
                                 @click=${(e: MouseEvent) => {
                                   e.stopPropagation();
-                                  this._openQuickMenu(r);
+                                  this._swipe.close();
+                                  void this._openRecipe(r, true);
                                 }}
                               >
-                                <ha-icon icon="mdi:dots-vertical"></ha-icon>
+                                <ha-icon icon="mdi:pot-steam-outline"></ha-icon>
                               </button>
+                              <button
+                                type="button"
+                                class="swipe-circle-btn is-plan"
+                                aria-label=${it ? 'Piano pasti' : 'Meal plan'}
+                                title=${it ? 'Piano pasti' : 'Meal plan'}
+                                @pointerdown=${(e: PointerEvent) => {
+                                  e.stopPropagation();
+                                  m3ePress(e);
+                                }}
+                                @click=${(e: MouseEvent) => {
+                                  e.stopPropagation();
+                                  this._openPlanDialog(r);
+                                }}
+                              >
+                                <ha-icon icon="mdi:calendar-plus"></ha-icon>
+                              </button>
+                              ${canShop
+                                ? html`
+                                    <button
+                                      type="button"
+                                      class="swipe-circle-btn is-third"
+                                      aria-label=${it ? 'Lista spesa' : 'Shopping list'}
+                                      title=${it ? 'Lista spesa' : 'Shopping list'}
+                                      @pointerdown=${(e: PointerEvent) => {
+                                        e.stopPropagation();
+                                        m3ePress(e);
+                                      }}
+                                      @click=${(e: MouseEvent) => {
+                                        e.stopPropagation();
+                                        void this._quickAddShopping(r);
+                                      }}
+                                    >
+                                      <ha-icon icon="mdi:cart-plus"></ha-icon>
+                                    </button>
+                                  `
+                                : webUrl
+                                  ? html`
+                                      <a
+                                        class="swipe-circle-btn is-third"
+                                        href=${webUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        aria-label=${it ? 'Apri in Mealie' : 'Open in Mealie'}
+                                        title=${it ? 'Apri in Mealie' : 'Open in Mealie'}
+                                        @pointerdown=${(e: PointerEvent) => {
+                                          e.stopPropagation();
+                                          m3ePress(e);
+                                        }}
+                                        @click=${(e: MouseEvent) => {
+                                          e.stopPropagation();
+                                          this._swipe.close();
+                                        }}
+                                      >
+                                        <ha-icon icon="mdi:open-in-new"></ha-icon>
+                                      </a>
+                                    `
+                                  : html`
+                                      <button
+                                        type="button"
+                                        class="swipe-circle-btn is-third"
+                                        aria-label=${it ? 'Apri ricetta' : 'Open recipe'}
+                                        title=${it ? 'Apri ricetta' : 'Open recipe'}
+                                        @pointerdown=${(e: PointerEvent) => {
+                                          e.stopPropagation();
+                                          m3ePress(e);
+                                        }}
+                                        @click=${(e: MouseEvent) => {
+                                          e.stopPropagation();
+                                          this._swipe.close();
+                                          void this._openRecipe(r, false);
+                                        }}
+                                      >
+                                        <ha-icon icon="mdi:book-open-variant"></ha-icon>
+                                      </button>
+                                    `}
+                            </div>
+
+                            <div
+                              class="recipe-row ${segCls}"
+                              style="transform: translate3d(${isSwiped ? MEALIE_SWIPE_OPEN_X : 0}px, 0, 0)"
+                              role="button"
+                              tabindex="0"
+                              @pointerdown=${(e: PointerEvent) =>
+                                this._swipe.onPointerDown(e, key, MEALIE_SWIPE_OPEN_X)}
+                              @pointermove=${(e: PointerEvent) => this._swipe.onPointerMove(e)}
+                              @pointerup=${() => this._swipe.onPointerUp()}
+                              @pointercancel=${() => this._swipe.onPointerCancel()}
+                              @click=${() => {
+                                if (this._swipe.consumeSuppressedClick()) return;
+                                if (this._swipe.openKey === key) {
+                                  this._swipe.close();
+                                  return;
+                                }
+                                void this._openRecipe(r, false);
+                              }}
+                              @keydown=${(e: KeyboardEvent) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  void this._openRecipe(r, false);
+                                }
+                              }}
+                            >
+                              ${showImages
+                                ? html`
+                                    <div class="recipe-thumb">
+                                      ${imgUrl
+                                        ? html`<img
+                                            src=${imgUrl}
+                                            alt=${r.name}
+                                            loading="lazy"
+                                            @error=${() => {
+                                              const next = new Set(this._failedImgs);
+                                              next.add(key);
+                                              this._failedImgs = next;
+                                            }}
+                                          />`
+                                        : html`<ha-icon icon="mdi:silverware-fork-knife"></ha-icon>`}
+                                    </div>
+                                  `
+                                : nothing}
+
+                              <div class="recipe-info">
+                                <span class="recipe-title">${r.name}</span>
+                                ${metaLine
+                                  ? html`<span class="recipe-meta">${metaLine}</span>`
+                                  : nothing}
+                              </div>
+
+                              ${totalTime
+                                ? html`
+                                    <div class="recipe-trail">
+                                      <span class="recipe-total">${totalTime}</span>
+                                    </div>
+                                  `
+                                : nothing}
                             </div>
                           </div>
                         `;
@@ -670,126 +808,27 @@ export class M3EMealieCard extends LitElement {
           `
         : nothing}
 
-      <!-- Quick Actions Sub-Sheet for more_vert -->
-      ${this._menuMounted && this._menuRecipe
-        ? (() => {
-            const mr = this._menuRecipe!;
-            const webUrl = buildMealieRecipeWebUrl(mr, this._config);
-            const canShop = Boolean(
-              this._config?.shopping_list_entity || this._config?.default_shopping_list_id,
-            );
-            return html`
-              <m3e-sub-sheet
-                .open=${this._menuOpen}
-                .title=${mr.name}
-                bodyMode="list"
-                @m3e-close=${() => {
-                  this._menuOpen = false;
-                }}
-                @m3e-closed=${() => {
-                  this._menuMounted = false;
-                  this._menuRecipe = null;
-                }}
-              >
-                <div class="quick-actions-list">
-                  <button
-                    type="button"
-                    class="quick-action-row"
-                    @click=${() => {
-                      this._menuOpen = false;
-                      void this._openRecipe(mr, false);
-                    }}
-                  >
-                    <ha-icon icon="mdi:book-open-variant"></ha-icon>
-                    <span>${it ? 'Apri ricetta' : 'Open recipe'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    class="quick-action-row"
-                    @click=${() => {
-                      this._menuOpen = false;
-                      void this._openRecipe(mr, true);
-                    }}
-                  >
-                    <ha-icon icon="mdi:pot-steam-outline"></ha-icon>
-                    <span>${it ? 'Avvia modalità cucina' : 'Start cooking mode'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    class="quick-action-row"
-                    @click=${async () => {
-                      if (!this.hass) return;
-                      try {
-                        await addRecipeToMealplanToday(
-                          this.hass,
-                          mr.recipe_id || mr.id || mr.slug,
-                          'dinner',
-                          this._config?.config_entry_id,
-                        );
-                        this._menuStatus = it
-                          ? 'Aggiunta al piano pasti di oggi'
-                          : 'Added to today’s meal plan';
-                      } catch {
-                        this._menuStatus = it ? 'Errore piano pasti' : 'Meal plan error';
-                      }
-                    }}
-                  >
-                    <ha-icon icon="mdi:calendar-plus"></ha-icon>
-                    <span>${it ? 'Aggiungi al piano pasti oggi' : 'Add to today’s meal plan'}</span>
-                  </button>
-                  ${canShop
-                    ? html`
-                        <button
-                          type="button"
-                          class="quick-action-row"
-                          @click=${async () => {
-                            if (!this.hass) return;
-                            try {
-                              const full =
-                                (await fetchMealieRecipeDetail(
-                                  this.hass,
-                                  mr.slug || mr.recipe_id!,
-                                  this._config?.config_entry_id,
-                                )) ?? mr;
-                              await addIngredientsToShoppingList(this.hass, full, {
-                                configEntryId: this._config?.config_entry_id,
-                                shoppingListId: this._config?.default_shopping_list_id,
-                                shoppingListEntity: this._config?.shopping_list_entity,
-                                lang: this.hass.language || this._locale,
-                              });
-                              this._menuStatus = it
-                                ? 'Ingredienti aggiunti alla lista spesa'
-                                : 'Ingredients added to shopping list';
-                            } catch {
-                              this._menuStatus = it ? 'Errore lista spesa' : 'Shopping list error';
-                            }
-                          }}
-                        >
-                          <ha-icon icon="mdi:cart-plus"></ha-icon>
-                          <span>${it ? 'Aggiungi alla lista spesa' : 'Add to shopping list'}</span>
-                        </button>
-                      `
-                    : nothing}
-                  ${webUrl
-                    ? html`
-                        <a
-                          class="quick-action-row"
-                          href=${webUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          <ha-icon icon="mdi:open-in-new"></ha-icon>
-                          <span>${it ? 'Apri in Mealie' : 'Open in Mealie'}</span>
-                        </a>
-                      `
-                    : nothing}
-                  ${this._menuStatus
-                    ? html`<div class="quick-status">${this._menuStatus}</div>`
-                    : nothing}
-                </div>
-              </m3e-sub-sheet>
-            `;
-          })()
+      ${this._swipeToast
+        ? html`<div class="swipe-toast" role="status">${this._swipeToast}</div>`
+        : nothing}
+
+      <!-- Meal Plan Dialog -->
+      ${this._planMounted && this._planRecipe
+        ? html`
+            <m3e-mealie-plan-dialog
+              .hass=${this.hass}
+              .open=${this._planOpen}
+              .recipe=${this._planRecipe}
+              .configEntryId=${this._config?.config_entry_id}
+              @m3e-close=${() => {
+                this._planOpen = false;
+              }}
+              @m3e-closed=${() => {
+                this._planMounted = false;
+                this._planRecipe = null;
+              }}
+            ></m3e-mealie-plan-dialog>
+          `
         : nothing}
     `;
   }
@@ -1065,11 +1104,73 @@ export class M3EMealieCard extends LitElement {
         min-width: 0;
       }
 
+      .recipe-swipe-wrap {
+        position: relative;
+        overflow: hidden;
+        border-radius: 4px;
+      }
+
+      .recipe-swipe-wrap.is-first {
+        border-radius: 20px 20px 4px 4px;
+      }
+
+      .recipe-swipe-wrap.is-last {
+        border-radius: 4px 4px 20px 20px;
+      }
+
+      .recipe-swipe-wrap.is-single {
+        border-radius: 20px;
+      }
+
+      .recipe-swipe-actions {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+        padding: 0 10px;
+        background: var(--md-sys-color-surface-container, #1e1f24);
+      }
+
+      .swipe-circle-btn {
+        appearance: none;
+        border: 0;
+        width: 44px;
+        height: 44px;
+        border-radius: 9999px;
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        text-decoration: none;
+        flex-shrink: 0;
+        --mdc-icon-size: 20px;
+      }
+
+      .swipe-circle-btn.is-cook {
+        background: var(--md-sys-color-primary-container, #38497e);
+        color: var(--md-sys-color-on-primary-container, #dbe1ff);
+      }
+
+      .swipe-circle-btn.is-plan {
+        background: var(--md-sys-color-secondary-container, #3e4759);
+        color: var(--md-sys-color-on-secondary-container, #dae2f9);
+      }
+
+      .swipe-circle-btn.is-third {
+        background: var(--md-sys-color-tertiary-container, #573e5c);
+        color: var(--md-sys-color-on-tertiary-container, #fbd7fc);
+      }
+
       .recipe-row {
+        position: relative;
+        z-index: 1;
+        touch-action: pan-y;
+        transition: transform 280ms var(--m3e-spring-spatial-fast, cubic-bezier(0.34, 1.45, 0.64, 1));
         display: flex;
         align-items: center;
         gap: 12px;
-        padding: 10px 8px 10px 10px;
+        padding: 10px 14px 10px 10px;
         background: var(--md-sys-color-surface-container-high, #29292f);
         color: var(--md-sys-color-on-surface, #e3e2e6);
         border-radius: 4px;
@@ -1077,6 +1178,17 @@ export class M3EMealieCard extends LitElement {
         width: 100%;
         min-width: 0;
         box-sizing: border-box;
+      }
+
+      .swipe-toast {
+        margin-top: 8px;
+        padding: 8px 14px;
+        border-radius: 9999px;
+        background: var(--md-sys-color-inverse-surface, #e3e2e6);
+        color: var(--md-sys-color-inverse-on-surface, #1a1b1f);
+        font-size: 12.5px;
+        font-weight: 500;
+        text-align: center;
       }
 
       .recipe-row.is-first,
@@ -1206,41 +1318,6 @@ export class M3EMealieCard extends LitElement {
 
       .mealie-empty.is-err {
         color: var(--md-sys-color-error, #ffb4ab);
-      }
-
-      /* Quick Actions Sub-Sheet */
-      .quick-actions-list {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-      }
-
-      .quick-action-row {
-        appearance: none;
-        border: 0;
-        width: 100%;
-        min-height: 48px;
-        padding: 0 14px;
-        border-radius: 16px;
-        background: var(--md-sys-color-surface-container-high, #29292f);
-        color: var(--md-sys-color-on-surface, #e3e2e6);
-        font: inherit;
-        font-size: 14px;
-        font-weight: 500;
-        text-decoration: none;
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        cursor: pointer;
-        box-sizing: border-box;
-        --mdc-icon-size: 20px;
-      }
-
-      .quick-status {
-        padding: 6px 8px 0;
-        font-size: 12px;
-        font-weight: 500;
-        color: var(--md-sys-color-primary, #a8c7fa);
       }
     `,
   ];

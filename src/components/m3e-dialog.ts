@@ -109,6 +109,17 @@ export class M3EDialog extends LitElement {
     ) {
       return;
     }
+    // Skip auto-promotion while a form input is focused so mobile virtual keyboard resize never fights layout.
+    let activeEl: Element | null = document.activeElement;
+    while (activeEl && activeEl.shadowRoot && activeEl.shadowRoot.activeElement) {
+      activeEl = activeEl.shadowRoot.activeElement;
+    }
+    if (
+      activeEl &&
+      (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT')
+    ) {
+      return;
+    }
     const dialog = this._dialogEl;
     const surface = this._surfaceEl;
     if (!dialog || !surface || !dialog.open) return;
@@ -178,7 +189,10 @@ export class M3EDialog extends LitElement {
     this._headerSubOpen = false;
     this._detachAutoPromote();
     this._detents.reset();
-    if (this._dialogEl) this._dialogEl.style.width = '';
+    if (this._dialogEl) {
+      this._dialogEl.style.width = '';
+      this._dialogEl.style.removeProperty('--m3e-dialog-primary-width');
+    }
   }
 
   public disconnectedCallback(): void {
@@ -228,6 +242,22 @@ export class M3EDialog extends LitElement {
       this.closing = false;
       this._rendered = true;
       this._clearFreeze();
+    }
+    if (
+      changedProps.has('hasSidePane') &&
+      this._dialogEl &&
+      typeof window !== 'undefined' &&
+      window.matchMedia('(min-width: 768px)').matches
+    ) {
+      const wasSide = Boolean(changedProps.get('hasSidePane'));
+      if (this.hasSidePane && !wasSide && this.archetype !== 'two-pane' && this.archetype !== 'fullscreen') {
+        const w = this._surfaceEl?.getBoundingClientRect().width ?? 0;
+        if (w > 120) {
+          this._dialogEl.style.setProperty('--m3e-dialog-primary-width', `${Math.round(w)}px`);
+        }
+      } else if (!this.hasSidePane && wasSide) {
+        this._dialogEl.style.removeProperty('--m3e-dialog-primary-width');
+      }
     }
   }
 
@@ -771,12 +801,17 @@ export class M3EDialog extends LitElement {
           display: flex;
           flex-direction: row;
           align-items: stretch;
-          flex: 1 1 auto;
-          width: 100%;
+          flex: 0 0 auto;
+          width: auto;
           min-width: 0;
           max-height: inherit;
           background: var(--md-sys-color-surface, #131316);
           border-radius: inherit;
+        }
+
+        dialog.m3e-dialog[open].is-fullscreen.has-side-pane .m3e-dialog-stage {
+          flex: 1 1 auto;
+          width: 100%;
         }
 
         .m3e-sheet-handle-zone,

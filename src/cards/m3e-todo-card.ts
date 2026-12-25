@@ -8,6 +8,7 @@ import { getLocale } from '../utils/i18n';
 import { m3ePress } from '../utils/m3e-press';
 import { SwipeRowController } from '../utils/swipe-row';
 import '../components/m3e-popup-header';
+import '../components/m3e-checkbox';
 
 // HA TodoEntityFeature bitmask
 const TODO_FEATURE_CREATE = 1;
@@ -633,12 +634,9 @@ export class M3ETodoCard extends LitElement {
             ${item.dueLabel ? html`<span class="row-meta">${item.dueLabel}</span>` : nothing}
           </div>
 
-          <button
-            type="button"
-            role="checkbox"
-            class="m3e-check-btn ${isChecked ? 'is-checked' : ''}"
-            aria-checked=${String(isChecked)}
-            aria-label=${isCompletedRow
+          <m3e-checkbox
+            .checked=${isChecked}
+            .label=${isCompletedRow
               ? it
                 ? `Ripristina ${item.summary}`
                 : `Restore ${item.summary}`
@@ -646,18 +644,11 @@ export class M3ETodoCard extends LitElement {
                 ? `Completa ${item.summary}`
                 : `Complete ${item.summary}`}
             @pointerdown=${(e: PointerEvent) => e.stopPropagation()}
-            @click=${(e: MouseEvent) => {
-              e.stopPropagation();
+            @click=${(e: MouseEvent) => e.stopPropagation()}
+            @m3e-change=${() => {
               this._toggleItemStatus(item, !isCompletedRow);
             }}
-          >
-            <span class="m3e-check-state-layer" aria-hidden="true"></span>
-            <span class="m3e-check-box">
-              <svg class="m3e-check-svg" viewBox="0 0 18 18" aria-hidden="true">
-                <path class="m3e-check-path" d="M3.8 9.2L7.3 12.7L14.2 5.5" />
-              </svg>
-            </span>
-          </button>
+          ></m3e-checkbox>
         </div>
       </li>
     `;

@@ -8,6 +8,7 @@ import { getLocale } from '../utils/i18n';
 import { m3ePress } from '../utils/m3e-press';
 import { onM3ESwitchPointerDown } from '../utils/m3e-switch-drag';
 import { SwipeRowController } from '../utils/swipe-row';
+import { m3eCollapsibleStyles } from '../utils/m3e-collapsible';
 import '../components/m3e-popup-header';
 import '../components/m3e-dialog';
 
@@ -877,33 +878,6 @@ export class M3ECalendarCard extends LitElement {
     }
   }
 
-  private _computeDateTimeLabel = (schema: { name: string }): string => {
-    const it = this._isIt;
-    if (schema.name === 'start_date' || schema.name === 'start_datetime') {
-      return it ? 'Inizio' : 'Start';
-    }
-    if (schema.name === 'end_date' || schema.name === 'end_datetime') {
-      return it ? 'Fine' : 'End';
-    }
-    return schema.name;
-  };
-
-  private _onPopupDateTimeChanged(e: CustomEvent<{ value: Record<string, string> }>): void {
-    if (!this._draft) return;
-    const val = e.detail.value;
-    if (this._draft.allDay) {
-      const startDate = val.start_date || this._draft.startDate;
-      let endDate = val.end_date || this._draft.endDate;
-      if (endDate < startDate) endDate = startDate;
-      this._draft = { ...this._draft, startDate, endDate };
-    } else {
-      const startDatetime = val.start_datetime || this._draft.startDatetime;
-      let endDatetime = val.end_datetime || this._draft.endDatetime;
-      if (endDatetime < startDatetime) endDatetime = startDatetime;
-      this._draft = { ...this._draft, startDatetime, endDatetime };
-    }
-  }
-
   // --- Rendering ---
 
   protected render() {
@@ -1524,19 +1498,62 @@ export class M3ECalendarCard extends LitElement {
     const canDelete =
       draft.mode === 'edit' && canDeleteCalendarEvent(this.hass, draft, draft.entityId, cfgFlags);
 
-    const dtSchema = draft.allDay
-      ? [
-          { name: 'start_date', selector: { date: {} } },
-          { name: 'end_date', selector: { date: {} } },
-        ]
-      : [
-          { name: 'start_datetime', selector: { datetime: {} } },
-          { name: 'end_datetime', selector: { datetime: {} } },
-        ];
+    const startDatePart = draft.allDay
+      ? draft.startDate
+      : draft.startDatetime.slice(0, 10) || draft.startDate;
+    const endDatePart = draft.allDay
+      ? draft.endDate
+      : draft.endDatetime.slice(0, 10) || draft.endDate;
+    const startTimePart = (draft.startDatetime.slice(11, 16) || '09:00').slice(0, 5);
+    const endTimePart = (draft.endDatetime.slice(11, 16) || '10:00').slice(0, 5);
 
-    const dtData = draft.allDay
-      ? { start_date: draft.startDate, end_date: draft.endDate }
-      : { start_datetime: draft.startDatetime, end_datetime: draft.endDatetime };
+    const updateDateField = (which: 'start' | 'end', dateVal: string) => {
+      if (!canEdit || !dateVal || !this._draft) return;
+      const cur = this._draft;
+      if (which === 'start') {
+        const nextEndDate = cur.endDate < dateVal ? dateVal : cur.endDate;
+        const sTime = (cur.startDatetime.slice(11, 16) || '09:00').slice(0, 5);
+        const eTime = (cur.endDatetime.slice(11, 16) || '10:00').slice(0, 5);
+        const nextStartDt = `${dateVal} ${sTime}:00`;
+        let nextEndDt = `${nextEndDate} ${eTime}:00`;
+        if (nextEndDt < nextStartDt) nextEndDt = nextStartDt;
+        this._draft = {
+          ...cur,
+          startDate: dateVal,
+          endDate: nextEndDate,
+          startDatetime: nextStartDt,
+          endDatetime: nextEndDt,
+        };
+      } else {
+        const clampedEnd = dateVal < cur.startDate ? cur.startDate : dateVal;
+        const eTime = (cur.endDatetime.slice(11, 16) || '10:00').slice(0, 5);
+        let nextEndDt = `${clampedEnd} ${eTime}:00`;
+        if (nextEndDt < cur.startDatetime) nextEndDt = cur.startDatetime;
+        this._draft = {
+          ...cur,
+          endDate: clampedEnd,
+          endDatetime: nextEndDt,
+        };
+      }
+    };
+
+    const updateTimeField = (which: 'start' | 'end', timeVal: string) => {
+      if (!canEdit || !timeVal || !this._draft) return;
+      const cleanTime = timeVal.slice(0, 5);
+      const cur = this._draft;
+      if (which === 'start') {
+        const sDate = cur.startDatetime.slice(0, 10) || cur.startDate;
+        const nextStartDt = `${sDate} ${cleanTime}:00`;
+        let nextEndDt = cur.endDatetime;
+        if (nextEndDt < nextStartDt) nextEndDt = nextStartDt;
+        this._draft = { ...cur, startDatetime: nextStartDt, endDatetime: nextEndDt };
+      } else {
+        const eDate = cur.endDatetime.slice(0, 10) || cur.endDate;
+        let nextEndDt = `${eDate} ${cleanTime}:00`;
+        if (nextEndDt < cur.startDatetime) nextEndDt = cur.startDatetime;
+        this._draft = { ...cur, endDatetime: nextEndDt };
+      }
+    };
 
     return html`
       <dialog
@@ -1592,6 +1609,7 @@ export class M3ECalendarCard extends LitElement {
                       <button
                         type="button"
                         class="cal-select-pill ${draft.entityId === m.entityId ? 'active' : ''}"
+                        @pointerdown=${m3ePress}
                         @click=${() => {
                           this._draft = { ...draft, entityId: m.entityId };
                         }}
@@ -1648,14 +1666,62 @@ export class M3ECalendarCard extends LitElement {
             </div>
 
             <div class="native-datetime-box">
-              <ha-form
-                .hass=${this.hass}
-                .data=${dtData}
-                .schema=${dtSchema}
-                .computeLabel=${this._computeDateTimeLabel}
-                @value-changed=${(e: CustomEvent<{ value: Record<string, string> }>) =>
-                  this._onPopupDateTimeChanged(e)}
-              ></ha-form>
+              <div class="cal-dt-grid">
+                <label class="cal-dt-field">
+                  <span class="cal-dt-label">${it ? 'Data inizio' : 'Start date'}</span>
+                  <input
+                    type="date"
+                    class="cal-dt-input"
+                    .value=${startDatePart}
+                    ?disabled=${!canEdit}
+                    @change=${(e: Event) =>
+                      updateDateField('start', (e.target as HTMLInputElement).value)}
+                  />
+                </label>
+                <label class="cal-dt-field">
+                  <span class="cal-dt-label">${it ? 'Data fine' : 'End date'}</span>
+                  <input
+                    type="date"
+                    class="cal-dt-input"
+                    .value=${endDatePart}
+                    .min=${startDatePart}
+                    ?disabled=${!canEdit}
+                    @change=${(e: Event) =>
+                      updateDateField('end', (e.target as HTMLInputElement).value)}
+                  />
+                </label>
+              </div>
+
+              <div class="m3e-collapsible ${!draft.allDay ? 'is-open' : ''}">
+                <div class="m3e-collapsible-inner">
+                  <div class="cal-dt-grid cal-time-grid">
+                    <label class="cal-dt-field">
+                      <span class="cal-dt-label">${it ? 'Ora inizio' : 'Start time'}</span>
+                      <input
+                        type="time"
+                        step="60"
+                        class="cal-dt-input"
+                        .value=${startTimePart}
+                        ?disabled=${!canEdit}
+                        @change=${(e: Event) =>
+                          updateTimeField('start', (e.target as HTMLInputElement).value)}
+                      />
+                    </label>
+                    <label class="cal-dt-field">
+                      <span class="cal-dt-label">${it ? 'Ora fine' : 'End time'}</span>
+                      <input
+                        type="time"
+                        step="60"
+                        class="cal-dt-input"
+                        .value=${endTimePart}
+                        ?disabled=${!canEdit}
+                        @change=${(e: Event) =>
+                          updateTimeField('end', (e.target as HTMLInputElement).value)}
+                      />
+                    </label>
+                  </div>
+                </div>
+              </div>
             </div>
           </section>
 
@@ -1687,6 +1753,7 @@ export class M3ECalendarCard extends LitElement {
                     type="button"
                     class="popup-delete-btn"
                     ?disabled=${this._saving}
+                    @pointerdown=${m3ePress}
                     @click=${() => {
                       if (!this._confirmDelete) {
                         this._confirmDelete = true;
@@ -1733,6 +1800,37 @@ export class M3ECalendarCard extends LitElement {
     const hasDescription = Boolean(ev.description.trim());
     const hasRecurrence = Boolean(ev.rrule || ev.recurrenceId);
 
+    const headerActions = [
+      ...(canEdit
+        ? [
+            {
+              id: 'edit',
+              shape: 'circle' as const,
+              icon: 'mdi:pencil',
+              label: it ? 'Modifica' : 'Edit',
+              tap_action: { action: 'card-action' as const, card_action: 'edit' },
+            },
+          ]
+        : []),
+      ...(canDelete
+        ? [
+            {
+              id: 'delete',
+              shape: 'circle' as const,
+              icon: this._detailConfirmDelete ? 'mdi:check' : 'mdi:delete-outline',
+              label: this._detailConfirmDelete
+                ? it
+                  ? 'Conferma eliminazione'
+                  : 'Confirm delete'
+                : it
+                  ? 'Elimina'
+                  : 'Delete',
+              tap_action: { action: 'card-action' as const, card_action: 'delete' },
+            },
+          ]
+        : []),
+    ];
+
     return html`
       <m3e-dialog
         class="event-detail-dialog"
@@ -1751,20 +1849,38 @@ export class M3ECalendarCard extends LitElement {
         <m3e-popup-header
           slot="header"
           .hass=${this.hass}
-          .defaultTitle=${ev.title}
-          .subtitle=${calName}
+          .defaultTitle=${''}
+          .defaultActions=${headerActions}
           @m3e-close=${() => {
             this._detailOpen = false;
+          }}
+          @m3e-header-card-action=${(e: CustomEvent<{ action: string }>) => {
+            if (e.detail.action === 'edit' && canEdit) {
+              this._transitionDetailToEdit(ev);
+            } else if (e.detail.action === 'delete' && canDelete && !this._saving) {
+              if (!this._detailConfirmDelete) {
+                this._detailConfirmDelete = true;
+                return;
+              }
+              void this._deleteEvent({
+                entityId: ev.entityId,
+                uid: ev.uid,
+                recurrenceId: ev.recurrenceId,
+              });
+            }
           }}
         ></m3e-popup-header>
 
         <div slot="primary" class="event-detail-body">
-          <div class="event-detail-cal-badge">
-            <span class="cal-dot" style="background:${calColor}"></span>
-            <span>${calName}</span>
+          <div class="event-detail-hero">
+            <span class="event-detail-dot" style="background:${calColor}" aria-hidden="true"></span>
+            <div class="event-detail-hero-col">
+              <h2 class="event-detail-title">${ev.title}</h2>
+              <span class="event-detail-cal-name">${calName}</span>
+            </div>
           </div>
 
-          <div class="event-detail-card">
+          <div class="event-detail-row">
             <ha-icon
               class="event-detail-icon"
               icon=${ev.allDay ? 'mdi:calendar-today' : 'mdi:clock-outline'}
@@ -1779,23 +1895,10 @@ export class M3ECalendarCard extends LitElement {
 
           ${hasLocation
             ? html`
-                <div class="event-detail-card">
+                <div class="event-detail-row">
                   <ha-icon class="event-detail-icon" icon="mdi:map-marker-outline"></ha-icon>
                   <div class="event-detail-col">
-                    <span class="event-detail-label">${it ? 'Luogo' : 'Location'}</span>
                     <span class="event-detail-text">${ev.location.trim()}</span>
-                  </div>
-                </div>
-              `
-            : nothing}
-
-          ${hasDescription
-            ? html`
-                <div class="event-detail-card is-description">
-                  <ha-icon class="event-detail-icon" icon="mdi:text-box-outline"></ha-icon>
-                  <div class="event-detail-col">
-                    <span class="event-detail-label">${it ? 'Note' : 'Notes'}</span>
-                    <div class="event-detail-desc">${ev.description.trim()}</div>
                   </div>
                 </div>
               `
@@ -1803,11 +1906,40 @@ export class M3ECalendarCard extends LitElement {
 
           ${hasRecurrence
             ? html`
-                <div class="event-detail-card">
+                <div class="event-detail-row">
                   <ha-icon class="event-detail-icon" icon="mdi:repeat"></ha-icon>
                   <div class="event-detail-col">
-                    <span class="event-detail-primary">${this._formatRecurrence(ev.rrule)}</span>
+                    <span class="event-detail-text">${this._formatRecurrence(ev.rrule)}</span>
                   </div>
+                </div>
+              `
+            : nothing}
+
+          ${hasDescription
+            ? html`
+                <div class="event-detail-row is-description">
+                  <ha-icon class="event-detail-icon" icon="mdi:text-subject"></ha-icon>
+                  <div class="event-detail-col">
+                    <div class="event-detail-desc">${ev.description.trim()}</div>
+                  </div>
+                </div>
+              `
+            : nothing}
+
+          ${this._detailConfirmDelete
+            ? html`
+                <div class="event-detail-confirm-bar">
+                  <span>${it ? 'Tocca di nuovo elimina per confermare' : 'Tap delete again to confirm'}</span>
+                  <button
+                    type="button"
+                    class="event-detail-cancel-del"
+                    @pointerdown=${m3ePress}
+                    @click=${() => {
+                      this._detailConfirmDelete = false;
+                    }}
+                  >
+                    ${it ? 'Annulla' : 'Cancel'}
+                  </button>
                 </div>
               `
             : nothing}
@@ -1816,58 +1948,6 @@ export class M3ECalendarCard extends LitElement {
             ? html`<div class="popup-error">${this._popupError}</div>`
             : nothing}
         </div>
-
-        ${canEdit || canDelete
-          ? html`
-              <div slot="footer" class="event-detail-actions">
-                ${canEdit
-                  ? html`
-                      <button
-                        type="button"
-                        class="detail-action-btn is-edit"
-                        @pointerdown=${m3ePress}
-                        @click=${() => this._transitionDetailToEdit(ev)}
-                      >
-                        <ha-icon icon="mdi:pencil"></ha-icon>
-                        <span>${it ? 'Modifica' : 'Edit'}</span>
-                      </button>
-                    `
-                  : nothing}
-                ${canDelete
-                  ? html`
-                      <button
-                        type="button"
-                        class="detail-action-btn is-delete"
-                        ?disabled=${this._saving}
-                        @pointerdown=${m3ePress}
-                        @click=${() => {
-                          if (!this._detailConfirmDelete) {
-                            this._detailConfirmDelete = true;
-                            return;
-                          }
-                          void this._deleteEvent({
-                            entityId: ev.entityId,
-                            uid: ev.uid,
-                            recurrenceId: ev.recurrenceId,
-                          });
-                        }}
-                      >
-                        <ha-icon icon="mdi:delete-outline"></ha-icon>
-                        <span>
-                          ${this._detailConfirmDelete
-                            ? it
-                              ? 'Conferma'
-                              : 'Confirm'
-                            : it
-                              ? 'Elimina'
-                              : 'Delete'}
-                        </span>
-                      </button>
-                    `
-                  : nothing}
-              </div>
-            `
-          : nothing}
       </m3e-dialog>
     `;
   }
@@ -1875,6 +1955,7 @@ export class M3ECalendarCard extends LitElement {
   static styles = [
     m3eBaseStyles,
     m3eDialogStyles,
+    m3eCollapsibleStyles,
     css`
       ha-card.m3e-card {
         background: var(--ha-card-background, var(--md-sys-color-surface, #131317));
@@ -2598,6 +2679,53 @@ export class M3ECalendarCard extends LitElement {
         background: var(--md-sys-color-surface-container-high, #292a2e);
       }
 
+      .cal-dt-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .cal-time-grid {
+        padding-top: 10px;
+      }
+
+      .cal-dt-field {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        min-width: 0;
+      }
+
+      .cal-dt-label {
+        font-size: 11.5px;
+        font-weight: 500;
+        color: var(--md-sys-color-on-surface-variant, #c5c6d1);
+        padding-left: 2px;
+      }
+
+      .cal-dt-input {
+        width: 100%;
+        min-height: 44px;
+        padding: 8px 12px;
+        box-sizing: border-box;
+        border-radius: 14px;
+        border: 1px solid var(--md-sys-color-outline-variant, #44474e);
+        background: var(--md-sys-color-surface-container-highest, #343438);
+        color: var(--md-sys-color-on-surface, #e4e2e7);
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+        outline: none;
+        transition:
+          border-color 160ms cubic-bezier(0.2, 0, 0, 1),
+          background-color 160ms cubic-bezier(0.2, 0, 0, 1);
+      }
+
+      .cal-dt-input:focus {
+        border-color: var(--md-sys-color-primary, #b5c4ff);
+      }
+
       .popup-error {
         font-size: 13px;
         color: var(--md-sys-color-error, #ffb4ab);
@@ -2719,41 +2847,69 @@ export class M3ECalendarCard extends LitElement {
         width: 100%;
       }
 
-      /* Dedicated M3E Event Detail Sub-Popup */
+      /* Dedicated M3E Event Detail Sub-Popup (Google Calendar M3 plain surface layout) */
       .event-detail-body {
         display: flex;
         flex-direction: column;
-        gap: 10px;
+        gap: 4px;
+        padding-bottom: 8px;
       }
 
-      .event-detail-cal-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        align-self: flex-start;
-        padding: 4px 12px;
-        border-radius: 9999px;
-        background: var(--md-sys-color-surface-container-high, #282a2f);
-        color: var(--md-sys-color-on-surface-variant, #c5c6d1);
-        font-size: 12px;
-        font-weight: 500;
-      }
-
-      .event-detail-card {
+      .event-detail-hero {
         display: flex;
         align-items: flex-start;
-        gap: 12px;
-        padding: 14px 16px;
-        border-radius: 20px;
-        background: var(--md-sys-color-surface-container, #1e1f24);
+        gap: 16px;
+        padding: 4px 0 14px;
+      }
+
+      .event-detail-dot {
+        width: 16px;
+        height: 16px;
+        border-radius: 5px;
+        flex-shrink: 0;
+        margin: 6px 4px 0;
+      }
+
+      .event-detail-hero-col {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+        flex: 1;
+      }
+
+      .event-detail-title {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 500;
+        line-height: 28px;
+        color: var(--md-sys-color-on-surface, #e4e2e7);
+        overflow-wrap: anywhere;
+      }
+
+      .event-detail-cal-name {
+        font-size: 13px;
+        font-weight: 500;
+        line-height: 18px;
+        color: var(--md-sys-color-on-surface-variant, #c5c6d1);
+      }
+
+      .event-detail-row {
+        display: flex;
+        align-items: flex-start;
+        gap: 16px;
+        padding: 10px 0;
         color: var(--md-sys-color-on-surface, #e4e2e7);
       }
 
       .event-detail-icon {
+        width: 24px;
+        height: 24px;
         flex-shrink: 0;
-        color: var(--md-sys-color-primary, #b5c4ff);
+        display: grid;
+        place-items: center;
+        color: var(--md-sys-color-on-surface-variant, #c5c6d1);
         --mdc-icon-size: 20px;
-        margin-top: 1px;
       }
 
       .event-detail-col {
@@ -2764,77 +2920,57 @@ export class M3ECalendarCard extends LitElement {
         flex: 1;
       }
 
-      .event-detail-label {
-        font-size: 11px;
-        font-weight: 500;
-        color: var(--md-sys-color-on-surface-variant, #c5c6d1);
-        letter-spacing: 0.02em;
-      }
-
       .event-detail-primary {
         font-size: 15px;
         font-weight: 500;
-        line-height: 20px;
+        line-height: 22px;
         color: var(--md-sys-color-on-surface, #e4e2e7);
       }
 
       .event-detail-secondary {
-        font-size: 13px;
-        line-height: 18px;
+        font-size: 13.5px;
+        line-height: 20px;
         color: var(--md-sys-color-on-surface-variant, #c5c6d1);
       }
 
       .event-detail-text {
-        font-size: 14px;
-        line-height: 20px;
+        font-size: 14.5px;
+        line-height: 22px;
         overflow-wrap: anywhere;
       }
 
       .event-detail-desc {
-        font-size: 14px;
-        line-height: 20px;
+        font-size: 14.5px;
+        line-height: 22px;
         white-space: pre-wrap;
         overflow-wrap: anywhere;
       }
 
-      .event-detail-actions {
+      .event-detail-confirm-bar {
         display: flex;
         align-items: center;
-        gap: 10px;
-        width: 100%;
-      }
-
-      .detail-action-btn {
-        appearance: none;
-        border: none;
-        flex: 1;
-        min-height: 44px;
-        padding: 0 16px;
-        border-radius: 9999px;
-        font: inherit;
-        font-size: 14px;
-        font-weight: 500;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        cursor: pointer;
-        --mdc-icon-size: 18px;
-        transition: transform var(--m3e-spring-spatial-fast, 350ms cubic-bezier(0.34, 1.45, 0.64, 1));
-      }
-
-      .detail-action-btn.is-edit {
-        background: var(--md-sys-color-primary-container, #38497e);
-        color: var(--md-sys-color-on-primary-container, #dbe1ff);
-      }
-
-      .detail-action-btn.is-delete {
+        justify-content: space-between;
+        gap: 12px;
+        margin-top: 8px;
+        padding: 10px 14px;
+        border-radius: 16px;
         background: var(--md-sys-color-error-container, #93000a);
         color: var(--md-sys-color-on-error-container, #ffdad6);
+        font-size: 13px;
+        font-weight: 500;
       }
 
-      .detail-action-btn:active:not(:disabled) {
-        transform: scale(0.96);
+      .event-detail-cancel-del {
+        appearance: none;
+        border: none;
+        padding: 6px 12px;
+        border-radius: 9999px;
+        background: color-mix(in srgb, currentColor 14%, transparent);
+        color: inherit;
+        font: inherit;
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
       }
     `,
   ];
