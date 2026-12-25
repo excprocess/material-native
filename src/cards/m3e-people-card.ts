@@ -17,6 +17,12 @@ import {
 import { guardDialogTouchMove } from '../utils/scroll-lock';
 import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
 import { ScrollFadeController } from '../utils/scroll-fade';
+import {
+  M3eTemplateSubscription,
+  collectBadgeWatchedEntities,
+  evaluateBadgeConfig,
+} from '../utils/badge-engine';
+import '../components/m3e-badge';
 import '../components/m3e-loading-indicator';
 
 interface ResolvedPersonCoords {
@@ -43,9 +49,23 @@ export class M3EPeopleCard extends LitElement {
 
   private readonly _pending = new PendingActionController(this);
   private readonly _scrollFade = new ScrollFadeController(this);
+  private readonly _badgeTemplates = new M3eTemplateSubscription(this);
 
   protected updated(): void {
     this._scrollFade.attach(this._config?.layout === 'scroll' ? this._containerEl : null);
+    this._syncBadgeTemplates();
+  }
+
+  private _syncBadgeTemplates(): void {
+    const desired = new Map<string, string>();
+    const items = this._config?.items ?? [];
+    items.forEach((item, idx) => {
+      const cfg = item.badge ?? this._config?.badge;
+      if (cfg?.mode === 'template' && cfg.template?.trim()) {
+        desired.set(`p_${idx}_${item.entity}`, cfg.template);
+      }
+    });
+    this._badgeTemplates.sync(this.hass, desired);
   }
   private _toastTimer: number | null = null;
   private _mapPollTimer: number | null = null;
@@ -165,6 +185,17 @@ export class M3EPeopleCard extends LitElement {
         const src = this.hass.states[item.entity]?.attributes.source;
         if (typeof src === 'string' && oldHass.states[src] !== this.hass.states[src]) {
           return true;
+        }
+        const effBadge = item.badge ?? this._config.badge;
+        for (const wid of collectBadgeWatchedEntities(effBadge)) {
+          if (oldHass.states[wid] !== this.hass.states[wid]) return true;
+        }
+        if (effBadge?.mode === 'zone_icon') {
+          for (const id of Object.keys(this.hass.states)) {
+            if (id.startsWith('zone.') && oldHass.states[id] !== this.hass.states[id]) {
+              return true;
+            }
+          }
         }
       }
       return oldHass.themes?.darkMode !== this.hass.themes?.darkMode;
@@ -585,7 +616,7 @@ export class M3EPeopleCard extends LitElement {
       >
         ${items.length === 0
           ? html`<div class="empty-hint">Aggiungi persone dalla configurazione della card</div>`
-          : items.map((item) => {
+          : items.map((item, idx) => {
               const entity = item.entity ? this.hass?.states[item.entity] : undefined;
               const isUnavailable =
                 !entity || entity.state === 'unavailable' || entity.state === 'unknown';
@@ -605,6 +636,38 @@ export class M3EPeopleCard extends LitElement {
                 );
               const isLight = this.hass?.themes?.darkMode === false;
 
+              const effBadge = item.badge ?? this._config?.badge;
+              const resolvedBadge = effBadge
+                ? evaluateBadgeConfig({
+                    hass: this.hass,
+                    config: effBadge,
+                    defaultEntityId: item.entity,
+                    defaultPlacement: 'bottom-right',
+                    defaultCutout: true,
+                    templateResult: this._badgeTemplates.getResult(`p_${idx}_${item.entity}`),
+                  })
+                : showPresence
+                  ? {
+                      visible: isHome,
+                      variant: 'dot' as const,
+                      placement: 'bottom-right' as const,
+                      tone: 'primary' as const,
+                      cutout: true,
+                      text: '',
+                      icon: '',
+                      label: '',
+                    }
+                  : {
+                      visible: false,
+                      variant: 'dot' as const,
+                      placement: 'bottom-right' as const,
+                      tone: 'primary' as const,
+                      cutout: true,
+                      text: '',
+                      icon: '',
+                      label: '',
+                    };
+
               return html`
                 <button
                   type="button"
@@ -612,14 +675,23 @@ export class M3EPeopleCard extends LitElement {
                   @click=${(ev: Event) => this._onItemTap(item, ev)}
                 >
                   <span class="avatar-wrap" aria-hidden="true">
-                    <span
-                      class="avatar-circle ${isHome ? 'is-home' : ''} ${hasPicture ? 'has-picture' : ''} ${isLight ? 'is-light' : 'is-dark'}"
+                    <m3e-badge
+                      anchor="avatar"
+                      .visible=${resolvedBadge.visible}
+                      .variant=${resolvedBadge.variant}
+                      .placement=${resolvedBadge.placement}
+                      .tone=${resolvedBadge.tone}
+                      .cutout=${resolvedBadge.cutout}
+                      .text=${resolvedBadge.text}
+                      .icon=${resolvedBadge.icon}
+                      .badgeLabel=${resolvedBadge.label}
                     >
-                      ${this._renderAvatar(item, entity, isHome)}
-                    </span>
-                    ${showPresence && isHome
-                      ? html`<span class="presence-dot"></span>`
-                      : nothing}
+                      <span
+                        class="avatar-circle ${isHome ? 'is-home' : ''} ${hasPicture ? 'has-picture' : ''} ${isLight ? 'is-light' : 'is-dark'}"
+                      >
+                        ${this._renderAvatar(item, entity, isHome)}
+                      </span>
+                    </m3e-badge>
                   </span>
 
                   <span class="text-col">

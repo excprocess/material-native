@@ -10,6 +10,7 @@ import { ArtworkPalette, extractArtworkPalette } from '../utils/artwork-color';
 import { renderMediaBrandBadge } from '../utils/media-brand';
 import type { M3EMediaPopup } from '../components/m3e-media-popup';
 import '../components/m3e-media-popup';
+import '../components/m3e-linear-progress';
 import '../components/m3e-loading-indicator';
 import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
 import { defineSchemaHeaderEditor } from '../editors/m3e-schema-header-editor';
@@ -103,6 +104,7 @@ export class M3EMediaPlayerCard extends LitElement {
       entity: mpId ?? 'media_player.salotto_speaker',
       dynamic_color: true,
       show_device_chip: true,
+      progress_style: 'wavy',
       tap_action: 'popup',
     };
   }
@@ -131,6 +133,18 @@ export class M3EMediaPlayerCard extends LitElement {
             {
               name: 'entities',
               selector: { entity: { domain: 'media_player', multiple: true } },
+            },
+            {
+              name: 'progress_style',
+              selector: {
+                select: {
+                  mode: 'dropdown',
+                  options: [
+                    { value: 'wavy', label: 'Ondulata (M3E) / Wavy' },
+                    { value: 'flat', label: 'Lineare / Flat' },
+                  ],
+                },
+              },
             },
             {
               type: 'grid',
@@ -354,60 +368,7 @@ export class M3EMediaPlayerCard extends LitElement {
     void this._popupEl?.open(this._cardEl?.getBoundingClientRect(), true);
   }
 
-  private _pointerToPct(clientX: number, el: HTMLElement): number {
-    const rect = el.getBoundingClientRect();
-    if (rect.width <= 0) return 0;
-    return Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
-  }
-
-  private _onSliderPointerDown = (e: PointerEvent): void => {
-    e.stopPropagation();
-    if (this._duration <= 0) return;
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    e.preventDefault();
-    if (this._seekPendingTimer !== null) {
-      window.clearTimeout(this._seekPendingTimer);
-      this._seekPendingTimer = null;
-    }
-    const el = e.currentTarget as HTMLElement;
-    el.setPointerCapture(e.pointerId);
-    this._scrubbing = true;
-    this._scrubPct = this._pointerToPct(e.clientX, el);
-  };
-
-  private _onSliderPointerMove = (e: PointerEvent): void => {
-    if (!this._scrubbing) return;
-    e.stopPropagation();
-    e.preventDefault();
-    this._scrubPct = this._pointerToPct(e.clientX, e.currentTarget as HTMLElement);
-  };
-
-  private _onSliderPointerUp = (e: PointerEvent): void => {
-    if (!this._scrubbing) return;
-    e.stopPropagation();
-    const el = e.currentTarget as HTMLElement;
-    if (el.hasPointerCapture(e.pointerId)) {
-      el.releasePointerCapture(e.pointerId);
-    }
-    const pct = this._scrubPct;
-    this._scrubbing = false;
-
-    if (pct !== null && this._duration > 0) {
-      const entity = this._entity;
-      this._seekBaseline = `${entity?.attributes.media_position ?? ''}|${entity?.attributes.media_position_updated_at ?? ''}`;
-      const targetSec = Math.round((pct / 100) * this._duration);
-      this._callService('media_seek', { seek_position: targetSec });
-      if (this._seekPendingTimer !== null) {
-        window.clearTimeout(this._seekPendingTimer);
-      }
-      this._seekPendingTimer = window.setTimeout(() => {
-        this._scrubPct = null;
-        this._seekPendingTimer = null;
-      }, 10000);
-    } else {
-      this._scrubPct = null;
-    }
-  };
+  /* Scrubbing handled natively by <m3e-linear-progress> */
 
   private _renderAppBadge(entity?: HassEntity) {
     return renderMediaBrandBadge(this.hass, entity);
@@ -549,19 +510,7 @@ export class M3EMediaPlayerCard extends LitElement {
               </svg>
             </button>
 
-            <div
-              class="wavy-slider ${isWavy ? 'is-wavy' : 'is-flat'} ${this._scrubbing ? 'is-scrubbing' : ''} ${canSeek ? 'is-seekable' : ''}"
-              role="slider"
-              aria-label="Avanzamento riproduzione"
-              aria-valuemin="0"
-              aria-valuemax=${duration}
-              aria-valuenow=${Math.round(displaySec)}
-              @click=${(e: Event) => e.stopPropagation()}
-              @pointerdown=${this._onSliderPointerDown}
-              @pointermove=${this._onSliderPointerMove}
-              @pointerup=${this._onSliderPointerUp}
-              @pointercancel=${this._onSliderPointerUp}
-            >
+            <div class="mp-progress-wrap" @click=${(e: Event) => e.stopPropagation()}>
               ${this._scrubbing && duration > 0
                 ? html`
                     <span class="scrub-badge" style="left: ${pct}%;">
@@ -569,35 +518,27 @@ export class M3EMediaPlayerCard extends LitElement {
                     </span>
                   `
                 : nothing}
-
-              <!-- Active Wavy / Flat Segment -->
-              <div class="wavy-active-wrap" style="width: max(0px, calc(${pct}% - 7px));">
-                <div class="wavy-svg-scroller">
-                  <svg class="wavy-svg" aria-hidden="true">
-                    <defs>
-                      <pattern
-                        id="m3e-mp-wave"
-                        width="28"
-                        height="14"
-                        patternUnits="userSpaceOnUse"
-                      >
-                        <path
-                          class="wavy-path"
-                          d="M 0 7 Q 7 2, 14 7 T 28 7"
-                        />
-                      </pattern>
-                    </defs>
-                    <rect width="100%" height="14" fill="url(#m3e-mp-wave)" />
-                  </svg>
-                </div>
-                <div class="flat-active-line"></div>
-              </div>
-
-              <!-- M3 Expressive Vertical Pill Thumb -->
-              <div class="wavy-thumb" style="left: ${pct}%;"></div>
-
-              <!-- Inactive Remaining Track -->
-              <div class="wavy-inactive-line" style="left: calc(${pct}% + 7px);"></div>
+              <m3e-linear-progress
+                class="mp-progress"
+                .variant=${this._config.progress_style === 'flat' ? 'flat' : 'wavy'}
+                .value=${displaySec}
+                .max=${Math.max(1, duration)}
+                .animated=${isWavy}
+                .interactive=${canSeek}
+                .showStopIndicator=${true}
+                @m3e-progress-input=${(e: CustomEvent<{ ratio: number }>) => {
+                  if (!canSeek) return;
+                  this._scrubbing = true;
+                  this._scrubPct = e.detail.ratio * 100;
+                }}
+                @m3e-progress-change=${(e: CustomEvent<{ value: number; ratio: number }>) => {
+                  this._scrubbing = false;
+                  this._scrubPct = null;
+                  if (!canSeek) return;
+                  const targetSec = Math.max(0, Math.min(duration, e.detail.value));
+                  this._callService('media_seek', { seek_position: targetSec });
+                }}
+              ></m3e-linear-progress>
             </div>
 
             <button
@@ -619,6 +560,7 @@ export class M3EMediaPlayerCard extends LitElement {
         .hass=${this.hass}
         .entityId=${this._currentEntityId}
         .playerIds=${[this._config.entity, ...(this._config.entities ?? [])].filter(Boolean)}
+        .progressStyle=${this._config.progress_style === 'flat' ? 'flat' : 'wavy'}
         .headerConfig=${this._config.header}
         .fullscreen=${Boolean(this._config.popup_fullscreen)}
         @m3e-player-selected=${(e: CustomEvent<{ entityId: string }>) => {
@@ -1004,6 +946,19 @@ export class M3EMediaPlayerCard extends LitElement {
       }
 
       /* Squiggly / Wavy Slider */
+      .mp-progress-wrap {
+        position: relative;
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+      }
+
+      .mp-progress {
+        --m3e-linear-progress-color: var(--mp-track-active, #ffffff);
+        --m3e-linear-progress-track: var(--mp-track-inactive, rgba(255, 255, 255, 0.28));
+      }
+
       .wavy-slider {
         position: relative;
         flex: 1 1 auto;

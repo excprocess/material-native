@@ -1,0 +1,1253 @@
+import { LitElement, css, html, nothing, type PropertyValues } from 'lit';
+import { customElement, property, query, state } from 'lit/decorators.js';
+import type { HomeAssistant, M3EMealieCardConfig } from '../types/home-assistant';
+import { m3eBaseStyles } from '../styles/m3e-tokens';
+import { getLocale } from '../utils/i18n';
+import { m3ePress } from '../utils/m3e-press';
+import { ScrollFadeController } from '../utils/scroll-fade';
+import {
+  addIngredientsToShoppingList,
+  addRecipeToMealplanToday,
+  buildMealieImageUrl,
+  buildMealieRecipeWebUrl,
+  fetchMealieRecipeDetail,
+  fetchMealieRecipes,
+  formatMealieDuration,
+  getRecipeBaseServings,
+  importMealieRecipeUrl,
+  type MealieRecipe,
+} from '../utils/mealie-core';
+import '../components/m3e-mealie-recipe-dialog';
+import '../components/m3e-mealie-cooking-dialog';
+import '../components/m3e-sub-sheet';
+
+@customElement('m3e-mealie-card')
+export class M3EMealieCard extends LitElement {
+  @property({ attribute: false }) public hass?: HomeAssistant;
+
+  @state() private _config?: M3EMealieCardConfig;
+  @state() private _recipes: MealieRecipe[] = [];
+  @state() private _loading = false;
+  @state() private _error = '';
+  @state() private _search = '';
+  @state() private _selectedCategory = '';
+  @state() private _visibleCount = 8;
+
+  // Import panel state
+  @state() private _importOpen = false;
+  @state() private _importUrl = '';
+  @state() private _importing = false;
+  @state() private _importFeedback = '';
+  @state() private _importError = '';
+
+  // Image error tracking
+  @state() private _failedImgs = new Set<string>();
+
+  // Recipe detail + Cooking Mode shared state (Two-Phase Close Lifecycle)
+  @state() private _activeRecipe: MealieRecipe | null = null;
+  @state() private _loadingDetail = false;
+  @state() private _recipeDialogMounted = false;
+  @state() private _recipeDialogOpen = false;
+  @state() private _cookingMounted = false;
+  @state() private _cookingOpen = false;
+  @state() private _servings = 1;
+  @state() private _checkedIngredients = new Set<number>();
+
+  // Quick actions sub-sheet for more_vert
+  @state() private _menuRecipe: MealieRecipe | null = null;
+  @state() private _menuMounted = false;
+  @state() private _menuOpen = false;
+  @state() private _menuStatus = '';
+
+  @query('.cat-strip') private _catStripEl?: HTMLElement;
+
+  private _fetchToken = 0;
+  private _hasFetched = false;
+  private readonly _scrollFade = new ScrollFadeController(this);
+
+  public static async getConfigElement(): Promise<HTMLElement> {
+    await import('../editors/m3e-mealie-card-editor');
+    return document.createElement('m3e-mealie-card-editor');
+  }
+
+  public static getStubConfig(): M3EMealieCardConfig {
+    return {
+      type: 'custom:m3e-mealie-card',
+      initial_visible: 8,
+      sort_by: 'name',
+      show_search: true,
+      show_import: true,
+      show_random: true,
+      show_images: true,
+      show_times: true,
+      show_category_filters: false,
+    };
+  }
+
+  public setConfig(config: M3EMealieCardConfig): void {
+    if (!config) throw new Error('m3e-mealie-card: invalid config');
+    const vis = Math.max(1, Math.min(50, Number(config.initial_visible ?? 8)));
+    this._config = {
+      initial_visible: vis,
+      result_limit: 250,
+      sort_by: 'name',
+      show_search: true,
+      show_import: true,
+      show_random: true,
+      show_images: true,
+      show_times: true,
+      show_category_filters: false,
+      ...config,
+      type: 'custom:m3e-mealie-card',
+    };
+    this._visibleCount = vis;
+    this._hasFetched = false;
+  }
+
+  public getCardSize(): number {
+    return 6;
+  }
+
+  public getGridOptions() {
+    return {
+      columns: 12,
+      min_columns: 6,
+      rows: 'auto' as const,
+      min_rows: 4,
+    };
+  }
+
+  private get _locale(): 'it' | 'en' {
+    return getLocale(this.hass);
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed);
+    if ((changed.has('hass') || changed.has('_config')) && this.hass && this._config && !this._hasFetched) {
+      this._hasFetched = true;
+      void this._loadRecipes();
+    }
+    if (this._catStripEl) {
+      this._scrollFade.attach(this._catStripEl);
+    }
+  }
+
+  private async _loadRecipes(): Promise<void> {
+    if (!this.hass || !this._config) return;
+    const token = ++this._fetchToken;
+    this._loading = true;
+    this._error = '';
+    try {
+      const items = await fetchMealieRecipes(this.hass, {
+        configEntryId: this._config.config_entry_id,
+        resultLimit: this._config.result_limit ?? 250,
+      });
+      if (token !== this._fetchToken) return;
+      this._recipes = this._sortRecipes(items);
+    } catch (err: unknown) {
+      if (token !== this._fetchToken) return;
+      this._recipes = [];
+      this._error =
+        err instanceof Error && err.message
+          ? err.message
+          : this._locale === 'it'
+            ? 'Impossibile caricare le ricette Mealie'
+            : 'Unable to load Mealie recipes';
+    } finally {
+      if (token === this._fetchToken) this._loading = false;
+    }
+  }
+
+  private _sortRecipes(list: MealieRecipe[]): MealieRecipe[] {
+    const sort = this._config?.sort_by ?? 'name';
+    const copy = [...list];
+    if (sort === 'name') {
+      copy.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    } else if (sort === 'rating') {
+      copy.sort((a, b) => Number(b.rating ?? 0) - Number(a.rating ?? 0));
+    } else if (sort === 'random') {
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+    }
+    return copy;
+  }
+
+  private _getFilteredRecipes(): MealieRecipe[] {
+    const q = this._search.trim().toLowerCase();
+    const cat = this._selectedCategory;
+    return this._recipes.filter((r) => {
+      if (cat && !(r.categories ?? []).some((c) => c.slug === cat || c.name === cat)) {
+        return false;
+      }
+      if (!q) return true;
+      const hay = [
+        r.name,
+        r.description,
+        ...(r.categories ?? []).map((c) => c.name),
+        ...(r.tags ?? []).map((t) => t.name),
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  private _getAllCategories(): Array<{ slug: string; name: string }> {
+    const map = new Map<string, string>();
+    for (const r of this._recipes) {
+      for (const c of r.categories ?? []) {
+        if (c.slug && c.name && !map.has(c.slug)) map.set(c.slug, c.name);
+      }
+    }
+    return Array.from(map.entries()).map(([slug, name]) => ({ slug, name }));
+  }
+
+  private async _openRecipe(recipe: MealieRecipe, startCookingDirectly = false): Promise<void> {
+    this._activeRecipe = recipe;
+    this._servings = getRecipeBaseServings(recipe);
+    this._checkedIngredients = new Set();
+
+    if (startCookingDirectly) {
+      this._cookingMounted = true;
+      this._cookingOpen = true;
+    } else {
+      this._recipeDialogMounted = true;
+      this._recipeDialogOpen = true;
+    }
+
+    // Load full detail if ingredients/instructions aren't populated in list payload
+    const needsDetail =
+      !Array.isArray(recipe.ingredients) ||
+      recipe.ingredients.length === 0 ||
+      !Array.isArray(recipe.instructions) ||
+      recipe.instructions.length === 0;
+    if (needsDetail && this.hass && (recipe.slug || recipe.recipe_id)) {
+      this._loadingDetail = true;
+      try {
+        const full = await fetchMealieRecipeDetail(
+          this.hass,
+          recipe.slug || recipe.recipe_id!,
+          this._config?.config_entry_id,
+        );
+        if (full) {
+          this._activeRecipe = { ...recipe, ...full };
+          this._servings = getRecipeBaseServings(this._activeRecipe);
+        }
+      } catch {
+        // Keep partial summary recipe
+      } finally {
+        this._loadingDetail = false;
+      }
+    }
+  }
+
+  private _openRandomRecipe(): void {
+    const pool = this._getFilteredRecipes();
+    if (pool.length === 0) return;
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+    void this._openRecipe(picked, false);
+  }
+
+  private async _submitImport(): Promise<void> {
+    if (!this.hass || this._importing) return;
+    const url = this._importUrl.trim();
+    if (!url) return;
+    const it = this._locale === 'it';
+    this._importing = true;
+    this._importError = '';
+    this._importFeedback = '';
+    try {
+      const imported = await importMealieRecipeUrl(
+        this.hass,
+        url,
+        this._config?.config_entry_id,
+      );
+      this._importUrl = '';
+      this._importFeedback = imported?.name
+        ? it
+          ? `Importata: ${imported.name}`
+          : `Imported: ${imported.name}`
+        : it
+          ? 'Ricetta importata'
+          : 'Recipe imported';
+      await this._loadRecipes();
+    } catch (err: unknown) {
+      this._importError =
+        err instanceof Error && err.message
+          ? err.message
+          : it
+            ? 'Errore durante l’importazione'
+            : 'Import failed';
+    } finally {
+      this._importing = false;
+    }
+  }
+
+  private _openQuickMenu(recipe: MealieRecipe): void {
+    this._menuRecipe = recipe;
+    this._menuStatus = '';
+    this._menuMounted = true;
+    this._menuOpen = true;
+  }
+
+  private _toggleIngredientCheck(index: number): void {
+    const next = new Set(this._checkedIngredients);
+    if (next.has(index)) next.delete(index);
+    else next.add(index);
+    this._checkedIngredients = next;
+  }
+
+  private _buildMetaLine(r: MealieRecipe): string {
+    const it = this._locale === 'it';
+    const parts: string[] = [];
+    if (this._config?.show_times !== false) {
+      const prep = formatMealieDuration(r.prep_time_seconds, r.prep_time, true);
+      const cook = formatMealieDuration(r.perform_time_seconds, r.perform_time, true);
+      if (prep) parts.push(`${it ? 'Prep' : 'Prep'} ${prep}`);
+      if (cook) parts.push(`${it ? 'Cottura' : 'Cook'} ${cook}`);
+    }
+    const srv = getRecipeBaseServings(r);
+    if (srv > 0 && (r.recipe_servings || r.recipe_yield_quantity || r.recipe_yield)) {
+      parts.push(it ? `${srv} porz.` : `${srv} serv.`);
+    }
+    return parts.join(' • ');
+  }
+
+  protected override render() {
+    if (!this._config) return nothing;
+    const it = this._locale === 'it';
+    const showSearch = this._config.show_search !== false;
+    const showImport = this._config.show_import !== false;
+    const showRandom = this._config.show_random !== false;
+    const showImages = this._config.show_images !== false;
+    const showTimes = this._config.show_times !== false;
+    const bothActions = showImport && showRandom;
+
+    const filtered = this._getFilteredRecipes();
+    const visible = filtered.slice(0, this._visibleCount);
+    const hasMore = filtered.length > visible.length;
+    const categories = this._config.show_category_filters ? this._getAllCategories() : [];
+
+    return html`
+      <ha-card class="m3e-mealie-card">
+        <div class="mealie-shell">
+          ${showSearch || showImport || showRandom
+            ? html`
+                <div class="top-bar">
+                  ${showSearch
+                    ? html`
+                        <div class="search-pill">
+                          <ha-icon class="search-ico" icon="mdi:magnify"></ha-icon>
+                          <input
+                            type="search"
+                            class="search-input"
+                            .value=${this._search}
+                            placeholder=${it ? 'Cerca ricette…' : 'Search recipes…'}
+                            aria-label=${it ? 'Cerca ricette' : 'Search recipes'}
+                            @input=${(e: InputEvent) => {
+                              this._search = (e.target as HTMLInputElement).value;
+                            }}
+                          />
+                          ${this._search
+                            ? html`
+                                <button
+                                  type="button"
+                                  class="search-clear"
+                                  aria-label=${it ? 'Pulisci ricerca' : 'Clear search'}
+                                  @click=${() => {
+                                    this._search = '';
+                                  }}
+                                >
+                                  <ha-icon icon="mdi:close"></ha-icon>
+                                </button>
+                              `
+                            : nothing}
+                        </div>
+                      `
+                    : html`<div class="top-spacer"></div>`}
+
+                  ${showImport || showRandom
+                    ? html`
+                        <div class="action-conn-group">
+                          ${showImport
+                            ? html`
+                                <button
+                                  type="button"
+                                  class="conn-btn is-import ${bothActions ? 'is-left' : 'is-solo'} ${this._importOpen ? 'is-active' : ''}"
+                                  aria-label=${it ? 'Importa da URL' : 'Import from URL'}
+                                  aria-expanded=${String(this._importOpen)}
+                                  @pointerdown=${m3ePress}
+                                  @click=${() => {
+                                    this._importOpen = !this._importOpen;
+                                    this._importFeedback = '';
+                                    this._importError = '';
+                                  }}
+                                >
+                                  <ha-icon icon="mdi:cloud-download-outline"></ha-icon>
+                                </button>
+                              `
+                            : nothing}
+                          ${showRandom
+                            ? html`
+                                <button
+                                  type="button"
+                                  class="conn-btn is-random ${bothActions ? 'is-right' : 'is-solo'}"
+                                  aria-label=${it ? 'Ricetta casuale' : 'Random recipe'}
+                                  ?disabled=${filtered.length === 0}
+                                  @pointerdown=${m3ePress}
+                                  @click=${() => this._openRandomRecipe()}
+                                >
+                                  <ha-icon icon="mdi:dice-5-outline"></ha-icon>
+                                </button>
+                              `
+                            : nothing}
+                        </div>
+                      `
+                    : nothing}
+                </div>
+              `
+            : nothing}
+
+          ${this._importOpen
+            ? html`
+                <div class="import-panel">
+                  <div class="import-row">
+                    <input
+                      type="url"
+                      class="import-input"
+                      .value=${this._importUrl}
+                      placeholder=${it ? 'Incolla URL ricetta…' : 'Paste recipe URL…'}
+                      aria-label=${it ? 'URL ricetta da importare' : 'Recipe URL to import'}
+                      @input=${(e: InputEvent) => {
+                        this._importUrl = (e.target as HTMLInputElement).value;
+                      }}
+                      @keydown=${(e: KeyboardEvent) => {
+                        if (e.key === 'Enter') void this._submitImport();
+                      }}
+                    />
+                    <button
+                      type="button"
+                      class="import-submit-btn"
+                      ?disabled=${this._importing || !this._importUrl.trim()}
+                      @pointerdown=${m3ePress}
+                      @click=${() => void this._submitImport()}
+                    >
+                      ${this._importing
+                        ? it
+                          ? 'Importo…'
+                          : 'Importing…'
+                        : it
+                          ? 'Importa'
+                          : 'Import'}
+                    </button>
+                  </div>
+                  ${this._importFeedback
+                    ? html`<div class="import-msg is-ok">${this._importFeedback}</div>`
+                    : nothing}
+                  ${this._importError
+                    ? html`<div class="import-msg is-err">${this._importError}</div>`
+                    : nothing}
+                </div>
+              `
+            : nothing}
+
+          ${categories.length > 0
+            ? html`
+                <div class="cat-strip m3e-scroll-fade">
+                  <button
+                    type="button"
+                    class="cat-chip ${!this._selectedCategory ? 'is-active' : ''}"
+                    @click=${() => {
+                      this._selectedCategory = '';
+                    }}
+                  >
+                    ${it ? 'Tutte' : 'All'}
+                  </button>
+                  ${categories.map(
+                    (c) => html`
+                      <button
+                        type="button"
+                        class="cat-chip ${this._selectedCategory === c.slug ? 'is-active' : ''}"
+                        @click=${() => {
+                          this._selectedCategory =
+                            this._selectedCategory === c.slug ? '' : c.slug;
+                        }}
+                      >
+                        ${c.name}
+                      </button>
+                    `,
+                  )}
+                </div>
+              `
+            : nothing}
+
+          ${this._loading && this._recipes.length === 0
+            ? html`
+                <div class="recipe-skeletons" aria-busy="true">
+                  <div class="skel-row is-first"></div>
+                  <div class="skel-row is-mid"></div>
+                  <div class="skel-row is-last"></div>
+                </div>
+              `
+            : this._error
+              ? html`<div class="mealie-empty is-err">
+                  <ha-icon icon="mdi:alert-circle-outline"></ha-icon>
+                  <span>${this._error}</span>
+                </div>`
+              : visible.length === 0
+                ? html`<div class="mealie-empty">
+                    <ha-icon icon="mdi:silverware-fork-knife"></ha-icon>
+                    <span>
+                      ${this._search
+                        ? it
+                          ? 'Nessuna ricetta trovata'
+                          : 'No recipes found'
+                        : it
+                          ? 'Nessuna ricetta disponibile'
+                          : 'No recipes available'}
+                    </span>
+                  </div>`
+                : html`
+                    <div class="recipe-list">
+                      ${visible.map((r, idx) => {
+                        const segCls =
+                          visible.length === 1
+                            ? 'is-single'
+                            : idx === 0
+                              ? 'is-first'
+                              : idx === visible.length - 1
+                                ? 'is-last'
+                                : 'is-mid';
+                        const key = r.recipe_id || r.slug || String(idx);
+                        const imgUrl =
+                          showImages && !this._failedImgs.has(key)
+                            ? buildMealieImageUrl(r, this._config, 'min')
+                            : null;
+                        const totalTime = showTimes
+                          ? formatMealieDuration(r.total_time_seconds, r.total_time, true)
+                          : '';
+                        const metaLine = this._buildMetaLine(r);
+
+                        return html`
+                          <div
+                            class="recipe-row ${segCls}"
+                            role="button"
+                            tabindex="0"
+                            @pointerdown=${m3ePress}
+                            @click=${() => void this._openRecipe(r, false)}
+                            @keydown=${(e: KeyboardEvent) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                void this._openRecipe(r, false);
+                              }
+                            }}
+                          >
+                            ${showImages
+                              ? html`
+                                  <div class="recipe-thumb">
+                                    ${imgUrl
+                                      ? html`<img
+                                          src=${imgUrl}
+                                          alt=${r.name}
+                                          loading="lazy"
+                                          @error=${() => {
+                                            const next = new Set(this._failedImgs);
+                                            next.add(key);
+                                            this._failedImgs = next;
+                                          }}
+                                        />`
+                                      : html`<ha-icon icon="mdi:silverware-fork-knife"></ha-icon>`}
+                                  </div>
+                                `
+                              : nothing}
+
+                            <div class="recipe-info">
+                              <span class="recipe-title">${r.name}</span>
+                              ${metaLine
+                                ? html`<span class="recipe-meta">${metaLine}</span>`
+                                : nothing}
+                            </div>
+
+                            <div class="recipe-trail">
+                              ${totalTime
+                                ? html`<span class="recipe-total">${totalTime}</span>`
+                                : nothing}
+                              <button
+                                type="button"
+                                class="row-more-btn"
+                                aria-label=${it ? 'Azioni ricetta' : 'Recipe actions'}
+                                @pointerdown=${(e: PointerEvent) => e.stopPropagation()}
+                                @click=${(e: MouseEvent) => {
+                                  e.stopPropagation();
+                                  this._openQuickMenu(r);
+                                }}
+                              >
+                                <ha-icon icon="mdi:dots-vertical"></ha-icon>
+                              </button>
+                            </div>
+                          </div>
+                        `;
+                      })}
+                    </div>
+
+                    ${hasMore
+                      ? html`
+                          <button
+                            type="button"
+                            class="show-more-btn"
+                            @pointerdown=${m3ePress}
+                            @click=${() => {
+                              this._visibleCount += this._config?.initial_visible ?? 8;
+                            }}
+                          >
+                            ${it
+                              ? `Mostra altre (${filtered.length - visible.length})`
+                              : `Show more (${filtered.length - visible.length})`}
+                          </button>
+                        `
+                      : nothing}
+                  `}
+        </div>
+      </ha-card>
+
+      <!-- Recipe Detail Dialog -->
+      ${this._recipeDialogMounted
+        ? html`
+            <m3e-mealie-recipe-dialog
+              .hass=${this.hass}
+              .config=${this._config}
+              .open=${this._recipeDialogOpen}
+              .recipe=${this._activeRecipe}
+              .loading=${this._loadingDetail}
+              .servings=${this._servings}
+              .checkedIngredients=${this._checkedIngredients}
+              @m3e-servings-changed=${(e: CustomEvent<{ servings: number }>) => {
+                this._servings = e.detail.servings;
+              }}
+              @m3e-ingredient-toggled=${(e: CustomEvent<{ index: number }>) => {
+                this._toggleIngredientCheck(e.detail.index);
+              }}
+              @m3e-start-cooking=${() => {
+                this._recipeDialogOpen = false;
+                this._cookingMounted = true;
+                this._cookingOpen = true;
+              }}
+              @m3e-close=${() => {
+                this._recipeDialogOpen = false;
+              }}
+              @m3e-closed=${() => {
+                this._recipeDialogMounted = false;
+              }}
+            ></m3e-mealie-recipe-dialog>
+          `
+        : nothing}
+
+      <!-- Fullscreen Cooking Mode Dialog -->
+      ${this._cookingMounted
+        ? html`
+            <m3e-mealie-cooking-dialog
+              .hass=${this.hass}
+              .open=${this._cookingOpen}
+              .recipe=${this._activeRecipe}
+              .servings=${this._servings}
+              .checkedIngredients=${this._checkedIngredients}
+              @m3e-servings-changed=${(e: CustomEvent<{ servings: number }>) => {
+                this._servings = e.detail.servings;
+              }}
+              @m3e-ingredient-toggled=${(e: CustomEvent<{ index: number }>) => {
+                this._toggleIngredientCheck(e.detail.index);
+              }}
+              @m3e-close=${() => {
+                this._cookingOpen = false;
+              }}
+              @m3e-closed=${() => {
+                this._cookingMounted = false;
+              }}
+            ></m3e-mealie-cooking-dialog>
+          `
+        : nothing}
+
+      <!-- Quick Actions Sub-Sheet for more_vert -->
+      ${this._menuMounted && this._menuRecipe
+        ? (() => {
+            const mr = this._menuRecipe!;
+            const webUrl = buildMealieRecipeWebUrl(mr, this._config);
+            const canShop = Boolean(
+              this._config?.shopping_list_entity || this._config?.default_shopping_list_id,
+            );
+            return html`
+              <m3e-sub-sheet
+                .open=${this._menuOpen}
+                .title=${mr.name}
+                bodyMode="list"
+                @m3e-close=${() => {
+                  this._menuOpen = false;
+                }}
+                @m3e-closed=${() => {
+                  this._menuMounted = false;
+                  this._menuRecipe = null;
+                }}
+              >
+                <div class="quick-actions-list">
+                  <button
+                    type="button"
+                    class="quick-action-row"
+                    @click=${() => {
+                      this._menuOpen = false;
+                      void this._openRecipe(mr, false);
+                    }}
+                  >
+                    <ha-icon icon="mdi:book-open-variant"></ha-icon>
+                    <span>${it ? 'Apri ricetta' : 'Open recipe'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="quick-action-row"
+                    @click=${() => {
+                      this._menuOpen = false;
+                      void this._openRecipe(mr, true);
+                    }}
+                  >
+                    <ha-icon icon="mdi:pot-steam-outline"></ha-icon>
+                    <span>${it ? 'Avvia modalità cucina' : 'Start cooking mode'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="quick-action-row"
+                    @click=${async () => {
+                      if (!this.hass) return;
+                      try {
+                        await addRecipeToMealplanToday(
+                          this.hass,
+                          mr.recipe_id || mr.id || mr.slug,
+                          'dinner',
+                          this._config?.config_entry_id,
+                        );
+                        this._menuStatus = it
+                          ? 'Aggiunta al piano pasti di oggi'
+                          : 'Added to today’s meal plan';
+                      } catch {
+                        this._menuStatus = it ? 'Errore piano pasti' : 'Meal plan error';
+                      }
+                    }}
+                  >
+                    <ha-icon icon="mdi:calendar-plus"></ha-icon>
+                    <span>${it ? 'Aggiungi al piano pasti oggi' : 'Add to today’s meal plan'}</span>
+                  </button>
+                  ${canShop
+                    ? html`
+                        <button
+                          type="button"
+                          class="quick-action-row"
+                          @click=${async () => {
+                            if (!this.hass) return;
+                            try {
+                              const full =
+                                (await fetchMealieRecipeDetail(
+                                  this.hass,
+                                  mr.slug || mr.recipe_id!,
+                                  this._config?.config_entry_id,
+                                )) ?? mr;
+                              await addIngredientsToShoppingList(this.hass, full, {
+                                configEntryId: this._config?.config_entry_id,
+                                shoppingListId: this._config?.default_shopping_list_id,
+                                shoppingListEntity: this._config?.shopping_list_entity,
+                                lang: this.hass.language || this._locale,
+                              });
+                              this._menuStatus = it
+                                ? 'Ingredienti aggiunti alla lista spesa'
+                                : 'Ingredients added to shopping list';
+                            } catch {
+                              this._menuStatus = it ? 'Errore lista spesa' : 'Shopping list error';
+                            }
+                          }}
+                        >
+                          <ha-icon icon="mdi:cart-plus"></ha-icon>
+                          <span>${it ? 'Aggiungi alla lista spesa' : 'Add to shopping list'}</span>
+                        </button>
+                      `
+                    : nothing}
+                  ${webUrl
+                    ? html`
+                        <a
+                          class="quick-action-row"
+                          href=${webUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <ha-icon icon="mdi:open-in-new"></ha-icon>
+                          <span>${it ? 'Apri in Mealie' : 'Open in Mealie'}</span>
+                        </a>
+                      `
+                    : nothing}
+                  ${this._menuStatus
+                    ? html`<div class="quick-status">${this._menuStatus}</div>`
+                    : nothing}
+                </div>
+              </m3e-sub-sheet>
+            `;
+          })()
+        : nothing}
+    `;
+  }
+
+  static override styles = [
+    m3eBaseStyles,
+    css`
+      :host {
+        display: block;
+        width: 100%;
+        min-width: 0;
+      }
+
+      ha-card.m3e-mealie-card {
+        background: var(--md-sys-color-surface-container-low, #1b1b1f);
+        color: var(--md-sys-color-on-surface, #e3e2e6);
+        border-radius: var(--md-sys-shape-corner-extra-large, 28px);
+        overflow: hidden;
+        container-type: inline-size;
+        box-sizing: border-box;
+        width: 100%;
+        border: var(--ha-card-border-width, 0px) solid var(--ha-card-border-color, transparent);
+        box-shadow: var(--ha-card-box-shadow, none);
+      }
+
+      .mealie-shell {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 16px;
+        box-sizing: border-box;
+        width: 100%;
+        min-width: 0;
+      }
+
+      @container (min-width: 440px) {
+        .mealie-shell {
+          padding: 20px;
+        }
+      }
+
+      /* Top Bar: zero horizontal overflow even at 320px */
+      .top-bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        min-width: 0;
+      }
+
+      .top-spacer {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+
+      .search-pill {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 48px;
+        padding: 0 12px 0 14px;
+        border-radius: 9999px;
+        background: var(--md-sys-color-surface-container-highest, #34343c);
+        color: var(--md-sys-color-on-surface, #e3e2e6);
+        box-sizing: border-box;
+      }
+
+      .search-ico {
+        flex-shrink: 0;
+        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
+        --mdc-icon-size: 20px;
+      }
+
+      .search-input {
+        flex: 1 1 auto;
+        min-width: 0;
+        width: 100%;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        font-size: 14px;
+      }
+
+      .search-input::placeholder {
+        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
+      }
+
+      .search-clear {
+        appearance: none;
+        border: 0;
+        width: 28px;
+        height: 28px;
+        border-radius: 9999px;
+        background: transparent;
+        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        flex-shrink: 0;
+        --mdc-icon-size: 16px;
+      }
+
+      /* M3E Connected Button Group */
+      .action-conn-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        flex-shrink: 0;
+      }
+
+      .conn-btn {
+        appearance: none;
+        border: 0;
+        width: 48px;
+        height: 48px;
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        padding: 0;
+        --mdc-icon-size: 20px;
+      }
+
+      .conn-btn.is-import {
+        background: var(--md-sys-color-secondary-container, #3a485b);
+        color: var(--md-sys-color-on-secondary-container, #d7e3f7);
+      }
+
+      .conn-btn.is-random {
+        background: var(--md-sys-color-primary-container, #38497e);
+        color: var(--md-sys-color-on-primary-container, #dbe1ff);
+      }
+
+      .conn-btn.is-left {
+        border-radius: 9999px 8px 8px 9999px;
+      }
+
+      .conn-btn.is-right {
+        border-radius: 8px 9999px 9999px 8px;
+      }
+
+      .conn-btn.is-solo {
+        border-radius: 9999px;
+      }
+
+      .conn-btn:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+
+      /* Collapsible Import Panel */
+      .import-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 12px;
+        border-radius: 20px;
+        background: var(--md-sys-color-surface-container-high, #29292f);
+        width: 100%;
+        box-sizing: border-box;
+      }
+
+      .import-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        min-width: 0;
+      }
+
+      .import-input {
+        flex: 1 1 auto;
+        min-width: 0;
+        width: 100%;
+        min-height: 40px;
+        padding: 0 12px;
+        border: 1px solid var(--md-sys-color-outline-variant, #44474e);
+        border-radius: 12px;
+        background: var(--md-sys-color-surface-container-lowest, #0e0e11);
+        color: var(--md-sys-color-on-surface, #e3e2e6);
+        font: inherit;
+        font-size: 13px;
+        box-sizing: border-box;
+      }
+
+      .import-submit-btn {
+        appearance: none;
+        border: 0;
+        flex-shrink: 0;
+        min-height: 40px;
+        padding: 0 16px;
+        border-radius: 9999px;
+        background: var(--md-sys-color-primary, #a8c7fa);
+        color: var(--md-sys-color-on-primary, #062e6f);
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .import-submit-btn:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+
+      @container (max-width: 340px) {
+        .import-row {
+          flex-direction: column;
+          align-items: stretch;
+        }
+      }
+
+      .import-msg {
+        font-size: 12px;
+        font-weight: 500;
+      }
+
+      .import-msg.is-ok {
+        color: var(--md-sys-color-primary, #a8c7fa);
+      }
+
+      .import-msg.is-err {
+        color: var(--md-sys-color-error, #ffb4ab);
+      }
+
+      /* Category Chips */
+      .cat-strip {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        overflow-x: auto;
+        scrollbar-width: none;
+        width: 100%;
+        min-width: 0;
+        touch-action: pan-x;
+      }
+
+      .cat-strip::-webkit-scrollbar {
+        display: none;
+      }
+
+      .cat-chip {
+        appearance: none;
+        border: 1px solid var(--md-sys-color-outline-variant, #44474e);
+        flex-shrink: 0;
+        height: 32px;
+        padding: 0 12px;
+        border-radius: 9999px;
+        background: transparent;
+        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
+        font: inherit;
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+      }
+
+      .cat-chip.is-active {
+        border-color: transparent;
+        background: var(--md-sys-color-secondary-container, #3a485b);
+        color: var(--md-sys-color-on-secondary-container, #d7e3f7);
+      }
+
+      /* Segmented Recipe List */
+      .recipe-list,
+      .recipe-skeletons {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        width: 100%;
+        min-width: 0;
+      }
+
+      .recipe-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 8px 10px 10px;
+        background: var(--md-sys-color-surface-container-high, #29292f);
+        color: var(--md-sys-color-on-surface, #e3e2e6);
+        border-radius: 4px;
+        cursor: pointer;
+        width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+      }
+
+      .recipe-row.is-first,
+      .skel-row.is-first {
+        border-radius: 20px 20px 4px 4px;
+      }
+
+      .recipe-row.is-last,
+      .skel-row.is-last {
+        border-radius: 4px 4px 20px 20px;
+      }
+
+      .recipe-row.is-single {
+        border-radius: 20px;
+      }
+
+      .skel-row {
+        height: 76px;
+        background: var(--md-sys-color-surface-container-high, #29292f);
+        border-radius: 4px;
+        opacity: 0.6;
+      }
+
+      .recipe-thumb {
+        flex: 0 0 56px;
+        width: 56px;
+        height: 56px;
+        border-radius: 12px;
+        overflow: hidden;
+        background: var(--md-sys-color-surface-container-highest, #34343c);
+        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
+        display: grid;
+        place-items: center;
+        --mdc-icon-size: 24px;
+      }
+
+      .recipe-thumb img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+
+      .recipe-info {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+
+      .recipe-title {
+        font-size: 15px;
+        font-weight: 600;
+        line-height: 20px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .recipe-meta {
+        font-size: 12px;
+        line-height: 16px;
+        font-variant-numeric: tabular-nums;
+        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .recipe-trail {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        flex-shrink: 0;
+      }
+
+      .recipe-total {
+        font-size: 13px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        color: var(--md-sys-color-primary, #a8c7fa);
+        white-space: nowrap;
+      }
+
+      .row-more-btn {
+        appearance: none;
+        border: 0;
+        width: 36px;
+        height: 36px;
+        border-radius: 9999px;
+        background: transparent;
+        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        --mdc-icon-size: 18px;
+      }
+
+      .show-more-btn {
+        appearance: none;
+        border: 0;
+        align-self: center;
+        min-height: 38px;
+        padding: 0 18px;
+        border-radius: 9999px;
+        background: var(--md-sys-color-secondary-container, #3a485b);
+        color: var(--md-sys-color-on-secondary-container, #d7e3f7);
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .mealie-empty {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 28px 16px;
+        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
+        font-size: 14px;
+        text-align: center;
+        --mdc-icon-size: 28px;
+      }
+
+      .mealie-empty.is-err {
+        color: var(--md-sys-color-error, #ffb4ab);
+      }
+
+      /* Quick Actions Sub-Sheet */
+      .quick-actions-list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .quick-action-row {
+        appearance: none;
+        border: 0;
+        width: 100%;
+        min-height: 48px;
+        padding: 0 14px;
+        border-radius: 16px;
+        background: var(--md-sys-color-surface-container-high, #29292f);
+        color: var(--md-sys-color-on-surface, #e3e2e6);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 500;
+        text-decoration: none;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        cursor: pointer;
+        box-sizing: border-box;
+        --mdc-icon-size: 20px;
+      }
+
+      .quick-status {
+        padding: 6px 8px 0;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--md-sys-color-primary, #a8c7fa);
+      }
+    `,
+  ];
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'm3e-mealie-card': M3EMealieCard;
+  }
+}

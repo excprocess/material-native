@@ -13,6 +13,7 @@ import { onM3ESwitchPointerDown } from '../utils/m3e-switch-drag';
 import '../components/m3e-loading-indicator';
 import '../components/m3e-popup-header';
 import '../components/m3e-dynamic-icon';
+import '../components/m3e-circular-progress';
 import { normalizeTimerIconLevel } from '../utils/dynamic-icon-levels';
 
 export type TimerSourceKind = 'ha_timer' | 'voice_assist' | 'alexa' | 'google_home';
@@ -1645,14 +1646,6 @@ export class M3eTimerCard extends LitElement {
     const editedSec = this._kpDigitsToSeconds(this._kpDigits);
     const displaySec = isCreate || this._durationDirty ? editedSec : timer.remainingSec;
     const durationSec = isCreate ? Math.max(1, editedSec) : timer.durationSec;
-    const displayProgress =
-      isCreate || this._durationDirty
-        ? 1
-        : Math.min(1, Math.max(0, timer.remainingSec / Math.max(1, timer.durationSec)));
-
-    const radius = 64;
-    const circumference = 2 * Math.PI * radius;
-    const dashOffset = circumference * (1 - displayProgress);
 
     const popupTitle = isCreate
       ? it
@@ -1713,21 +1706,19 @@ export class M3eTimerCard extends LitElement {
             ? html`
                 <div class="popup-hero">
                   <div class="popup-ring">
-                    <svg class="ring-svg" viewBox="0 0 148 148" aria-hidden="true">
-                      <circle class="ring-track" cx="74" cy="74" r=${radius}></circle>
-                      <circle
-                        class="ring-progress"
-                        cx="74"
-                        cy="74"
-                        r=${radius}
-                        stroke-dasharray=${circumference.toFixed(2)}
-                        stroke-dashoffset=${dashOffset.toFixed(2)}
-                      ></circle>
-                    </svg>
-                    <div class="readout">
-                      <span class="popup-time">${formatSeconds(displaySec)}</span>
-                      <span class="popup-sub">/ ${formatSeconds(durationSec)}</span>
-                    </div>
+                    <m3e-circular-progress
+                      class="popup-ring-progress"
+                      .value=${displaySec}
+                      .max=${Math.max(1, durationSec)}
+                      .size=${148}
+                      thickness="thick"
+                      .strokeWidth=${10}
+                    >
+                      <div class="readout">
+                        <span class="popup-time">${formatSeconds(displaySec)}</span>
+                        <span class="popup-sub">/ ${formatSeconds(durationSec)}</span>
+                      </div>
+                    </m3e-circular-progress>
                   </div>
 
                   <div class="transport-row">

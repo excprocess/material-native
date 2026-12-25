@@ -8,6 +8,7 @@ export interface M3eOptionalSettingsConfig {
   show_env_charts?: boolean;
   show_battery_chart?: boolean;
   show_history_bar?: boolean;
+  show_timeline?: boolean;
 }
 
 export type OptionalSettingKey = keyof M3eOptionalSettingsConfig;
@@ -31,6 +32,7 @@ export class M3EOptionalSettingsEditor extends LitElement {
           show_env_charts: 'Mostra grafici Temp / Umidità / Suolo',
           show_battery_chart: 'Mostra sezione / grafico Batteria',
           show_history_bar: 'Mostra barra cronologia',
+          show_timeline: 'Mostra cronologia stati',
         }
       : {
           show_device_selectors: 'Show device selectors',
@@ -38,6 +40,7 @@ export class M3EOptionalSettingsEditor extends LitElement {
           show_env_charts: 'Show Temp / Humidity / Soil charts',
           show_battery_chart: 'Show Battery section / chart',
           show_history_bar: 'Show history bar',
+          show_timeline: 'Show state timeline',
         };
     return labels[schema.name] ?? schema.name;
   };

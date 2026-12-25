@@ -64,6 +64,10 @@
 | **Assist & Mode Bar** | `custom:m3e-assist-card` | Voice Assist Bar + Mode Selector | Schema |
 | **At a Glance Strip** | `custom:m3e-glance-card` | Scrollable Summary Badge Strip | Dedicated |
 | **People Glance** | `custom:m3e-people-card` | Person Presence & Live Map | Dedicated |
+| **Find Devices** | `custom:m3e-find-card` | SmartThings Find Map, Carousel & Location History | Dedicated |
+| **Camera Live** | `custom:m3e-camera-card` | Live Camera Preview & Split-Pane State/Detection Timeline | Dedicated |
+| **Mealie Recipes** | `custom:m3e-mealie-card` | Mealie Recipe Browser, Servings Scaler & Fullscreen Cooking Mode | Dedicated |
+| **Goal Card** | `custom:m3e-goal-card` | Sleep Duration & Stages / Generic Goal Tracker with Connected Stepper & Dashed Typical Ranges | Dedicated |
 | **Stack** | `custom:m3e-stack-card` | Compact Multi-Sensor Comparison | Dedicated |
 | **Distribution Card** | `custom:m3e-distribution-card` | Energy / Multi-Entity Breakdown | Dedicated |
 | **History Card** | `custom:m3e-history-card` | Interactive `D/W/M/3M/Y` History Chart | Schema |

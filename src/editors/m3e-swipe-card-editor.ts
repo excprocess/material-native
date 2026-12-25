@@ -31,6 +31,8 @@ export class M3ESwipeCardEditor extends LitElement {
       auto_height: false,
       reset_after: 0,
       enable_mouse_drag: true,
+      auto_hide_indicator: false,
+      auto_hide_delay: 3,
       ...config,
       cards: Array.isArray(config.cards) ? config.cards : [],
     };
@@ -111,6 +113,8 @@ export class M3ESwipeCardEditor extends LitElement {
       ? {
           indicator_style: 'Stile indicatore M3E',
           indicator_position: 'Posizione indicatore',
+          auto_hide_indicator: 'Nascondi indicatore dopo inattività',
+          auto_hide_delay: 'Ritardo scomparsa (sec)',
           transition_style: 'Transizione tra slide',
           card_spacing: 'Spaziatura tra card (px)',
           peek: 'Anteprima laterale / Peek (px)',
@@ -123,6 +127,8 @@ export class M3ESwipeCardEditor extends LitElement {
       : {
           indicator_style: 'M3E indicator style',
           indicator_position: 'Indicator position',
+          auto_hide_indicator: 'Auto-hide indicator after inactivity',
+          auto_hide_delay: 'Hide delay (sec)',
           transition_style: 'Slide transition',
           card_spacing: 'Card spacing (px)',
           peek: 'Side peek (px)',
@@ -152,6 +158,7 @@ export class M3ESwipeCardEditor extends LitElement {
     const it = this._isIt;
     const cards = this._config.cards ?? [];
 
+    const showIndicatorOpts = (this._config.indicator_position ?? 'bottom') !== 'none';
     const appearanceSchema = [
       {
         type: 'grid',
@@ -185,6 +192,19 @@ export class M3ESwipeCardEditor extends LitElement {
           },
         ],
       },
+      ...(showIndicatorOpts
+        ? [
+            { name: 'auto_hide_indicator', selector: { boolean: {} } },
+            ...(this._config.auto_hide_indicator
+              ? [
+                  {
+                    name: 'auto_hide_delay',
+                    selector: { number: { min: 1, max: 30, step: 1, mode: 'box' } },
+                  },
+                ]
+              : []),
+          ]
+        : []),
       {
         name: 'transition_style',
         selector: {

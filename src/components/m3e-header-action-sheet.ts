@@ -161,6 +161,15 @@ export class M3EHeaderActionSheet extends LitElement {
     `;
   }
 
+  private _resolveInheritedProgressStyle(): 'flat' | 'wavy' {
+    const root = this.getRootNode();
+    const host = root instanceof ShadowRoot ? root.host : null;
+    const raw =
+      (host as HTMLElement | null)?.getAttribute('data-progress-style') ||
+      (host as unknown as { progressStyle?: string } | null)?.progressStyle;
+    return raw === 'flat' ? 'flat' : 'wavy';
+  }
+
   private _renderEntityPopupBody(detail: M3EHeaderSubActionDetail) {
     const hass = detail.hass;
     const entityId = detail.entityId;
@@ -199,6 +208,7 @@ export class M3EHeaderActionSheet extends LitElement {
               card.setConfig?.({
                 type: 'custom:m3e-status-card',
                 entity: entityId,
+                progress_style: this._resolveInheritedProgressStyle(),
               });
             }
           })}
@@ -257,6 +267,7 @@ export class M3EHeaderActionSheet extends LitElement {
           .castOnly=${true}
           .hass=${hass}
           .entityId=${entityId}
+          .progressStyle=${this._resolveInheritedProgressStyle()}
         ></m3e-media-popup>
       </div>
     `;

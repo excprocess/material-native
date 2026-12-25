@@ -6,6 +6,8 @@ import type {
   M3EPeopleItemConfig,
 } from '../types/home-assistant';
 import { getLocale } from '../utils/i18n';
+import type { M3eBadgeConfig } from '../utils/badge-engine';
+import './m3e-badge-config-editor';
 
 @customElement('m3e-people-card-editor')
 export class M3EPeopleCardEditor extends LitElement {
@@ -447,6 +449,25 @@ export class M3EPeopleCardEditor extends LitElement {
                                         e: CustomEvent<{ value: Record<string, unknown> }>,
                                       ) => this._onItemChanged(idx, e)}
                                     ></ha-form>
+                                    <m3e-badge-config-editor
+                                      context="people"
+                                      .hass=${this.hass}
+                                      .value=${item.badge}
+                                      .defaultEntity=${item.entity}
+                                      .sectionTitle=${isIt ? 'Badge persona (override)' : 'Person badge (override)'}
+                                      @m3e-badge-changed=${(
+                                        e: CustomEvent<{ value: M3eBadgeConfig | undefined }>,
+                                      ) => {
+                                        e.stopPropagation();
+                                        if (!this._config) return;
+                                        const nextItems = [...(this._config.items ?? [])];
+                                        const upd = { ...nextItems[idx] };
+                                        if (e.detail.value) upd.badge = e.detail.value;
+                                        else delete upd.badge;
+                                        nextItems[idx] = upd;
+                                        this._emitConfig({ ...this._config, items: nextItems });
+                                      }}
+                                    ></m3e-badge-config-editor>
                                   </div>
                                 `
                               : nothing}
@@ -482,6 +503,20 @@ export class M3EPeopleCardEditor extends LitElement {
               .computeLabel=${this._computeAppearanceLabel}
               @value-changed=${this._onAppearanceChanged}
             ></ha-form>
+            <m3e-badge-config-editor
+              context="people"
+              .hass=${this.hass}
+              .value=${this._config.badge}
+              .sectionTitle=${isIt ? 'Badge predefinito (tutte le persone)' : 'Default badge (all people)'}
+              @m3e-badge-changed=${(e: CustomEvent<{ value: M3eBadgeConfig | undefined }>) => {
+                e.stopPropagation();
+                if (!this._config) return;
+                const next: M3EPeopleCardConfig = { ...this._config };
+                if (e.detail.value) next.badge = e.detail.value;
+                else delete next.badge;
+                this._emitConfig(next);
+              }}
+            ></m3e-badge-config-editor>
           </div>
         </ha-expansion-panel>
       </div>

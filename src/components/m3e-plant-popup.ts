@@ -243,12 +243,16 @@ export class M3EPlantPopup extends LitElement {
           <strong>${formatPlantValue(liveVal, unit)}</strong>
         </div>
         <m3e-slider
-          variant="segmented"
+          mode="standard"
+          size="standard"
           .label=${label}
           .min=${entMin}
           .max=${entMax}
           .step=${step}
           .value=${liveVal}
+          .unit=${unit}
+          .showValueLabel=${true}
+          .formatValue=${(v: number) => formatPlantValue(v, unit)}
           @m3e-slider-input=${(e: CustomEvent<{ value: number }>) => {
             let next = e.detail.value;
             if (peerVal !== null) {
@@ -258,7 +262,7 @@ export class M3EPlantPopup extends LitElement {
             if (isMin) this._dragMinVal = next;
             else this._dragMaxVal = next;
           }}
-          @m3e-slider-commit=${(e: CustomEvent<{ value: number }>) => {
+          @m3e-slider-change=${(e: CustomEvent<{ value: number }>) => {
             let val = e.detail.value;
             if (peerVal !== null) {
               val = isMin ? Math.min(val, peerVal - step) : Math.max(val, peerVal + step);
@@ -272,6 +276,93 @@ export class M3EPlantPopup extends LitElement {
             this._commitNumber(ent.entity_id, val);
           }}
         ></m3e-slider>
+      </div>
+    `;
+  }
+
+  private _renderThresholdRangeSlider(
+    minEnt: HassEntity,
+    maxEnt: HassEntity,
+    currentMin: number,
+    currentMax: number,
+    absMin: number,
+    absMax: number,
+    unit: string,
+    referenceVal: number | null,
+    isIt: boolean,
+  ) {
+    const scaleMin = Math.min(
+      absMin,
+      parsePlantNumber(minEnt.attributes.min) ?? absMin,
+      parsePlantNumber(maxEnt.attributes.min) ?? absMin,
+    );
+    const scaleMax = Math.max(
+      absMax,
+      parsePlantNumber(minEnt.attributes.max) ?? absMax,
+      parsePlantNumber(maxEnt.attributes.max) ?? absMax,
+    );
+    const step =
+      parsePlantNumber(minEnt.attributes.step) ??
+      parsePlantNumber(maxEnt.attributes.step) ??
+      (scaleMax > 500 ? 50 : 1);
+    const liveMin = this._resolveThresholdDisplay(minEnt, currentMin, true);
+    const liveMax = this._resolveThresholdDisplay(maxEnt, currentMax, false);
+    const fmt = (v: number) => formatPlantValue(v, unit);
+
+    return html`
+      <div class="slider-block is-range">
+        <div class="slider-label-row">
+          <span>${isIt ? 'Intervallo ottimale' : 'Optimal range'}</span>
+          <strong>${fmt(liveMin)} – ${fmt(liveMax)}</strong>
+        </div>
+        <m3e-slider
+          mode="range"
+          size="standard"
+          .label=${isIt ? 'Intervallo ottimale' : 'Optimal range'}
+          .labelStart=${isIt ? 'Minimo ottimale' : 'Optimal minimum'}
+          .labelEnd=${isIt ? 'Massimo ottimale' : 'Optimal maximum'}
+          .min=${scaleMin}
+          .max=${scaleMax}
+          .step=${step}
+          .minRange=${step}
+          .valueStart=${liveMin}
+          .valueEnd=${liveMax}
+          .referenceValue=${referenceVal ?? undefined}
+          .unit=${unit}
+          .showValueLabel=${true}
+          .formatValue=${fmt}
+          @m3e-slider-input=${(
+            e: CustomEvent<{ valueStart?: number; valueEnd?: number; changed?: 'start' | 'end' }>,
+          ) => {
+            if (e.detail.changed === 'start' && typeof e.detail.valueStart === 'number') {
+              this._dragMinVal = e.detail.valueStart;
+            } else if (e.detail.changed === 'end' && typeof e.detail.valueEnd === 'number') {
+              this._dragMaxVal = e.detail.valueEnd;
+            }
+          }}
+          @m3e-slider-change=${(
+            e: CustomEvent<{ valueStart?: number; valueEnd?: number; changed?: 'start' | 'end' }>,
+          ) => {
+            if (e.detail.changed === 'start' && typeof e.detail.valueStart === 'number') {
+              const val = e.detail.valueStart;
+              this._dragMinVal = null;
+              this._pendingMin = { entityId: minEnt.entity_id, value: val, expiresAt: Date.now() + 10000 };
+              this._commitNumber(minEnt.entity_id, val);
+            } else if (e.detail.changed === 'end' && typeof e.detail.valueEnd === 'number') {
+              const val = e.detail.valueEnd;
+              this._dragMaxVal = null;
+              this._pendingMax = { entityId: maxEnt.entity_id, value: val, expiresAt: Date.now() + 10000 };
+              this._commitNumber(maxEnt.entity_id, val);
+            }
+          }}
+        ></m3e-slider>
+        <div class="range-chips-row">
+          <span class="range-chip">Min ${fmt(liveMin)}</span>
+          ${referenceVal !== null
+            ? html`<span class="range-chip is-current">${isIt ? 'Attuale' : 'Now'} ${fmt(referenceVal)}</span>`
+            : nothing}
+          <span class="range-chip">Max ${fmt(liveMax)}</span>
+        </div>
       </div>
     `;
   }
@@ -548,6 +639,24 @@ export class M3EPlantPopup extends LitElement {
                   </div>
 
                   ${(() => {
+                    if (
+                      subMetric.minEntity &&
+                      subMetric.min !== null &&
+                      subMetric.maxEntity &&
+                      subMetric.max !== null
+                    ) {
+                      return this._renderThresholdRangeSlider(
+                        subMetric.minEntity,
+                        subMetric.maxEntity,
+                        subMetric.min,
+                        subMetric.max,
+                        subMetric.absMin,
+                        subMetric.absMax,
+                        subMetric.unit,
+                        subMetric.value,
+                        isIt,
+                      );
+                    }
                     const liveMaxPeer =
                       subMetric.maxEntity && subMetric.max !== null
                         ? this._resolveThresholdDisplay(subMetric.maxEntity, subMetric.max, false)
@@ -1088,6 +1197,29 @@ export class M3EPlantPopup extends LitElement {
         font-size: 16px;
         color: var(--md-sys-color-on-surface);
         font-variant-numeric: tabular-nums;
+      }
+
+      .range-chips-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        margin-top: 2px;
+      }
+
+      .range-chip {
+        font-size: 11px;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+        padding: 3px 8px;
+        border-radius: 9999px;
+        background: var(--md-sys-color-surface-container-high);
+        color: var(--md-sys-color-on-surface-variant);
+      }
+
+      .range-chip.is-current {
+        background: var(--md-sys-color-secondary-container);
+        color: var(--md-sys-color-on-secondary-container);
       }
 
       .switch-row {

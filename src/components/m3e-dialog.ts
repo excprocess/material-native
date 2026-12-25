@@ -4,6 +4,7 @@ import { classMap } from 'lit/directives/class-map.js';
 import { m3eBaseStyles, m3eDialogStyles } from '../styles/m3e-tokens';
 import { guardDialogTouchMove, resetDialogTouch } from '../utils/scroll-lock';
 import { startSheetDrag } from '../utils/sheet-drag';
+import { SheetDetentController, type SheetDetentState } from '../utils/sheet-detents';
 import {
   closeModalDialog,
   closeTopSubSheet,
@@ -35,6 +36,8 @@ export class M3EDialog extends LitElement {
   @property({ type: Boolean, reflect: true }) public open = false;
   @property({ type: String }) public archetype: M3EDialogArchetype = 'single';
   @property({ type: Boolean }) public draggable = false;
+  @property({ type: Boolean }) public expandable = true;
+  @property({ type: Boolean, attribute: 'disable-detent-collapse' }) public disableDetentCollapse = false;
   @property({ type: Boolean, attribute: 'has-side-pane' }) public hasSidePane = false;
   @property({ type: Boolean, attribute: 'split-scroll' }) public splitScroll = false;
   @property({ type: Boolean, attribute: 'mobile-fullscreen' }) public mobileFullscreen = false;
@@ -45,6 +48,8 @@ export class M3EDialog extends LitElement {
   @state() private _hasSecondary = false;
   @state() private _hasCollapsingHeader = false;
   @state() private _autoPromotedFullscreen = false;
+  @state() private _userCollapsedToResting = false;
+  @state() private _detentState: SheetDetentState = 'resting';
   @state() private _headerSubAction: M3EHeaderSubActionDetail | null = null;
   @state() private _headerSubOpen = false;
 
@@ -58,6 +63,29 @@ export class M3EDialog extends LitElement {
   private _backdropPressStarted = false;
   private _autoPromoteRo: ResizeObserver | null = null;
   private _autoPromoteRaf: number | null = null;
+
+  private _detents = new SheetDetentController({
+    getSurface: () => this._surfaceEl ?? null,
+    getScroller: () =>
+      (this._surfaceEl?.querySelector('.m3e-dialog-body') as HTMLElement | null) ?? null,
+    isExpandable: () =>
+      this.draggable &&
+      this.expandable &&
+      !this.disableDetentCollapse &&
+      this.archetype !== 'fullscreen',
+    isLockedFullscreen: () => this.disableDetentCollapse || this.archetype === 'fullscreen',
+    onDismiss: (fromY) => this._requestClose(fromY),
+    onDetentChange: (detent) => {
+      this._detentState = detent;
+      if (detent === 'resting' && (this._autoPromotedFullscreen || this.mobileMode === 'fullscreen' || this.mobileFullscreen)) {
+        this._userCollapsedToResting = true;
+        this._autoPromotedFullscreen = false;
+        this._detachAutoPromote();
+      } else if (detent === 'expanded') {
+        this._userCollapsedToResting = false;
+      }
+    },
+  });
 
   private _detachAutoPromote(): void {
     if (this._autoPromoteRaf !== null && typeof cancelAnimationFrame !== 'undefined') {
@@ -96,9 +124,10 @@ export class M3EDialog extends LitElement {
     const naturalHeight =
       Math.max(surface.scrollHeight, surface.getBoundingClientRect().height) + bodyOverflow;
     if (naturalHeight > maxSheetHeight) {
-      // One-way hysteresis: never revert back to bottom sheet while open.
+      // One-way hysteresis: never revert back to bottom sheet while open (unless user drags down).
       this._autoPromotedFullscreen = true;
       this._detachAutoPromote();
+      this._detents.initForOpen(true);
     }
   }
 
@@ -142,10 +171,13 @@ export class M3EDialog extends LitElement {
     this._frozenHasSidePane = null;
     this._frozenMobileFullscreen = null;
     this._autoPromotedFullscreen = false;
+    this._userCollapsedToResting = false;
+    this._detentState = 'resting';
     this._backdropPressStarted = false;
     this._headerSubAction = null;
     this._headerSubOpen = false;
     this._detachAutoPromote();
+    this._detents.reset();
     if (this._dialogEl) this._dialogEl.style.width = '';
   }
 
@@ -206,6 +238,12 @@ export class M3EDialog extends LitElement {
     if (this.open && !wasOpen) {
       this._openNativeDialog();
       this._attachAutoPromote();
+      const startedFs =
+        this.archetype === 'fullscreen' ||
+        this.mobileFullscreen ||
+        this.mobileMode === 'fullscreen' ||
+        this._autoPromotedFullscreen;
+      this._detents.initForOpen(startedFs);
     } else if (!this.open && wasOpen && this._rendered && !this.closing) {
       this._runClose(0);
     }
@@ -256,10 +294,13 @@ export class M3EDialog extends LitElement {
     this._frozenArchetype = this.archetype;
     this._frozenHasSidePane = this.hasSidePane;
     this._frozenMobileFullscreen =
-      this.mobileFullscreen ||
-      this.mobileMode === 'fullscreen' ||
-      (this.mobileMode === 'auto' && this._autoPromotedFullscreen);
+      !this._userCollapsedToResting &&
+      (this.mobileFullscreen ||
+        this.mobileMode === 'fullscreen' ||
+        (this.mobileMode === 'auto' && this._autoPromotedFullscreen) ||
+        this._detentState === 'expanded');
     this._detachAutoPromote();
+    this._detents.cancelAnimation();
     if (
       this._dialogEl &&
       typeof window !== 'undefined' &&
@@ -305,7 +346,12 @@ export class M3EDialog extends LitElement {
   }
 
   private _onHandlePointerDown(e: PointerEvent): void {
-    if (typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches) return;
+    if (typeof window === 'undefined') return;
+    if (window.matchMedia('(max-width: 600px)').matches) {
+      this._detents.onHandlePointerDown(e, 'handle');
+      return;
+    }
+    if (window.matchMedia('(min-width: 768px)').matches) return;
     startSheetDrag(
       e,
       this._surfaceEl ?? null,
@@ -317,8 +363,12 @@ export class M3EDialog extends LitElement {
   }
 
   private _onHeaderPointerDown(e: PointerEvent): void {
-    if (!this.draggable) return;
-    if (typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches) return;
+    if (!this.draggable || typeof window === 'undefined') return;
+    if (window.matchMedia('(max-width: 600px)').matches) {
+      this._detents.onHandlePointerDown(e, 'header');
+      return;
+    }
+    if (window.matchMedia('(min-width: 768px)').matches) return;
     const stopEl = e.currentTarget;
     for (const node of e.composedPath()) {
       if (node === stopEl) break;
@@ -337,6 +387,12 @@ export class M3EDialog extends LitElement {
       },
       { deadZonePx: 6, allowTapDismiss: false },
     );
+  }
+
+  private _onBodyPointerDown(e: PointerEvent): void {
+    if (!this.draggable || typeof window === 'undefined') return;
+    if (!window.matchMedia('(max-width: 600px)').matches) return;
+    this._detents.onBodyPointerDown(e);
   }
 
   private _onSecondarySlotChange = (e: Event): void => {
@@ -375,9 +431,10 @@ export class M3EDialog extends LitElement {
     const effectiveHasSidePane = (this._frozenHasSidePane ?? this.hasSidePane) || Boolean(this._headerSubAction);
     const effectiveMobileFullscreen =
       this._frozenMobileFullscreen ??
-      (this.mobileFullscreen ||
-        this.mobileMode === 'fullscreen' ||
-        (this.mobileMode === 'auto' && this._autoPromotedFullscreen));
+      (!this._userCollapsedToResting &&
+        (this.mobileFullscreen ||
+          this.mobileMode === 'fullscreen' ||
+          (this.mobileMode === 'auto' && this._autoPromotedFullscreen)));
     const dialogClasses = {
       'm3e-dialog': true,
       'is-fullscreen': effectiveArchetype === 'fullscreen',
@@ -386,7 +443,9 @@ export class M3EDialog extends LitElement {
       'is-side-sheet': effectiveArchetype === 'side-sheet',
       'has-side-pane': effectiveHasSidePane,
       'is-mobile-fullscreen': effectiveMobileFullscreen,
-      'is-sheet-mode': this.mobileMode === 'sheet' && !effectiveMobileFullscreen,
+      'is-sheet-mode':
+        (this.mobileMode === 'sheet' || this._userCollapsedToResting) && !effectiveMobileFullscreen,
+      'is-detent-resting-capped': this._userCollapsedToResting && !effectiveMobileFullscreen,
       'is-closing': this.closing,
     };
 
@@ -418,8 +477,17 @@ export class M3EDialog extends LitElement {
                     ? html`
                         <div
                           class="m3e-sheet-handle-zone"
-                          role="presentation"
+                          role="button"
+                          tabindex="0"
+                          aria-label="Toggle sheet size"
+                          aria-expanded=${String(this._detentState === 'expanded')}
                           @pointerdown=${(e: PointerEvent) => this._onHandlePointerDown(e)}
+                          @keydown=${(e: KeyboardEvent) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              this._detents.toggleDetent();
+                            }
+                          }}
                         >
                           <div class="m3e-sheet-handle" aria-hidden="true"></div>
                         </div>
@@ -431,7 +499,10 @@ export class M3EDialog extends LitElement {
                   >
                     <slot name="header" @slotchange=${this._onHeaderSlotChange}></slot>
                   </div>
-                  <div class="m3e-dialog-body ${isTwoPane && this._hasSecondary ? 'is-two-pane' : ''} ${this.splitScroll ? 'is-split-scroll' : ''}">
+                  <div
+                    class="m3e-dialog-body ${isTwoPane && this._hasSecondary ? 'is-two-pane' : ''} ${this.splitScroll ? 'is-split-scroll' : ''}"
+                    @pointerdown=${(e: PointerEvent) => this._onBodyPointerDown(e)}
+                  >
                     <div class="m3e-dialog-primary">
                       <slot name="primary"></slot>
                       <slot></slot>
@@ -634,10 +705,31 @@ export class M3EDialog extends LitElement {
       }
 
       @media (max-width: 600px) {
+        dialog.m3e-dialog[open].is-detent-resting-capped .m3e-dialog-surface {
+          max-height: min(78dvh, calc(100dvh - var(--m3e-safe-top, 0px) - 56px));
+        }
+
+        dialog.m3e-dialog[open] .m3e-dialog-surface.is-detent-active,
+        dialog.m3e-dialog[open] .m3e-dialog-surface.is-detent-expanded {
+          clip-path: none;
+        }
+
+        dialog.m3e-dialog[open] .m3e-dialog-surface.is-draggable.is-detent-active,
+        dialog.m3e-dialog[open] .m3e-dialog-surface.is-draggable.is-detent-expanded {
+          --m3e-header-bleed-top: calc(
+            max(var(--m3e-safe-top, 0px), 28px) * var(--m3e-sheet-corner-p, 0)
+          );
+          padding-top: calc(
+            max(var(--m3e-safe-top, 0px), 28px) * var(--m3e-sheet-corner-p, 0)
+          );
+        }
+
         dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body,
         dialog.m3e-dialog[open].is-mobile-fullscreen .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body,
         dialog.m3e-dialog[open].is-fullscreen-sheet .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body,
-        dialog.m3e-dialog[open][data-fullscreen-sheet] .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body {
+        dialog.m3e-dialog[open][data-fullscreen-sheet] .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body,
+        dialog.m3e-dialog[open] .m3e-dialog-surface.is-detent-active:not(.has-collapsing-header) .m3e-dialog-body,
+        dialog.m3e-dialog[open] .m3e-dialog-surface.is-detent-expanded:not(.has-collapsing-header) .m3e-dialog-body {
           flex: 1 1 auto;
           min-height: 0;
           overflow-y: auto;

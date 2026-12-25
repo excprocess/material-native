@@ -1352,10 +1352,31 @@ export const m3eAlertStyles = css`
     }
   }
 
+  .is-arming {
+    animation: m3e-arming-pulse 1.3s ease-in-out infinite;
+  }
+
+  @keyframes m3e-arming-pulse {
+    0%,
+    100% {
+      background-color: var(--md-sys-color-primary-container, #364067);
+    }
+    50% {
+      background-color: color-mix(
+        in srgb,
+        var(--md-sys-color-primary-container, #364067) 35%,
+        var(--md-sys-color-surface-container-low, #1b1b1f)
+      );
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .m3e-alert-pulse::after {
       animation: none;
       opacity: 0.14;
+    }
+    .is-arming {
+      animation: none;
     }
   }
 `;

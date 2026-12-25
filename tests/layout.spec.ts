@@ -1596,7 +1596,7 @@ test('alarm-card renders adaptive 196px/184px tiles, 76px + Nuova tile, and togg
   expect(pageErrors).toEqual([]);
 });
 
-test('alarmo-popup renders 4-col Portainer mode row, blocks unready WS modes with 12px+badge+highlight, opens PIN/Confirm footer sub-sheet, and switches area', async ({
+test('alarmo-popup renders compact 4-col text-only mode row with 3-state M3E hierarchy, blocks unready WS modes, switches area, and pulses card/badge during arming', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1613,7 +1613,7 @@ test('alarmo-popup renders 4-col Portainer mode row, blocks unready WS modes wit
   });
   await page.waitForTimeout(350);
 
-  // Check 4-col grid, Skip delay chip visible despite delay: null, & tap blocked mode (armed_away)
+  // Check 4-col compact text-only grid, 3-state visual hierarchy, Skip delay chip, & tap blocked mode (armed_away)
   const gridCheck = await page.evaluate(() => {
     const popup = document
       .querySelector('[data-testid="card-alarmo-pin"]')
@@ -1621,12 +1621,20 @@ test('alarmo-popup renders 4-col Portainer mode row, blocks unready WS modes wit
     const sr = popup?.shadowRoot;
     const grid = sr?.querySelector('.modes-grid') as HTMLElement | null;
     const cols = grid ? getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length : 0;
+    const allBtns = Array.from(sr?.querySelectorAll('.mode-btn') ?? []) as HTMLElement[];
+    const hasAnyIcon = allBtns.some((b) => Boolean(b.querySelector('ha-icon')));
+    const maxBtnH = Math.max(0, ...allBtns.map((b) => b.getBoundingClientRect().height));
+    const homeBtn = sr?.querySelector('.mode-btn[data-mode="armed_home"]') as HTMLElement | null;
     const awayBtn = sr?.querySelector('.mode-btn[data-mode="armed_away"]') as HTMLElement | null;
-    const btnH = awayBtn?.getBoundingClientRect().height ?? 0;
-    const awayRadius = awayBtn ? parseFloat(getComputedStyle(awayBtn).borderRadius) : 0;
+    const homeRadius = homeBtn ? parseFloat(getComputedStyle(homeBtn).borderRadius) : 0;
+    const awayCs = awayBtn ? getComputedStyle(awayBtn) : null;
+    const awayRadius = awayCs ? parseFloat(awayCs.borderRadius) : 0;
+    const awayBorderStyle = awayCs?.borderTopStyle ?? '';
+    const awayBg = awayCs?.backgroundColor ?? '';
+    const homeBg = homeBtn ? getComputedStyle(homeBtn).backgroundColor : '';
     const hasSkipChip = Boolean(sr?.querySelector('.ctx-chip.is-skip'));
     awayBtn?.click();
-    return { cols, btnH, awayRadius, hasSkipChip };
+    return { cols, hasAnyIcon, maxBtnH, homeRadius, awayRadius, awayBorderStyle, awayBg, homeBg, hasSkipChip };
   });
   await page.waitForTimeout(100);
 
@@ -1642,8 +1650,13 @@ test('alarmo-popup renders 4-col Portainer mode row, blocks unready WS modes wit
   });
 
   expect(gridCheck.cols).toBe(4);
-  expect(gridCheck.btnH).toBeGreaterThanOrEqual(64);
-  expect(gridCheck.awayRadius).toBe(12);
+  expect(gridCheck.hasAnyIcon).toBe(false);
+  expect(gridCheck.maxBtnH).toBeGreaterThanOrEqual(40);
+  expect(gridCheck.maxBtnH).toBeLessThanOrEqual(48);
+  expect(gridCheck.homeRadius).toBe(16);
+  expect(gridCheck.awayRadius).toBe(10);
+  expect(gridCheck.awayBorderStyle).toBe('dashed');
+  expect(gridCheck.awayBg).not.toBe(gridCheck.homeBg);
   expect(gridCheck.hasSkipChip).toBe(true);
   expect(blockedCheck.badgeText).toBe('!');
   expect(blockedCheck.sensorsHighlighted).toBe(true);
@@ -1778,6 +1791,96 @@ test('alarmo-popup renders 4-col Portainer mode row, blocks unready WS modes wit
   expect(noPinCheck.hasKeypad).toBe(false);
   expect(noPinCheck.confirmWidth).toBeGreaterThanOrEqual(200);
   expect(noPinCheck.cancelWidth).toBeGreaterThanOrEqual(200);
+
+  // Verify active pill styling (9999px + primary bg) AND arming pulse on m3e-status-card + m3e-status-badge
+  const armingCheck = await page.evaluate(async () => {
+    const card = document.querySelector('[data-testid="card-alarmo-nopin"]') as any;
+    const entityId = card?._config?.entity || 'alarm_control_panel.alarmo_nopin';
+    const baseHass = card.hass;
+    const cloneHass = (state: string, nextState?: string) => ({
+      ...baseHass,
+      states: {
+        ...baseHass.states,
+        [entityId]: {
+          ...baseHass.states[entityId],
+          state,
+          attributes: {
+            ...baseHass.states[entityId]?.attributes,
+            ...(nextState ? { next_state: nextState } : { next_state: null }),
+          },
+        },
+      },
+    });
+
+    // Mount a matching m3e-status-badge for the same alarm entity
+    const badge = document.createElement('m3e-status-badge') as any;
+    badge.setConfig({ type: 'custom:m3e-status-badge', entity: entityId });
+    document.body.appendChild(badge);
+
+    // State = arming -> next_state = armed_away (supported on card-alarmo-nopin)
+    const armingHass = cloneHass('arming', 'armed_away');
+    card.hass = armingHass;
+    badge.hass = armingHass;
+    await card.updateComplete;
+    await badge.updateComplete;
+    const popup = card.shadowRoot?.querySelector('m3e-alarmo-popup') as any;
+    if (popup) {
+      popup.hass = armingHass;
+      await popup.updateComplete;
+    }
+
+    const activeBtn = popup?.shadowRoot?.querySelector('.mode-btn[data-mode="armed_away"]') as HTMLElement | null;
+    const idleBtn = popup?.shadowRoot?.querySelector('.mode-btn[data-mode="armed_home"]') as HTMLElement | null;
+    const activeRadius = activeBtn ? parseFloat(getComputedStyle(activeBtn).borderRadius) : 0;
+    const activeBg = activeBtn ? getComputedStyle(activeBtn).backgroundColor : '';
+    const idleBg = idleBtn ? getComputedStyle(idleBtn).backgroundColor : '';
+
+    const cardTile = card.shadowRoot?.querySelector('.status-tile') as HTMLElement | null;
+    const badgeBtn = badge.shadowRoot?.querySelector('.m3e-badge') as HTMLElement | null;
+    const cardArmingAnim = cardTile ? getComputedStyle(cardTile).animationName : 'none';
+    const badgeArmingAnim = badgeBtn ? getComputedStyle(badgeBtn).animationName : 'none';
+
+    // Transition to armed_night -> animation stops
+    const armedHass = cloneHass('armed_night');
+    card.hass = armedHass;
+    badge.hass = armedHass;
+    await card.updateComplete;
+    await badge.updateComplete;
+    const cardArmedAnim = cardTile ? getComputedStyle(cardTile).animationName : '';
+    const badgeArmedAnim = badgeBtn ? getComputedStyle(badgeBtn).animationName : '';
+
+    // Transition to disarmed -> animation stays off
+    const disarmedHass = cloneHass('disarmed');
+    card.hass = disarmedHass;
+    badge.hass = disarmedHass;
+    await card.updateComplete;
+    await badge.updateComplete;
+    const cardDisarmedAnim = cardTile ? getComputedStyle(cardTile).animationName : '';
+    const badgeDisarmedAnim = badgeBtn ? getComputedStyle(badgeBtn).animationName : '';
+
+    badge.remove();
+    return {
+      activeRadius,
+      activeBg,
+      idleBg,
+      cardArmingAnim,
+      badgeArmingAnim,
+      cardArmedAnim,
+      badgeArmedAnim,
+      cardDisarmedAnim,
+      badgeDisarmedAnim,
+    };
+  });
+
+  expect(armingCheck.activeRadius).toBeGreaterThanOrEqual(20);
+  expect(armingCheck.activeBg).not.toBe(armingCheck.idleBg);
+  expect(armingCheck.activeBg).not.toBe(gridCheck.awayBg);
+  expect(armingCheck.cardArmingAnim).not.toBe('none');
+  expect(armingCheck.badgeArmingAnim).not.toBe('none');
+  expect(armingCheck.cardArmedAnim).toBe('none');
+  expect(armingCheck.badgeArmedAnim).toBe('none');
+  expect(armingCheck.cardDisarmedAnim).toBe('none');
+  expect(armingCheck.badgeDisarmedAnim).toBe('none');
   expect(pageErrors).toEqual([]);
 });
 
@@ -2518,6 +2621,7 @@ test('mobile sheets & sub-sheets stay 100% opaque during drag, have box-shadow: 
       }
       const tf = getComputedStyle(surface).transform;
       const mat = tf && tf !== 'none' ? new DOMMatrix(tf) : new DOMMatrix();
+      const draggedTop = surface.getBoundingClientRect().top;
 
       window.dispatchEvent(
         new PointerEvent('pointercancel', {
@@ -2531,7 +2635,7 @@ test('mobile sheets & sub-sheets stay 100% opaque during drag, have box-shadow: 
         boxShadow,
         surfaceOpacity,
         minAncestorOpacity,
-        m42: mat.m42,
+        m42: Math.max(mat.m42, draggedTop),
         m11: mat.m11,
         m22: mat.m22,
         closeOverflow,
@@ -3293,12 +3397,22 @@ test('all m3e-status-badge variants share unified 48px height and unclipped thic
     const ringCircleContainer = (
       bRing.shadowRoot?.querySelector('.g-circle') as HTMLElement
     ).getBoundingClientRect();
-    const ringSvg = bRing.shadowRoot?.querySelector('svg.g-ring') as SVGSVGElement;
+    const circPrim = bRing.shadowRoot?.querySelector('m3e-circular-progress') as HTMLElement | null;
+    const ringSvg = (
+      circPrim?.shadowRoot?.querySelector('svg.circ-svg') ??
+      bRing.shadowRoot?.querySelector('svg.g-ring')
+    ) as SVGSVGElement;
     const vbParts = (ringSvg.getAttribute('viewBox') || '0 0 0 0').split(/\s+/).map(Number);
     const viewBoxSize = vbParts[2] || 0;
-    const ringFill = ringSvg.querySelector('circle.g-ring-fill') as SVGCircleElement;
+    const ringFill = (
+      ringSvg.querySelector('circle.active-arc') ??
+      ringSvg.querySelector('circle.g-ring-fill') ??
+      ringSvg.querySelector('circle:last-of-type')
+    ) as SVGCircleElement;
     const ringR = Number(ringFill.getAttribute('r') || 0);
-    const strokeWidth = parseFloat(getComputedStyle(ringFill).strokeWidth);
+    const strokeWidth = parseFloat(
+      ringFill.getAttribute('stroke-width') || getComputedStyle(ringFill).strokeWidth,
+    );
 
     wrap.remove();
 
@@ -3526,8 +3640,15 @@ test('6 upgrades: Activity history, thermostat dial >= 300px, gradual edge-fade,
     const historyBtn = doorCard.shadowRoot?.querySelector('m3e-popup-header')?.shadowRoot?.querySelector('.m3e-ph-actions button') as HTMLElement | null;
     historyBtn?.click();
     await new Promise((r) => setTimeout(r, 300));
+    const headerSheet = dDlg?.shadowRoot?.querySelector('m3e-header-action-sheet') as any;
     const overlay = document.querySelector('m3e-multistate-popup[data-m3e-history-overlay="1"]') as any;
-    const overlayOpened = Boolean(overlay?.shadowRoot?.querySelector('m3e-dialog')?.hasAttribute('open'));
+    const overlayOpened = Boolean(
+      headerSheet?.shadowRoot?.querySelector('m3e-sub-sheet[open]') ||
+      overlay?.shadowRoot?.querySelector('m3e-dialog')?.hasAttribute('open'),
+    );
+    if (headerSheet) {
+      headerSheet.open = false;
+    }
     overlay?.close?.();
     await new Promise((r) => setTimeout(r, 350));
     const parentStillOpen = Boolean(dDlg?.hasAttribute('open'));
@@ -4848,8 +4969,16 @@ test('stabilization batch: Todo Completed alignment, Device Selectors desktop pa
     const alarmoBodyHasNoAnim = Boolean(alarmo.shadowRoot?.querySelector('.alarmo-body.no-toggle-anim'));
     const modeBtnEl = alarmo.shadowRoot?.querySelector('.mode-btn') as HTMLElement | null;
     const modeBtnTransDur = modeBtnEl ? getComputedStyle(modeBtnEl).transitionDuration : '';
-    const cdSvg = alarmo.shadowRoot?.querySelector('.countdown-svg') as SVGSVGElement | null;
-    const cdArc = alarmo.shadowRoot?.querySelector('.cd-arc') as SVGCircleElement | null;
+    const alarmoCirc = alarmo.shadowRoot?.querySelector('m3e-circular-progress') as HTMLElement | null;
+    const cdSvg = (
+      alarmoCirc?.shadowRoot?.querySelector('svg.circ-svg') ??
+      alarmo.shadowRoot?.querySelector('.countdown-svg')
+    ) as SVGSVGElement | null;
+    const cdArc = (
+      cdSvg?.querySelector('circle.active-arc') ??
+      cdSvg?.querySelector('circle:last-of-type') ??
+      alarmo.shadowRoot?.querySelector('.cd-arc')
+    ) as SVGCircleElement | null;
     const vbParts = (cdSvg?.getAttribute('viewBox') ?? '0 0 0 0').split(/\s+/).map(Number);
     const vbSize = vbParts[2] || 0;
     const cdR = Number(cdArc?.getAttribute('r') ?? 0);

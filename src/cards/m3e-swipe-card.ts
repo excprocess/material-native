@@ -157,6 +157,7 @@ export class M3ESwipeCard extends LitElement {
   @state() private _activeIndex = 0;
   @state() private _visibleIndices: number[] = [];
   @state() private _trackHeight: number | null = null;
+  @state() private _indicatorHidden = false;
 
   @query('.swipe-track') private _trackEl?: HTMLElement;
   @query('.indicator-mount') private _indicatorMountEl?: HTMLElement;
@@ -172,6 +173,7 @@ export class M3ESwipeCard extends LitElement {
   private _slideHeightObserver: ResizeObserver | null = null;
   private _scrollEndTimer: number | null = null;
   private _resetTimer: number | null = null;
+  private _autoHideTimer: number | null = null;
   private _suppressStateSync = false;
   private _programmaticTarget: number | null = null;
 
@@ -195,10 +197,14 @@ export class M3ESwipeCard extends LitElement {
       auto_height: false,
       reset_after: 0,
       enable_mouse_drag: true,
+      auto_hide_indicator: false,
+      auto_hide_delay: 3,
       ...config,
       cards: config.cards,
     };
     this._hasInitialScrolled = false;
+    this._indicatorHidden = false;
+    this._clearAutoHideTimer();
     this._recomputeVisibleIndices();
     void this._syncCardElements();
   }
@@ -254,6 +260,7 @@ export class M3ESwipeCard extends LitElement {
       window.clearTimeout(this._resetTimer);
       this._resetTimer = null;
     }
+    this._clearAutoHideTimer();
     window.removeEventListener('pointermove', this._onMouseMove);
     window.removeEventListener('pointerup', this._onMouseUp);
     window.removeEventListener('pointercancel', this._onMouseUp);
@@ -278,6 +285,7 @@ export class M3ESwipeCard extends LitElement {
     this._ensureResizeObserver();
     this._syncIndicator();
     this._syncAutoHeightObserver();
+    this._syncAutoHideState(changedProps);
 
     if (!this._hasInitialScrolled && this._visibleIndices.length > 0 && this._trackEl) {
       this._hasInitialScrolled = true;
@@ -322,6 +330,7 @@ export class M3ESwipeCard extends LitElement {
     this._syncAutoHeightObserver();
     this._scheduleResetTimer();
     this._pushToStateEntity(clamped);
+    this._revealIndicatorAndScheduleHide();
   }
 
   /** Exposed for testing / diagnostics. */
@@ -440,7 +449,15 @@ export class M3ESwipeCard extends LitElement {
   private _measureStride(): void {
     const track = this._trackEl;
     if (!track) return;
-    const firstSlide = track.querySelector<HTMLElement>('.swipe-slide');
+    const slides = track.querySelectorAll<HTMLElement>('.swipe-slide');
+    if (slides.length >= 2) {
+      const dist = slides[1].offsetLeft - slides[0].offsetLeft;
+      if (dist > 0) {
+        this._stride = dist;
+        return;
+      }
+    }
+    const firstSlide = slides[0];
     const gap = Math.max(0, Number(this._config?.card_spacing ?? 12));
     if (firstSlide && firstSlide.offsetWidth > 0) {
       this._stride = firstSlide.offsetWidth + gap;
@@ -527,6 +544,7 @@ export class M3ESwipeCard extends LitElement {
   }
 
   private _onTrackScroll = (): void => {
+    this._revealIndicatorAndScheduleHide();
     const track = this._trackEl;
     const count = this._visibleIndices.length;
     if (!track || count <= 1) return;
@@ -735,14 +753,70 @@ export class M3ESwipeCard extends LitElement {
     }
   }
 
+  private _isAutoHideActive(): boolean {
+    const pos = this._config?.indicator_position ?? 'bottom';
+    return Boolean(
+      this._config?.auto_hide_indicator &&
+        !this.editMode &&
+        pos !== 'none' &&
+        this._visibleIndices.length > 1,
+    );
+  }
+
+  private _clearAutoHideTimer(): void {
+    if (this._autoHideTimer !== null) {
+      window.clearTimeout(this._autoHideTimer);
+      this._autoHideTimer = null;
+    }
+  }
+
+  private _syncAutoHideState(changedProps: PropertyValues): void {
+    if (!this._isAutoHideActive()) {
+      this._clearAutoHideTimer();
+      if (this._indicatorHidden) this._indicatorHidden = false;
+      return;
+    }
+    if (
+      changedProps.has('_config') ||
+      changedProps.has('editMode') ||
+      changedProps.has('_visibleIndices') ||
+      (this._autoHideTimer === null && !this._indicatorHidden)
+    ) {
+      this._revealIndicatorAndScheduleHide();
+    }
+  }
+
+  private _revealIndicatorAndScheduleHide = (): void => {
+    if (!this._isAutoHideActive()) {
+      this._clearAutoHideTimer();
+      if (this._indicatorHidden) this._indicatorHidden = false;
+      return;
+    }
+    if (this._indicatorHidden) this._indicatorHidden = false;
+    this._clearAutoHideTimer();
+    const rawSec = Number(this._config?.auto_hide_delay ?? 3);
+    const delayMs = Math.round(clamp(Number.isFinite(rawSec) ? rawSec : 3, 1, 30) * 1000);
+    this._autoHideTimer = window.setTimeout(() => {
+      this._autoHideTimer = null;
+      if (this._isAutoHideActive()) {
+        this._indicatorHidden = true;
+      }
+    }, delayMs);
+  };
+
   private _renderIndicatorBar() {
     const count = this._visibleIndices.length;
     const pos = this._config?.indicator_position ?? 'bottom';
     if (count <= 1 || pos === 'none') return nothing;
 
     const isOverlay = pos === 'overlay_bottom';
+    const isHidden = this._indicatorHidden && this._isAutoHideActive();
     return html`
-      <div class="indicator-bar ${isOverlay ? 'is-overlay' : ''}">
+      <div
+        class="indicator-bar ${isOverlay ? 'is-overlay' : ''} ${isHidden ? 'is-hidden' : ''}"
+        @mouseenter=${this._revealIndicatorAndScheduleHide}
+        @focusin=${this._revealIndicatorAndScheduleHide}
+      >
         ${this.editMode
           ? html`
               <button
@@ -793,14 +867,18 @@ export class M3ESwipeCard extends LitElement {
       `--_swipe-gap: ${gap}px`,
       `--_swipe-peek: ${peek}px`,
       this._config.auto_height && this._trackHeight !== null
-        ? `height: ${this._trackHeight}px`
+        ? `height: calc(${this._trackHeight}px + var(--m3e-swipe-bleed-top) + var(--m3e-swipe-bleed-bottom))`
         : '',
     ]
       .filter(Boolean)
       .join('; ');
 
     return html`
-      <div class="swipe-shell ${pos === 'overlay_bottom' ? 'has-overlay-indicator' : ''}">
+      <div
+        class="swipe-shell ${pos === 'overlay_bottom' ? 'has-overlay-indicator' : ''}"
+        @touchstart=${this._revealIndicatorAndScheduleHide}
+        @pointerdown=${this._revealIndicatorAndScheduleHide}
+      >
         ${pos === 'top' ? this._renderIndicatorBar() : nothing}
 
         <div
@@ -827,6 +905,9 @@ export class M3ESwipeCard extends LitElement {
       :host {
         display: block;
         width: 100%;
+        --m3e-swipe-bleed-x: 6px;
+        --m3e-swipe-bleed-top: 6px;
+        --m3e-swipe-bleed-bottom: 12px;
       }
 
       .swipe-shell {
@@ -842,7 +923,13 @@ export class M3ESwipeCard extends LitElement {
         flex-direction: row;
         align-items: stretch;
         gap: var(--_swipe-gap, 12px);
-        width: 100%;
+        width: calc(100% + var(--m3e-swipe-bleed-x) * 2);
+        margin: calc(-1 * var(--m3e-swipe-bleed-top)) calc(-1 * var(--m3e-swipe-bleed-x))
+          calc(-1 * var(--m3e-swipe-bleed-bottom));
+        padding: var(--m3e-swipe-bleed-top)
+          calc(var(--m3e-swipe-bleed-x) + var(--_swipe-peek, 0px))
+          var(--m3e-swipe-bleed-bottom);
+        scroll-padding-inline: calc(var(--m3e-swipe-bleed-x) + var(--_swipe-peek, 0px));
         overflow-x: auto;
         overflow-y: visible;
         scroll-snap-type: x mandatory;
@@ -854,11 +941,6 @@ export class M3ESwipeCard extends LitElement {
 
       .swipe-track::-webkit-scrollbar {
         display: none;
-      }
-
-      .swipe-track.has-peek {
-        padding-inline: var(--_swipe-peek, 0px);
-        scroll-padding-inline: var(--_swipe-peek, 0px);
       }
 
       .swipe-track.is-auto-height {
@@ -874,10 +956,10 @@ export class M3ESwipeCard extends LitElement {
       }
 
       .swipe-slide {
-        flex: 0 0 calc(100% - var(--_swipe-peek, 0px) * 2);
-        width: calc(100% - var(--_swipe-peek, 0px) * 2);
+        flex: 0 0 100%;
+        width: 100%;
         min-width: 0;
-        scroll-snap-align: center;
+        scroll-snap-align: start;
         scroll-snap-stop: always;
         box-sizing: border-box;
       }
@@ -889,6 +971,20 @@ export class M3ESwipeCard extends LitElement {
         gap: 8px;
         width: 100%;
         min-height: 24px;
+        opacity: 1;
+        pointer-events: auto;
+        transition:
+          opacity 150ms cubic-bezier(0.2, 0, 0, 1),
+          transform 150ms cubic-bezier(0.2, 0, 0, 1);
+      }
+
+      .indicator-bar.is-hidden {
+        opacity: 0;
+        transform: scale(0.94);
+        pointer-events: none;
+        transition:
+          opacity 220ms cubic-bezier(0.2, 0, 0, 1),
+          transform 220ms cubic-bezier(0.2, 0, 0, 1);
       }
 
       .indicator-bar.is-overlay {
@@ -906,7 +1002,11 @@ export class M3ESwipeCard extends LitElement {
         );
         backdrop-filter: blur(10px);
         -webkit-backdrop-filter: blur(10px);
-        z-index: 4;
+        z-index: 1;
+      }
+
+      .indicator-bar.is-overlay.is-hidden {
+        transform: translateX(-50%) scale(0.94);
       }
 
       .indicator-mount {
@@ -950,7 +1050,8 @@ export class M3ESwipeCard extends LitElement {
       }
 
       @media (prefers-reduced-motion: reduce) {
-        .swipe-track.is-auto-height {
+        .swipe-track.is-auto-height,
+        .indicator-bar {
           transition: none;
         }
       }

@@ -3,6 +3,7 @@ import { customElement, property, query, state } from 'lit/decorators.js';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
 import { m3ePress } from '../utils/m3e-press';
 import { startSheetDrag } from '../utils/sheet-drag';
+import { SheetDetentController, type SheetDetentState } from '../utils/sheet-detents';
 import {
   animateSubSheetClose,
   animateSubSheetOpen,
@@ -46,10 +47,12 @@ export class M3ESubSheet extends LitElement {
   @property({ type: String, attribute: 'body-mode' }) public bodyMode: 'hero' | 'list' = 'list';
   @property({ type: Boolean, attribute: 'back-icon' }) public backIcon = false;
   @property({ type: Boolean, attribute: 'hide-header' }) public hideHeader = false;
+  @property({ type: Boolean }) public expandable = true;
   @property({ type: Number, attribute: 'z-index' }) public zIndex = 40;
   @property({ type: Boolean, reflect: true }) public closing = false;
   @property({ type: Boolean, reflect: true, attribute: 'data-rendered' }) private _rendered = false;
   @state() private _hasFooter = false;
+  @state() private _detentState: SheetDetentState = 'resting';
 
   @query('.backdrop') private _backdropEl?: HTMLElement;
   @query('.sheet') private _sheetEl?: HTMLElement;
@@ -58,11 +61,24 @@ export class M3ESubSheet extends LitElement {
   private _closeSeq = 0;
   private _backdropPressStarted = false;
 
+  private _detents = new SheetDetentController({
+    getSurface: () => this._sheetEl ?? null,
+    getBackdrop: () => this._backdropEl ?? null,
+    getScroller: () =>
+      (this.shadowRoot?.querySelector('.sub-sheet-body') as HTMLElement | null) ?? null,
+    isExpandable: () => this.expandable,
+    onDismiss: (fromY) => this._requestClose(fromY),
+    onDetentChange: (detent) => {
+      this._detentState = detent;
+    },
+  });
+
   disconnectedCallback(): void {
     super.disconnectedCallback();
     clearSubSheet(this._subSheetToken);
     this._subSheetToken = null;
     this._closeSeq++;
+    this._detents.reset();
   }
 
   protected willUpdate(changedProps: PropertyValues): void {
@@ -106,6 +122,8 @@ export class M3ESubSheet extends LitElement {
 
     requestAnimationFrame(() => {
       if (!this.open || this.closing) return;
+      this._detents.reset();
+      this._detents.initForOpen(false);
       if (this._sheetEl) {
         this._sheetEl.style.transform = '';
         this._sheetEl.style.transition = '';
@@ -141,6 +159,7 @@ export class M3ESubSheet extends LitElement {
     if (this.closing) return;
     const seq = ++this._closeSeq;
     this.closing = true;
+    this._detents.cancelAnimation();
     popSubSheet(this._subSheetToken);
     this._subSheetToken = null;
 
@@ -149,6 +168,8 @@ export class M3ESubSheet extends LitElement {
       this._sheetEl ?? null,
       () => {
         if (seq !== this._closeSeq) return;
+        this._detents.reset();
+        this._detentState = 'resting';
         this.closing = false;
         this._rendered = false;
         this.dispatchEvent(
@@ -163,6 +184,11 @@ export class M3ESubSheet extends LitElement {
   }
 
   private _onHandlePointerDown(e: PointerEvent, allowTapDismiss = true): void {
+    if (typeof window === 'undefined') return;
+    if (window.matchMedia('(max-width: 600px)').matches) {
+      this._detents.onHandlePointerDown(e, allowTapDismiss ? 'handle' : 'header');
+      return;
+    }
     if (window.matchMedia('(min-width: 768px)').matches) return;
     const stopEl = e.currentTarget;
     for (const node of e.composedPath()) {
@@ -182,6 +208,11 @@ export class M3ESubSheet extends LitElement {
       },
       { deadZonePx: 6, allowTapDismiss, backdropEl: this._backdropEl ?? null },
     );
+  }
+
+  private _onBodyPointerDown(e: PointerEvent): void {
+    if (typeof window === 'undefined' || !window.matchMedia('(max-width: 600px)').matches) return;
+    this._detents.onBodyPointerDown(e);
   }
 
   private _onBackdropPointerDown(e: PointerEvent): void {
@@ -241,8 +272,17 @@ export class M3ESubSheet extends LitElement {
         >
           <div
             class="m3e-sheet-handle-zone"
-            role="presentation"
+            role="button"
+            tabindex="0"
+            aria-label="Toggle sheet size"
+            aria-expanded=${String(this._detentState === 'expanded')}
             @pointerdown=${(e: PointerEvent) => this._onHandlePointerDown(e)}
+            @keydown=${(e: KeyboardEvent) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                this._detents.toggleDetent();
+              }
+            }}
           >
             <div class="m3e-sheet-handle" aria-hidden="true"></div>
           </div>
@@ -282,7 +322,10 @@ export class M3ESubSheet extends LitElement {
                 </header>
               `}
 
-          <div class=${bodyClass}>
+          <div
+            class=${bodyClass}
+            @pointerdown=${(e: PointerEvent) => this._onBodyPointerDown(e)}
+          >
             <slot></slot>
           </div>
 
@@ -348,7 +391,7 @@ export class M3ESubSheet extends LitElement {
         max-width: 100%;
         min-width: 0;
         height: auto;
-        max-height: calc(100dvh - var(--m3e-safe-top, 0px) - 56px);
+        max-height: min(78dvh, calc(100dvh - var(--m3e-safe-top, 0px) - 56px));
         background: var(--md-sys-color-surface, #131316);
         color: var(--md-sys-color-on-surface, #e3e2e6);
         border-radius: 28px 28px 0 0;
@@ -542,6 +585,15 @@ export class M3ESubSheet extends LitElement {
 
       .sheet-footer.is-empty {
         display: none;
+      }
+
+      @media (max-width: 600px) {
+        .sheet.is-detent-active,
+        .sheet.is-detent-expanded {
+          padding-top: calc(
+            max(var(--m3e-safe-top, 0px), 28px) * var(--m3e-sheet-corner-p, 0)
+          );
+        }
       }
 
       /* Desktop (>= 768px): unified Flexbox Right Supporting Pane (zero position: absolute) */

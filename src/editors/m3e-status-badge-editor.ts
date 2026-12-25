@@ -10,9 +10,11 @@ import './m3e-custom-popup-editor';
 import './m3e-remote-card-editor';
 import {
   STATUS_POPUP_TYPE_FIELD,
+  buildMediaProgressStyleField,
   resolveStatusPopupType,
   renderSharedPopupHeaderControls,
   renderSharedOptionalControls,
+  renderSharedSliderControls,
 } from '../utils/status-popup-shared';
 
 const BADGE_ENTITY_SCHEMA = [
@@ -235,7 +237,13 @@ export class M3EStatusBadgeEditor extends LitElement {
             <ha-form
               .hass=${this.hass}
               .data=${this._config}
-              .schema=${BADGE_CONTENT_SCHEMA}
+              .schema=${resolveStatusPopupType(
+                this.hass,
+                this._config.entity,
+                this._config.popup_type,
+              ) === 'media'
+                ? [...BADGE_CONTENT_SCHEMA, buildMediaProgressStyleField(isIt)]
+                : BADGE_CONTENT_SCHEMA}
               .computeLabel=${this._computeLabel}
               @value-changed=${this._onFormChanged}
             ></ha-form>
@@ -269,6 +277,17 @@ export class M3EStatusBadgeEditor extends LitElement {
             };
             delete next.auto_device_selectors;
             this._emitConfig(next);
+          },
+        })}
+
+        ${renderSharedSliderControls({
+          hass: this.hass,
+          entityId: this._config.entity,
+          popupType: this._config.popup_type,
+          config: this._config,
+          onSliderChanged: (value) => {
+            if (!this._config) return;
+            this._emitConfig({ ...this._config, ...value });
           },
         })}
 

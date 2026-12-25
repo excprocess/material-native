@@ -6,6 +6,8 @@ import type {
   M3EGlanceItemConfig,
 } from '../types/home-assistant';
 import { getLocale } from '../utils/i18n';
+import type { M3eBadgeConfig } from '../utils/badge-engine';
+import './m3e-badge-config-editor';
 
 @customElement('m3e-glance-card-editor')
 export class M3EGlanceCardEditor extends LitElement {
@@ -360,6 +362,25 @@ export class M3EGlanceCardEditor extends LitElement {
                                         e: CustomEvent<{ value: Record<string, unknown> }>,
                                       ) => this._onItemChanged(idx, e)}
                                     ></ha-form>
+                                    <m3e-badge-config-editor
+                                      context="glance"
+                                      .hass=${this.hass}
+                                      .value=${item.badge}
+                                      .defaultEntity=${item.entity}
+                                      .sectionTitle=${isIt ? 'Badge condizionale M3' : 'Conditional M3 badge'}
+                                      @m3e-badge-changed=${(
+                                        e: CustomEvent<{ value: M3eBadgeConfig | undefined }>,
+                                      ) => {
+                                        e.stopPropagation();
+                                        if (!this._config) return;
+                                        const nextItems = [...(this._config.items ?? [])];
+                                        const upd = { ...nextItems[idx] };
+                                        if (e.detail.value) upd.badge = e.detail.value;
+                                        else delete upd.badge;
+                                        nextItems[idx] = upd;
+                                        this._emitConfig({ ...this._config, items: nextItems });
+                                      }}
+                                    ></m3e-badge-config-editor>
                                   </div>
                                 `
                               : nothing}

@@ -149,6 +149,7 @@ export type M3EStatusPopupType =
   | 'plant'
   | 'lock'
   | 'alarm'
+  | 'camera'
   | 'custom'
   | 'none';
 
@@ -188,6 +189,8 @@ export interface M3EGlanceItemConfig {
   tap_action?: M3EGlanceTapAction;
   /** Target path / Bubble hash / script.* when tap_action is navigate */
   navigation_path?: string;
+  /** Optional Material 3 conditional badge anchored on the item icon */
+  badge?: import('../utils/badge-engine').M3eBadgeConfig;
 }
 
 export interface M3EGlanceCardConfig extends LovelaceCardConfig {
@@ -225,6 +228,8 @@ export interface M3EPeopleItemConfig {
   popup_action_data?: Record<string, unknown>;
   /** Optional navigation path / #hash when bottom button is pressed */
   popup_action_navigation?: string;
+  /** Optional per-person M3 badge override */
+  badge?: import('../utils/badge-engine').M3eBadgeConfig;
 }
 
 export interface M3EPeopleCardConfig extends LovelaceCardConfig {
@@ -238,6 +243,8 @@ export interface M3EPeopleCardConfig extends LovelaceCardConfig {
   transparent?: boolean;
   /** Show subtle M3 presence indicator ring/dot when person is Home (default: true) */
   show_presence_indicator?: boolean;
+  /** Optional card-level default M3 badge for all people (overridable per person) */
+  badge?: import('../utils/badge-engine').M3eBadgeConfig;
   popup_fullscreen?: boolean;
   header?: M3EPopupHeaderConfig;
 }
@@ -290,9 +297,13 @@ export interface M3EMediaBarCardConfig extends LovelaceCardConfig {
   header?: M3EPopupHeaderConfig;
 }
 
+export type M3EProgressStyle = 'flat' | 'wavy';
+
 export interface M3EMediaPlayerCardConfig extends LovelaceCardConfig {
   /** Home Assistant media_player.* entity ID */
   entity: string;
+  /** Optional progress bar style: 'wavy' (M3 Expressive default) or 'flat' */
+  progress_style?: M3EProgressStyle;
   /** Optional additional media_player.* entities selectable from the Cast sheet */
   entities?: string[];
   /** Optional custom name override */
@@ -348,6 +359,16 @@ export interface M3ESceneCardConfig extends LovelaceCardConfig {
   show_chevron?: boolean;
   /** Optional Alert Mode tonal highlight & pulse rule */
   alert?: import('../utils/alert-mode').M3eAlertModeConfig;
+  /** Optional media player progress bar style: 'wavy' (default) or 'flat' */
+  progress_style?: M3EProgressStyle;
+  /** Optional M3E slider configuration (style, ticks, value indicator, custom range & paired max entity) */
+  slider_style?: 'auto' | 'standard' | 'expressive';
+  slider_ticks?: 'auto' | 'always' | 'never';
+  slider_value_label?: boolean;
+  slider_min?: number;
+  slider_max?: number;
+  slider_step?: number;
+  slider_max_entity?: string;
   /** Use Home Assistant's native entity icon (ha-state-icon) instead of the default Google Home SVG */
   use_entity_icon?: boolean;
   /** Native Home Assistant state content selector */
@@ -610,6 +631,14 @@ export interface M3EStatusBadgeConfig extends LovelaceCardConfig {
   progress_show_entity_state?: boolean;
   /** Shared popup configuration (1:1 parity with M3EStatusCardConfig) */
   popup_type?: M3EStatusPopupType;
+  progress_style?: M3EProgressStyle;
+  slider_style?: 'auto' | 'standard' | 'expressive';
+  slider_ticks?: 'auto' | 'always' | 'never';
+  slider_value_label?: boolean;
+  slider_min?: number;
+  slider_max?: number;
+  slider_step?: number;
+  slider_max_entity?: string;
   popup_fullscreen?: boolean;
   header?: M3EPopupHeaderConfig;
   popup_header?: M3EPopupHeaderConfig;
@@ -741,6 +770,16 @@ export interface M3EStatusCardConfig extends LovelaceCardConfig {
   show_chevron?: boolean;
   /** Optional Alert Mode tonal highlight & pulse rule */
   alert?: import('../utils/alert-mode').M3eAlertModeConfig;
+  /** Optional media player progress bar style: 'wavy' (default) or 'flat' */
+  progress_style?: M3EProgressStyle;
+  /** Optional M3E slider configuration (style, ticks, value indicator, custom range & paired max entity) */
+  slider_style?: 'auto' | 'standard' | 'expressive';
+  slider_ticks?: 'auto' | 'always' | 'never';
+  slider_value_label?: boolean;
+  slider_min?: number;
+  slider_max?: number;
+  slider_step?: number;
+  slider_max_entity?: string;
   /** Use Home Assistant's native entity icon (ha-state-icon) instead of the default Google Home SVG */
   use_entity_icon?: boolean;
   /** Native Home Assistant state content selector (state, last_changed, or entity attributes) */
@@ -1130,6 +1169,8 @@ export interface M3ECalendarCardConfig extends LovelaceCardConfig {
   entity?: string;
   /** Default list grouping mode: 'calendar' (default) or 'chronological' */
   default_view?: 'calendar' | 'chronological';
+  /** Date picker display mode: 'full' (default), 'compact' (week strip), or 'hidden' */
+  date_picker_mode?: 'full' | 'compact' | 'hidden';
   /** Initial date range span in days starting from today (default: 4) */
   initial_days?: number;
   /** Show '+' create event button in header when at least one calendar supports CREATE_EVENT (default: true) */
@@ -1180,4 +1221,64 @@ export interface M3ESwipeCardConfig extends LovelaceCardConfig {
   reset_after?: number;
   enable_mouse_drag?: boolean;
   state_entity?: string;
+  auto_hide_indicator?: boolean;
+  auto_hide_delay?: number;
+}
+
+export type M3EFindCardMode = 'auto' | 'single' | 'carousel';
+
+export interface M3EFindCardConfig extends LovelaceCardConfig {
+  type: 'custom:m3e-find-card';
+  mode?: M3EFindCardMode;
+  entity?: string;
+  entities?: Array<string | { entity: string }>;
+  map_height?: number;
+  default_zoom?: number;
+  interactive_map?: boolean;
+  show_ring?: boolean;
+  show_history?: boolean;
+  show_badges?: boolean;
+  popup_header?: M3EPopupHeaderConfig;
+}
+
+export type M3ECameraViewMode = 'auto' | 'live' | 'snapshot';
+export type M3ECameraAspectRatio = '4/3' | '16/9' | 'auto';
+
+export interface M3ECameraCardConfig extends LovelaceCardConfig {
+  type: 'custom:m3e-camera-card';
+  entity: string;
+  name?: string;
+  camera_view?: M3ECameraViewMode;
+  aspect_ratio?: M3ECameraAspectRatio;
+  event_entities?: string[];
+  show_status_pill?: boolean;
+  show_expand_button?: boolean;
+  popup_header?: M3EPopupHeaderConfig;
+  show_timeline?: boolean;
+  show_device_selectors?: boolean;
+  show_device_entities?: boolean;
+  tap_action?: M3ETapAction;
+  hold_action?: M3EHoldAction;
+}
+
+export type M3EMealieSortOrder = 'none' | 'name' | 'rating' | 'random';
+
+export interface M3EMealieCardConfig extends LovelaceCardConfig {
+  type: 'custom:m3e-mealie-card';
+  config_entry_id?: string;
+  url?: string;
+  image_url?: string;
+  mealie_group_slug?: string;
+  shopping_list_entity?: string;
+  default_shopping_list_id?: string;
+  result_limit?: number;
+  initial_visible?: number;
+  sort_by?: M3EMealieSortOrder;
+  show_search?: boolean;
+  show_import?: boolean;
+  show_random?: boolean;
+  show_images?: boolean;
+  show_times?: boolean;
+  show_category_filters?: boolean;
+  popup_header?: M3EPopupHeaderConfig;
 }

@@ -17,6 +17,7 @@ import './m3e-sub-sheet';
 import './m3e-option-selector';
 import './m3e-single-selector';
 import './m3e-loading-indicator';
+import './m3e-circular-progress';
 
 type AlarmModeKey =
   | 'armed_home'
@@ -881,9 +882,6 @@ export class M3EAlarmoPopup extends LitElement {
         : 0;
     const ringSize = 128;
     const strokeW = 9;
-    const r = (ringSize - strokeW) / 2 - 1;
-    const circ = 2 * Math.PI * r;
-    const dashOffset = circ * (1 - ratio);
 
     const areas = this._allAreaIds;
     const areaName = String(ent?.attributes?.friendly_name || entityId);
@@ -934,23 +932,18 @@ export class M3EAlarmoPopup extends LitElement {
             <div class="hero-icon-wrap ${showCountdown ? 'has-countdown' : ''}">
               ${showCountdown
                 ? html`
-                    <svg class="countdown-svg" viewBox="0 0 ${ringSize} ${ringSize}" aria-hidden="true">
-                      <circle class="cd-track" cx=${ringSize / 2} cy=${ringSize / 2} r=${r} fill="none" stroke-width=${strokeW} />
-                      <circle
-                        class="cd-arc"
-                        cx=${ringSize / 2}
-                        cy=${ringSize / 2}
-                        r=${r}
-                        fill="none"
-                        stroke-width=${strokeW}
-                        stroke-linecap="round"
-                        stroke-dasharray=${circ.toFixed(2)}
-                        stroke-dashoffset=${dashOffset.toFixed(2)}
-                      />
-                    </svg>
+                    <m3e-circular-progress
+                      class="countdown-ring"
+                      .value=${Math.round(ratio * 100)}
+                      .max=${100}
+                      .size=${ringSize}
+                      thickness="thick"
+                      .strokeWidth=${strokeW}
+                    >
+                      <ha-icon class="hero-icon" .icon=${heroIcon}></ha-icon>
+                    </m3e-circular-progress>
                   `
-                : nothing}
-              <ha-icon class="hero-icon" .icon=${heroIcon}></ha-icon>
+                : html`<ha-icon class="hero-icon" .icon=${heroIcon}></ha-icon>`}
             </div>
             ${showCountdown
               ? html`<div class="countdown-sec">${this._countdownSec}s</div>`
@@ -1034,6 +1027,7 @@ export class M3EAlarmoPopup extends LitElement {
             ${modes.map((m) => {
               const isActive = stateStr === m.mode || nextStateNorm === m.mode;
               const isBlocked =
+                !isActive &&
                 isAlarmo &&
                 readySet !== null &&
                 !readySet.has(m.mode) &&
@@ -1047,7 +1041,6 @@ export class M3EAlarmoPopup extends LitElement {
                   @pointerdown=${m3ePress}
                   @click=${() => this._onModeTap(m, isBlocked)}
                 >
-                  <ha-icon class="mode-icon" .icon=${m.icon}></ha-icon>
                   <span class="mode-label">${it ? m.labelIt : m.labelEn}</span>
                   ${showBadge
                     ? html`<span class="blocked-badge" aria-hidden="true">!</span>`
@@ -1346,17 +1339,16 @@ export class M3EAlarmoPopup extends LitElement {
       .mode-btn {
         position: relative;
         overflow: hidden;
-        min-height: 64px;
-        padding: 10px 6px;
-        border: 0;
-        border-radius: 20px;
+        min-height: 42px;
+        height: 44px;
+        padding: 0 10px;
+        border: 1.5px solid transparent;
+        border-radius: 16px;
         background: var(--md-sys-color-surface-container-high);
         color: var(--md-sys-color-on-surface);
         display: flex;
-        flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 6px;
         font-family: inherit;
         cursor: pointer;
         touch-action: manipulation;
@@ -1365,43 +1357,52 @@ export class M3EAlarmoPopup extends LitElement {
           border-radius var(--m3e-spring-spatial-fast),
           transform var(--m3e-spring-spatial-fast),
           background-color 200ms cubic-bezier(0.2, 0, 0, 1),
+          border-color 200ms cubic-bezier(0.2, 0, 0, 1),
           color 200ms cubic-bezier(0.2, 0, 0, 1);
       }
 
       .mode-btn:active,
       .mode-btn.is-pressed {
-        border-radius: 16px;
+        border-radius: 14px;
         transform: scale(0.96);
       }
 
       .mode-btn.is-active {
         border-radius: 9999px;
-        background: var(--md-sys-color-primary-container);
-        color: var(--md-sys-color-on-primary-container);
+        border-color: transparent;
+        background: var(--md-sys-color-primary);
+        color: var(--md-sys-color-on-primary);
+      }
+
+      .mode-btn.is-active .mode-label {
+        font-weight: 600;
       }
 
       .mode-btn.is-blocked {
-        border-radius: 12px;
-        background: var(--md-sys-color-tertiary-container);
-        color: var(--md-sys-color-on-tertiary-container);
+        border-radius: 10px;
+        background: color-mix(
+          in srgb,
+          var(--md-sys-color-error) 10%,
+          var(--md-sys-color-surface-container)
+        );
+        color: color-mix(
+          in srgb,
+          var(--md-sys-color-error) 65%,
+          var(--md-sys-color-on-surface-variant)
+        );
+        border: 1.5px dashed color-mix(in srgb, var(--md-sys-color-error) 55%, transparent);
       }
 
       .mode-btn.is-shaking {
         animation: alarmo-shake 360ms cubic-bezier(0.2, 0, 0, 1);
       }
 
-      .mode-icon {
-        position: relative;
-        z-index: 1;
-        --mdc-icon-size: 22px;
-      }
-
       .mode-label {
         position: relative;
         z-index: 1;
         max-width: 100%;
-        font-size: 12px;
-        line-height: 16px;
+        font-size: 13px;
+        line-height: 18px;
         font-weight: 500;
         text-align: center;
         overflow: hidden;
@@ -1411,13 +1412,15 @@ export class M3EAlarmoPopup extends LitElement {
 
       .blocked-badge {
         position: absolute;
-        top: 8px;
-        right: 10px;
+        top: 4px;
+        right: 5px;
         z-index: 2;
-        width: 20px;
-        height: 20px;
+        width: 16px;
+        height: 16px;
         border-radius: 9999px;
-        background: var(--md-sys-color-tertiary);
+        background: var(--md-sys-color-error);
+        color: var(--md-sys-color-on-error);
+        font-size: 10px;
         color: var(--md-sys-color-on-tertiary);
         display: grid;
         place-items: center;

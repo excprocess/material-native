@@ -12,6 +12,7 @@ export class M3ECalendarCardEditor extends LitElement {
   public setConfig(config: M3ECalendarCardConfig): void {
     this._config = {
       default_view: 'calendar',
+      date_picker_mode: 'full',
       initial_days: 1,
       show_create_button: true,
       ...config,
@@ -48,12 +49,14 @@ export class M3ECalendarCardEditor extends LitElement {
       ? {
           entities: 'Calendari (lascia vuoto per rilevamento automatico)',
           default_view: 'Vista predefinita elenco',
+          date_picker_mode: 'Selezionatore date',
           initial_days: 'Giorni selezionati all’apertura',
           show_create_button: 'Mostra pulsante "+" per nuovo evento',
         }
       : {
           entities: 'Calendars (leave empty for auto-detection)',
           default_view: 'Default event list view',
+          date_picker_mode: 'Date picker',
           initial_days: 'Initial selected range (days)',
           show_create_button: 'Show "+" button to create event',
         };
@@ -77,6 +80,19 @@ export class M3ECalendarCardEditor extends LitElement {
             options: [
               { value: 'calendar', label: isIt ? 'Per calendario' : 'By calendar' },
               { value: 'chronological', label: isIt ? 'Cronologico' : 'Chronological' },
+            ],
+          },
+        },
+      },
+      {
+        name: 'date_picker_mode',
+        selector: {
+          select: {
+            mode: 'dropdown',
+            options: [
+              { value: 'full', label: isIt ? 'Completo' : 'Full' },
+              { value: 'compact', label: isIt ? 'Compatto' : 'Compact' },
+              { value: 'hidden', label: isIt ? 'Nascosto' : 'Hidden' },
             ],
           },
         },

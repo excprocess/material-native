@@ -23,9 +23,11 @@ import './m3e-alert-mode-editor';
 import './m3e-optional-settings-editor';
 import {
   STATUS_POPUP_TYPE_FIELD,
+  buildMediaProgressStyleField,
   resolveStatusPopupType,
   renderSharedPopupHeaderControls,
   renderSharedOptionalControls,
+  renderSharedSliderControls,
 } from '../utils/status-popup-shared';
 
 @customElement('m3e-status-card-editor')
@@ -55,9 +57,12 @@ export class M3EStatusCardEditor extends LitElement {
   }
 
   private _buildEntitySchema(): unknown[] {
+    const isIt = String(this.hass?.language ?? 'it').toLowerCase().startsWith('it');
+    const isMedia = this._resolvedType() === 'media';
     return [
       { name: 'entity', required: true, selector: { entity: {} } },
       STATUS_POPUP_TYPE_FIELD,
+      ...(isMedia ? [buildMediaProgressStyleField(isIt)] : []),
     ];
   }
 
@@ -945,6 +950,17 @@ export class M3EStatusCardEditor extends LitElement {
             };
             delete next.auto_device_selectors;
             this._emitConfig(next);
+          },
+        })}
+
+        ${renderSharedSliderControls({
+          hass: this.hass,
+          entityId: this._config.entity,
+          popupType: this._config.popup_type,
+          config: this._config,
+          onSliderChanged: (value) => {
+            if (!this._config) return;
+            this._emitConfig({ ...this._config, ...value });
           },
         })}
       </div>

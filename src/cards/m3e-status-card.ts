@@ -62,6 +62,8 @@ import type { M3EPlantPopup } from '../components/m3e-plant-popup';
 import '../components/m3e-plant-popup';
 import type { M3EAlarmoPopup } from '../components/m3e-alarmo-popup';
 import '../components/m3e-alarmo-popup';
+import '../components/m3e-camera-popup';
+import '../components/m3e-linear-progress';
 import type { HistoryMetricKind } from '../components/m3e-history-chart';
 import '../components/m3e-history-chart';
 import '../components/m3e-battery-chart';
@@ -292,6 +294,8 @@ export class M3EStatusCard extends LitElement {
   @query('.status-tile') private _tileEl?: HTMLElement;
   @query('m3e-media-popup') private _mediaPopupEl?: M3EMediaPopup;
   @query('m3e-plant-popup') private _plantPopupEl?: M3EPlantPopup;
+  @state() private _cameraPopupMounted = false;
+  @state() private _cameraPopupOpen = false;
   @query('m3e-alarmo-popup') private _alarmoPopupEl?: M3EAlarmoPopup;
 
   private _popupOriginRect?: DOMRect | null;
@@ -902,6 +906,7 @@ export class M3EStatusCard extends LitElement {
     if (id.startsWith('climate.')) return 'climate';
     if (id.startsWith('lock.')) return 'lock';
     if (id.startsWith('alarm_control_panel.')) return 'alarm';
+    if (id.startsWith('camera.')) return 'camera';
     if (id.startsWith('plant.')) return 'plant';
     if (id.startsWith('update.')) return 'update';
     if (id.startsWith('media_player.')) return 'media';
@@ -1268,6 +1273,11 @@ export class M3EStatusCard extends LitElement {
       this._alarmoPopupEl?.open(originRect ?? this._tileEl?.getBoundingClientRect() ?? null);
       return;
     }
+    if (this._resolvedPopupType === 'camera') {
+      this._cameraPopupMounted = true;
+      this._cameraPopupOpen = true;
+      return;
+    }
     if (this._popupOpen) return;
     window.getSelection()?.removeAllRanges();
     this._popupOriginRect = originRect ?? this._tileEl?.getBoundingClientRect() ?? null;
@@ -1506,51 +1516,6 @@ export class M3EStatusCard extends LitElement {
     if (this._volPct !== null) return this._volPct;
     const v = this._mediaEntity?.attributes.volume_level;
     return typeof v === 'number' ? Math.round(v * 100) : 0;
-  }
-
-  private _onVolPointerDown = (e: PointerEvent): void => {
-    if (e.button !== 0) return;
-    const el = e.currentTarget as HTMLElement;
-    el.setPointerCapture(e.pointerId);
-    if (this._volPendingTimer !== null) {
-      window.clearTimeout(this._volPendingTimer);
-      this._volPendingTimer = null;
-    }
-    this._volDragging = true;
-    this._updateVolFromPointer(e.clientX, el, false);
-  };
-
-  private _onVolPointerMove = (e: PointerEvent): void => {
-    if (!this._volDragging) return;
-    this._updateVolFromPointer(e.clientX, e.currentTarget as HTMLElement, false);
-  };
-
-  private _onVolPointerUp = (e: PointerEvent): void => {
-    if (!this._volDragging) return;
-    const el = e.currentTarget as HTMLElement;
-    if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
-    this._updateVolFromPointer(e.clientX, el, true);
-    this._volDragging = false;
-    this._volBaseline = this._mediaEntity?.attributes.volume_level;
-    // Keep optimistic percentage for up to 10s until HA pushes updated volume_level
-    this._volPendingTimer = window.setTimeout(() => {
-      this._volPct = null;
-      this._volPendingTimer = null;
-    }, 10000);
-  };
-
-  private _updateVolFromPointer(clientX: number, el: HTMLElement, commit: boolean): void {
-    const rect = el.getBoundingClientRect();
-    if (rect.width <= 0) return;
-    const pct = Math.round(Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)) * 100);
-    this._volPct = pct;
-    const media = this._mediaEntity;
-    if (commit && this.hass && media) {
-      this.hass.callService('media_player', 'volume_set', {
-        entity_id: media.entity_id,
-        volume_level: Number((pct / 100).toFixed(2)),
-      });
-    }
   }
 
   private _openMoreInfo(entityId: string, view?: 'info' | 'history' | 'settings'): void {
@@ -2104,20 +2069,35 @@ export class M3EStatusCard extends LitElement {
     `;
   }
 
-  private _commitInputNumber(val: number): void {
+  private _commitInputNumber(val: number, targetEntityId?: string): void {
     if (!this.hass || !this._config) return;
-    const domain = this._config.entity.startsWith('number.') ? 'number' : 'input_number';
+    const entityId = targetEntityId || this._config.entity;
+    const domain = entityId.startsWith('number.') ? 'number' : 'input_number';
     void this.hass.callService(domain, 'set_value', {
-      entity_id: this._config.entity,
+      entity_id: entityId,
       value: val,
     });
   }
 
   private _renderInputNumberPopup() {
     const ent = this._entity;
-    const min = Number(ent?.attributes.min ?? 0);
-    const max = Number(ent?.attributes.max ?? 100);
-    const step = Number(ent?.attributes.step ?? 1);
+    const cfg = this._config;
+    const maxEntId = cfg?.slider_max_entity?.trim();
+    const maxEnt = maxEntId ? this.hass?.states?.[maxEntId] : undefined;
+    const isRange = Boolean(maxEntId && maxEnt);
+
+    const min =
+      typeof cfg?.slider_min === 'number' && Number.isFinite(cfg.slider_min)
+        ? cfg.slider_min
+        : Number(ent?.attributes.min ?? 0);
+    const max =
+      typeof cfg?.slider_max === 'number' && Number.isFinite(cfg.slider_max)
+        ? cfg.slider_max
+        : Number(maxEnt?.attributes.max ?? ent?.attributes.max ?? 100);
+    const step =
+      typeof cfg?.slider_step === 'number' && Number.isFinite(cfg.slider_step) && cfg.slider_step > 0
+        ? cfg.slider_step
+        : Number(ent?.attributes.step ?? 1);
     const unit = String(ent?.attributes.unit_of_measurement ?? '').trim();
     const isUnavailable = !ent || ent.state === 'unavailable' || ent.state === 'unknown';
 
@@ -2128,12 +2108,23 @@ export class M3EStatusCard extends LitElement {
         : Number.isFinite(entityVal)
           ? entityVal
           : min;
+    const entityMaxVal = Number(maxEnt?.state ?? max);
+    const currentMaxVal = Number.isFinite(entityMaxVal) ? entityMaxVal : max;
+
+    const sliderSize = cfg?.slider_style === 'expressive' ? 'expressive' : 'standard';
+    const sliderTicks = cfg?.slider_ticks ?? 'auto';
+    const showValueLabel = cfg?.slider_value_label !== false;
+    const sliderMode = isRange ? 'range' : min < 0 && max > 0 ? 'centered' : 'standard';
 
     return html`
       <div class="num-popup-body">
         <div class="num-hero">
           <div class="num-hero-value">
-            ${isUnavailable ? '—' : currentVal}${unit && !isUnavailable
+            ${isUnavailable
+              ? '—'
+              : isRange
+                ? `${currentVal} – ${currentMaxVal}`
+                : currentVal}${unit && !isUnavailable
               ? html`<span class="num-hero-unit">${unit}</span>`
               : nothing}
           </div>
@@ -2143,16 +2134,42 @@ export class M3EStatusCard extends LitElement {
         </div>
 
         <m3e-slider
-          variant="segmented"
+          .mode=${sliderMode}
+          .size=${sliderSize}
+          .ticks=${sliderTicks}
+          .showValueLabel=${showValueLabel}
           .min=${min}
           .max=${max}
           .step=${step}
+          .unit=${unit}
           .value=${currentVal}
+          .valueStart=${currentVal}
+          .valueEnd=${currentMaxVal}
           .disabled=${isUnavailable}
-          @m3e-slider-input=${(e: CustomEvent<{ value: number }>) => {
-            this._numVal = e.detail.value;
+          @m3e-slider-input=${(
+            e: CustomEvent<{ value: number; valueStart?: number; changed?: 'start' | 'end' }>,
+          ) => {
+            if (!isRange || e.detail.changed === 'start') {
+              this._numVal = e.detail.valueStart ?? e.detail.value;
+            }
           }}
-          @m3e-slider-commit=${(e: CustomEvent<{ value: number }>) => {
+          @m3e-slider-change=${(
+            e: CustomEvent<{
+              value: number;
+              valueStart?: number;
+              valueEnd?: number;
+              changed?: 'start' | 'end';
+            }>,
+          ) => {
+            if (isRange) {
+              if (e.detail.changed === 'start' && typeof e.detail.valueStart === 'number') {
+                this._numVal = e.detail.valueStart;
+                this._commitInputNumber(e.detail.valueStart, cfg?.entity);
+              } else if (e.detail.changed === 'end' && typeof e.detail.valueEnd === 'number') {
+                this._commitInputNumber(e.detail.valueEnd, maxEntId);
+              }
+              return;
+            }
             const next = e.detail.value;
             this._numVal = next;
             this._numBaseline = this._entity?.state;
@@ -2787,18 +2804,14 @@ export class M3EStatusCard extends LitElement {
               ${isInProgress
                 ? html`
                     <div class="update-progress-wrap">
-                      <div
-                        class="update-progress-track"
-                        role="progressbar"
-                        aria-valuemin="0"
-                        aria-valuemax="100"
-                        aria-valuenow=${progressPct ?? 0}
-                      >
-                        <div
-                          class="update-progress-fill ${progressPct === null ? 'is-indeterminate' : ''}"
-                          style=${progressPct !== null ? `width:${progressPct}%` : ''}
-                        ></div>
-                      </div>
+                      <m3e-linear-progress
+                        class="update-progress-bar"
+                        variant="flat"
+                        .value=${progressPct ?? 0}
+                        .max=${100}
+                        .indeterminate=${progressPct === null}
+                        .showStopIndicator=${progressPct !== null}
+                      ></m3e-linear-progress>
                       ${progressPct !== null
                         ? html`<span class="update-progress-pct">${progressPct}%</span>`
                         : nothing}
@@ -3261,32 +3274,52 @@ export class M3EStatusCard extends LitElement {
         : nothing}
 
       <div class="modular-stack">
-        <!-- 2. Volume slider pill (9999px) -->
-        <div
-          class="volume-pill ${this._volDragging ? 'is-dragging' : ''}"
-          style="--vol-pct: ${vol}%;"
-          role="slider"
-          tabindex="0"
-          aria-label="Volume"
-          aria-valuemin="0"
-          aria-valuemax="100"
-          aria-valuenow=${vol}
-          @pointerdown=${this._onVolPointerDown}
-          @pointermove=${this._onVolPointerMove}
-          @pointerup=${this._onVolPointerUp}
-          @pointercancel=${this._onVolPointerUp}
+        <!-- 2. Volume slider (M3E expressive slider with live dynamic speaker icon) -->
+        <m3e-slider
+          class="gh-media-vol-slider"
+          data-media-action="slider"
+          .size=${this._config?.slider_style === 'standard' ? 'standard' : 'expressive'}
+          .ticks=${this._config?.slider_ticks ?? 'never'}
+          .showValueLabel=${this._config?.slider_value_label !== false}
+          label="Volume"
+          .min=${0}
+          .max=${100}
+          .step=${1}
+          .unit=${'%'}
+          .value=${vol}
+          .valueLabel=${`${vol}%`}
+          @m3e-slider-input=${(e: CustomEvent<{ value: number }>) => {
+            if (this._volPendingTimer !== null) {
+              window.clearTimeout(this._volPendingTimer);
+              this._volPendingTimer = null;
+            }
+            this._volPct = e.detail.value;
+          }}
+          @m3e-slider-change=${(e: CustomEvent<{ value: number }>) => {
+            const next = e.detail.value;
+            this._volPct = next;
+            this._volBaseline = this._mediaEntity?.attributes.volume_level;
+            if (this.hass && entityId) {
+              void this.hass.callService('media_player', 'volume_set', {
+                entity_id: entityId,
+                volume_level: Number((next / 100).toFixed(2)),
+              });
+            }
+            if (this._volPendingTimer !== null) window.clearTimeout(this._volPendingTimer);
+            this._volPendingTimer = window.setTimeout(() => {
+              this._volPct = null;
+              this._volPendingTimer = null;
+            }, 10000);
+          }}
         >
-          <div class="volume-pill-fill"></div>
-          <div class="volume-pill-content">
-            <m3e-dynamic-icon
-              class="mini-svg"
-              icon="speaker"
-              .level=${normalizeVolumeIconLevel(vol, Boolean(entity?.attributes?.is_volume_muted), true).level}
-              .size=${22}
-            ></m3e-dynamic-icon>
-            <span>${vol}%</span>
-          </div>
-        </div>
+          <m3e-dynamic-icon
+            slot="icon"
+            class="mini-svg"
+            icon="speaker"
+            .level=${normalizeVolumeIconLevel(vol, Boolean(entity?.attributes?.is_volume_muted), true).level}
+            .size=${22}
+          ></m3e-dynamic-icon>
+        </m3e-slider>
 
         <!-- 3. Open remote (only when device has an active associated remote.* entity) -->
         ${associatedRemote
@@ -4706,12 +4739,16 @@ export class M3EStatusCard extends LitElement {
       `;
     }
 
+    const isArming = Boolean(
+      this._config?.entity?.startsWith('alarm_control_panel.') && entity?.state === 'arming',
+    );
+
     return html`
       ${this.popupOnly
         ? nothing
         : html`
             <ha-card
-              class="status-tile ${styleClass} ${isActive ? 'is-active' : 'is-inactive'} ${alertClasses} ${this._pressed ? 'is-pressed' : ''} ${this._isUnavailable ? 'is-unavailable' : ''} ${hasFeatures ? `has-features features-${featuresPos}` : ''} ${hasArt ? 'has-entity-picture' : ''}"
+              class="status-tile ${styleClass} ${isActive || isArming ? 'is-active' : 'is-inactive'} ${isArming ? 'is-arming' : ''} ${alertClasses} ${this._pressed ? 'is-pressed' : ''} ${this._isUnavailable ? 'is-unavailable' : ''} ${hasFeatures ? `has-features features-${featuresPos}` : ''} ${hasArt ? 'has-entity-picture' : ''}"
               style=${artStyle}
               role="button"
               tabindex="0"
@@ -4959,6 +4996,7 @@ export class M3EStatusCard extends LitElement {
                 .entityId=${this._mediaEntity.entity_id}
                 .playerIds=${mediaPlayerIds}
                 .hideCastToggle=${mediaPlayerIds.length <= 1}
+                .progressStyle=${this._config?.progress_style === 'flat' ? 'flat' : 'wavy'}
                 .headerConfig=${this._config?.header}
                 .fullscreen=${Boolean(this._config?.popup_fullscreen)}
               ></m3e-media-popup>
@@ -4999,6 +5037,27 @@ export class M3EStatusCard extends LitElement {
               ></m3e-alarmo-popup>
             `;
           })()
+        : nothing}
+
+      ${popupType === 'camera' && this._entity && this._cameraPopupMounted
+        ? html`
+            <m3e-camera-popup
+              .hass=${this.hass}
+              .open=${this._cameraPopupOpen}
+              .entityId=${this._entity.entity_id}
+              .headerConfig=${this._config?.header}
+              .showDeviceSelectors=${Boolean(
+                this._config?.show_device_selectors ?? this._config?.auto_device_selectors,
+              )}
+              .showDeviceEntities=${Boolean(this._config?.show_device_entities)}
+              @m3e-close=${() => {
+                this._cameraPopupOpen = false;
+              }}
+              @m3e-closed=${() => {
+                this._cameraPopupMounted = false;
+              }}
+            ></m3e-camera-popup>
+          `
         : nothing}
     `;
   }

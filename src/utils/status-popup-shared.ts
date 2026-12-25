@@ -200,6 +200,21 @@ export function extractOptionalValue(
   };
 }
 
+export function buildMediaProgressStyleField(isIt: boolean) {
+  return {
+    name: 'progress_style',
+    selector: {
+      select: {
+        mode: 'dropdown',
+        options: [
+          { value: 'wavy', label: isIt ? 'Ondulata (M3E)' : 'Wavy (M3E)' },
+          { value: 'flat', label: isIt ? 'Lineare' : 'Flat' },
+        ],
+      },
+    },
+  };
+}
+
 /** Shared renderer for `popup_fullscreen` + `<m3e-popup-header-editor>` used by Status Card & Status Badge editors. */
 export function renderSharedPopupHeaderControls(params: {
   hass?: HomeAssistant;
@@ -260,6 +275,169 @@ export function renderSharedOptionalControls(params: {
   `;
 }
 
+export interface M3ESliderEditorConfig {
+  slider_style?: 'auto' | 'standard' | 'expressive';
+  slider_ticks?: 'auto' | 'always' | 'never';
+  slider_value_label?: boolean;
+  slider_min?: number;
+  slider_max?: number;
+  slider_step?: number;
+  slider_max_entity?: string;
+}
+
+const SLIDER_COMPATIBLE_DOMAINS = new Set([
+  'number',
+  'input_number',
+  'media_player',
+  'fan',
+  'light',
+  'cover',
+]);
+
+export function supportsSliderSettings(
+  entityId?: string,
+  popupType?: M3EStatusPopupType,
+): boolean {
+  const domain = String(entityId ?? '').split('.')[0];
+  if (popupType === 'media' || popupType === 'input_number') return true;
+  return SLIDER_COMPATIBLE_DOMAINS.has(domain);
+}
+
+/** Shared collapsible Slider settings editor used by Status Card & Status Badge editors (zero duplication). */
+export function renderSharedSliderControls(params: {
+  hass?: HomeAssistant;
+  entityId?: string;
+  popupType?: M3EStatusPopupType;
+  config?: Partial<M3ESliderEditorConfig>;
+  onSliderChanged: (value: M3ESliderEditorConfig) => void;
+}): TemplateResult | typeof nothing {
+  if (!supportsSliderSettings(params.entityId, params.popupType)) return nothing;
+  const isIt = String(params.hass?.language ?? 'it').toLowerCase().startsWith('it');
+  const domain = String(params.entityId ?? '').split('.')[0];
+  const isNumeric = domain === 'number' || domain === 'input_number';
+
+  const schema: Record<string, unknown>[] = [
+    {
+      name: 'slider_style',
+      selector: {
+        select: {
+          mode: 'dropdown',
+          options: [
+            { value: 'auto', label: isIt ? 'Automatico' : 'Auto' },
+            { value: 'standard', label: isIt ? 'Standard (16px)' : 'Standard (16px)' },
+            { value: 'expressive', label: isIt ? 'Espressivo (spesso con icona)' : 'Expressive (thick with icon)' },
+          ],
+        },
+      },
+    },
+    {
+      name: 'slider_ticks',
+      selector: {
+        select: {
+          mode: 'dropdown',
+          options: [
+            { value: 'auto', label: isIt ? 'Automatico' : 'Auto' },
+            { value: 'always', label: isIt ? 'Sempre visibili' : 'Always' },
+            { value: 'never', label: isIt ? 'Mai' : 'Never' },
+          ],
+        },
+      },
+    },
+    {
+      name: 'slider_value_label',
+      selector: { boolean: {} },
+    },
+  ];
+
+  if (isNumeric) {
+    schema.push(
+      {
+        name: 'slider_max_entity',
+        selector: { entity: { domain: ['number', 'input_number'] } },
+      },
+      {
+        type: 'grid',
+        schema: [
+          { name: 'slider_min', selector: { number: { mode: 'box', step: 'any' } } },
+          { name: 'slider_max', selector: { number: { mode: 'box', step: 'any' } } },
+          { name: 'slider_step', selector: { number: { mode: 'box', min: 0.001, step: 'any' } } },
+        ],
+      },
+    );
+  }
+
+  const data: Record<string, unknown> = {
+    slider_style: params.config?.slider_style ?? 'auto',
+    slider_ticks: params.config?.slider_ticks ?? 'auto',
+    slider_value_label: params.config?.slider_value_label !== false,
+    ...(params.config?.slider_max_entity ? { slider_max_entity: params.config.slider_max_entity } : {}),
+    ...(typeof params.config?.slider_min === 'number' ? { slider_min: params.config.slider_min } : {}),
+    ...(typeof params.config?.slider_max === 'number' ? { slider_max: params.config.slider_max } : {}),
+    ...(typeof params.config?.slider_step === 'number' ? { slider_step: params.config.slider_step } : {}),
+  };
+
+  const labels: Record<string, string> = isIt
+    ? {
+        slider_style: 'Stile slider',
+        slider_ticks: 'Tacche discrete (Ticks)',
+        slider_value_label: 'Mostra bolla valore al trascinamento',
+        slider_max_entity: 'Entità massimo (attiva Range Selector)',
+        slider_min: 'Minimo personalizzato',
+        slider_max: 'Massimo personalizzato',
+        slider_step: 'Step personalizzato',
+      }
+    : {
+        slider_style: 'Slider style',
+        slider_ticks: 'Discrete ticks',
+        slider_value_label: 'Show value bubble on drag',
+        slider_max_entity: 'Max entity (enables Range Selector)',
+        slider_min: 'Custom min',
+        slider_max: 'Custom max',
+        slider_step: 'Custom step',
+      };
+
+  return html`
+    <ha-expansion-panel outlined data-slider-settings-panel>
+      <ha-icon slot="leading-icon" icon="mdi:tune-variant"></ha-icon>
+      <span slot="header">${isIt ? 'Slider (Stile, Tick & Range)' : 'Slider (Style, Ticks & Range)'}</span>
+      <div class="panel-body">
+        <ha-form
+          .hass=${params.hass}
+          .data=${data}
+          .schema=${schema}
+          .computeLabel=${(s: { name: string }) => labels[s.name] ?? s.name}
+          @value-changed=${(e: CustomEvent<{ value: Record<string, unknown> }>) => {
+            e.stopPropagation();
+            const v = e.detail.value ?? {};
+            const next: M3ESliderEditorConfig = {
+              slider_style: (v.slider_style as M3ESliderEditorConfig['slider_style']) || 'auto',
+              slider_ticks: (v.slider_ticks as M3ESliderEditorConfig['slider_ticks']) || 'auto',
+              slider_value_label: v.slider_value_label !== false,
+              slider_max_entity:
+                typeof v.slider_max_entity === 'string' && v.slider_max_entity.trim()
+                  ? v.slider_max_entity.trim()
+                  : undefined,
+              slider_min:
+                typeof v.slider_min === 'number' && Number.isFinite(v.slider_min)
+                  ? v.slider_min
+                  : undefined,
+              slider_max:
+                typeof v.slider_max === 'number' && Number.isFinite(v.slider_max)
+                  ? v.slider_max
+                  : undefined,
+              slider_step:
+                typeof v.slider_step === 'number' && Number.isFinite(v.slider_step) && v.slider_step > 0
+                  ? v.slider_step
+                  : undefined,
+            };
+            params.onSliderChanged(next);
+          }}
+        ></ha-form>
+      </div>
+    </ha-expansion-panel>
+  `;
+}
+
 /**
  * Projects a `M3EStatusBadgeConfig` into the exact `M3EStatusCardConfig` consumed
  * by the delegated `<m3e-status-card>` popup host — single runtime bridge with zero duplication.
@@ -274,6 +452,14 @@ export function buildDelegatedStatusCardConfig(
     ...(cfg.name !== undefined ? { name: cfg.name } : {}),
     ...(cfg.active_state !== undefined ? { active_state: cfg.active_state } : {}),
     ...(cfg.popup_type !== undefined ? { popup_type: cfg.popup_type } : {}),
+    ...(cfg.progress_style !== undefined ? { progress_style: cfg.progress_style } : {}),
+    ...(cfg.slider_style !== undefined ? { slider_style: cfg.slider_style } : {}),
+    ...(cfg.slider_ticks !== undefined ? { slider_ticks: cfg.slider_ticks } : {}),
+    ...(cfg.slider_value_label !== undefined ? { slider_value_label: cfg.slider_value_label } : {}),
+    ...(cfg.slider_min !== undefined ? { slider_min: cfg.slider_min } : {}),
+    ...(cfg.slider_max !== undefined ? { slider_max: cfg.slider_max } : {}),
+    ...(cfg.slider_step !== undefined ? { slider_step: cfg.slider_step } : {}),
+    ...(cfg.slider_max_entity !== undefined ? { slider_max_entity: cfg.slider_max_entity } : {}),
     ...(cfg.popup_fullscreen !== undefined ? { popup_fullscreen: cfg.popup_fullscreen } : {}),
     ...(resolvedHeader !== undefined ? { header: resolvedHeader } : {}),
     ...(cfg.custom_popup !== undefined ? { custom_popup: cfg.custom_popup } : {}),

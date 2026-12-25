@@ -20,6 +20,7 @@ import './m3e-dialog';
 import type { M3EDialog } from './m3e-dialog';
 import './m3e-slider';
 import './m3e-dynamic-icon';
+import './m3e-linear-progress';
 import { normalizeVolumeIconLevel } from '../utils/dynamic-icon-levels';
 
 const SUPPORT_VOLUME_SET = 4;
@@ -49,6 +50,7 @@ export class M3EMediaPopup extends LitElement {
   @property({ type: Boolean }) public fullscreen = false;
   @property({ type: Boolean }) public hideCastToggle = false;
   @property({ type: Boolean }) public castOnly = false;
+  @property({ type: String }) public progressStyle: 'flat' | 'wavy' = 'wavy';
 
   @state() private _open = false;
   @state() private _castSheetOpen = false;
@@ -269,12 +271,6 @@ export class M3EMediaPopup extends LitElement {
     return Math.max(0, Math.min(dur, base));
   }
 
-  private get _progressPct(): number {
-    if (this._scrubPct !== null) return this._scrubPct;
-    if (this._duration <= 0) return 0;
-    return Math.max(0, Math.min(100, (this._currentPosition / this._duration) * 100));
-  }
-
   private get _volumePct(): number {
     if (this._volPct !== null) return this._volPct;
     const v = this._entity?.attributes.volume_level;
@@ -329,46 +325,7 @@ export class M3EMediaPopup extends LitElement {
     return Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
   }
 
-  private _onSeekDown = (e: PointerEvent): void => {
-    if (this._duration <= 0 || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    e.preventDefault();
-    if (this._seekPendingTimer !== null) {
-      window.clearTimeout(this._seekPendingTimer);
-      this._seekPendingTimer = null;
-    }
-    const el = e.currentTarget as HTMLElement;
-    el.setPointerCapture(e.pointerId);
-    this._scrubbing = true;
-    this._scrubPct = this._pctFromX(e.clientX, el);
-  };
-
-  private _onSeekMove = (e: PointerEvent): void => {
-    if (!this._scrubbing) return;
-    e.preventDefault();
-    this._scrubPct = this._pctFromX(e.clientX, e.currentTarget as HTMLElement);
-  };
-
-  private _onSeekUp = (e: PointerEvent): void => {
-    if (!this._scrubbing) return;
-    const el = e.currentTarget as HTMLElement;
-    if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
-    const pct = this._scrubPct;
-    this._scrubbing = false;
-    if (pct !== null && this._duration > 0) {
-      const entity = this._entity;
-      this._seekBaseline = `${entity?.attributes.media_position ?? ''}|${entity?.attributes.media_position_updated_at ?? ''}`;
-      this._call('media_seek', { seek_position: Math.round((pct / 100) * this._duration) });
-      if (this._seekPendingTimer !== null) {
-        window.clearTimeout(this._seekPendingTimer);
-      }
-      this._seekPendingTimer = window.setTimeout(() => {
-        this._scrubPct = null;
-        this._seekPendingTimer = null;
-      }, 10000);
-    } else {
-      this._scrubPct = null;
-    }
-  };
+  /* Seek scrubbing handled natively by <m3e-linear-progress> */
 
   /* Volume pill slider pointer handlers */
   private _onVolDown = (e: PointerEvent): void => {
@@ -458,7 +415,6 @@ export class M3EMediaPopup extends LitElement {
     ).trim();
 
     const duration = this._duration;
-    const pct = this._progressPct;
     const displaySec = this._scrubPct !== null ? (this._scrubPct / 100) * duration : this._currentPosition;
     const isWavy = isPlaying && !this._scrubbing && duration > 0;
     const vol = this._volumePct;
@@ -693,6 +649,7 @@ export class M3EMediaPopup extends LitElement {
     return html`
       <m3e-dialog
         class="is-media-2pane ${!this.hideCastToggle && this._castSheetRendered ? 'has-cast-pane' : ''}"
+        data-progress-style=${this.progressStyle === 'flat' ? 'flat' : 'wavy'}
         .open=${this._open}
         .originRect=${this._originRect}
         .archetype=${this.fullscreen ? 'fullscreen' : 'two-pane'}
@@ -770,44 +727,29 @@ export class M3EMediaPopup extends LitElement {
                   <div class="meta-artist">${mediaArtist}</div>
                 </div>
 
-                <!-- M3 Expressive Wavy Progress Slider + Clocks -->
+                <!-- M3 Expressive Progress Slider + Clocks -->
                 <div class="progress-block">
-                  <div
-                    class="wavy-slider ${isWavy ? 'is-wavy' : 'is-flat'} ${this._scrubbing ? 'is-scrubbing' : ''} ${duration > 0 ? 'is-seekable' : ''}"
-                    role="slider"
-                    aria-label="Avanzamento"
-                    aria-valuemin="0"
-                    aria-valuemax=${duration}
-                    aria-valuenow=${Math.round(displaySec)}
-                    @pointerdown=${this._onSeekDown}
-                    @pointermove=${this._onSeekMove}
-                    @pointerup=${this._onSeekUp}
-                    @pointercancel=${this._onSeekUp}
-                  >
-                    <div class="wavy-active-wrap" style="width: max(0px, calc(${pct}% - 7px));">
-                      <div class="wavy-svg-scroller">
-                        <svg class="wavy-svg" aria-hidden="true">
-                          <defs>
-                            <pattern
-                              id="m3e-popup-wave"
-                              width="28"
-                              height="14"
-                              patternUnits="userSpaceOnUse"
-                            >
-                              <path
-                                class="wavy-path"
-                                d="M 0 7 Q 7 2, 14 7 T 28 7"
-                              />
-                            </pattern>
-                          </defs>
-                          <rect width="100%" height="14" fill="url(#m3e-popup-wave)" />
-                        </svg>
-                      </div>
-                      <div class="flat-active-line"></div>
-                    </div>
-                    <div class="wavy-thumb" style="left: ${pct}%;"></div>
-                    <div class="wavy-inactive-line" style="left: calc(${pct}% + 7px);"></div>
-                  </div>
+                  <m3e-linear-progress
+                    class="mp-popup-progress"
+                    .variant=${this.progressStyle === 'flat' ? 'flat' : 'wavy'}
+                    .value=${displaySec}
+                    .max=${Math.max(1, duration)}
+                    .animated=${isWavy}
+                    .interactive=${duration > 0}
+                    .showStopIndicator=${true}
+                    @m3e-progress-input=${(e: CustomEvent<{ ratio: number }>) => {
+                      if (duration <= 0) return;
+                      this._scrubbing = true;
+                      this._scrubPct = e.detail.ratio * 100;
+                    }}
+                    @m3e-progress-change=${(e: CustomEvent<{ value: number }>) => {
+                      this._scrubbing = false;
+                      this._scrubPct = null;
+                      if (duration <= 0) return;
+                      const targetSec = Math.max(0, Math.min(duration, Math.round(e.detail.value)));
+                      this._call('media_seek', { seek_position: targetSec });
+                    }}
+                  ></m3e-linear-progress>
 
                   <div class="time-row">
                     <span>${formatClock(displaySec)}</span>
@@ -925,23 +867,25 @@ export class M3EMediaPopup extends LitElement {
                   ? html`
                       <m3e-slider
                         class="gh-vol-pill ${isMuted ? 'is-muted' : ''}"
-                        variant="pill"
+                        size="expressive"
                         label="Volume"
                         .min=${0}
                         .max=${100}
                         .step=${1}
+                        .unit=${'%'}
+                        .showValueLabel=${true}
                         .value=${this._liveVolPct ?? displayVol}
                         .valueLabel=${isMuted ? t(this.hass, 'muted') : `${this._liveVolPct ?? displayVol}%`}
                         @m3e-slider-input=${(e: CustomEvent<{ value: number }>) => {
                           this._liveVolPct = e.detail.value;
                         }}
-                        @m3e-slider-commit=${(e: CustomEvent<{ value: number }>) => {
+                        @m3e-slider-change=${(e: CustomEvent<{ value: number }>) => {
                           this._liveVolPct = null;
                           this._call('volume_set', { volume_level: e.detail.value / 100 });
                         }}
                       >
                         <button
-                          slot="leading"
+                          slot="icon"
                           type="button"
                           class="gh-vol-mute-btn ${isMuted ? 'is-muted' : ''}"
                           aria-label=${isMuted ? t(this.hass, 'unmute') : t(this.hass, 'mute')}

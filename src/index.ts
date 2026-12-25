@@ -2,12 +2,16 @@ import './cards/m3e-alarm-card';
 import './cards/m3e-assist-card';
 import './cards/m3e-calendar-card';
 import './cards/m3e-calendar-card';
+import './cards/m3e-camera-card';
 import './cards/m3e-distribution-card';
+import './cards/m3e-find-card';
 import './cards/m3e-glance-card';
+import './cards/m3e-goal-card';
 import './cards/m3e-history-card';
 import './cards/m3e-light-card';
 import './cards/m3e-light-control-card';
 import './cards/m3e-light-group-card';
+import './cards/m3e-mealie-card';
 import './cards/m3e-media-bar-card';
 import './cards/m3e-media-player-card';
 import './cards/m3e-people-card';
@@ -15,6 +19,9 @@ import { M3EPlantCard } from './cards/m3e-plant-card';
 import './cards/m3e-popup-card';
 import './cards/m3e-remote-card';
 import './components/m3e-dynamic-icon';
+import './components/m3e-badge';
+import './components/m3e-circular-progress';
+import './components/m3e-linear-progress';
 import './components/m3e-setting-button';
 import './cards/m3e-scene-card';
 import './cards/m3e-setting-button-card';
@@ -37,22 +44,35 @@ import './features/m3e-selector-feature';
 import { initM3ENavigationPickerBridge } from './utils/navigation-picker-bridge';
 import { isMultiStateEntity } from './utils/multistate-history';
 
+export const M3E_CARDS_VERSION = '0.1.0-alpha.127';
+
+if (typeof console !== 'undefined' && typeof window !== 'undefined') {
+  console.info(
+    `%c M3E-CARDS %c v${M3E_CARDS_VERSION} `,
+    'color:#062e6f;background:#a8c7fa;font-weight:700;border-radius:4px 0 0 4px;padding:1px 6px;',
+    'color:#e3e2e6;background:#29292f;font-weight:600;border-radius:0 4px 4px 0;padding:1px 6px;',
+  );
+}
+
 initM3ENavigationPickerBridge();
 
 export { M3EAlarmCard } from './cards/m3e-alarm-card';
 export { M3EAssistCard } from './cards/m3e-assist-card';
 export { M3ECalendarCard } from './cards/m3e-calendar-card';
+export { M3ECameraCard } from './cards/m3e-camera-card';
 export { M3EDistributionCard } from './cards/m3e-distribution-card';
 export type {
   M3EDistributionCardConfig,
   M3EDistributionEntityConfig,
 } from './cards/m3e-distribution-card';
+export { M3EFindCard } from './cards/m3e-find-card';
 export { M3EGalleryCard } from './cards/m3e-gallery-card';
 export { M3EGlanceCard } from './cards/m3e-glance-card';
 export { M3EHistoryCard } from './cards/m3e-history-card';
 export { M3ELightCard, M3ESliderCard } from './cards/m3e-light-card';
 export { M3ELightControlCard } from './cards/m3e-light-control-card';
 export { M3ELightGroupCard } from './cards/m3e-light-group-card';
+export { M3EMealieCard } from './cards/m3e-mealie-card';
 export { M3EMediaBarCard } from './cards/m3e-media-bar-card';
 export { M3EMediaPlayerCard } from './cards/m3e-media-player-card';
 export { M3EPeopleCard } from './cards/m3e-people-card';
@@ -62,8 +82,15 @@ export { M3EPopupCard } from './cards/m3e-popup-card';
 export { M3ERemoteCard } from './cards/m3e-remote-card';
 export { M3ESceneCard } from './cards/m3e-scene-card';
 export { M3ESettingButton } from './components/m3e-setting-button';
+export { M3ECircularProgress } from './components/m3e-circular-progress';
+export { M3ELinearProgress } from './components/m3e-linear-progress';
+export { M3EBadge } from './components/m3e-badge';
+export { M3EGoalCard } from './cards/m3e-goal-card';
+export { M3EGoalPopup } from './components/m3e-goal-popup';
+export type { M3eGoalCardConfig, M3eGoalBreakdownItem } from './utils/goal-core';
 export { M3ESingleSelector } from './components/m3e-single-selector';
 export { M3EAlarmoPopup } from './components/m3e-alarmo-popup';
+export { M3ECameraPopup } from './components/m3e-camera-popup';
 export { M3ESettingButtonCard } from './cards/m3e-setting-button-card';
 export { M3EStackCard } from './cards/m3e-stack-card';
 export { M3EStatusBadge } from './cards/m3e-status-badge';
@@ -86,6 +113,11 @@ export type {
   M3EAlarmCardConfig,
   M3EAssistCardConfig,
   M3ECalendarCardConfig,
+  M3ECameraAspectRatio,
+  M3ECameraCardConfig,
+  M3ECameraViewMode,
+  M3EFindCardConfig,
+  M3EFindCardMode,
   M3EGlanceCardConfig,
   M3EGlanceItemConfig,
   M3EHistoryCardConfig,
@@ -93,6 +125,8 @@ export type {
   M3ESliderCardConfig,
   M3ELightControlCardConfig,
   M3ELightGroupCardConfig,
+  M3EMealieCardConfig,
+  M3EMealieSortOrder,
   M3EMediaBarCardConfig,
   M3EMediaPlayerCardConfig,
   M3EPeopleCardConfig,
@@ -767,6 +801,52 @@ registerCard({
 });
 
 registerCard({
+  type: 'm3e-mealie-card',
+  name: 'Mealie Recipes & Cooking Mode',
+  description:
+    'Material 3 Expressive Mealie recipe browser with search, URL import, random picker, servings scaler, and fullscreen step-by-step Cooking Mode with integrated timer.',
+  preview: true,
+});
+
+registerCard({
+  type: 'm3e-camera-card',
+  name: 'Camera Live & Timeline',
+  description:
+    'Material 3 Expressive live camera card with snapshot/live preview, M3E loading/unavailable states, and shared split-pane state & AI detection timeline popup.',
+  preview: true,
+  getEntitySuggestion: (_hass, entityId) => {
+    if (!entityId.startsWith('camera.')) return null;
+    return {
+      config: {
+        type: 'custom:m3e-camera-card',
+        entity: entityId,
+      },
+    };
+  },
+});
+
+registerCard({
+  type: 'm3e-find-card',
+  name: 'Find Devices (SmartThings Find)',
+  description:
+    'Material 3 Expressive device tracker map card (single & multi-device carousel) with Ring, Refresh, battery/direction badges, and split-pane Location History.',
+  preview: true,
+  getEntitySuggestion: (hass, entityId) => {
+    if (!entityId.startsWith('device_tracker.')) return null;
+    const attrs = hass?.states?.[entityId]?.attributes ?? {};
+    const locType = String(attrs.location_type ?? '').toUpperCase();
+    if (locType !== 'FMM' && locType !== 'TRACKER' && !('last_seen_local' in attrs)) return null;
+    return {
+      config: {
+        type: 'custom:m3e-find-card',
+        mode: 'single',
+        entity: entityId,
+      },
+    };
+  },
+});
+
+registerCard({
   type: 'm3e-multistate-timeline-card',
   name: 'Multi-State Timeline',
   description:
@@ -827,3 +907,11 @@ const statusBadgeEntry: CustomCardEntry = {
 };
 registerBadge(statusBadgeEntry);
 registerCard(statusBadgeEntry);
+
+registerCard({
+  type: 'm3e-goal-card',
+  name: 'Goal Card',
+  description:
+    'Material 3 Expressive goal tracker card (sleep duration & stages, steps, water, custom targets) with connected stepper, dashed typical ranges and tune sub-sheet.',
+  preview: true,
+});

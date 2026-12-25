@@ -1,10 +1,12 @@
 import { LitElement, css, html, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
+import { m3eAlertStyles } from '../styles/m3e-primitives';
 import type { HassEntity, HomeAssistant, M3EStatusBadgeConfig } from '../types/home-assistant';
 import { renderM3EntityIcon } from '../utils/icons';
 import { executeNavigationTarget } from '../utils/navigation';
 import './m3e-status-card';
+import '../components/m3e-circular-progress';
 import type { M3EStatusCard } from './m3e-status-card';
 import {
   formatRelativeTimestamp,
@@ -449,16 +451,17 @@ export class M3EStatusBadge extends LitElement {
       valueText = valueText && !valueText.includes('%') ? `${valueText} · ${pctLabel}` : pctLabel;
     }
 
+    const isArming = Boolean(
+      this._config.entity?.startsWith('alarm_control_panel.') && entity?.state === 'arming',
+    );
     const stateClass = isUnavailable
       ? 'is-unavailable'
       : isAlert
         ? 'is-alert'
-        : isActive
+        : isActive || isArming
           ? 'is-active'
           : 'is-inactive';
     const clickable = (this._config.tap_action ?? 'more-info') !== 'none';
-    const ringCircumference = Number((2 * Math.PI * 21.25).toFixed(2));
-    const ringOffset = ringCircumference * (1 - progressPct / 100);
 
     const inlineStyles: string[] = [];
     if (hasProgress) inlineStyles.push(`--badge-pct: ${progressPct.toFixed(1)}%`);
@@ -476,7 +479,7 @@ export class M3EStatusBadge extends LitElement {
     const commonHandlers = html`
       <button
         type="button"
-        class="m3e-badge style-${style} ${stateClass} ${palette ? 'has-custom-color' : ''} ${hasProgress ? 'has-progress' : ''} ${this._pressed ? 'is-pressed' : ''} ${clickable ? 'is-clickable' : ''}"
+        class="m3e-badge style-${style} ${stateClass} ${isArming ? 'is-arming' : ''} ${palette ? 'has-custom-color' : ''} ${hasProgress ? 'has-progress' : ''} ${this._pressed ? 'is-pressed' : ''} ${clickable ? 'is-clickable' : ''}"
         style=${inlineStyles.length > 0 ? inlineStyles.join('; ') : ''}
         title="${name}${valueText ? ` · ${valueText}` : ''}"
         aria-label="${name}${valueText ? `, ${valueText}` : ''}"
@@ -498,17 +501,14 @@ export class M3EStatusBadge extends LitElement {
               <span class="g-circle ${hasProgress ? 'has-ring' : ''}" aria-hidden="true">
                 ${hasProgress
                   ? html`
-                      <svg class="g-ring" viewBox="0 0 48 48" aria-hidden="true">
-                        <circle class="g-ring-track" cx="24" cy="24" r="21.25" />
-                        <circle
-                          class="g-ring-fill"
-                          cx="24"
-                          cy="24"
-                          r="21.25"
-                          stroke-dasharray=${ringCircumference}
-                          stroke-dashoffset=${ringOffset}
-                        />
-                      </svg>
+                      <m3e-circular-progress
+                        class="g-ring"
+                        .value=${progressPct}
+                        .max=${100}
+                        .size=${48}
+                        thickness="thin"
+                        .strokeWidth=${5}
+                      ></m3e-circular-progress>
                     `
                   : nothing}
                 <span class="g-circle-inner">${this._renderIcon(entity, isActive)}</span>
@@ -558,6 +558,7 @@ export class M3EStatusBadge extends LitElement {
 
   static styles = [
     m3eBaseStyles,
+    m3eAlertStyles,
     css`
       :host {
         display: inline-flex;

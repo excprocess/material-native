@@ -10,6 +10,12 @@ import { m3eBaseStyles } from '../styles/m3e-tokens';
 import { renderM3EntityIcon } from '../utils/icons';
 import { executeNavigationTarget } from '../utils/navigation';
 import { ScrollFadeController } from '../utils/scroll-fade';
+import {
+  M3eTemplateSubscription,
+  collectBadgeWatchedEntities,
+  evaluateBadgeConfig,
+} from '../utils/badge-engine';
+import '../components/m3e-badge';
 import './m3e-status-card';
 import type { M3EStatusCard } from './m3e-status-card';
 
@@ -44,9 +50,22 @@ export class M3EGlanceCard extends LitElement {
   private _dragStartX = 0;
   private _dragScrollLeft = 0;
   private readonly _scrollFade = new ScrollFadeController(this);
+  private readonly _badgeTemplates = new M3eTemplateSubscription(this);
 
   protected updated(): void {
     this._scrollFade.attach(this._stripEl);
+    this._syncBadgeTemplates();
+  }
+
+  private _syncBadgeTemplates(): void {
+    const desired = new Map<string, string>();
+    const items = this._config?.items ?? [];
+    items.forEach((item, idx) => {
+      if (item.badge?.mode === 'template' && item.badge.template?.trim()) {
+        desired.set(`g_${idx}_${item.entity}`, item.badge.template);
+      }
+    });
+    this._badgeTemplates.sync(this.hass, desired);
   }
 
   public setConfig(config: M3EGlanceCardConfig): void {
@@ -132,6 +151,9 @@ export class M3EGlanceCard extends LitElement {
         if (!item.entity) continue;
         if (oldHass.states[item.entity] !== this.hass.states[item.entity]) {
           return true;
+        }
+        for (const wid of collectBadgeWatchedEntities(item.badge)) {
+          if (oldHass.states[wid] !== this.hass.states[wid]) return true;
         }
       }
       return oldHass.themes?.darkMode !== this.hass.themes?.darkMode;
@@ -325,7 +347,7 @@ export class M3EGlanceCard extends LitElement {
       >
         ${items.length === 0
           ? html`<div class="empty-hint">Aggiungi entità dalla configurazione della card</div>`
-          : items.map((item) => {
+          : items.map((item, idx) => {
               const entity = item.entity ? this.hass?.states[item.entity] : undefined;
               const isUnavailable =
                 !entity || entity.state === 'unavailable' || entity.state === 'unknown';
@@ -334,6 +356,24 @@ export class M3EGlanceCard extends LitElement {
               const primary = this._getPrimaryValue(item, entity);
               const secondary = this._getSecondaryLabel(item, entity);
               const clickable = (item.tap_action ?? 'more-info') !== 'none' && Boolean(item.entity);
+              const resolvedBadge = item.badge
+                ? evaluateBadgeConfig({
+                    hass: this.hass,
+                    config: item.badge,
+                    defaultEntityId: item.entity,
+                    defaultPlacement: 'top-right',
+                    defaultCutout: false,
+                    templateResult: this._badgeTemplates.getResult(`g_${idx}_${item.entity}`),
+                  })
+                : null;
+
+              const iconNode = html`
+                <span class="icon-circle" aria-hidden="true">
+                  ${item.icon
+                    ? html`<ha-icon .icon=${item.icon}></ha-icon>`
+                    : renderM3EntityIcon(entity, isActive)}
+                </span>
+              `;
 
               return html`
                 <button
@@ -341,11 +381,23 @@ export class M3EGlanceCard extends LitElement {
                   class="glance-item ${isUnavailable ? 'is-dimmed' : ''} ${clickable ? 'is-clickable' : ''}"
                   @click=${(ev: Event) => this._onItemTap(item, ev)}
                 >
-                  <span class="icon-circle" aria-hidden="true">
-                    ${item.icon
-                      ? html`<ha-icon .icon=${item.icon}></ha-icon>`
-                      : renderM3EntityIcon(entity, isActive)}
-                  </span>
+                  ${resolvedBadge
+                    ? html`
+                        <m3e-badge
+                          anchor="icon"
+                          .visible=${resolvedBadge.visible}
+                          .variant=${resolvedBadge.variant}
+                          .placement=${resolvedBadge.placement}
+                          .tone=${resolvedBadge.tone}
+                          .cutout=${resolvedBadge.cutout}
+                          .text=${resolvedBadge.text}
+                          .icon=${resolvedBadge.icon}
+                          .badgeLabel=${resolvedBadge.label}
+                        >
+                          ${iconNode}
+                        </m3e-badge>
+                      `
+                    : iconNode}
                   <span class="text-col">
                     <span class="primary-value">${primary}</span>
                     <span class="secondary-label">${secondary}</span>
@@ -404,7 +456,7 @@ export class M3EGlanceCard extends LitElement {
       }
 
       .glance-strip.is-transparent {
-        padding: 4px 0;
+        padding: 8px 0;
         --m3e-scroll-fade-size: 12px;
       }
 
@@ -423,6 +475,7 @@ export class M3EGlanceCard extends LitElement {
         background: transparent;
         padding: 0 6px 0 0;
         margin: 0;
+        overflow: visible;
         box-sizing: border-box;
         border-radius: 9999px;
         text-align: left;
