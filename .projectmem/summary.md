@@ -27,7 +27,6 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - Refactor: Refactor code structure for improved readability and maintainability [dist/m3e-cards.js]
 
 ## Notes
-- New feature: feat: unify badge height to 48px across all M3E status badge variants and adjust styles [dist/m3e-cards.js]
 - New feature: feat: enhance mobile dialog behavior and improve fullscreen handling across components [dist/m3e-cards.js]
 - New feature: Add Playwright network traces and HTML resources for testing [dist/m3e-cards.js]
 - New feature: feat: add m3e-collapse component with styled header and grid collapse functionality [dist/m3e-cards.js]
@@ -37,6 +36,7 @@ Material Native — Lightweight Material 3 Expressive & Google Home–native Lov
 - New feature: feat: add Material 3 Expressive page indicators (Elastic Worm and Liquid Bubble) [dist/m3e-cards.js]
 - New feature: Add Playwright tests for calendar card, header sub-actions, and status badge unification [src/cards/m3e-calendar-card.ts]
 - New feature: Add Playwright tests for dynamic icons in components [src/cards/m3e-light-card.ts]
+- New feature: feat: Add Playwright tests for dynamic icons in components
 
 ## Key files
 - `dist/m3e-cards.js`
