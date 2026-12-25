@@ -4658,9 +4658,10 @@ export class M3EStatusCard extends LitElement {
         this._config.popup_type !== 'none');
 
     const styleClass = `style-${this._config.card_style ?? 'default'}`;
-    const lastChanged = this._popupOpen
-      ? formatLastChanged(this._statusEntity?.last_changed)
-      : null;
+    const lastChanged =
+      this._popupOpen || this._popupRendered
+        ? formatLastChanged(this._statusEntity?.last_changed)
+        : null;
 
     const features = this._config.features ?? [];
     const hasFeatures = features.length > 0;

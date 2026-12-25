@@ -266,14 +266,14 @@ export class M3EDialog extends LitElement {
     const wasOpen = Boolean(changedProps.get('open'));
 
     if (this.open && !wasOpen) {
-      this._openNativeDialog();
-      this._attachAutoPromote();
       const startedFs =
         this.archetype === 'fullscreen' ||
         this.mobileFullscreen ||
         this.mobileMode === 'fullscreen' ||
         this._autoPromotedFullscreen;
       this._detents.initForOpen(startedFs);
+      this._openNativeDialog();
+      this._attachAutoPromote();
     } else if (!this.open && wasOpen && this._rendered && !this.closing) {
       this._runClose(0);
     }

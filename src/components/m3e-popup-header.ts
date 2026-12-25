@@ -47,6 +47,32 @@ export class M3EPopupHeader extends LitElement {
   private _unsubSubtitleTpl: (() => void) | null = null;
   private _subTitleTplStr = '';
   private _subSubtitleTplStr = '';
+  private _frozenTitle = '';
+  private _frozenSubtitle = '';
+
+  private _isDialogClosing(): boolean {
+    let node: Node | null = this;
+    while (node) {
+      if (node instanceof HTMLElement) {
+        if (
+          (node.tagName === 'M3E-DIALOG' &&
+            (node.hasAttribute('closing') || (node as { closing?: boolean }).closing === true)) ||
+          (node.tagName === 'DIALOG' && node.classList.contains('is-closing'))
+        ) {
+          return true;
+        }
+      }
+      const parent: Node | null = node.parentNode;
+      if (parent) {
+        node = parent;
+      } else if (node instanceof ShadowRoot) {
+        node = node.host;
+      } else {
+        break;
+      }
+    }
+    return false;
+  }
 
   private get _effectiveFormat(): M3EHeaderFormat {
     if (!this.fullscreen) return 'small';
@@ -486,8 +512,15 @@ export class M3EPopupHeader extends LitElement {
     const fmt = this._effectiveFormat;
     const isLarge = fmt === 'large' || fmt === 'fullscreen_tonal';
     const isTonalBack = fmt === 'fullscreen_tonal';
-    const title = this._resolvedTitle;
-    const subtitle = this._resolvedSubtitle;
+    const closing = this._isDialogClosing();
+    const rawTitle = this._resolvedTitle;
+    const rawSubtitle = this._resolvedSubtitle;
+    if (!closing) {
+      this._frozenTitle = rawTitle;
+      this._frozenSubtitle = rawSubtitle;
+    }
+    const title = closing ? rawTitle || this._frozenTitle : rawTitle;
+    const subtitle = closing ? rawSubtitle || this._frozenSubtitle : rawSubtitle;
     const actions = this._resolvedActions;
     const closeLabel = this._isIt()
       ? isTonalBack

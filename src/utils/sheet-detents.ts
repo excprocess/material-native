@@ -115,7 +115,7 @@ export class SheetDetentController {
   }
 
   public initForOpen(startedFullscreen: boolean): void {
-    this.cancelAnimation();
+    this._cancelRaf();
     this._dismissY = 0;
     this._restHeight = null;
     if (startedFullscreen && isMobileViewport()) {
@@ -170,13 +170,17 @@ export class SheetDetentController {
     }
   }
 
-  public cancelAnimation(): void {
+  private _cancelRaf(): void {
     if (this._rafId !== null && typeof cancelAnimationFrame !== 'undefined') {
       cancelAnimationFrame(this._rafId);
       this._rafId = null;
     }
     this._pendingFrame = false;
     this._dirtyFrame = false;
+  }
+
+  public cancelAnimation(): void {
+    this._cancelRaf();
     const surface = this._opts.getSurface();
     if (surface && typeof surface.getAnimations === 'function') {
       try {

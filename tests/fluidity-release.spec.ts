@@ -50,6 +50,7 @@ const SANDBOX_HTML = `<!doctype html>
       import '/src/components/m3e-circular-progress.ts';
       import '/src/components/m3e-alarmo-popup.ts';
       import '/src/cards/m3e-thermostat-card.ts';
+      import '/src/cards/m3e-status-card.ts';
       window.__FLUIDITY_READY__ = true;
     </script>
   </body>
@@ -279,5 +280,102 @@ test('Fix 2: Desktop (1280x800) Thermostat dialog has zero primary compression a
     expect(phase.maxDial).toBeLessThanOrEqual(1);
     expect(phase.maxTop).toBeLessThanOrEqual(2);
   }
+  expect(errors).toEqual([]);
+});
+
+test('Regression guard: <m3e-dialog> plays entrance animation (desktop 1280x800 & mobile 390x844), centers cleanly, and freezes header subtitle during close', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+
+  for (const vp of [
+    { name: 'desktop', width: 1280, height: 800 },
+    { name: 'mobile', width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    await page.goto(`${baseUrl}/fluidity-sandbox.html`, { waitUntil: 'networkidle' });
+    await page.waitForFunction(() => Boolean((window as unknown as { __FLUIDITY_READY__?: boolean }).__FLUIDITY_READY__));
+
+    const res = await page.evaluate(async (isDesktop) => {
+      const card = document.createElement('m3e-status-card') as HTMLElement & {
+        hass: unknown;
+        setConfig: (c: unknown) => void;
+        openPopup: () => Promise<void>;
+        closePopup: () => void;
+        updateComplete: Promise<boolean>;
+      };
+      const twoHoursAgo = new Date(Date.now() - 2 * 3600 * 1000).toISOString();
+      card.setConfig({ type: 'custom:m3e-status-card', entity: 'switch.lampada', popup_type: 'toggle' });
+      card.hass = {
+        language: 'it',
+        states: {
+          'switch.lampada': {
+            entity_id: 'switch.lampada',
+            state: 'on',
+            last_changed: twoHoursAgo,
+            attributes: { friendly_name: 'Lampada Salotto' },
+          },
+        },
+        callService: async () => ({}),
+      };
+      document.getElementById('mount')!.appendChild(card);
+      await card.updateComplete;
+
+      // Trigger open and sample during entrance (~35ms)
+      void card.openPopup();
+      await new Promise((r) => setTimeout(r, 35));
+      const dlg = card.shadowRoot!.querySelector('m3e-dialog') as HTMLElement;
+      const surface = dlg.shadowRoot!.querySelector('.m3e-dialog-surface') as HTMLElement;
+      const animsEarly = surface.getAnimations().length;
+      const csEarly = getComputedStyle(surface);
+      const earlyAnimated = animsEarly > 0 || parseFloat(csEarly.opacity) < 0.99 || csEarly.transform !== 'none';
+
+      // Wait for entrance to settle
+      await new Promise((r) => setTimeout(r, 340));
+      const settledOpacity = getComputedStyle(surface).opacity;
+      const rect = surface.getBoundingClientRect();
+      const hdr = card.shadowRoot!.querySelector('m3e-popup-header') as HTMLElement;
+      const closeBtn = hdr.shadowRoot!.querySelector('button.m3e-close-btn, button') as HTMLElement;
+      const closeRect = closeBtn.getBoundingClientRect();
+      const subEl = hdr.shadowRoot!.querySelector('.m3e-ph-subtitle') as HTMLElement | null;
+      const subtitleOpen = subEl?.textContent?.trim() || '';
+
+      // Trigger close and sample mid-exit (~60ms) -> subtitle must stay frozen!
+      card.closePopup();
+      await card.updateComplete;
+      await new Promise((r) => setTimeout(r, 60));
+      const subElClosing = hdr.shadowRoot!.querySelector('.m3e-ph-subtitle') as HTMLElement | null;
+      const subtitleClosing = subElClosing?.textContent?.trim() || '';
+
+      await new Promise((r) => setTimeout(r, 260));
+      card.remove();
+
+      return {
+        isDesktop,
+        earlyAnimated,
+        animsEarly,
+        settledOpacity,
+        centerOffsetX: Math.abs((rect.left + rect.right) / 2 - window.innerWidth / 2),
+        left: rect.left,
+        closeLeft: closeRect.left,
+        closeWidth: closeRect.width,
+        subtitleOpen,
+        subtitleClosing,
+      };
+    }, vp.name === 'desktop');
+
+    expect(res.earlyAnimated).toBe(true);
+    expect(res.settledOpacity).toBe('1');
+    expect(res.closeLeft).toBeGreaterThanOrEqual(0);
+    expect(res.closeWidth).toBeGreaterThanOrEqual(36);
+    if (res.isDesktop) {
+      expect(res.left).toBeGreaterThan(0);
+      expect(res.centerOffsetX).toBeLessThanOrEqual(2);
+    }
+    expect(res.subtitleOpen.length).toBeGreaterThan(0);
+    expect(res.subtitleClosing).toBe(res.subtitleOpen);
+  }
+
   expect(errors).toEqual([]);
 });
