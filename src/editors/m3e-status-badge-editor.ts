@@ -1,6 +1,7 @@
-import { LitElement, css, html, nothing } from 'lit';
+import { LitElement, html, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { HomeAssistant, M3EStatusBadgeConfig } from '../types/home-assistant';
+import { m3eEditorStyles } from '../styles/m3e-editor-styles';
 import type { M3ERemoteCardConfig } from '../cards/m3e-remote-card';
 import type { M3eDynamicIconConfig } from '../utils/dynamic-icon-paths';
 import './m3e-popup-header-editor';
@@ -8,6 +9,8 @@ import './m3e-optional-settings-editor';
 import './m3e-dynamic-icon-editor';
 import './m3e-custom-popup-editor';
 import './m3e-remote-card-editor';
+import '../utils/confirm-action';
+import { supportsConfirmToggle, type M3eConfirmConfig } from '../utils/confirm-action';
 import {
   STATUS_POPUP_TYPE_FIELD,
   buildMediaProgressStyleField,
@@ -43,14 +46,8 @@ const BADGE_CONTENT_SCHEMA = [
     context: { entity: 'entity' },
   },
   { name: 'icon', selector: { icon: {} } },
-  {
-    type: 'grid',
-    name: '',
-    schema: [
-      { name: 'use_entity_icon', selector: { boolean: {} } },
-      { name: 'hide_state', selector: { boolean: {} } },
-    ],
-  },
+  { name: 'use_entity_icon', selector: { boolean: {} } },
+  { name: 'hide_state', selector: { boolean: {} } },
   {
     name: 'state_content',
     selector: { ui_state_content: { allow_name: false } },
@@ -146,32 +143,32 @@ const BADGE_INTERACTIONS_SCHEMA = [
 const LABELS: Record<string, string> = {
   entity: 'Entità',
   popup_type: 'Tipo di popup',
-  badge_style: 'Stile Badge (Material 3 Expressive)',
+  badge_style: 'Stile Badge',
   name: 'Nome',
-  icon: 'Icona personalizzata (vuoto = automatica)',
-  use_entity_icon: 'Usa icona entità HA (al posto di Google Home)',
+  icon: 'Icona personalizzata',
+  use_entity_icon: 'Usa icona entità HA',
   hide_state: 'Nascondi stato',
-  alert_color: 'Attiva modalità Alert quando l’entità è attiva',
-  base_color: 'Colore base badge (armonizzato Material 3)',
-  alert_custom_color: 'Colore modalità Alert (vuoto = Errore M3)',
-  alert_attribute: 'Attributo da monitorare per Alert (vuoto = stato principale)',
+  alert_color: 'Attiva modalità Alert',
+  base_color: 'Colore base badge',
+  alert_custom_color: 'Colore modalità Alert',
+  alert_attribute: 'Attributo da monitorare per Alert',
   alert_operator: 'Condizione Alert',
-  alert_value: 'Valore / soglia Alert (opzionale per "Quando cambia")',
-  state_content: 'Contenuto stato (stato / attributi)',
-  active_state: 'Stati attivi personalizzati (es. on,open,problem)',
+  alert_value: 'Valore o soglia Alert',
+  state_content: 'Contenuto stato',
+  active_state: 'Stati attivi personalizzati',
   tap_action: 'Azione al tocco',
-  navigation_path: 'Percorso dashboard o #hash Pop-up',
+  navigation_path: 'Percorso di navigazione',
   progress_enabled: 'Abilita Entity Progress Badge',
-  progress_start_now: 'Partenza da ora (sveglie / remaining time)',
-  progress_start_last_changed: 'Partenza da ultima modifica (da avvio on a spegnimento)',
-  progress_entity: 'Entità progresso (vuoto = entità principale, es. history_stats)',
-  progress_start_entity: 'Entità valore iniziale (numero, counter, data/ora)',
-  progress_start_value: 'Valore iniziale fisso (es. 0, 07:30, now)',
-  progress_end_entity: 'Entità valore finale (numero, counter, data/ora, timer)',
-  progress_end_value: 'Valore finale fisso (es. 100, 22:00, minuti max)',
-  progress_invert: 'Inverti barra (100% → 0%)',
-  progress_show_percent: 'Mostra percentuale (%)',
-  progress_show_entity_state: 'Mostra stato entità progresso nella barra',
+  progress_start_now: 'Partenza da ora',
+  progress_start_last_changed: 'Partenza da ultima modifica',
+  progress_entity: 'Entità progresso',
+  progress_start_entity: 'Entità valore iniziale',
+  progress_start_value: 'Valore iniziale fisso',
+  progress_end_entity: 'Entità valore finale',
+  progress_end_value: 'Valore finale fisso',
+  progress_invert: 'Inverti barra',
+  progress_show_percent: 'Mostra percentuale',
+  progress_show_entity_state: 'Mostra stato entità progresso',
 };
 
 @customElement('m3e-status-badge-editor')
@@ -316,6 +313,24 @@ export class M3EStatusBadgeEditor extends LitElement {
               .computeLabel=${this._computeLabel}
               @value-changed=${this._onFormChanged}
             ></ha-form>
+            ${supportsConfirmToggle(this._config.entity)
+              ? html`
+                  <m3e-confirm-action-editor
+                    .hass=${this.hass}
+                    .value=${this._config.confirm_toggle}
+                    @m3e-confirm-changed=${(
+                      e: CustomEvent<{ value: M3eConfirmConfig | undefined }>,
+                    ) => {
+                      e.stopPropagation();
+                      if (!this._config) return;
+                      const next: M3EStatusBadgeConfig = { ...this._config };
+                      if (e.detail.value) next.confirm_toggle = e.detail.value;
+                      else delete next.confirm_toggle;
+                      this._emitConfig(next);
+                    }}
+                  ></m3e-confirm-action-editor>
+                `
+              : nothing}
           </div>
         </ha-expansion-panel>
 
@@ -421,26 +436,7 @@ export class M3EStatusBadgeEditor extends LitElement {
     `;
   }
 
-  static override styles = css`
-    :host {
-      display: block;
-    }
-
-    .editor-root {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    ha-expansion-panel {
-      display: block;
-      --expansion-panel-content-padding: 0;
-    }
-
-    .panel-body {
-      padding: 12px 16px 16px;
-    }
-  `;
+  static override styles = [m3eEditorStyles];
 }
 
 declare global {

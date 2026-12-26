@@ -309,6 +309,7 @@ export class M3EPlantCardEditor extends LitElement {
 
         <m3e-optional-settings-editor
           .hass=${this.hass}
+          .entityId=${this._config.entity}
           .options=${['show_env_charts', 'show_battery_chart']}
           .value=${{
             show_env_charts: Boolean(this._config.show_env_charts),

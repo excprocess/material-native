@@ -336,6 +336,12 @@ export interface M3ELightGroupCardConfig extends LovelaceCardConfig {
   hide_state?: boolean;
   /** Use Home Assistant's native entity icon (ha-state-icon) instead of the default Google Home SVG */
   use_entity_icon?: boolean;
+  /** Optional anti-accidental tap confirmation config */
+  confirm_toggle?: {
+    mode?: 'never' | 'always' | 'turn_off' | 'turn_on';
+    title?: string;
+    message?: string;
+  };
   /** Native Home Assistant state content selector */
   state_content?: StateContentConfig;
   /** Start expanded by default (default: false) */
@@ -371,6 +377,12 @@ export interface M3ESceneCardConfig extends LovelaceCardConfig {
   slider_max_entity?: string;
   /** Use Home Assistant's native entity icon (ha-state-icon) instead of the default Google Home SVG */
   use_entity_icon?: boolean;
+  /** Optional anti-accidental tap confirmation config */
+  confirm_toggle?: {
+    mode?: 'never' | 'always' | 'turn_off' | 'turn_on';
+    title?: string;
+    message?: string;
+  };
   /** Native Home Assistant state content selector */
   state_content?: StateContentConfig;
   /** Optional resting subtitle (leave empty for clean centered title) */
@@ -394,6 +406,12 @@ export interface M3EToggleCardConfig extends LovelaceCardConfig {
   hide_state?: boolean;
   /** Use Home Assistant's native entity icon (ha-state-icon) instead of the default Google Home SVG */
   use_entity_icon?: boolean;
+  /** Optional anti-accidental tap confirmation config */
+  confirm_toggle?: {
+    mode?: 'never' | 'always' | 'turn_off' | 'turn_on';
+    title?: string;
+    message?: string;
+  };
   /** Native Home Assistant state content selector */
   state_content?: StateContentConfig;
   /** Action on long-press: open M3E popup (default), native HA more-info, navigate/Bubble/Browser Mod, or none */
@@ -588,6 +606,11 @@ export type M3EStatusBadgeStyle = 'glance' | 'glance_icon' | 'split' | 'dot' | '
 export interface M3EStatusBadgeConfig extends LovelaceCardConfig {
   entity: string;
   badge_style?: M3EStatusBadgeStyle;
+  confirm_toggle?: {
+    mode?: 'never' | 'always' | 'turn_off' | 'turn_on';
+    title?: string;
+    message?: string;
+  };
   name?: EntityNameConfig;
   icon?: string;
   use_entity_icon?: boolean;
@@ -798,6 +821,16 @@ export interface M3EStatusCardConfig extends LovelaceCardConfig {
   label_active?: string;
   /** Optional custom label when inactive (e.g. "No motion", "Fuori") */
   label_inactive?: string;
+  /** Optional anti-accidental tap confirmation config */
+  confirm_toggle?: {
+    mode?: 'never' | 'always' | 'turn_off' | 'turn_on';
+    title?: string;
+    message?: string;
+  };
+  /** Optional single icon override for non-binary entities */
+  icon?: string;
+  /** Optional Jinja2 template rendered via Home Assistant WebSocket as card subtitle */
+  subtitle_template?: string;
   /** Optional entity whose state/attribute is displayed as the card subtitle (e.g. next alarm sensor on Night Mode card) */
   subtitle_entity?: string;
   /** Optional attribute name to display as the card subtitle (reads from subtitle_entity if set, otherwise primary entity) */

@@ -43,7 +43,7 @@ function resolveEntityId(cfg?: SchemaHeaderConfig): string | undefined {
  */
 export function defineSchemaHeaderEditor(
   tagName: string,
-  getForm: () => SchemaHeaderFormDef,
+  getForm: (config?: SchemaHeaderConfig, hass?: HomeAssistant) => SchemaHeaderFormDef,
   optionalKeys?: OptionalSettingKey[],
 ): void {
   if (customElements.get(tagName)) return;
@@ -82,7 +82,7 @@ export function defineSchemaHeaderEditor(
 
     protected override render() {
       if (!this._config) return html``;
-      const form = getForm();
+      const form = getForm(this._config, this.hass);
       const entityId = resolveEntityId(this._config);
       const isFullscreen = Boolean(this._config.popup_fullscreen ?? this._config.fullscreen);
 
@@ -124,6 +124,7 @@ export function defineSchemaHeaderEditor(
             ? html`
                 <m3e-optional-settings-editor
                   .hass=${this.hass}
+                  .entityId=${entityId}
                   .options=${optionalKeys}
                   .value=${{
                     show_device_selectors: Boolean(

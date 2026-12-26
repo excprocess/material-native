@@ -21,14 +21,19 @@ import './m3e-dynamic-icon-editor';
 import type { M3eDynamicIconConfig } from '../utils/dynamic-icon-paths';
 import './m3e-alert-mode-editor';
 import './m3e-optional-settings-editor';
+import '../utils/confirm-action';
+import { supportsConfirmToggle, type M3eConfirmConfig } from '../utils/confirm-action';
 import {
   STATUS_POPUP_TYPE_FIELD,
   buildMediaProgressStyleField,
+  normalizeCardStyle,
   resolveStatusPopupType,
   renderSharedPopupHeaderControls,
   renderSharedOptionalControls,
   renderSharedSliderControls,
+  supportsBinaryOnOffIcons,
 } from '../utils/status-popup-shared';
+import { m3eEditorStyles } from '../styles/m3e-editor-styles';
 
 @customElement('m3e-status-card-editor')
 export class M3EStatusCardEditor extends LitElement {
@@ -49,7 +54,16 @@ export class M3EStatusCardEditor extends LitElement {
     this._config = {
       show_chevron: config.show_chevron !== false,
       ...config,
+      card_style: normalizeCardStyle(config.card_style),
     };
+  }
+
+  private get _isIt(): boolean {
+    const lang =
+      (this.hass as unknown as { locale?: { language?: string } })?.locale?.language ??
+      this.hass?.language ??
+      'it';
+    return String(lang).toLowerCase().startsWith('it');
   }
 
   private _resolvedType(): Exclude<M3EStatusPopupType, 'auto'> {
@@ -68,8 +82,7 @@ export class M3EStatusCardEditor extends LitElement {
 
   private _buildContentSchema(): unknown[] {
     const type = this._resolvedType();
-    const attrEntityId =
-      this._config?.subtitle_entity?.trim() || this._config?.entity || '';
+    const isBinaryIcons = supportsBinaryOnOffIcons(this.hass, this._config?.entity);
 
     const schema: unknown[] = [
       {
@@ -83,31 +96,28 @@ export class M3EStatusCardEditor extends LitElement {
           select: {
             mode: 'dropdown',
             options: [
-              { value: 'default', label: 'Google Home (Default 28px)' },
-              { value: 'morph', label: 'Google Home Morph (28px ↔ Pillola)' },
-              { value: 'pill', label: 'Pillola piena (M3 Stadium)' },
-              { value: 'expressive', label: 'M3 Expressive Morph (20px ↔ Pillola)' },
-              { value: 'compact', label: 'Compatta (56px / 18px)' },
+              { value: 'default', label: 'Google Home' },
+              { value: 'pill', label: 'Pillola piena' },
+              { value: 'expressive', label: 'M3 Expressive' },
+              { value: 'compact', label: 'Compatta' },
             ],
           },
         },
       },
-      {
-        type: 'grid',
-        name: '',
-        schema: [
-          { name: 'icon_active', selector: { icon: {} } },
-          { name: 'icon_inactive', selector: { icon: {} } },
-        ],
-      },
-      {
-        type: 'grid',
-        name: '',
-        schema: [
-          { name: 'use_entity_icon', selector: { boolean: {} } },
-          { name: 'show_entity_picture', selector: { boolean: {} } },
-        ],
-      },
+      ...(isBinaryIcons
+        ? [
+            {
+              type: 'grid',
+              name: '',
+              schema: [
+                { name: 'icon_active', selector: { icon: {} } },
+                { name: 'icon_inactive', selector: { icon: {} } },
+              ],
+            },
+          ]
+        : [{ name: 'icon', selector: { icon: {} } }]),
+      { name: 'use_entity_icon', selector: { boolean: {} } },
+      { name: 'show_entity_picture', selector: { boolean: {} } },
       { name: 'hide_state', selector: { boolean: {} } },
       { name: 'show_chevron', selector: { boolean: {} } },
     ];
@@ -119,45 +129,6 @@ export class M3EStatusCardEditor extends LitElement {
         context: { filter_entity: 'entity' },
       });
     }
-
-    const attributeSelector = {
-      name: 'subtitle_attribute',
-      selector: {
-        attribute: {
-          entity_id: attrEntityId,
-        },
-      },
-    };
-
-    const visibilitySelector = {
-      name: 'subtitle_visibility',
-      selector: {
-        select: {
-          mode: 'dropdown',
-          options: [
-            { value: 'both', label: 'Sempre (sia On che Off)' },
-            { value: 'on', label: 'Solo quando acceso / attivo (On)' },
-            { value: 'off', label: 'Solo quando spento / inattivo (Off)' },
-          ],
-        },
-      },
-    };
-
-    const formatSelector = {
-      name: 'subtitle_format',
-      selector: {
-        select: {
-          mode: 'dropdown',
-          options: [
-            { value: 'auto', label: 'Automatico (HH:MM per orari ISO)' },
-            { value: 'relative', label: 'Relativo (es. Tra 5h 40m / 10m fa)' },
-            { value: 'time', label: 'Orario (HH:MM)' },
-            { value: 'datetime', label: 'Giorno + Orario (es. Oggi 19:35)' },
-            { value: 'raw', label: 'Testo originale (non formattato)' },
-          ],
-        },
-      },
-    };
 
     if (type === 'plant') {
       const isPlantDomain = Boolean(this._config?.entity?.startsWith('plant.'));
@@ -205,27 +176,6 @@ export class M3EStatusCardEditor extends LitElement {
       });
     } else if (type === 'custom') {
       schema.push(
-        {
-          type: 'expandable',
-          name: '',
-          flatten: true,
-          title: 'Sottotitolo avanzato (altra entità / orari relativi)',
-          icon: 'mdi:clock-outline',
-          schema: [
-            { name: 'subtitle_entity', selector: { entity: {} } },
-            attributeSelector,
-            visibilitySelector,
-            formatSelector,
-            {
-              type: 'grid',
-              name: '',
-              schema: [
-                { name: 'subtitle_prefix', selector: { text: {} } },
-                { name: 'subtitle_suffix', selector: { text: {} } },
-              ],
-            },
-          ],
-        },
         { name: 'active_state', selector: { text: {} } },
         {
           type: 'grid',
@@ -240,27 +190,6 @@ export class M3EStatusCardEditor extends LitElement {
       );
     } else if (type === 'sensor') {
       schema.push(
-        {
-          type: 'expandable',
-          name: '',
-          flatten: true,
-          title: 'Sottotitolo avanzato (altra entità / attributi / orari relativi)',
-          icon: 'mdi:clock-outline',
-          schema: [
-            { name: 'subtitle_entity', selector: { entity: {} } },
-            attributeSelector,
-            visibilitySelector,
-            formatSelector,
-            {
-              type: 'grid',
-              name: '',
-              schema: [
-                { name: 'subtitle_prefix', selector: { text: {} } },
-                { name: 'subtitle_suffix', selector: { text: {} } },
-              ],
-            },
-          ],
-        },
         { name: 'active_state', selector: { text: {} } },
         {
           type: 'grid',
@@ -272,43 +201,6 @@ export class M3EStatusCardEditor extends LitElement {
         },
         { name: 'secondary_entity', selector: { entity: {} } },
         { name: 'extra_entities', selector: { entity: { multiple: true } } },
-        {
-          type: 'expandable',
-          name: '',
-          flatten: true,
-          title: 'Timeline Track (cronologia nel popup)',
-          icon: 'mdi:chart-timeline-variant',
-          schema: [
-            {
-              name: 'timeline_hours',
-              selector: {
-                number: {
-                  min: 1,
-                  max: 168,
-                  step: 1,
-                  mode: 'box',
-                  unit_of_measurement: 'h',
-                },
-              },
-            },
-            {
-              name: 'timeline_track_height',
-              selector: {
-                number: {
-                  min: 8,
-                  max: 24,
-                  step: 1,
-                  mode: 'slider',
-                  unit_of_measurement: 'px',
-                },
-              },
-            },
-            {
-              name: 'timeline_show_time_axis',
-              selector: { boolean: {} },
-            },
-          ],
-        },
       );
     } else if (type === 'power_strip' || type === 'container') {
       schema.push({ name: 'extra_entities', selector: { entity: { multiple: true } } });
@@ -454,69 +346,66 @@ export class M3EStatusCardEditor extends LitElement {
   }
 
   private _computeLabel = (schema: { name: string }): string => {
+    const it = this._isIt;
     const labels: Record<string, string> = {
-      entity: 'Entità principale',
-      status_entity: 'Entità stato dispositivo (opzionale)',
-      name: 'Nome',
-      card_style: 'Design della pillola (Material 3)',
-      use_entity_icon: 'Usa icona entità HA (al posto di Google Home)',
-      show_entity_picture: 'Mostra entity picture (1:1 sfumata)',
-      hide_state: 'Nascondi stato',
-      show_chevron: 'Mostra freccia',
-      state_content: 'Contenuto stato (stato / attributi)',
-      icon_active: 'Icona attivo (vuoto = standard Google Home)',
-      icon_inactive: 'Icona inattivo (vuoto = standard Google Home)',
-      active_state: 'Stati attivi personalizzati (es. on,home,detected)',
-      label_active: 'Testo stato attivo',
-      label_inactive: 'Testo stato inattivo',
-      subtitle_entity: 'Entità per testo stato (opzionale)',
-      subtitle_attribute: 'Attributo del dispositivo da mostrare come stato',
-      subtitle_visibility: 'Quando mostrare lo stato/attributo scelto',
-      subtitle_format: 'Formato testo / orario',
-      subtitle_prefix: 'Prefisso testo stato (es. Sveglia: )',
-      subtitle_suffix: 'Suffisso testo stato',
-      popup_type: 'Tipo card / Schermata popup',
-      show_history: 'Mostra grafico storico nel popup',
-      moisture_entity: 'Sensore umidità terreno',
-      illuminance_entity: 'Sensore illuminazione',
-      temperature_entity: 'Sensore temperatura',
-      humidity_entity: 'Sensore umidità aria',
-      conductivity_entity: 'Sensore conduttività',
-      dli_entity: 'Sensore DLI',
-      vpd_entity: 'Sensore VPD',
-      battery_entity: 'Sensore batteria',
-      tap_action: 'Azione al tocco (Tap)',
-      hold_action: 'Azione pressione prolungata (Hold)',
-      navigation_path: 'Percorso dashboard o #hash Pop-up',
-      secondary_entity: 'Entità secondaria (auto-rilevata dal device se vuota)',
+      entity: it ? 'Entità principale' : 'Primary entity',
+      status_entity: it ? 'Entità stato dispositivo' : 'Device status entity',
+      name: it ? 'Nome' : 'Name',
+      card_style: it ? 'Design della pillola' : 'Pill design',
+      use_entity_icon: it ? 'Usa icona entità HA' : 'Use HA entity icon',
+      show_entity_picture: it ? 'Mostra entity picture' : 'Show entity picture',
+      hide_state: it ? 'Nascondi stato' : 'Hide state',
+      show_chevron: it ? 'Mostra freccia' : 'Show chevron',
+      state_content: it ? 'Contenuto stato' : 'State content',
+      icon: it ? 'Icona' : 'Icon',
+      icon_active: it ? 'Icona attivo' : 'Active icon',
+      icon_inactive: it ? 'Icona inattivo' : 'Inactive icon',
+      active_state: it ? 'Stati attivi personalizzati' : 'Custom active states',
+      label_active: it ? 'Testo stato attivo' : 'Active state text',
+      label_inactive: it ? 'Testo stato inattivo' : 'Inactive state text',
+      popup_type: it ? 'Tipo popup' : 'Popup type',
+      show_history: it ? 'Mostra grafico storico nel popup' : 'Show history chart in popup',
+      moisture_entity: it ? 'Sensore umidità terreno' : 'Soil moisture sensor',
+      illuminance_entity: it ? 'Sensore illuminazione' : 'Illuminance sensor',
+      temperature_entity: it ? 'Sensore temperatura' : 'Temperature sensor',
+      humidity_entity: it ? 'Sensore umidità aria' : 'Air humidity sensor',
+      conductivity_entity: it ? 'Sensore conduttività' : 'Conductivity sensor',
+      dli_entity: it ? 'Sensore DLI' : 'DLI sensor',
+      vpd_entity: it ? 'Sensore VPD' : 'VPD sensor',
+      battery_entity: it ? 'Sensore batteria' : 'Battery sensor',
+      tap_action: it ? 'Azione al tocco' : 'Tap action',
+      hold_action: it ? 'Azione pressione prolungata' : 'Hold action',
+      navigation_path: it ? 'Percorso di navigazione' : 'Navigation path',
+      secondary_entity: it ? 'Entità secondaria' : 'Secondary entity',
       extra_entities:
         this._resolvedType() === 'power_strip'
-          ? 'Prese della multipresa (vuoto = auto-rileva dallo stesso dispositivo)'
-          : 'Pillole entità aggiuntive nel popup (max 10)',
-      outdoor_entity: 'Temperatura esterna',
-      door_sensor_entity: 'Sensore porta/finestra collegato (opzionale)',
-      timeline_hours: 'History window (ore)',
-      timeline_track_height: 'Track thickness (px)',
-      timeline_show_time_axis: 'Show labels (etichette orarie)',
-      media_controls_action: 'Azione pulsante "Media & Controls"',
-      features_position: 'Posizione Features',
-      remote_entity: 'Entità Remote / Trasmettitore (opzionale)',
-      remote_device: 'Device ID trasmettitore (multi-dispositivo)',
-      remote_show_nav: 'Mostra Touchpad e tasti navigazione (Indietro · Home · Assist)',
-      dpad_up: 'Pad Su (es. DPAD_UP)',
-      dpad_down: 'Pad Giù (es. DPAD_DOWN)',
-      dpad_left: 'Pad Sinistra (es. DPAD_LEFT)',
-      dpad_right: 'Pad Destra (es. DPAD_RIGHT)',
-      dpad_center: 'Pad Selezione / OK (es. DPAD_CENTER)',
-      back: 'Indietro (Back)',
+          ? it
+            ? 'Prese della multipresa'
+            : 'Power strip outlets'
+          : it
+            ? 'Entità aggiuntive nel popup'
+            : 'Extra popup entities',
+      outdoor_entity: it ? 'Temperatura esterna' : 'Outdoor temperature',
+      door_sensor_entity: it ? 'Sensore porta o finestra' : 'Door or window sensor',
+      media_controls_action: it ? 'Azione controlli media' : 'Media controls action',
+      features_position: it ? 'Posizione Features' : 'Features position',
+      remote_entity: it ? 'Entità Remote' : 'Remote entity',
+      remote_device: it ? 'Device ID trasmettitore' : 'Transmitter device ID',
+      remote_show_nav: it ? 'Mostra Touchpad e navigazione' : 'Show Touchpad and navigation',
+      dpad_up: 'Pad Su',
+      dpad_down: 'Pad Giù',
+      dpad_left: 'Pad Sinistra',
+      dpad_right: 'Pad Destra',
+      dpad_center: 'Pad OK',
+      back: 'Indietro',
       home: 'Home',
-      assist: 'Assistente / Ricerca (Assist)',
-      volume_up: 'Volume + (es. button.tv_vol_up o VolumeUp)',
-      volume_down: 'Volume − (es. button.tv_vol_down o VolumeDown)',
+      assist: 'Assistente',
+      volume_up: 'Volume +',
+      volume_down: 'Volume −',
       mute: 'Mute',
       unmute: 'Unmute',
-      power_on: 'Accensione (On)',
-      power_off: 'Spegnimento (Off)',
+      power_on: 'Accensione',
+      power_off: 'Spegnimento',
       play: 'Play',
       pause: 'Pause',
       prev: 'Precedente',
@@ -655,15 +544,13 @@ export class M3EStatusCardEditor extends LitElement {
           }
         : this._config;
 
-    const contentData =
-      this._resolvedType() === 'sensor'
-        ? {
-            ...this._config,
-            timeline_hours: this._config.timeline_hours ?? 24,
-            timeline_track_height: this._config.timeline_track_height ?? 14,
-            timeline_show_time_axis: this._config.timeline_show_time_axis !== false,
-          }
-        : this._config;
+    const contentData = {
+      ...this._config,
+      card_style: normalizeCardStyle(this._config.card_style),
+    };
+    const isIt = this._isIt;
+    const hasHaCodeEditor =
+      typeof customElements !== 'undefined' && Boolean(customElements.get('ha-code-editor'));
 
     return html`
       <div class="editor-root">
@@ -686,6 +573,55 @@ export class M3EStatusCardEditor extends LitElement {
               .computeLabel=${this._computeLabel}
               @value-changed=${this._onValueChanged}
             ></ha-form>
+
+            ${!this._config.hide_state
+              ? html`
+                  <div class="m3e-editor-template-field">
+                    <label class="m3e-editor-field-label" for="m3e-subtitle-tpl">
+                      ${isIt ? 'Sottotitolo template' : 'Subtitle template'}
+                    </label>
+                    ${hasHaCodeEditor
+                      ? html`
+                          <ha-code-editor
+                            id="m3e-subtitle-tpl"
+                            mode="jinja2"
+                            .hass=${this.hass}
+                            .value=${this._config.subtitle_template ?? ''}
+                            @value-changed=${(e: CustomEvent<{ value: string }>) => {
+                              e.stopPropagation();
+                              if (!this._config) return;
+                              const val = e.detail.value ?? '';
+                              const next: M3EStatusCardConfig = { ...this._config };
+                              if (val.trim()) next.subtitle_template = val;
+                              else delete next.subtitle_template;
+                              this._emitConfig(next);
+                            }}
+                          ></ha-code-editor>
+                        `
+                      : html`
+                          <textarea
+                            id="m3e-subtitle-tpl"
+                            class="m3e-editor-template-input"
+                            .value=${this._config.subtitle_template ?? ''}
+                            placeholder="{{ states('sensor.temp') }}°C • {{ relative_time(states.binary_sensor.porta.last_changed) }}"
+                            @input=${(e: InputEvent) => {
+                              if (!this._config) return;
+                              const val = (e.target as HTMLTextAreaElement).value;
+                              const next: M3EStatusCardConfig = { ...this._config };
+                              if (val.trim()) next.subtitle_template = val;
+                              else delete next.subtitle_template;
+                              this._emitConfig(next);
+                            }}
+                          ></textarea>
+                        `}
+                    <span class="m3e-editor-helper">
+                      ${isIt
+                        ? 'Jinja2 opzionale. Vuoto usa il sottotitolo predefinito.'
+                        : 'Optional Jinja2 template. Leave empty for default subtitle.'}
+                    </span>
+                  </div>
+                `
+              : nothing}
           </div>
         </ha-expansion-panel>
 
@@ -700,6 +636,24 @@ export class M3EStatusCardEditor extends LitElement {
               .computeLabel=${this._computeLabel}
               @value-changed=${this._onValueChanged}
             ></ha-form>
+            ${supportsConfirmToggle(this._config.entity)
+              ? html`
+                  <m3e-confirm-action-editor
+                    .hass=${this.hass}
+                    .value=${this._config.confirm_toggle}
+                    @m3e-confirm-changed=${(
+                      e: CustomEvent<{ value: M3eConfirmConfig | undefined }>,
+                    ) => {
+                      e.stopPropagation();
+                      if (!this._config) return;
+                      const next: M3EStatusCardConfig = { ...this._config };
+                      if (e.detail.value) next.confirm_toggle = e.detail.value;
+                      else delete next.confirm_toggle;
+                      this._emitConfig(next);
+                    }}
+                  ></m3e-confirm-action-editor>
+                `
+              : nothing}
           </div>
         </ha-expansion-panel>
 
@@ -967,7 +921,9 @@ export class M3EStatusCardEditor extends LitElement {
     `;
   }
 
-  static styles = css`
+  static styles = [
+    m3eEditorStyles,
+    css`
     :host {
       display: block;
     }
@@ -1053,7 +1009,8 @@ export class M3EStatusCardEditor extends LitElement {
       color: var(--secondary-text-color);
       padding: 8px 0;
     }
-  `;
+  `,
+  ];
 }
 
 declare global {

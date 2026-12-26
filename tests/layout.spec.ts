@@ -1448,7 +1448,7 @@ test('media popup hides Cast on single-player status card, uses player friendly_
   });
   await page.waitForTimeout(350);
 
-  // 3. media_player.salone (supported_features 152511 includes 128 | 256) -> Power button rendered
+  // 3. media_player.salone -> Power button omitted from default header actions (Batch 1 #8)
   await page.evaluate(() => {
     const card = document.querySelector('[data-testid="card-media"]') as HTMLElement | null;
     card?.scrollIntoView({ block: 'center' });
@@ -1463,7 +1463,7 @@ test('media popup hides Cast on single-player status card, uses player friendly_
     const hdr = popup?.shadowRoot?.querySelector('m3e-popup-header');
     return Boolean(hdr?.shadowRoot?.querySelector('[aria-label="Power"]'));
   });
-  expect(salonePower, 'player with TURN_ON | TURN_OFF bits must render Power button').toBe(true);
+  expect(salonePower, 'media_player default header omits Power button').toBe(false);
   expect(pageErrors).toEqual([]);
 });
 
@@ -1774,12 +1774,12 @@ test('alarmo-popup renders compact 4-col text-only mode row with 3-state M3E hie
     const sr = document
       .querySelector('[data-testid="card-alarmo-nopin"]')
       ?.shadowRoot?.querySelector('m3e-alarmo-popup')?.shadowRoot;
-    const sub = sr?.querySelector('m3e-sub-sheet') as HTMLElement | null;
-    const confirmRect = sr?.querySelector('.primary-confirm-btn')?.getBoundingClientRect();
-    const cancelRect = sr?.querySelector('.secondary-cancel-btn')?.getBoundingClientRect();
+    const confirmDlg = sr?.querySelector('m3e-confirm-dialog') as HTMLElement | null;
+    const confirmSr = confirmDlg?.shadowRoot;
+    const confirmRect = confirmSr?.querySelector('.confirm-btn.is-primary')?.getBoundingClientRect();
+    const cancelRect = confirmSr?.querySelector('.confirm-btn.is-secondary')?.getBoundingClientRect();
     return {
-      subOpen: Boolean((sub as any)?.open),
-      borderLeftWidth: sub ? getComputedStyle(sub).borderLeftWidth : '',
+      subOpen: Boolean((confirmDlg as any)?.open),
       hasKeypad: Boolean(sr?.querySelector('.keypad-grid')),
       confirmWidth: confirmRect?.width ?? 0,
       cancelWidth: cancelRect?.width ?? 0,
@@ -1787,7 +1787,6 @@ test('alarmo-popup renders compact 4-col text-only mode row with 3-state M3E hie
   });
 
   expect(noPinCheck.subOpen).toBe(true);
-  expect(noPinCheck.borderLeftWidth).toBe('1px');
   expect(noPinCheck.hasKeypad).toBe(false);
   expect(noPinCheck.confirmWidth).toBeGreaterThanOrEqual(200);
   expect(noPinCheck.cancelWidth).toBeGreaterThanOrEqual(200);
@@ -2491,6 +2490,7 @@ test('full-bleed scrollers/swipes and dynamic scroll edge-fade on 390x844', asyn
       if (!el) return null;
       const waitRaf = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       const maxScroll = el.scrollWidth - el.clientWidth;
+      el.scrollTo({ left: 0, behavior: 'instant' as ScrollBehavior });
       el.scrollLeft = 0;
       el.dispatchEvent(new Event('scroll'));
       await waitRaf();
@@ -2697,22 +2697,23 @@ test('popup header & editor: default buttons, copy-on-write, empty array, and re
     const hass = {
       language: 'it',
       states: {
-        'media_player.test_speaker': {
-          entity_id: 'media_player.test_speaker',
-          state: 'playing',
+        'light.test_lamp': {
+          entity_id: 'light.test_lamp',
+          state: 'on',
           attributes: {
-            friendly_name: 'Test Speaker',
-            supported_features: 128 | 256,
+            friendly_name: 'Test Lamp',
+            brightness: 200,
+            supported_color_modes: ['brightness'],
           },
         },
       },
       callService: () => Promise.resolve(),
     };
 
-    // 1. <m3e-popup-header-editor> with config={} and power-capable media_player
+    // 1. <m3e-popup-header-editor> with config={} and dimmable light (Power + History defaults)
     const editor = document.createElement('m3e-popup-header-editor') as any;
     editor.hass = hass;
-    editor.entityId = 'media_player.test_speaker';
+    editor.entityId = 'light.test_lamp';
     editor.value = {};
     const emitted: any[] = [];
     editor.addEventListener('m3e-header-changed', (e: any) => {
@@ -2747,7 +2748,7 @@ test('popup header & editor: default buttons, copy-on-write, empty array, and re
     // 3. <m3e-popup-header> with actions: [] -> 0 buttons; with actions: undefined -> 2 default buttons
     const header = document.createElement('m3e-popup-header') as any;
     header.hass = hass;
-    header.entityId = 'media_player.test_speaker';
+    header.entityId = 'light.test_lamp';
     header.config = { actions: [] };
     document.body.appendChild(header);
     await header.updateComplete;

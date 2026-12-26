@@ -362,6 +362,7 @@ export class M3EGoalCardEditor extends LitElement {
 
         <m3e-optional-settings-editor
           .hass=${this.hass}
+          .entityId=${this._config.entity}
           .value=${optionalValue}
           .options=${['show_history_bar', 'show_device_selectors', 'show_device_entities']}
           @m3e-optional-changed=${(e: CustomEvent<{ value: M3eOptionalSettingsConfig }>) => {

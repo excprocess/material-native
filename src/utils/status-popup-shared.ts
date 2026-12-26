@@ -17,27 +17,63 @@ export const STATUS_POPUP_TYPE_FIELD = {
     select: {
       mode: 'dropdown',
       options: [
-        { value: 'auto', label: 'Automatico (in base al dispositivo)' },
-        { value: 'alarm', label: 'Allarme / Alarmo (Pannello M3E)' },
-        { value: 'container', label: 'Container / Docker (Portainer)' },
-        { value: 'counter', label: 'Counter (3 pulsanti M3)' },
-        { value: 'input_number', label: 'Input Number (Slider M3 nativo)' },
-        { value: 'input_datetime', label: 'Input Datetime / Orario (Orologio M3 24h)' },
-        { value: 'power_strip', label: 'Power Strip (Multipresa a 2 colonne)' },
-        { value: 'selector', label: 'Selettore (Scelta opzioni M3 Expressive)' },
-        { value: 'custom', label: 'Personalizzata (stato/attributi liberi)' },
-        { value: 'sensor', label: 'Sensore (Anello di stato + Storico)' },
-        { value: 'update', label: 'Aggiornamento (Later / Update)' },
-        { value: 'climate', label: 'Clima / Termostato (Dial + Mode)' },
-        { value: 'lock', label: 'Serratura / Lock (Sblocco sicuro)' },
-        { value: 'plant', label: 'Pianta (Olen Plant / Sensori singoli)' },
-        { value: 'remote', label: 'Telecomando / TV (Rocker + Pulsanti)' },
-        { value: 'media', label: 'Media / Speaker (Player + Volume)' },
+        { value: 'auto', label: 'Automatico' },
+        { value: 'alarm', label: 'Allarme / Alarmo' },
+        { value: 'container', label: 'Container / Docker' },
+        { value: 'counter', label: 'Counter' },
+        { value: 'input_number', label: 'Input Number' },
+        { value: 'input_datetime', label: 'Input Datetime / Orario' },
+        { value: 'power_strip', label: 'Power Strip' },
+        { value: 'selector', label: 'Selettore' },
+        { value: 'custom', label: 'Personalizzata' },
+        { value: 'sensor', label: 'Sensore' },
+        { value: 'update', label: 'Aggiornamento' },
+        { value: 'climate', label: 'Clima / Termostato' },
+        { value: 'lock', label: 'Serratura / Lock' },
+        { value: 'plant', label: 'Pianta' },
+        { value: 'remote', label: 'Telecomando / TV' },
+        { value: 'media', label: 'Media / Speaker' },
         { value: 'none', label: 'Nessun popup' },
       ],
     },
   },
 } as const;
+
+export const BINARY_ON_OFF_ICON_DOMAINS = new Set([
+  'light',
+  'switch',
+  'input_boolean',
+  'binary_sensor',
+  'fan',
+  'lock',
+  'cover',
+  'automation',
+  'valve',
+  'siren',
+  'humidifier',
+  'vacuum',
+  'script',
+]);
+
+/** Returns true only for domains with real binary active/inactive icon semantics. */
+export function supportsBinaryOnOffIcons(
+  _hass: HomeAssistant | undefined,
+  entityId: string | undefined,
+): boolean {
+  if (!entityId) return false;
+  const domain = entityId.split('.')[0]?.toLowerCase() ?? '';
+  return BINARY_ON_OFF_ICON_DOMAINS.has(domain);
+}
+
+/** Normalizes legacy `'morph'` / `'google_home_morph'` card_style values to `'default'`. */
+export function normalizeCardStyle(
+  style: unknown,
+): 'default' | 'pill' | 'expressive' | 'compact' {
+  if (style === 'pill' || style === 'expressive' || style === 'compact') {
+    return style;
+  }
+  return 'default';
+}
 
 export const STATUS_HEADER_CARD_ACTIONS = [
   { value: 'toggle_power', label: 'Accendi / Spegni entità', icon: 'mdi:power' },
@@ -132,60 +168,128 @@ export function resolveStatusPopupType(
   return 'none';
 }
 
-/** Single source of truth for Optional toggles shown in Status Card & Status Badge editors. */
+const ENV_DEVICE_CLASSES = new Set(['temperature', 'humidity', 'moisture']);
+
+const DISCRETE_HISTORY_DOMAINS = new Set([
+  'binary_sensor',
+  'switch',
+  'input_boolean',
+  'light',
+  'lock',
+  'cover',
+  'person',
+  'device_tracker',
+  'climate',
+  'alarm_control_panel',
+  'media_player',
+  'select',
+  'input_select',
+]);
+
+/**
+ * Capability-driven Optional toggles for Status Card & Status Badge editors.
+ * Inspects real device siblings (`hass.entities`) and entity metadata so irrelevant
+ * toggles are never shown, while preserving any toggle explicitly set to `true` in YAML.
+ */
+export function computeOptionalCapabilities(
+  hass: HomeAssistant | undefined,
+  entityId: string | undefined,
+  popupType?: M3EStatusPopupType,
+  savedConfig?: Partial<M3eOptionalSettingsConfig & { auto_device_selectors?: boolean }>,
+): OptionalSettingKey[] {
+  const eid = entityId ?? '';
+  const domain = eid.split('.')[0]?.toLowerCase() ?? '';
+  const ent = eid ? hass?.states?.[eid] : undefined;
+  const dc = String(ent?.attributes?.device_class ?? '').toLowerCase();
+  const pt = resolveStatusPopupType(hass, eid, popupType);
+
+  const reg = (
+    hass as unknown as {
+      entities?: Record<
+        string,
+        {
+          device_id?: string | null;
+          disabled_by?: string | null;
+          hidden_by?: string | null;
+          entity_category?: string | null;
+        }
+      >;
+    }
+  )?.entities;
+  const deviceId = eid && reg ? reg[eid]?.device_id ?? null : null;
+
+  let hasSiblingEntities = false;
+  let hasDeviceSelectors = false;
+  let hasEnvCharts = ENV_DEVICE_CLASSES.has(dc) || domain === 'plant' || domain === 'climate' || pt === 'plant';
+  let hasBattery =
+    dc === 'battery' ||
+    typeof ent?.attributes?.battery_level === 'number' ||
+    typeof ent?.attributes?.battery === 'number';
+
+  if (deviceId && reg) {
+    for (const [sibId, entry] of Object.entries(reg)) {
+      if (sibId === eid || entry?.device_id !== deviceId) continue;
+      if (entry?.disabled_by || entry?.hidden_by) continue;
+      const sibState = hass?.states?.[sibId];
+      if (!sibState) continue;
+      hasSiblingEntities = true;
+
+      const sibDomain = sibId.split('.')[0]?.toLowerCase() ?? '';
+      const sibDc = String(sibState.attributes?.device_class ?? '').toLowerCase();
+      if (
+        sibDomain === 'select' ||
+        sibDomain === 'number' ||
+        (sibDomain === 'switch' && entry?.entity_category === 'config')
+      ) {
+        hasDeviceSelectors = true;
+      }
+      if (ENV_DEVICE_CLASSES.has(sibDc)) {
+        hasEnvCharts = true;
+      }
+      if (
+        sibDc === 'battery' ||
+        typeof sibState.attributes?.battery_level === 'number'
+      ) {
+        hasBattery = true;
+      }
+    }
+  }
+
+  const isNumericSensor =
+    domain === 'sensor' &&
+    (Boolean(ent?.attributes?.unit_of_measurement) ||
+      Boolean(ent?.attributes?.state_class) ||
+      (ent?.state !== undefined && ent.state !== '' && Number.isFinite(Number(ent.state))));
+  const supportsHistoryBar =
+    DISCRETE_HISTORY_DOMAINS.has(domain) || (domain === 'sensor' && !isNumericSensor && Boolean(ent));
+
+  const opts: OptionalSettingKey[] = [];
+  if (hasDeviceSelectors || savedConfig?.show_device_selectors || savedConfig?.auto_device_selectors) {
+    opts.push('show_device_selectors');
+  }
+  if (hasSiblingEntities || savedConfig?.show_device_entities) {
+    opts.push('show_device_entities');
+  }
+  if (hasEnvCharts || savedConfig?.show_env_charts) {
+    opts.push('show_env_charts');
+  }
+  if (hasBattery || savedConfig?.show_battery_chart) {
+    opts.push('show_battery_chart');
+  }
+  if (supportsHistoryBar || savedConfig?.show_history_bar) {
+    opts.push('show_history_bar');
+  }
+  return opts;
+}
+
+/** Backwards-compatible alias for `computeOptionalCapabilities`. */
 export function computeStatusOptionalKeys(
   hass: HomeAssistant | undefined,
   entityId: string | undefined,
   popupType?: M3EStatusPopupType,
+  savedConfig?: Partial<M3eOptionalSettingsConfig & { auto_device_selectors?: boolean }>,
 ): OptionalSettingKey[] {
-  const eid = entityId ?? '';
-  const domain = eid.split('.')[0] ?? '';
-  const dc = String(hass?.states?.[eid]?.attributes?.device_class ?? '').toLowerCase();
-  const pt = popupType ?? 'auto';
-  const opts: OptionalSettingKey[] = [];
-  if (
-    pt === 'custom' ||
-    pt === 'sensor' ||
-    pt === 'auto' ||
-    domain === 'sensor' ||
-    domain === 'switch' ||
-    domain === 'binary_sensor'
-  ) {
-    opts.push('show_device_selectors', 'show_device_entities');
-  }
-  if (
-    pt === 'sensor' ||
-    pt === 'plant' ||
-    pt === 'climate' ||
-    domain === 'sensor' ||
-    domain === 'plant' ||
-    domain === 'climate'
-  ) {
-    opts.push('show_env_charts');
-  }
-  if (
-    pt === 'sensor' ||
-    pt === 'plant' ||
-    dc === 'battery' ||
-    domain === 'sensor' ||
-    domain === 'plant' ||
-    domain === 'binary_sensor'
-  ) {
-    opts.push('show_battery_chart');
-  }
-  if (
-    pt === 'sensor' ||
-    pt === 'auto' ||
-    domain === 'binary_sensor' ||
-    domain === 'lock' ||
-    domain === 'cover' ||
-    domain === 'switch' ||
-    domain === 'input_boolean' ||
-    domain === 'sensor'
-  ) {
-    opts.push('show_history_bar');
-  }
-  return opts;
+  return computeOptionalCapabilities(hass, entityId, popupType, savedConfig);
 }
 
 export function extractOptionalValue(
@@ -260,7 +364,12 @@ export function renderSharedOptionalControls(params: {
   config?: Partial<M3eOptionalSettingsConfig & { auto_device_selectors?: boolean }>;
   onOptionalChanged: (value: M3eOptionalSettingsConfig) => void;
 }): TemplateResult | typeof nothing {
-  const opts = computeStatusOptionalKeys(params.hass, params.entityId, params.popupType);
+  const opts = computeOptionalCapabilities(
+    params.hass,
+    params.entityId,
+    params.popupType,
+    params.config,
+  );
   if (opts.length === 0) return nothing;
   return html`
     <m3e-optional-settings-editor

@@ -15,6 +15,7 @@ import {
 import './m3e-dialog';
 import './m3e-popup-header';
 import './m3e-circular-progress';
+import './m3e-confirm-dialog';
 
 const pad2 = (n: number): string => String(n).padStart(2, '0');
 const toDateKey = (d: Date): string =>
@@ -42,6 +43,7 @@ export class M3EMealiePlanDialog extends LitElement {
   @state() private _loading = false;
   @state() private _saving = false;
   @state() private _removingId: string | number | null = null;
+  @state() private _pendingRemoveEntry: MealieMealplanEntry | null = null;
   @state() private _existing: MealieMealplanEntry[] = [];
   @state() private _date = toDateKey(new Date());
   @state() private _entryType: MealieEntryType = 'dinner';
@@ -271,7 +273,9 @@ export class M3EMealiePlanDialog extends LitElement {
                                   ?disabled=${isRemoving}
                                   aria-label=${it ? 'Rimuovi dal piano pasti' : 'Remove from meal plan'}
                                   @pointerdown=${m3ePress}
-                                  @click=${() => void this._onRemove(entry)}
+                                  @click=${() => {
+                                    this._pendingRemoveEntry = entry;
+                                  }}
                                 >
                                   <ha-icon icon="mdi:delete-outline"></ha-icon>
                                   <span>${it ? 'Rimuovi' : 'Remove'}</span>
@@ -384,6 +388,28 @@ export class M3EMealiePlanDialog extends LitElement {
           </section>
         </div>
       </m3e-dialog>
+
+      <m3e-confirm-dialog
+        .hass=${this.hass}
+        .open=${Boolean(this._pendingRemoveEntry)}
+        .headerTitle=${it ? 'Rimuovi dal piano' : 'Remove from plan'}
+        .title=${r?.name || ''}
+        .message=${this._pendingRemoveEntry
+          ? `${this._formatEntryDate(this._pendingRemoveEntry.entry_date || this._pendingRemoveEntry.date)} · ${this._formatMealType(this._pendingRemoveEntry.entry_type)}`
+          : ''}
+        icon="mdi:calendar-remove-outline"
+        .confirmLabel=${it ? 'Rimuovi' : 'Remove'}
+        tone="destructive"
+        .busy=${this._removingId !== null}
+        @m3e-confirm=${async () => {
+          const entry = this._pendingRemoveEntry;
+          this._pendingRemoveEntry = null;
+          if (entry) await this._onRemove(entry);
+        }}
+        @m3e-cancel=${() => {
+          this._pendingRemoveEntry = null;
+        }}
+      ></m3e-confirm-dialog>
     `;
   }
 

@@ -543,7 +543,7 @@ export function openModalDialog(
   surface: HTMLElement | undefined | null,
   options: OpenModalDialogOptions,
 ): void {
-  if (!dialog) return;
+  if (!dialog || !dialog.isConnected) return;
   installGlobalDialogListeners();
 
   // Clean up any prior registration on this element
@@ -864,7 +864,7 @@ export function animateSubSheetClose(
     return;
   }
   if (window.matchMedia('(min-width: 768px)').matches) {
-    window.setTimeout(onDone, 220);
+    window.setTimeout(onDone, 160);
     return;
   }
   if (!sheetEl) {

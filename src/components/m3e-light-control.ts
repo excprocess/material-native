@@ -10,7 +10,11 @@ import {
   OPTIMISTIC_PROP,
   OptimisticStateController,
 } from '../controllers/optimistic-state-controller';
+import { supportsLightDimming } from '../utils/header-defaults';
 import './m3e-loading-indicator';
+import './m3e-toggle-control';
+
+export { supportsLightDimming };
 
 export type M3ELightPickerMode = 'device_scenes' | 'entity_effects' | 'color';
 
@@ -416,6 +420,19 @@ export class M3ELightControl extends LitElement {
     const ent = this._entity;
     const lang = String(this.hass?.language ?? 'it');
     const isIt = lang.toLowerCase().startsWith('it');
+
+    // On/Off-only light (or non-light switch in a light group): render native vertical toggle primitive
+    if (ent && typeof this.overridePct !== 'number' && !supportsLightDimming(ent)) {
+      return html`
+        <div class="capsule-stage is-toggle-only ${this.compact ? 'is-compact' : ''}">
+          <m3e-toggle-control
+            .hass=${this.hass}
+            .entityId=${this.entityId}
+          ></m3e-toggle-control>
+        </div>
+      `;
+    }
+
     const pickerTarget = this.showColorPicker
       ? resolveLightPickerTarget(this.hass, this.entityId, this.extraScenes)
       : null;
@@ -591,8 +608,23 @@ export class M3ELightControl extends LitElement {
       }
 
       .capsule-stage.is-compact .capsule-wrapper {
-        width: 140px;
+        width: 120px;
         height: 220px;
+      }
+
+      @media (min-width: 601px) {
+        .capsule-wrapper {
+          width: 120px;
+          max-width: 136px;
+          height: clamp(220px, 36dvh, 280px);
+          margin-inline: auto;
+        }
+
+        .capsule-stage.is-compact .capsule-wrapper {
+          width: 120px;
+          max-width: 128px;
+          height: 220px;
+        }
       }
 
       .drag-tooltip {

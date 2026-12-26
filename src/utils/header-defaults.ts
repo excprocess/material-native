@@ -14,18 +14,35 @@ const HISTORY_DOMAINS = new Set([
   'sensor',
 ]);
 
-/** Returns true if a `light.*` entity supports continuous dimming/color (slider body, not switch-only). */
-function isDimmableLight(stateObj: { attributes?: Record<string, unknown> }): boolean {
+const DIMMABLE_COLOR_MODES = new Set([
+  'brightness',
+  'color_temp',
+  'hs',
+  'xy',
+  'rgb',
+  'rgbw',
+  'rgbww',
+]);
+
+/**
+ * Returns true if an entity is a `light.*` supporting continuous dimming/brightness
+ * (not an on/off-only light or non-light switch/boolean).
+ */
+export function supportsLightDimming(
+  stateObj?: { entity_id?: string; attributes?: Record<string, unknown> } | null,
+): boolean {
+  if (!stateObj) return false;
+  if (typeof stateObj.entity_id === 'string' && !stateObj.entity_id.startsWith('light.')) {
+    return false;
+  }
   const attrs = stateObj.attributes ?? {};
   const modes = attrs.supported_color_modes;
   if (Array.isArray(modes) && modes.length > 0) {
-    return modes.some((m) => String(m).toLowerCase() !== 'onoff');
+    return modes.some((m) => DIMMABLE_COLOR_MODES.has(String(m).toLowerCase()));
   }
-  if (attrs.brightness !== undefined && attrs.brightness !== null) return true;
-  // Fallback when mock/entity omits supported_color_modes: check SUPPORT_BRIGHTNESS (1) if present
+  if (typeof attrs.brightness === 'number') return true;
   const features = Number(attrs.supported_features ?? 0);
-  if (features > 0) return (features & 1) !== 0;
-  return true;
+  return (features & 1) !== 0;
 }
 
 /**
@@ -49,7 +66,7 @@ export function entitySupportsHeaderPower(
   if (!stateObj) return false;
   const domain = entityId.split('.')[0];
   if (domain === 'light') {
-    return isDimmableLight(stateObj);
+    return supportsLightDimming(stateObj);
   }
   if (domain === 'climate') {
     const hvacModes = stateObj.attributes?.hvac_modes;

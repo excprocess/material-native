@@ -356,12 +356,17 @@ export class M3EMultistatePopup extends LitElement {
       }
 
       .activity-filters {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        flex: 0 0 auto;
         display: flex;
         align-items: center;
         gap: 8px;
         overflow-x: auto;
         scrollbar-width: none;
-        padding-bottom: 4px;
+        background: var(--md-sys-color-surface, #131316);
+        padding: 2px 0 8px;
       }
 
       .activity-filters::-webkit-scrollbar {

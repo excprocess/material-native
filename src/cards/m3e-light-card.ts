@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing, PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
 import { triggerHaptic } from '../utils/haptics';
+import { releaseM3EPress } from '../utils/m3e-press';
 import { suppressNextWindowClick } from '../controllers/gesture-controller';
 import type {
   HassEntity,
@@ -29,6 +30,7 @@ import { defineSchemaHeaderEditor } from '../editors/m3e-schema-header-editor';
 import {
   activateLightPickerOption,
   resolveLightPickerTarget,
+  supportsLightDimming,
   type M3ELightSwatch,
 } from '../components/m3e-light-control';
 
@@ -407,10 +409,7 @@ export class M3ELightCard extends LitElement {
     if (!entity) return false;
     const dom = this._domain;
     if (dom === 'light') {
-      if (typeof entity.attributes.brightness === 'number') return true;
-      const modes = entity.attributes.supported_color_modes;
-      if (!Array.isArray(modes)) return true;
-      return modes.some((m) => m !== 'onoff');
+      return supportsLightDimming(entity);
     }
     if (dom === 'cover' || dom === 'valve') {
       return (
@@ -825,6 +824,7 @@ export class M3ELightCard extends LitElement {
     this._longPressTriggered = false;
     this._pressed = true;
     el.setPointerCapture(e.pointerId);
+    window.addEventListener('blur', this._onWindowBlur, { passive: true });
 
     this._clearLongPress();
     this._longPressTimer = window.setTimeout(() => {
@@ -839,9 +839,16 @@ export class M3ELightCard extends LitElement {
         }, 400);
         triggerHaptic('medium');
         this._resetTilePointer(el);
+        releaseM3EPress(el);
         this.openPopup();
       }
     }, LONG_PRESS_MS);
+  };
+
+  private _onWindowBlur = (): void => {
+    this._clearLongPress();
+    this._resetTilePointer(this._tileEl);
+    releaseM3EPress(this._tileEl);
   };
 
   private _onTilePointerMove = (e: PointerEvent): void => {
@@ -893,6 +900,7 @@ export class M3ELightCard extends LitElement {
   };
 
   private _resetTilePointer(el?: HTMLElement): void {
+    window.removeEventListener('blur', this._onWindowBlur);
     if (el && this._pointerId !== null && el.hasPointerCapture(this._pointerId)) {
       el.releasePointerCapture(this._pointerId);
     }
@@ -1097,23 +1105,26 @@ export class M3ELightCard extends LitElement {
     const lastChanged = this._popupOpen ? formatLastChanged(entity?.last_changed) : null;
 
     const styleClass = `style-${this._config.card_style ?? 'default'}`;
+    const isToggleOnly = !supportsLevel && (isLight || dom === 'switch' || dom === 'input_boolean');
 
     return html`
       <ha-card
-        class="tile-card ${styleClass} ${isOn ? 'is-on' : 'is-off'} ${this._dragging ? 'is-dragging' : ''} ${this._pressed ? 'is-pressed' : ''} ${this._isUnavailable ? 'is-unavailable' : ''}"
-        style="${colorVars} --fill-pct: ${isOn ? pct : 0}%; --fill-scale: ${fillScale};"
-        role="slider"
+        class="tile-card ${styleClass} ${isOn ? 'is-on' : 'is-off'} ${isToggleOnly ? 'is-toggle-only' : ''} ${this._dragging ? 'is-dragging' : ''} ${this._pressed ? 'is-pressed' : ''} ${this._isUnavailable ? 'is-unavailable' : ''}"
+        style="${colorVars} --fill-pct: ${isOn && !isToggleOnly ? pct : 0}%; --fill-scale: ${isToggleOnly ? 0 : fillScale};"
+        role=${isToggleOnly ? 'button' : 'slider'}
         tabindex="0"
         aria-label=${name}
-        aria-valuemin="0"
-        aria-valuemax="100"
-        aria-valuenow=${pct}
+        aria-valuemin=${isToggleOnly ? nothing : '0'}
+        aria-valuemax=${isToggleOnly ? nothing : '100'}
+        aria-valuenow=${isToggleOnly ? nothing : pct}
         aria-valuetext=${subtitle}
+        aria-pressed=${isToggleOnly ? String(isOn) : nothing}
         @pointerdown=${this._onTilePointerDown}
         @pointermove=${this._onTilePointerMove}
         @pointerup=${this._onTilePointerUp}
         @pointercancel=${this._onTilePointerCancel}
         @pointerleave=${this._onTilePointerCancel}
+        @lostpointercapture=${this._onTilePointerCancel}
         @click=${(e: Event) => {
           if (this._suppressNextClick) {
             e.preventDefault();
@@ -1128,9 +1139,13 @@ export class M3ELightCard extends LitElement {
         @contextmenu=${this._onTileContextMenu}
         @keydown=${this._onKeyDown}
       >
-        <div class="tile-track" aria-hidden="true">
-          <div class="tile-fill"></div>
-        </div>
+        ${isToggleOnly
+          ? nothing
+          : html`
+              <div class="tile-track" aria-hidden="true">
+                <div class="tile-fill"></div>
+              </div>
+            `}
         <div class="state-layer" aria-hidden="true"></div>
 
         <div class="tile-content">
@@ -1154,7 +1169,18 @@ export class M3ELightCard extends LitElement {
                   </svg>
                 </span>
               `
-            : nothing}
+            : isToggleOnly
+              ? html`
+                  <span
+                    class="m3e-tile-switch ${isOn ? 'is-on' : ''}"
+                    role="switch"
+                    aria-checked=${String(isOn)}
+                    aria-hidden="true"
+                  >
+                    <span class="m3e-tile-switch-thumb"></span>
+                  </span>
+                `
+              : nothing}
         </div>
       </ha-card>
 
@@ -1216,15 +1242,15 @@ export class M3ELightCard extends LitElement {
 
         <div slot="primary" class="light-popup-primary">
 
-                ${isLight
+                ${isLight || isToggleOnly
                   ? html`
                       <m3e-light-control
                         .hass=${this.hass}
                         .entityId=${this._config!.entity}
-                        .overridePct=${pct}
+                        .overridePct=${supportsLevel ? pct : undefined}
                         .useLightColor=${this._config?.use_light_color !== false}
-                        .showSwatches=${this._presets.length > 0}
-                        .showColorPicker=${true}
+                        .showSwatches=${supportsLevel && this._presets.length > 0}
+                        .showColorPicker=${supportsLevel}
                         .extraScenes=${this._config?.scenes}
                         .customSwatches=${this._presets.map(
                           (p): M3ELightSwatch => ({
@@ -1459,6 +1485,8 @@ export class M3ELightCard extends LitElement {
          1. COMPACT GOOGLE HOME HORIZONTAL TILE (Clipped Flat-Edge Slider)
          ===================================================================== */
       .tile-card {
+        position: relative;
+        overflow: hidden;
         height: 100%;
         min-height: 84px;
         cursor: pointer;
@@ -1549,6 +1577,8 @@ export class M3ELightCard extends LitElement {
       .tile-track {
         position: absolute;
         inset: 0;
+        border-radius: inherit;
+        overflow: hidden;
         pointer-events: none;
       }
 
@@ -1577,6 +1607,8 @@ export class M3ELightCard extends LitElement {
       .state-layer {
         position: absolute;
         inset: 0;
+        border-radius: inherit;
+        overflow: hidden;
         pointer-events: none;
         background: currentColor;
         opacity: 0;
@@ -1826,6 +1858,63 @@ export class M3ELightCard extends LitElement {
         position: relative;
         width: clamp(148px, 44vw, 180px);
         height: clamp(300px, 50dvh, 410px);
+      }
+
+      .m3e-tile-switch {
+        position: relative;
+        flex: 0 0 44px;
+        width: 44px;
+        height: 26px;
+        border-radius: 9999px;
+        border: 2px solid var(--md-sys-color-outline, #8e9099);
+        background: var(--md-sys-color-surface-container-highest, #33353b);
+        box-sizing: border-box;
+        transition:
+          background-color 220ms cubic-bezier(0.2, 0, 0, 1),
+          border-color 220ms cubic-bezier(0.2, 0, 0, 1);
+      }
+
+      .m3e-tile-switch.is-on {
+        border-color: var(--md-sys-color-primary, #bac3ff);
+        background: var(--md-sys-color-primary, #bac3ff);
+      }
+
+      .m3e-tile-switch-thumb {
+        position: absolute;
+        top: 50%;
+        left: 4px;
+        width: 14px;
+        height: 14px;
+        border-radius: 9999px;
+        background: var(--md-sys-color-outline, #8e9099);
+        transform: translateY(-50%);
+        transition:
+          left 240ms var(--m3e-spring-spatial-fast),
+          width 200ms cubic-bezier(0.2, 0, 0, 1),
+          height 200ms cubic-bezier(0.2, 0, 0, 1),
+          background-color 200ms cubic-bezier(0.2, 0, 0, 1);
+      }
+
+      .m3e-tile-switch.is-on .m3e-tile-switch-thumb {
+        left: 19px;
+        width: 18px;
+        height: 18px;
+        background: var(--md-sys-color-on-primary, #1f2b5a);
+      }
+
+      @media (min-width: 601px) {
+        .cover-pill-wrapper {
+          width: 120px;
+          max-width: 136px;
+          height: clamp(240px, 42dvh, 320px);
+          margin-inline: auto;
+        }
+
+        .light-popup-primary {
+          width: 100%;
+          max-width: 360px;
+          margin-inline: auto;
+        }
       }
 
       .cover-pill-slider {

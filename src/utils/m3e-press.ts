@@ -19,9 +19,34 @@ const RIPPLE_FADE_MS = 200;
 interface ActivePressState {
   cleanupListeners: () => void;
   releaseTimer: number | null;
+  releaseNow: () => void;
 }
 
 const activePressMap = new WeakMap<HTMLElement, ActivePressState>();
+const activePressedTargets = new Set<HTMLElement>();
+
+/**
+ * Immediately clears M3E press/morph state on a target element (or all active
+ * pressed elements when omitted). Call when a hold_action opens a popup so the
+ * source row never stays stuck in its morphed shape while the dialog takes focus.
+ */
+export function releaseM3EPress(target?: HTMLElement | null): void {
+  if (target) {
+    const prev = activePressMap.get(target);
+    if (prev) prev.releaseNow();
+    target.classList.remove('is-pressed');
+    target.removeAttribute('data-pressed');
+    activePressedTargets.delete(target);
+    return;
+  }
+  for (const el of Array.from(activePressedTargets)) {
+    const prev = activePressMap.get(el);
+    if (prev) prev.releaseNow();
+    el.classList.remove('is-pressed');
+    el.removeAttribute('data-pressed');
+    activePressedTargets.delete(el);
+  }
+}
 
 function fadeAndRemoveRipple(ripple: HTMLSpanElement): void {
   ripple.classList.add('is-fading');
@@ -51,6 +76,8 @@ export function triggerM3EPress(target: HTMLElement | null, e: PointerEvent): vo
 
   const startTime = performance.now();
   target.classList.add('is-pressed');
+  target.setAttribute('data-pressed', 'true');
+  activePressedTargets.add(target);
 
   // Spawn radial ripple only when target both positions and clips it,
   // preventing unclipped ripples from leaking over the surrounding dialog/card.
@@ -85,21 +112,30 @@ export function triggerM3EPress(target: HTMLElement | null, e: PointerEvent): vo
   const state: ActivePressState = {
     cleanupListeners: () => {},
     releaseTimer: null,
+    releaseNow: () => {},
+  };
+
+  const doRelease = () => {
+    if (state.releaseTimer !== null) {
+      window.clearTimeout(state.releaseTimer);
+      state.releaseTimer = null;
+    }
+    if (activePressMap.get(target) === state) {
+      activePressMap.delete(target);
+      target.classList.remove('is-pressed');
+      target.removeAttribute('data-pressed');
+      activePressedTargets.delete(target);
+    }
+    if (ripple) {
+      fadeAndRemoveRipple(ripple);
+      ripple = null;
+    }
   };
 
   const finish = (immediate: boolean) => {
     if (ended) return;
     ended = true;
     state.cleanupListeners();
-
-    const doRelease = () => {
-      state.releaseTimer = null;
-      if (activePressMap.get(target) === state) {
-        activePressMap.delete(target);
-        target.classList.remove('is-pressed');
-      }
-      if (ripple) fadeAndRemoveRipple(ripple);
-    };
 
     if (immediate) {
       doRelease();
@@ -115,21 +151,33 @@ export function triggerM3EPress(target: HTMLElement | null, e: PointerEvent): vo
     }
   };
 
+  state.releaseNow = () => {
+    ended = true;
+    state.cleanupListeners();
+    doRelease();
+  };
+
   const onUp = () => finish(false);
   const onCancel = () => finish(true);
 
   target.addEventListener('pointerup', onUp, { passive: true });
   target.addEventListener('pointerleave', onCancel, { passive: true });
   target.addEventListener('pointercancel', onCancel, { passive: true });
+  target.addEventListener('lostpointercapture', onCancel, { passive: true });
+  target.addEventListener('contextmenu', onCancel, { passive: true });
   window.addEventListener('pointerup', onUp, { passive: true });
   window.addEventListener('pointercancel', onCancel, { passive: true });
+  window.addEventListener('blur', onCancel, { passive: true });
 
   state.cleanupListeners = () => {
     target.removeEventListener('pointerup', onUp);
     target.removeEventListener('pointerleave', onCancel);
     target.removeEventListener('pointercancel', onCancel);
+    target.removeEventListener('lostpointercapture', onCancel);
+    target.removeEventListener('contextmenu', onCancel);
     window.removeEventListener('pointerup', onUp);
     window.removeEventListener('pointercancel', onCancel);
+    window.removeEventListener('blur', onCancel);
   };
 
   activePressMap.set(target, state);
@@ -150,13 +198,7 @@ export function bindM3EPress(el: HTMLElement): () => void {
   el.addEventListener('pointerdown', handler, { passive: true });
   return () => {
     el.removeEventListener('pointerdown', handler);
-    const prev = activePressMap.get(el);
-    if (prev) {
-      prev.cleanupListeners();
-      if (prev.releaseTimer !== null) window.clearTimeout(prev.releaseTimer);
-      activePressMap.delete(el);
-    }
-    el.classList.remove('is-pressed');
+    releaseM3EPress(el);
   };
 }
 

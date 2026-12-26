@@ -21,6 +21,7 @@ import './cards/m3e-remote-card';
 import './components/m3e-dynamic-icon';
 import './components/m3e-badge';
 import './components/m3e-checkbox';
+import './components/m3e-confirm-dialog';
 import './components/m3e-date-nav';
 import './components/m3e-circular-progress';
 import './components/m3e-linear-progress';
@@ -46,7 +47,7 @@ import './features/m3e-selector-feature';
 import { initM3ENavigationPickerBridge } from './utils/navigation-picker-bridge';
 import { isMultiStateEntity } from './utils/multistate-history';
 
-export const M3E_CARDS_VERSION = '0.1.0-alpha.129';
+export const M3E_CARDS_VERSION = '0.1.0-alpha.130';
 
 if (typeof console !== 'undefined' && typeof window !== 'undefined') {
   console.info(
@@ -88,6 +89,7 @@ export { M3ECircularProgress } from './components/m3e-circular-progress';
 export { M3ELinearProgress } from './components/m3e-linear-progress';
 export { M3EBadge } from './components/m3e-badge';
 export { M3ECheckbox } from './components/m3e-checkbox';
+export { M3EConfirmDialog } from './components/m3e-confirm-dialog';
 export { M3EDateNav } from './components/m3e-date-nav';
 export { M3EMealiePlanDialog } from './components/m3e-mealie-plan-dialog';
 export { M3EGoalCard } from './cards/m3e-goal-card';

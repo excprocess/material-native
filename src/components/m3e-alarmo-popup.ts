@@ -18,6 +18,7 @@ import './m3e-option-selector';
 import './m3e-single-selector';
 import './m3e-loading-indicator';
 import './m3e-circular-progress';
+import './m3e-confirm-dialog';
 
 type AlarmModeKey =
   | 'armed_home'
@@ -104,7 +105,7 @@ export class M3EAlarmoPopup extends LitElement {
   @state() private _skipDelay = false;
 
   @state() private _subSheetOpen = false;
-  @state() private _subSheetRendered = false;
+  @state() private _confirmDialogOpen = false;
   @state() private _subSheetKind: 'pin' | 'confirm' | 'area' = 'confirm';
   @state() private _pendingAction: 'disarm' | AlarmModeKey = 'armed_away';
   @state() private _pinValue = '';
@@ -136,7 +137,6 @@ export class M3EAlarmoPopup extends LitElement {
     this._dialogEl?.forceClose(() => {
       this._open = false;
       this._subSheetOpen = false;
-      this._subSheetRendered = false;
     });
   }
 
@@ -169,7 +169,6 @@ export class M3EAlarmoPopup extends LitElement {
     this._wsReadyModes = null;
     this._wsCountdownDelay = 0;
     this._subSheetOpen = false;
-    this._subSheetRendered = false;
     this._suppressToggleAnim = true;
     this._open = true;
     this._subscribeAlarmo();
@@ -205,7 +204,6 @@ export class M3EAlarmoPopup extends LitElement {
     this._dialogEl?.forceClose(() => {
       this._open = false;
       this._subSheetOpen = false;
-      this._subSheetRendered = false;
     });
   }
 
@@ -552,7 +550,6 @@ export class M3EAlarmoPopup extends LitElement {
     this._pinError = '';
     this._pinShake = false;
     this._submitting = false;
-    this._subSheetRendered = true;
     this._subSheetOpen = true;
   }
 
@@ -575,14 +572,22 @@ export class M3EAlarmoPopup extends LitElement {
     triggerHaptic('selection');
     this._pendingAction = modeDef.mode;
     const needsPin = this._requiresPin(modeDef.mode, this._entity);
-    this._openSubSheet(needsPin ? 'pin' : 'confirm');
+    if (needsPin) {
+      this._openSubSheet('pin');
+    } else {
+      this._confirmDialogOpen = true;
+    }
   }
 
   private _onDisarmTap(): void {
     triggerHaptic('selection');
     this._pendingAction = 'disarm';
     const needsPin = this._requiresPin('disarm', this._entity);
-    this._openSubSheet(needsPin ? 'pin' : 'confirm');
+    if (needsPin) {
+      this._openSubSheet('pin');
+    } else {
+      this._confirmDialogOpen = true;
+    }
   }
 
   private _appendPinDigit(digit: string): void {
@@ -969,7 +974,7 @@ export class M3EAlarmoPopup extends LitElement {
         .open=${this._open}
         .originRect=${this._originRect}
         .archetype=${this.fullscreen ? 'fullscreen' : 'single'}
-        .hasSidePane=${this._subSheetRendered}
+        .hasSidePane=${this._subSheetOpen}
         @m3e-close=${(e: Event) => {
           if (e.target !== e.currentTarget) return;
           this.close();
@@ -978,7 +983,6 @@ export class M3EAlarmoPopup extends LitElement {
           if (e.target !== e.currentTarget) return;
           this._open = false;
           this._subSheetOpen = false;
-          this._subSheetRendered = false;
         }}
       >
         <m3e-popup-header
@@ -1154,7 +1158,7 @@ export class M3EAlarmoPopup extends LitElement {
             this._subSheetOpen = false;
           }}
           @m3e-sub-closed=${() => {
-            this._subSheetRendered = false;
+            this._subSheetOpen = false;
           }}
         >
           ${this._renderSubSheetContent(ent)}
@@ -1189,6 +1193,47 @@ export class M3EAlarmoPopup extends LitElement {
             : nothing}
         </m3e-sub-sheet>
       </m3e-dialog>
+
+      ${(() => {
+        const modeDef = ALARM_MODES.find((m) => m.mode === this._pendingAction);
+        const isDisarm = this._pendingAction === 'disarm';
+        const confirmHeader = isDisarm
+          ? it
+            ? 'Disattiva'
+            : 'Disarm'
+          : it
+            ? 'Attiva'
+            : 'Arm';
+        const confirmTitle = isDisarm
+          ? title
+          : modeDef
+            ? it
+              ? modeDef.labelIt
+              : modeDef.labelEn
+            : title;
+        const flagParts: string[] = [];
+        if (!isDisarm && this._force) flagParts.push(it ? 'Bypassa sensori aperti' : 'Bypass open sensors');
+        if (!isDisarm && this._skipDelay) flagParts.push(it ? 'Salta ritardo' : 'Skip delay');
+        return html`
+          <m3e-confirm-dialog
+            .hass=${this.hass}
+            .open=${this._confirmDialogOpen}
+            .headerTitle=${confirmHeader}
+            .title=${confirmTitle}
+            .message=${flagParts.join(' · ')}
+            .icon=${isDisarm ? 'mdi:shield-off' : modeDef?.icon || 'mdi:shield-lock'}
+            .tone=${isDisarm ? 'destructive' : 'default'}
+            .busy=${this._submitting}
+            @m3e-confirm=${async () => {
+              await this._confirmAction();
+              this._confirmDialogOpen = false;
+            }}
+            @m3e-cancel=${() => {
+              this._confirmDialogOpen = false;
+            }}
+          ></m3e-confirm-dialog>
+        `;
+      })()}
     `;
   }
 

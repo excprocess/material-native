@@ -84,14 +84,14 @@ export class M3EAlertModeEditor extends LitElement {
           enabled: 'Attiva Alert Mode',
           operator: 'Operatore',
           value: 'Stato / Valore target',
-          entity: 'Entità monitorata (vuoto = entità principale)',
-          pulse: 'Pulsazione (Pulse)',
+          entity: 'Entità monitorata',
+          pulse: 'Pulsazione',
         }
       : {
           enabled: 'Enable Alert Mode',
           operator: 'Operator',
           value: 'Target state / value',
-          entity: 'Monitored entity (empty = primary entity)',
+          entity: 'Monitored entity',
           pulse: 'Pulse animation',
         };
     return labels[schema.name] ?? schema.name;

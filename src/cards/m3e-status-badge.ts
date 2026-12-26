@@ -7,7 +7,10 @@ import { renderM3EntityIcon } from '../utils/icons';
 import { executeNavigationTarget } from '../utils/navigation';
 import './m3e-status-card';
 import '../components/m3e-circular-progress';
+import '../components/m3e-confirm-dialog';
 import type { M3EStatusCard } from './m3e-status-card';
+import { buildToggleConfirmCopy, shouldConfirmToggle } from '../utils/confirm-action';
+import { getLocale, t } from '../utils/i18n';
 import {
   formatRelativeTimestamp,
   resolveEntityName,
@@ -16,7 +19,6 @@ import {
 import { computeBadgeProgress } from '../utils/badge-progress';
 import { buildM3BadgeTonalPalette } from '../utils/m3-color-harmony';
 import { buildDelegatedStatusCardConfig } from '../utils/status-popup-shared';
-import { t } from '../utils/i18n';
 
 const DEFAULT_ACTIVE_STATES = new Set([
   'on',
@@ -45,6 +47,7 @@ export class M3EStatusBadge extends LitElement {
   @state() private _tick = 0;
   @state() private _alertPulse = false;
   @state() private _popupMounted = false;
+  @state() private _confirmToggleOpen = false;
   @query('.m3e-badge') private _badgeEl?: HTMLButtonElement;
   @query('m3e-status-card') private _popupHost?: M3EStatusCard;
 
@@ -170,7 +173,8 @@ export class M3EStatusBadge extends LitElement {
       changedProps.has('_pressed') ||
       changedProps.has('_tick') ||
       changedProps.has('_alertPulse') ||
-      changedProps.has('_popupMounted')
+      changedProps.has('_popupMounted') ||
+      changedProps.has('_confirmToggleOpen')
     ) {
       return true;
     }
@@ -361,6 +365,10 @@ export class M3EStatusBadge extends LitElement {
     }
 
     if (action === 'toggle') {
+      if (shouldConfirmToggle(this._config.confirm_toggle, this._isActive)) {
+        this._confirmToggleOpen = true;
+        return;
+      }
       const domain = this._config.entity.split('.')[0];
       this.hass.callService(domain, 'toggle', { entity_id: this._config.entity });
       return;
@@ -552,6 +560,39 @@ export class M3EStatusBadge extends LitElement {
               style="display: contents;"
             ></m3e-status-card>
           `
+        : nothing}
+      ${this._config.confirm_toggle && this._config.confirm_toggle.mode !== 'never'
+        ? (() => {
+            const isIt = getLocale(this.hass) === 'it';
+            const copy = buildToggleConfirmCopy(
+              isIt,
+              name,
+              isActive,
+              this._config?.confirm_toggle,
+            );
+            const confirmIcon =
+              this._config?.icon || String(entity?.attributes?.icon || 'mdi:power');
+            return html`
+              <m3e-confirm-dialog
+                .hass=${this.hass}
+                .open=${this._confirmToggleOpen}
+                .title=${copy.title}
+                .message=${copy.message}
+                .icon=${confirmIcon}
+                .tone=${copy.tone}
+                @m3e-confirm=${() => {
+                  this._confirmToggleOpen = false;
+                  if (this.hass && this._config) {
+                    const domain = this._config.entity.split('.')[0];
+                    this.hass.callService(domain, 'toggle', { entity_id: this._config.entity });
+                  }
+                }}
+                @m3e-cancel=${() => {
+                  this._confirmToggleOpen = false;
+                }}
+              ></m3e-confirm-dialog>
+            `;
+          })()
         : nothing}
     `;
   }

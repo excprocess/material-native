@@ -16,6 +16,7 @@ export function guardDialogTouchMove(e: TouchEvent, dialogEl?: HTMLDialogElement
   for (const node of path) {
     if (node === dialogEl) break;
     if (!(node instanceof HTMLElement)) continue;
+    if (node.hasAttribute('data-dragging')) return;
 
     const style = window.getComputedStyle(node);
     const canScrollY =

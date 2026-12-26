@@ -57,7 +57,7 @@ export class M3ECameraCardEditor extends LitElement {
     const it = this._isIt;
     const labels: Record<string, string> = it
       ? {
-          entity: 'Videocamera (camera.*)',
+          entity: 'Videocamera',
           name: 'Nome personalizzato (opzionale)',
           camera_view: 'Modalità anteprima',
           aspect_ratio: 'Proporzioni',
@@ -160,6 +160,7 @@ export class M3ECameraCardEditor extends LitElement {
 
         <m3e-optional-settings-editor
           .hass=${this.hass}
+          .entityId=${this._config.entity}
           .value=${optionalValue}
           .options=${['show_timeline', 'show_device_selectors', 'show_device_entities']}
           @m3e-optional-changed=${(e: CustomEvent<{ value: M3eOptionalSettingsConfig }>) => {

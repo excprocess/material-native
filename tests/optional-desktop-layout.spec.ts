@@ -160,10 +160,10 @@ test('Optional positive opt-in (default false) & Desktop dynamic single vs 2-pan
     return { labels, mDefault, mEntities, mBattery, mEnvChart };
   });
 
-  // Positive labels check
-  expect(res.labels.every((l: string) => /^Show\b/i.test(l))).toBe(true);
-  expect(res.labels.some((l: string) => /Disable/i.test(l))).toBe(false);
-  expect(res.labels.some((l: string) => /related device entities/i.test(l))).toBe(true);
+  // Positive concise labels check (no negative "Disable" / "Hide" wording)
+  expect(res.labels.length).toBeGreaterThanOrEqual(4);
+  expect(res.labels.some((l: string) => /Disable|Hide/i.test(l))).toBe(false);
+  expect(res.labels.some((l: string) => /device entities/i.test(l))).toBe(true);
 
   // Default: compact single column centered, zero optional extras
   expect(res.mDefault.hasEnvChart).toBe(false);

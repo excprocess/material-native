@@ -47,14 +47,14 @@ export class M3ECalendarCardEditor extends LitElement {
     const isIt = this._isIt;
     const labels: Record<string, string> = isIt
       ? {
-          entities: 'Calendari (lascia vuoto per rilevamento automatico)',
+          entities: 'Calendari',
           default_view: 'Vista predefinita elenco',
           date_picker_mode: 'Selezionatore date',
           initial_days: 'Giorni selezionati all’apertura',
           show_create_button: 'Mostra pulsante "+" per nuovo evento',
         }
       : {
-          entities: 'Calendars (leave empty for auto-detection)',
+          entities: 'Calendars',
           default_view: 'Default event list view',
           date_picker_mode: 'Date picker',
           initial_days: 'Initial selected range (days)',

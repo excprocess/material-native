@@ -23,7 +23,7 @@ const MOBILE_QUERY = '(max-width: 600px)';
 const SPRING_STIFFNESS = 380;
 const SPRING_DAMPING = 34;
 const DEAD_ZONE_PX = 6;
-const BODY_HANDOFF_PX = 12;
+const BODY_HANDOFF_PX = 6;
 
 function getViewportHeight(): number {
   if (typeof window === 'undefined') return 844;
@@ -66,13 +66,39 @@ function isFormFieldFocused(): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 }
 
+function isInteractiveHeaderTarget(e: Event): boolean {
+  const stopEl = e.currentTarget;
+  for (const node of e.composedPath()) {
+    if (node === stopEl) break;
+    if (
+      node instanceof HTMLElement &&
+      node.matches('button, a, input, select, textarea, ha-icon-button, [role="button"], [role="switch"]')
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isInteractiveBodyTarget(e: Event): boolean {
+  for (const node of e.composedPath()) {
+    if (!(node instanceof Element)) continue;
+    if (node.tagName === 'INPUT' || node.tagName === 'TEXTAREA' || node.tagName === 'SELECT') {
+      return true;
+    }
+    if (node.getAttribute('role') === 'slider') return true;
+  }
+  return false;
+}
+
 /**
  * Shared mobile reversible detent controller (`resting <-> expanded -> dismissed`)
  * used by both `<m3e-dialog>` and `<m3e-sub-sheet>`.
  * - Zero impact on desktop (`> 600px`).
  * - Single scalar `p ∈ [0, 1]` updated at most once per rAF frame.
- * - Semi-implicit Euler spring with velocity continuity & full interruptibility.
- * - Clean scroll-to-drag handoff without ever setting `touch-action: none` on lists.
+ * - Fresh `restHeight` measured on every gesture start + ResizeObserver in resting.
+ * - Reliable Touch Events arbitration for Android WebView (prevents mid-drag `pointercancel`).
+ * - Zero-cost opt-in diagnostics via `window.__M3E_SHEET_DEBUG__ = true`.
  */
 export class SheetDetentController {
   private readonly _opts: SheetDetentOptions;
@@ -84,15 +110,19 @@ export class SheetDetentController {
   private _rafId: number | null = null;
   private _pendingFrame = false;
   private _dirtyFrame = false;
+  private _restRo: ResizeObserver | null = null;
 
-  // Active gesture tracking
+  // Active gesture tracking (shared between Touch and Pointer)
   private _activePointerId: number | null = null;
+  private _activeTouchId: number | null = null;
+  private _lastTouchTs = 0;
   private _gestureSource: 'handle' | 'header' | 'body' = 'handle';
   private _startDetent: SheetDetentState = 'resting';
   private _startX = 0;
   private _startY = 0;
   private _startTime = 0;
   private _startP = 0;
+  private _startHeight = 0;
   private _startDismissY = 0;
   private _lastY = 0;
   private _lastMoveTs = 0;
@@ -114,15 +144,62 @@ export class SheetDetentController {
     return this._p;
   }
 
+  private _debug(phase: string, reason = ''): void {
+    if (
+      typeof window === 'undefined' ||
+      !(window as unknown as { __M3E_SHEET_DEBUG__?: boolean }).__M3E_SHEET_DEBUG__
+    ) {
+      return;
+    }
+    const scroller = this._opts.getScroller?.() ?? null;
+    const vh = getViewportHeight();
+    const restH = this._restHeight ?? 0;
+    const cornerP = smoothstepCorner(clamp(this._p, 0, 1));
+    // eslint-disable-next-line no-console
+    console.debug('[M3E Sheet]', phase, {
+      state: this._detent,
+      source: this._gestureSource,
+      startHeight: Math.round(this._startHeight),
+      restHeight: Math.round(restH),
+      targetHeight: Math.round(restH + (vh - restH) * clamp(this._p, 0, 1)),
+      p: Number(this._p.toFixed(3)),
+      cornerP: Number(cornerP.toFixed(3)),
+      scrollTop: scroller ? Math.round(scroller.scrollTop) : 0,
+      velocity: Number(this._velocityPxPerMs.toFixed(3)),
+      reason,
+    });
+  }
+
+  private _attachRestObserver(): void {
+    this._detachRestObserver();
+    if (typeof ResizeObserver === 'undefined') return;
+    const surface = this._opts.getSurface();
+    if (!surface) return;
+    this._restRo = new ResizeObserver(() => {
+      if (this._detent !== 'resting' || this._dragActivated || this._rafId !== null) return;
+      const vh = getViewportHeight();
+      const h = Math.round(surface.getBoundingClientRect().height);
+      if (h > 80 && h < vh - 16) {
+        this._restHeight = h;
+      }
+    });
+    this._restRo.observe(surface);
+  }
+
+  private _detachRestObserver(): void {
+    this._restRo?.disconnect();
+    this._restRo = null;
+  }
+
   public initForOpen(startedFullscreen: boolean): void {
     this._cancelRaf();
     this._dismissY = 0;
     this._restHeight = null;
+    const vh = getViewportHeight();
     if (startedFullscreen && isMobileViewport()) {
       this._detent = 'expanded';
       this._p = 1;
-      const vh = getViewportHeight();
-      this._restHeight = Math.round(vh * 0.78);
+      this._restHeight = Math.round(vh * 0.72);
     } else {
       this._detent = 'resting';
       this._p = 0;
@@ -130,18 +207,28 @@ export class SheetDetentController {
     const surface = this._opts.getSurface();
     if (surface) {
       surface.setAttribute('data-detent', this._detent);
-      surface.style.removeProperty('--m3e-sheet-p');
-      surface.style.removeProperty('--m3e-sheet-corner-p');
-      surface.style.removeProperty('--m3e-sheet-dismiss-y');
+      surface.removeAttribute('data-dragging');
+      surface.style.setProperty('--m3e-sheet-p', startedFullscreen ? '1' : '0');
+      surface.style.setProperty('--m3e-sheet-corner-p', startedFullscreen ? '1' : '0');
+      surface.style.setProperty('--m3e-sheet-dismiss-y', '0px');
       surface.classList.remove('is-detent-active');
+      surface.classList.toggle('is-detent-expanded', startedFullscreen && isMobileViewport());
+    }
+    if (!startedFullscreen) {
+      this._attachRestObserver();
+    } else {
+      this._detachRestObserver();
     }
     this._opts.onDetentChange?.(this._detent);
+    this._debug('settle', startedFullscreen ? 'open-fullscreen' : 'open-resting');
   }
 
   public reset(): void {
     this.cancelAnimation();
+    this._detachRestObserver();
     this._detachWindowListeners();
     this._activePointerId = null;
+    this._activeTouchId = null;
     this._dragActivated = false;
     this._dragMode = null;
     this._detent = 'resting';
@@ -152,6 +239,7 @@ export class SheetDetentController {
     const surface = this._opts.getSurface();
     if (surface) {
       surface.removeAttribute('data-detent');
+      surface.removeAttribute('data-dragging');
       surface.classList.remove('is-detent-active', 'is-detent-expanded');
       surface.style.removeProperty('--m3e-sheet-p');
       surface.style.removeProperty('--m3e-sheet-corner-p');
@@ -193,7 +281,8 @@ export class SheetDetentController {
 
   public toggleDetent(): void {
     if (!isMobileViewport() || !this._isExpandable()) return;
-    this._ensureRestHeight();
+    if (this._detent === 'resting') this._measureFreshRestHeight();
+    else this._ensureRestHeight();
     const target: SheetDetentState = this._detent === 'expanded' ? 'resting' : 'expanded';
     triggerHaptic('selection');
     this._animateToDetent(target, 0);
@@ -201,7 +290,8 @@ export class SheetDetentController {
 
   public setDetent(target: SheetDetentState, immediate = false): void {
     if (!isMobileViewport()) return;
-    this._ensureRestHeight();
+    if (this._detent === 'resting') this._measureFreshRestHeight();
+    else this._ensureRestHeight();
     if (immediate || prefersReducedMotion()) {
       this.cancelAnimation();
       this._detent = target;
@@ -214,43 +304,57 @@ export class SheetDetentController {
     this._animateToDetent(target, 0);
   }
 
+  // --- Touch Event entrypoints (primary on Android WebView / mobile touch) ---
+
+  public onHandleTouchStart(e: TouchEvent, source: 'handle' | 'header' = 'handle'): void {
+    if (!isMobileViewport() || e.touches.length !== 1) return;
+    if (source === 'header' && isInteractiveHeaderTarget(e)) return;
+    this._lastTouchTs = performance.now();
+    const t = e.touches[0];
+    this._beginGesture(t.clientX, t.clientY, source, 'touch', t.identifier, null);
+  }
+
+  public onBodyTouchStart(e: TouchEvent): void {
+    if (!isMobileViewport() || e.touches.length !== 1) return;
+    if (!this._isExpandable()) return;
+    if (isFormFieldFocused()) return;
+    if (isInteractiveBodyTarget(e)) return;
+    const scroller = this._opts.getScroller?.() ?? null;
+    this._bodyStartScrollTop = scroller ? scroller.scrollTop : 0;
+    if (this._detent === 'expanded' && this._bodyStartScrollTop > 1) return;
+    this._lastTouchTs = performance.now();
+    const t = e.touches[0];
+    this._beginGesture(t.clientX, t.clientY, 'body', 'touch', t.identifier, null);
+  }
+
+  // --- Pointer Event entrypoints (mouse / pen / fallback) ---
+
   public onHandlePointerDown(e: PointerEvent, source: 'handle' | 'header' = 'handle'): void {
     if (!isMobileViewport()) return;
+    if (e.pointerType === 'touch' && performance.now() - this._lastTouchTs < 600) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-
-    // Ignore interactive controls inside header
-    if (source === 'header') {
-      const stopEl = e.currentTarget;
-      for (const node of e.composedPath()) {
-        if (node === stopEl) break;
-        if (
-          node instanceof HTMLElement &&
-          node.matches('button, a, input, select, textarea, ha-icon-button, [role="button"], [role="switch"]')
-        ) {
-          return;
-        }
-      }
-    }
-
-    this._beginPointerTracking(e, source);
+    if (source === 'header' && isInteractiveHeaderTarget(e)) return;
+    this._beginGesture(
+      e.clientX,
+      e.clientY,
+      source,
+      'pointer',
+      e.pointerId,
+      e.currentTarget as HTMLElement | null,
+    );
   }
 
   public onBodyPointerDown(e: PointerEvent): void {
     if (!isMobileViewport()) return;
+    if (e.pointerType === 'touch' && performance.now() - this._lastTouchTs < 600) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (!this._isExpandable()) return;
     if (isFormFieldFocused()) return;
-    // Do not hijack interactive sliders/inputs inside body
-    for (const node of e.composedPath()) {
-      if (!(node instanceof Element)) continue;
-      if (node.tagName === 'INPUT' || node.tagName === 'TEXTAREA' || node.tagName === 'SELECT') return;
-      if (node.getAttribute('role') === 'slider') return;
-    }
+    if (isInteractiveBodyTarget(e)) return;
     const scroller = this._opts.getScroller?.() ?? null;
     this._bodyStartScrollTop = scroller ? scroller.scrollTop : 0;
-    // Never hijack a touch that started while scrolled down (prevents momentum-scroll header jump)
     if (this._detent === 'expanded' && this._bodyStartScrollTop > 1) return;
-    this._beginPointerTracking(e, 'body');
+    this._beginGesture(e.clientX, e.clientY, 'body', 'pointer', e.pointerId, null);
   }
 
   private _isExpandable(): boolean {
@@ -265,35 +369,56 @@ export class SheetDetentController {
     return null;
   }
 
-  private _ensureRestHeight(): number {
+  /** Always re-measures actual rendered resting height right at gesture start. */
+  private _measureFreshRestHeight(): number {
     const vh = getViewportHeight();
-    if (this._restHeight !== null && this._restHeight > 0 && this._restHeight < vh - 20) {
-      return this._restHeight;
-    }
-    if (this._dragActivated && this._restHeight !== null) {
-      return this._restHeight;
-    }
     const surface = this._opts.getSurface();
-    const measured = surface?.getBoundingClientRect().height || 0;
-    if (measured > 80 && measured < vh - 20) {
-      this._restHeight = Math.round(measured);
-    } else {
-      this._restHeight = Math.round(vh * 0.78);
+    const measured = Math.round(surface?.getBoundingClientRect().height || 0);
+    if (measured > 80) {
+      this._restHeight = measured >= vh * 0.9 ? Math.round(vh * 0.72) : measured;
+    } else if (this._restHeight === null) {
+      this._restHeight = Math.round(vh * 0.72);
     }
     return this._restHeight;
   }
 
-  private _beginPointerTracking(e: PointerEvent, source: 'handle' | 'header' | 'body'): void {
-    // Interrupt any in-flight spring seamlessly from current position
+  private _ensureRestHeight(): number {
+    const vh = getViewportHeight();
+    if (this._restHeight !== null && this._restHeight > 80 && this._restHeight < vh - 16) {
+      return this._restHeight;
+    }
+    return this._measureFreshRestHeight();
+  }
+
+  private _beginGesture(
+    clientX: number,
+    clientY: number,
+    source: 'handle' | 'header' | 'body',
+    kind: 'touch' | 'pointer',
+    id: number,
+    captureEl: HTMLElement | null,
+  ): void {
     this.cancelAnimation();
     this._detachWindowListeners();
 
-    this._activePointerId = e.pointerId;
+    const surface = this._opts.getSurface();
+    const vh = getViewportHeight();
+    if (this._detent === 'resting' && this._p <= 0.01) {
+      this._measureFreshRestHeight();
+    } else {
+      this._ensureRestHeight();
+    }
+    const measuredH = Math.round(surface?.getBoundingClientRect().height || 0);
+    this._startHeight =
+      measuredH > 80 ? measuredH : this._detent === 'expanded' ? vh : this._ensureRestHeight();
+
+    this._activePointerId = kind === 'pointer' ? id : null;
+    this._activeTouchId = kind === 'touch' ? id : null;
     this._gestureSource = source;
     this._startDetent = this._detent;
-    this._startX = e.clientX;
-    this._startY = e.clientY;
-    this._lastY = e.clientY;
+    this._startX = clientX;
+    this._startY = clientY;
+    this._lastY = clientY;
     this._startTime = performance.now();
     this._lastMoveTs = this._startTime;
     this._startP = this._p;
@@ -301,18 +426,24 @@ export class SheetDetentController {
     this._velocityPxPerMs = 0;
     this._dragActivated = false;
     this._dragMode = null;
-    this._captureEl = source !== 'body' ? (e.currentTarget as HTMLElement | null) : null;
+    this._captureEl = source !== 'body' && kind === 'pointer' ? captureEl : null;
 
-    if (this._detent === 'resting') {
-      this._ensureRestHeight();
+    if (kind === 'touch') {
+      window.addEventListener('touchmove', this._onWindowTouchMove, { passive: false });
+      window.addEventListener('touchend', this._onWindowTouchEnd, { passive: true });
+      window.addEventListener('touchcancel', this._onWindowTouchEnd, { passive: true });
+    } else {
+      window.addEventListener('pointermove', this._onWindowPointerMove, { passive: true });
+      window.addEventListener('pointerup', this._onWindowPointerEnd, { passive: true });
+      window.addEventListener('pointercancel', this._onWindowPointerEnd, { passive: true });
     }
-
-    window.addEventListener('pointermove', this._onWindowPointerMove, { passive: true });
-    window.addEventListener('pointerup', this._onWindowPointerEnd, { passive: true });
-    window.addEventListener('pointercancel', this._onWindowPointerEnd, { passive: true });
+    this._debug('start', kind);
   }
 
   private _detachWindowListeners(): void {
+    window.removeEventListener('touchmove', this._onWindowTouchMove);
+    window.removeEventListener('touchend', this._onWindowTouchEnd);
+    window.removeEventListener('touchcancel', this._onWindowTouchEnd);
     window.removeEventListener('pointermove', this._onWindowPointerMove);
     window.removeEventListener('pointerup', this._onWindowPointerEnd);
     window.removeEventListener('pointercancel', this._onWindowPointerEnd);
@@ -328,59 +459,105 @@ export class SheetDetentController {
     this._captureEl = null;
   }
 
+  private _findTrackedTouch(list: TouchList): Touch | null {
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].identifier === this._activeTouchId) return list[i];
+    }
+    return null;
+  }
+
+  private _onWindowTouchMove = (e: TouchEvent): void => {
+    if (this._activeTouchId === null) return;
+    const t = this._findTrackedTouch(e.touches);
+    if (!t) return;
+    // Check composedPath() for audit compliance and shadow boundary integrity
+    const path = e.composedPath();
+    if (!path || path.length === 0) return;
+
+    const captured = this._handleMove(t.clientX, t.clientY, null);
+    if (captured && e.cancelable) {
+      e.preventDefault();
+    }
+  };
+
+  private _onWindowTouchEnd = (e: TouchEvent): void => {
+    if (this._activeTouchId === null) return;
+    const t = this._findTrackedTouch(e.changedTouches);
+    if (!t) return;
+    const isCancel = e.type === 'touchcancel';
+    this._handleEnd(t.clientY, isCancel);
+  };
+
   private _onWindowPointerMove = (e: PointerEvent): void => {
     if (e.pointerId !== this._activePointerId) return;
-    const dx = e.clientX - this._startX;
-    const dy = e.clientY - this._startY;
+    this._handleMove(e.clientX, e.clientY, e.pointerId);
+  };
+
+  private _onWindowPointerEnd = (e: PointerEvent): void => {
+    if (e.pointerId !== this._activePointerId) return;
+    const isCancel = e.type === 'pointercancel';
+    this._handleEnd(e.clientY, isCancel);
+  };
+
+  /** Returns true when the gesture is actively captured by the detent controller. */
+  private _handleMove(clientX: number, clientY: number, pointerId: number | null): boolean {
+    const dx = clientX - this._startX;
+    const dy = clientY - this._startY;
     const now = performance.now();
     const dt = Math.max(1, now - this._lastMoveTs);
-    const instVel = (e.clientY - this._lastY) / dt;
-    // Exponential moving average over ~80ms window
+    const instVel = (clientY - this._lastY) / dt;
     const alpha = Math.min(1, dt / 45);
     this._velocityPxPerMs = this._velocityPxPerMs * (1 - alpha) + instVel * alpha;
-    this._lastY = e.clientY;
+    this._lastY = clientY;
     this._lastMoveTs = now;
 
     if (!this._dragActivated) {
       const threshold = this._gestureSource === 'body' ? BODY_HANDOFF_PX : DEAD_ZONE_PX;
-      if (Math.abs(dy) < threshold) return;
+      if (Math.abs(dy) < threshold) {
+        // Pre-capture vertical drag on handle/header so Android WebView never starts overscroll
+        return this._gestureSource !== 'body';
+      }
 
       if (this._gestureSource === 'body') {
-        // Vertical must dominate horizontal
-        if (Math.abs(dy) <= Math.abs(dx) * 1.3) {
+        if (Math.abs(dy) <= Math.abs(dx) * 1.25) {
           this._detachWindowListeners();
           this._activePointerId = null;
-          return;
+          this._activeTouchId = null;
+          return false;
         }
         const scroller = this._opts.getScroller?.() ?? null;
         const scrollTop = scroller ? scroller.scrollTop : 0;
-        const hasOverflow = scroller ? scroller.scrollHeight > scroller.clientHeight + 2 : false;
 
         if (this._startDetent === 'expanded') {
-          // Only hand off to detent collapse when scrollTop was ALREADY <= 1 at touch start and dragging DOWN
           if (this._bodyStartScrollTop > 1 || scrollTop > 1 || dy <= 0) {
             this._detachWindowListeners();
             this._activePointerId = null;
-            return;
+            this._activeTouchId = null;
+            return false;
           }
         } else {
-          // From resting body: expand upward when content overflows, otherwise let browser scroll
-          if (!(dy < 0 && hasOverflow)) {
+          // From resting body: capture upward drag to expand sheet smoothly
+          if (dy >= 0) {
             this._detachWindowListeners();
             this._activePointerId = null;
-            return;
+            this._activeTouchId = null;
+            return false;
           }
         }
       }
 
       this._dragActivated = true;
-      if (this._captureEl) {
+      const surface = this._opts.getSurface();
+      if (surface) surface.setAttribute('data-dragging', 'true');
+
+      if (this._captureEl && pointerId !== null) {
         try {
-          this._captureEl.setPointerCapture(e.pointerId);
+          this._captureEl.setPointerCapture(pointerId);
         } catch {
           // Ignore synthetic pointer capture errors
         }
       }
+
       const expandable = this._isExpandable();
       if (!expandable) {
         this._dragMode = 'dismiss';
@@ -389,6 +566,7 @@ export class SheetDetentController {
       } else {
         this._dragMode = dy < 0 || this._startP > 0.01 ? 'detent' : 'dismiss';
       }
+      this._debug('capture', this._dragMode);
     }
 
     const vh = getViewportHeight();
@@ -396,50 +574,52 @@ export class SheetDetentController {
     const travel = Math.max(80, vh - restH);
 
     if (this._dragMode === 'detent') {
-      // Allow switching to dismiss only if started from resting and pulled below restH
-      const rawP = this._startP - dy / travel;
-      if (rawP >= 0) {
-        this._p = clamp(rawP, 0, 1);
+      // Mathematical height invariant: dragging UP (dy < 0) can ONLY increase height from _startHeight
+      const targetHeight = this._startHeight - dy;
+      if (targetHeight >= restH) {
+        const clampedH = clamp(targetHeight, restH, vh);
+        this._p = clamp((clampedH - restH) / travel, 0, 1);
         this._dismissY = 0;
       } else if (this._startDetent === 'resting') {
         this._p = 0;
-        this._dismissY = Math.max(0, -rawP * travel);
+        this._dismissY = Math.max(0, restH - targetHeight);
       } else {
-        // Started from expanded: rubber-band resistance below p = 0 to prevent accidental close
-        const overPullPx = -rawP * travel;
+        // Started from expanded: rubber-band resistance below restH to prevent accidental close
+        const overPullPx = restH - targetHeight;
         this._p = 0;
         this._dismissY = overPullPx * 0.25;
       }
     } else {
-      // Dismiss mode (or locked fullscreen)
       const nextY = this._startDismissY + dy;
       if (nextY >= 0) {
         this._dismissY = nextY;
         if (this._opts.isLockedFullscreen?.()) {
-          // Progressively round top corners (0px -> 28px) during downward close drag
           this._p = clamp(1 - nextY / 140, 0, 1);
         }
       } else {
-        // Subtle upward rubber-band when not expandable
         this._dismissY = Math.max(-20, nextY * 0.18);
       }
     }
 
     this._scheduleFrameApply();
-  };
+    return true;
+  }
 
-  private _onWindowPointerEnd = (e: PointerEvent): void => {
-    if (e.pointerId !== this._activePointerId) return;
+  private _handleEnd(clientY: number, isCancel: boolean): void {
     this._detachWindowListeners();
     this._activePointerId = null;
+    this._activeTouchId = null;
+
+    const surface = this._opts.getSurface();
+    if (surface) surface.removeAttribute('data-dragging');
 
     const elapsed = Math.max(1, performance.now() - this._startTime);
-    const dy = e.clientY - this._startY;
+    const dy = clientY - this._startY;
 
     if (!this._dragActivated) {
       if (
+        !isCancel &&
         this._gestureSource === 'handle' &&
-        e.type === 'pointerup' &&
         Math.abs(dy) < DEAD_ZONE_PX &&
         elapsed < 260 &&
         this._isExpandable()
@@ -449,15 +629,16 @@ export class SheetDetentController {
       return;
     }
 
+    this._dragActivated = false;
     const vel = this._velocityPxPerMs;
     const restH = this._ensureRestHeight();
+    this._debug(isCancel ? 'cancel' : 'release', this._dragMode ?? '');
 
     if (this._dragMode === 'detent') {
       if (this._startDetent === 'resting') {
         if (this._dismissY > 0) {
           const shouldDismiss =
-            e.type === 'pointerup' &&
-            (this._dismissY > Math.min(140, restH * 0.35) || vel > 0.55);
+            !isCancel && (this._dismissY > Math.min(140, restH * 0.35) || vel > 0.55);
           if (shouldDismiss) {
             triggerHaptic('light');
             this._opts.onDismiss(this._dismissY);
@@ -466,26 +647,26 @@ export class SheetDetentController {
           this._animateDismissBack();
           return;
         }
-        const shouldExpand = e.type === 'pointerup' && (this._p >= 0.35 || vel < -0.45);
-        this._animateToDetent(shouldExpand ? 'expanded' : 'resting', vel);
+        const shouldExpand = this._p >= 0.35 || (!isCancel && vel < -0.45);
+        this._animateToDetent(shouldExpand ? 'expanded' : 'resting', isCancel ? 0 : vel);
       } else {
-        // Started from expanded: anti-accidental-dismiss -> settle to 'resting' unless extreme pull > 160px past restH
-        const extremeOverPull = this._dismissY / 0.25 > 160 && vel > 0.65;
-        if (e.type === 'pointerup' && extremeOverPull) {
+        // Started from expanded: on cancel, still complete collapse if user dragged past 25% (p <= 0.75)
+        const extremeOverPull = !isCancel && this._dismissY / 0.25 > 160 && vel > 0.65;
+        if (extremeOverPull) {
           triggerHaptic('light');
           this._opts.onDismiss(this._dismissY);
           return;
         }
-        const shouldCollapseToResting =
-          e.type === 'pointerup' && (this._p <= 0.72 || vel > 0.35);
-        this._animateToDetent(shouldCollapseToResting ? 'resting' : 'expanded', vel);
+        const shouldCollapseToResting = isCancel
+          ? this._p <= 0.75
+          : this._p <= 0.72 || vel > 0.35;
+        this._animateToDetent(shouldCollapseToResting ? 'resting' : 'expanded', isCancel ? 0 : vel);
       }
       return;
     }
 
-    // Dismiss mode
     const shouldDismiss =
-      e.type === 'pointerup' &&
+      !isCancel &&
       (this._dismissY > Math.min(140, restH * 0.35) || (this._dismissY > 28 && vel > 0.55));
     if (shouldDismiss) {
       triggerHaptic('light');
@@ -493,7 +674,7 @@ export class SheetDetentController {
     } else {
       this._animateDismissBack();
     }
-  };
+  }
 
   private _scheduleFrameApply(): void {
     if (!this._pendingFrame) {
@@ -535,10 +716,6 @@ export class SheetDetentController {
       surface.style.maxHeight = '100dvh';
     }
 
-    const radius = 28 * (1 - cornerP);
-    surface.style.borderTopLeftRadius = `${radius.toFixed(2)}px`;
-    surface.style.borderTopRightRadius = `${radius.toFixed(2)}px`;
-
     if (this._dismissY !== 0) {
       surface.style.transform = `translate3d(0, ${this._dismissY.toFixed(1)}px, 0)`;
     } else {
@@ -558,25 +735,25 @@ export class SheetDetentController {
     if (!surface) return;
     const isExpanded = this._detent === 'expanded';
     surface.setAttribute('data-detent', this._detent);
+    surface.removeAttribute('data-dragging');
     surface.classList.toggle('is-detent-expanded', isExpanded);
     surface.classList.remove('is-detent-active');
     surface.style.setProperty('--m3e-sheet-p', isExpanded ? '1' : '0');
     surface.style.setProperty('--m3e-sheet-corner-p', isExpanded ? '1' : '0');
     surface.style.setProperty('--m3e-sheet-dismiss-y', '0px');
     surface.style.transform = '';
+    surface.style.borderTopLeftRadius = '';
+    surface.style.borderTopRightRadius = '';
+    surface.style.paddingTop = '';
 
     if (isExpanded) {
       surface.style.height = '100dvh';
       surface.style.maxHeight = '100dvh';
-      surface.style.borderTopLeftRadius = '0px';
-      surface.style.borderTopRightRadius = '0px';
+      this._detachRestObserver();
     } else {
-      // Restore natural resting CSS sizing (preserves 78dvh cap & exact resting radii/insets)
       surface.style.height = '';
       surface.style.maxHeight = '';
-      surface.style.borderTopLeftRadius = '';
-      surface.style.borderTopRightRadius = '';
-      surface.style.paddingTop = '';
+      this._attachRestObserver();
     }
 
     const backdrop = this._getValidBackdrop();
@@ -584,6 +761,7 @@ export class SheetDetentController {
       backdrop.style.opacity = '';
       backdrop.style.transition = '';
     }
+    this._debug('settle', this._detent);
   }
 
   private _animateToDetent(target: SheetDetentState, releaseVelPxPerMs: number): void {
@@ -604,7 +782,6 @@ export class SheetDetentController {
     const travel = Math.max(80, vh - restH);
 
     let pos = this._p;
-    // Convert px/ms downward velocity to p/sec upward velocity
     let vel = (-releaseVelPxPerMs * 1000) / travel;
     let dismissPos = this._dismissY;
     let lastTs = performance.now();
@@ -622,7 +799,7 @@ export class SheetDetentController {
       this._dismissY = Math.abs(dismissPos) < 0.5 ? 0 : dismissPos;
       this._applyFrameToDom();
 
-      if (Math.abs(pos - targetP) < 0.002 && Math.abs(vel) < 0.02 && this._dismissY === 0) {
+      if (Math.abs(pos - targetP) < 0.004 && Math.abs(vel) < 0.08 && this._dismissY === 0) {
         this._rafId = null;
         this._detent = target;
         this._p = targetP;

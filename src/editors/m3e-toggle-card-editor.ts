@@ -14,6 +14,9 @@ import type { M3eOptionalSettingsConfig } from './m3e-optional-settings-editor';
 import type { M3eDynamicIconConfig } from '../utils/dynamic-icon-paths';
 import type { M3EPopupHeaderConfig } from '../types/popup-header';
 import '../utils/m3e-feature-sub-editor';
+import '../utils/confirm-action';
+import type { M3eConfirmConfig } from '../utils/confirm-action';
+import { m3eEditorStyles } from '../styles/m3e-editor-styles';
 
 @customElement('m3e-toggle-card-editor')
 export class M3EToggleCardEditor extends LitElement {
@@ -70,11 +73,10 @@ export class M3EToggleCardEditor extends LitElement {
           select: {
             mode: 'dropdown',
             options: [
-              { value: 'default', label: 'Google Home (Default 28px)' },
-              { value: 'morph', label: 'Google Home Morph (28px ↔ Pillola)' },
-              { value: 'pill', label: 'Pillola piena (M3 Stadium)' },
-              { value: 'expressive', label: 'M3 Expressive Morph (20px ↔ Pillola)' },
-              { value: 'compact', label: 'Compatta (56px / 18px)' },
+              { value: 'default', label: 'Google Home' },
+              { value: 'pill', label: 'Pillola piena' },
+              { value: 'expressive', label: 'M3 Expressive' },
+              { value: 'compact', label: 'Compatta' },
             ],
           },
         },
@@ -87,14 +89,8 @@ export class M3EToggleCardEditor extends LitElement {
           { name: 'icon_off', selector: { icon: {} } },
         ],
       },
-      {
-        type: 'grid',
-        name: '',
-        schema: [
-          { name: 'use_entity_icon', selector: { boolean: {} } },
-          { name: 'hide_state', selector: { boolean: {} } },
-        ],
-      },
+      { name: 'use_entity_icon', selector: { boolean: {} } },
+      { name: 'hide_state', selector: { boolean: {} } },
     ];
 
     if (!this._config?.hide_state) {
@@ -170,18 +166,18 @@ export class M3EToggleCardEditor extends LitElement {
 
   private _computeLabel = (schema: { name: string }): string => {
     const labels: Record<string, string> = {
-      entity: 'Entità (switch, presa, input_boolean…)',
+      entity: 'Entità',
       name: 'Nome',
-      card_style: 'Design della pillola (Material 3)',
-      icon_on: 'Icona acceso (vuoto = standard Google Home)',
-      icon_off: 'Icona spento (vuoto = standard Google Home)',
-      use_entity_icon: 'Usa icona entità HA (al posto di Google Home)',
+      card_style: 'Design della pillola',
+      icon_on: 'Icona acceso',
+      icon_off: 'Icona spento',
+      use_entity_icon: 'Usa icona entità HA',
       hide_state: 'Nascondi stato',
-      state_content: 'Contenuto stato (stato / attributi)',
-      label_on: 'Testo acceso (default: On)',
-      label_off: 'Testo spento (default: Off)',
-      hold_action: 'Azione pressione prolungata (Hold)',
-      navigation_path: 'Percorso dashboard o #hash Pop-up',
+      state_content: 'Contenuto stato',
+      label_on: 'Testo acceso',
+      label_off: 'Testo spento',
+      hold_action: 'Azione pressione prolungata',
+      navigation_path: 'Percorso di navigazione',
       features_position: 'Posizione Features',
     };
     return labels[schema.name] ?? schema.name;
@@ -332,6 +328,18 @@ export class M3EToggleCardEditor extends LitElement {
               .computeLabel=${this._computeLabel}
               @value-changed=${this._onValueChanged}
             ></ha-form>
+            <m3e-confirm-action-editor
+              .hass=${this.hass}
+              .value=${this._config.confirm_toggle}
+              @m3e-confirm-changed=${(e: CustomEvent<{ value: M3eConfirmConfig | undefined }>) => {
+                e.stopPropagation();
+                if (!this._config) return;
+                const next = { ...this._config };
+                if (e.detail.value) next.confirm_toggle = e.detail.value;
+                else delete next.confirm_toggle;
+                this._emitConfig(next);
+              }}
+            ></m3e-confirm-action-editor>
           </div>
         </ha-expansion-panel>
 
@@ -396,6 +404,7 @@ export class M3EToggleCardEditor extends LitElement {
 
         <m3e-optional-settings-editor
           .hass=${this.hass}
+          .entityId=${this._config.entity}
           .options=${['show_device_selectors', 'show_device_entities']}
           .value=${{
             show_device_selectors: Boolean(
@@ -415,7 +424,9 @@ export class M3EToggleCardEditor extends LitElement {
     `;
   }
 
-  static styles = css`
+  static styles = [
+    m3eEditorStyles,
+    css`
     :host {
       display: block;
     }
@@ -450,7 +461,8 @@ export class M3EToggleCardEditor extends LitElement {
       color: var(--secondary-text-color);
       padding: 8px 0;
     }
-  `;
+  `,
+  ];
 }
 
 declare global {

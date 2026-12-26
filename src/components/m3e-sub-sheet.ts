@@ -215,6 +215,16 @@ export class M3ESubSheet extends LitElement {
     this._detents.onBodyPointerDown(e);
   }
 
+  private _onHandleTouchStart(e: TouchEvent, source: 'handle' | 'header'): void {
+    if (typeof window === 'undefined' || !window.matchMedia('(max-width: 600px)').matches) return;
+    this._detents.onHandleTouchStart(e, source);
+  }
+
+  private _onBodyTouchStart(e: TouchEvent): void {
+    if (typeof window === 'undefined' || !window.matchMedia('(max-width: 600px)').matches) return;
+    this._detents.onBodyTouchStart(e);
+  }
+
   private _onBackdropPointerDown(e: PointerEvent): void {
     this._backdropPressStarted =
       e.target === e.currentTarget && e.composedPath()[0] === e.currentTarget;
@@ -277,6 +287,7 @@ export class M3ESubSheet extends LitElement {
             aria-label="Toggle sheet size"
             aria-expanded=${String(this._detentState === 'expanded')}
             @pointerdown=${(e: PointerEvent) => this._onHandlePointerDown(e)}
+            @touchstart=${(e: TouchEvent) => this._onHandleTouchStart(e, 'handle')}
             @keydown=${(e: KeyboardEvent) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
@@ -293,6 +304,7 @@ export class M3ESubSheet extends LitElement {
                 <header
                   class="sheet-header"
                   @pointerdown=${(e: PointerEvent) => this._onHandlePointerDown(e, false)}
+                  @touchstart=${(e: TouchEvent) => this._onHandleTouchStart(e, 'header')}
                 >
                   <button
                     type="button"
@@ -325,6 +337,7 @@ export class M3ESubSheet extends LitElement {
           <div
             class=${bodyClass}
             @pointerdown=${(e: PointerEvent) => this._onBodyPointerDown(e)}
+            @touchstart=${(e: TouchEvent) => this._onBodyTouchStart(e)}
           >
             <slot></slot>
           </div>
@@ -404,6 +417,8 @@ export class M3ESubSheet extends LitElement {
       }
 
       .m3e-sheet-handle-zone {
+        position: relative;
+        z-index: 3;
         flex: 0 0 auto;
         display: flex;
         align-items: flex-end;
@@ -414,6 +429,17 @@ export class M3ESubSheet extends LitElement {
         padding: 0;
         touch-action: none;
         cursor: grab;
+      }
+
+      /* Expand touch hit target to >= 44px without shifting visual spacing */
+      .m3e-sheet-handle-zone::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: -12px;
+        bottom: -16px;
+        touch-action: none;
       }
 
       .sheet.is-headless .m3e-sheet-handle-zone {
@@ -432,6 +458,8 @@ export class M3ESubSheet extends LitElement {
       }
 
       .sheet-header {
+        position: relative;
+        z-index: 2;
         flex: 0 0 auto;
         display: flex;
         align-items: flex-start;
@@ -588,15 +616,22 @@ export class M3ESubSheet extends LitElement {
       }
 
       @media (max-width: 600px) {
-        .sheet.is-detent-active,
-        .sheet.is-detent-expanded {
+        .sheet {
+          border-top-left-radius: calc(28px * (1 - var(--m3e-sheet-corner-p, 0)));
+          border-top-right-radius: calc(28px * (1 - var(--m3e-sheet-corner-p, 0)));
           padding-top: calc(
             max(var(--m3e-safe-top, 0px), 28px) * var(--m3e-sheet-corner-p, 0)
           );
         }
+
+        .sheet[data-dragging="true"] {
+          transition: none !important;
+        }
       }
 
-      /* Desktop (>= 768px): unified Flexbox Right Supporting Pane (zero position: absolute) */
+      /* Desktop (>= 768px): fixed-width Right Supporting Pane revealed by parent dialog FLIP morph.
+       * On close, detaches to position: absolute so the parent dialog immediately morphs back
+       * in one continuous gesture while the exiting pane fades out cleanly. */
       @media (min-width: 768px) {
         :host([data-rendered]) {
           display: flex;
@@ -610,11 +645,16 @@ export class M3ESubSheet extends LitElement {
           overflow: hidden;
           background: var(--m3e-sub-sheet-bg, var(--md-sys-color-surface, #131316));
           box-sizing: border-box;
-          animation: m3eSubSheetDesktopIn 300ms cubic-bezier(0.2, 0, 0, 1) both;
         }
 
         :host([data-rendered][closing]) {
-          animation: m3eSubSheetDesktopOut 220ms cubic-bezier(0.3, 0, 0.8, 0.15) forwards;
+          position: absolute;
+          top: 0;
+          right: 0;
+          bottom: 0;
+          z-index: 2;
+          pointer-events: none;
+          animation: m3eSubSheetDesktopFadeOut 140ms cubic-bezier(0.3, 0, 0.8, 0.15) forwards;
         }
 
         .sub-sheet-overlay {
@@ -638,7 +678,7 @@ export class M3ESubSheet extends LitElement {
           --m3e-sheet-pad-x: var(--m3e-close-inset);
           padding: var(--m3e-close-inset) var(--m3e-close-inset) 0 var(--m3e-close-inset);
           background: var(--m3e-sub-sheet-bg, var(--md-sys-color-surface, #131316));
-          animation: m3eSubSheetContentIn 280ms cubic-bezier(0.2, 0, 0, 1) both;
+          animation: m3eSubSheetContentIn 180ms cubic-bezier(0.2, 0, 0, 1) 60ms both;
         }
 
         .sheet-header {
@@ -646,7 +686,7 @@ export class M3ESubSheet extends LitElement {
         }
 
         .sheet.is-closing {
-          animation: m3eSubSheetContentOut 180ms cubic-bezier(0.3, 0, 0.8, 0.15) forwards;
+          animation: none;
         }
 
         .m3e-sheet-handle-zone,
@@ -675,44 +715,32 @@ export class M3ESubSheet extends LitElement {
         }
       }
 
-      @keyframes m3eSubSheetDesktopIn {
+      @keyframes m3eSubSheetDesktopFadeOut {
         from {
-          width: 0;
-          flex-basis: 0;
-          max-width: 0;
-          opacity: 0;
+          opacity: 1;
+          transform: translateX(0);
         }
         to {
-          width: var(--m3e-side-pane-width, 360px);
-          flex-basis: var(--m3e-side-pane-width, 360px);
-          max-width: var(--m3e-side-pane-width, 360px);
-          opacity: 1;
-        }
-      }
-
-      @keyframes m3eSubSheetDesktopOut {
-        from {
-          width: var(--m3e-side-pane-width, 360px);
-          flex-basis: var(--m3e-side-pane-width, 360px);
-          max-width: var(--m3e-side-pane-width, 360px);
-          opacity: 1;
-        }
-        to {
-          width: 0;
-          flex-basis: 0;
-          max-width: 0;
           opacity: 0;
+          transform: translateX(16px);
         }
       }
 
       @keyframes m3eSubSheetContentIn {
         from {
           opacity: 0;
-          transform: translateX(16px);
+          transform: translateX(12px);
         }
         to {
           opacity: 1;
           transform: translateX(0);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        :host([data-rendered][closing]),
+        .sheet {
+          animation: none !important;
         }
       }
 

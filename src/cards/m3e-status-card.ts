@@ -43,6 +43,8 @@ import {
 } from '../utils/cast-support';
 import { getLocale, t } from '../utils/i18n';
 import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
+import { M3eTemplateSubscription } from '../utils/badge-engine';
+import { normalizeCardStyle } from '../utils/status-popup-shared';
 import '../components/m3e-loading-indicator';
 import '../components/m3e-custom-popup';
 import '../components/m3e-lock-popup';
@@ -63,6 +65,8 @@ import '../components/m3e-plant-popup';
 import type { M3EAlarmoPopup } from '../components/m3e-alarmo-popup';
 import '../components/m3e-alarmo-popup';
 import '../components/m3e-camera-popup';
+import '../components/m3e-confirm-dialog';
+import { buildToggleConfirmCopy, shouldConfirmToggle } from '../utils/confirm-action';
 import '../components/m3e-linear-progress';
 import type { HistoryMetricKind } from '../components/m3e-history-chart';
 import '../components/m3e-history-chart';
@@ -247,6 +251,7 @@ export class M3EStatusCard extends LitElement {
   @state() private _updateNotesLoading = false;
   @state() private _tsCalWeekOffset = 0;
   @state() private _popupOpen = false;
+  @state() private _confirmToggleOpen = false;
   @state() private _popupRendered = false;
   @state() private _activeSheet: ClimateSheetKind = null;
   @state() private _activeSheetClosing = false;
@@ -302,6 +307,7 @@ export class M3EStatusCard extends LitElement {
 
   private _prevStates: Record<string, HassEntity | undefined> = {};
   private readonly _pending = new PendingActionController(this);
+  private readonly _subtitleTpl = new M3eTemplateSubscription(this);
   private _longPressTimer: number | null = null;
   private _longPressTriggered = false;
   private _relativeTimer: number | null = null;
@@ -442,6 +448,7 @@ export class M3EStatusCard extends LitElement {
   }
 
   protected shouldUpdate(changedProps: PropertyValues): boolean {
+    if (changedProps.size === 0) return true;
     if (changedProps.has('hass') && this._config && this.hass) {
       const primary = this.hass.states[this._config.entity];
       this._pending.sync(`entity:${this._config.entity}`, String(primary?.state ?? ''));
@@ -458,6 +465,7 @@ export class M3EStatusCard extends LitElement {
       changedProps.has('_config') ||
       changedProps.has('_pressed') ||
       changedProps.has('_popupOpen') ||
+      changedProps.has('_confirmToggleOpen') ||
       changedProps.has('_dialDragging') ||
       changedProps.has('_dialTemp') ||
       changedProps.has('_activeSheet') ||
@@ -1359,6 +1367,10 @@ export class M3EStatusCard extends LitElement {
       return;
     }
     if (action === 'toggle' && this.hass && this._config && this._resolvedPopupType !== 'lock') {
+      if (shouldConfirmToggle(this._config.confirm_toggle, this._isActive)) {
+        this._confirmToggleOpen = true;
+        return;
+      }
       const domain = this._config.entity.split('.')[0];
       this.hass.callService(domain, 'toggle', { entity_id: this._config.entity });
       return;
@@ -4510,6 +4522,9 @@ export class M3EStatusCard extends LitElement {
   }
 
   protected updated(): void {
+    const subTpl = this._config?.subtitle_template?.trim() ?? '';
+    this._subtitleTpl.sync(this.hass, subTpl ? new Map([['subtitle', subTpl]]) : new Map());
+
     // Close selector popup only once HA confirms the selected option
     if (this._pendingSelectorOpt !== null) {
       const current = String(this._entity?.state ?? '');
@@ -4646,9 +4661,10 @@ export class M3EStatusCard extends LitElement {
     const name = resolveEntityName(this.hass, entity, this._config.name, this._config.entity);
     const isActive = this._isActive;
     // Only use custom icon if explicitly configured in settings; otherwise standard Google Home SVG
+    const fallbackSingleIcon = this._config.icon?.trim() || undefined;
     const icon = isActive
-      ? this._config.icon_active?.trim() || undefined
-      : this._config.icon_inactive?.trim() || this._config.icon_active?.trim() || undefined;
+      ? this._config.icon_active?.trim() || fallbackSingleIcon
+      : this._config.icon_inactive?.trim() || this._config.icon_active?.trim() || fallbackSingleIcon;
     const popupType = this._resolvedPopupType;
     const hasAffordance =
       this._config.tap_action === 'navigate' ||
@@ -4657,7 +4673,7 @@ export class M3EStatusCard extends LitElement {
         this._config.tap_action !== 'none' &&
         this._config.popup_type !== 'none');
 
-    const styleClass = `style-${this._config.card_style ?? 'default'}`;
+    const styleClass = `style-${normalizeCardStyle(this._config.card_style)}`;
     const lastChanged =
       this._popupOpen || this._popupRendered
         ? formatLastChanged(this._statusEntity?.last_changed)
@@ -4667,10 +4683,16 @@ export class M3EStatusCard extends LitElement {
     const hasFeatures = features.length > 0;
     const featuresPos = this._config.features_position ?? 'bottom';
     const hideState = Boolean(this._config.hide_state);
+    const hasSubtitleTemplate = Boolean(this._config.subtitle_template?.trim());
+    const renderedSubTpl = hasSubtitleTemplate ? this._subtitleTpl.getResult('subtitle') : null;
     const stateContentVal = !hideState
       ? resolveStateContent(this.hass, entity, this._config.state_content, this._stateLabel)
       : null;
-    const displaySubtitle = hideState ? '' : (stateContentVal ?? this._stateLabel);
+    const displaySubtitle = hideState
+      ? ''
+      : hasSubtitleTemplate
+        ? (renderedSubTpl ?? '')
+        : (stateContentVal ?? this._stateLabel);
 
     const artUrl = this._entityPictureUrl;
     const hasArt = Boolean(artUrl);
@@ -4922,10 +4944,10 @@ export class M3EStatusCard extends LitElement {
             .archetype=${dialogArchetype}
             .draggable=${popupType === 'selector'}
             .hasSidePane=${Boolean(
-              this._activeSheet ||
-                this._remoteSelectorSheet ||
+              (this._activeSheet && !this._activeSheetClosing) ||
+                (this._remoteSelectorSheet && !this._remoteSheetClosing) ||
                 this._inspectedSocketId ||
-                this._mediaRemoteEntityId,
+                (this._mediaRemoteEntityId && !this._mediaRemoteClosing),
             )}
             @m3e-close=${(e: Event) => {
               if (e.target !== e.currentTarget) return;
@@ -5092,6 +5114,40 @@ export class M3EStatusCard extends LitElement {
               }}
             ></m3e-camera-popup>
           `
+        : nothing}
+
+      ${this._config?.confirm_toggle && this._config.confirm_toggle.mode !== 'never'
+        ? (() => {
+            const isIt = getLocale(this.hass) === 'it';
+            const copy = buildToggleConfirmCopy(
+              isIt,
+              name,
+              isActive,
+              this._config?.confirm_toggle,
+            );
+            const confirmIcon =
+              icon || String(this._entity?.attributes?.icon || 'mdi:power');
+            return html`
+              <m3e-confirm-dialog
+                .hass=${this.hass}
+                .open=${this._confirmToggleOpen}
+                .title=${copy.title}
+                .message=${copy.message}
+                .icon=${confirmIcon}
+                .tone=${copy.tone}
+                @m3e-confirm=${() => {
+                  this._confirmToggleOpen = false;
+                  if (this.hass && this._config) {
+                    const domain = this._config.entity.split('.')[0];
+                    this.hass.callService(domain, 'toggle', { entity_id: this._config.entity });
+                  }
+                }}
+                @m3e-cancel=${() => {
+                  this._confirmToggleOpen = false;
+                }}
+              ></m3e-confirm-dialog>
+            `;
+          })()
         : nothing}
     `;
   }

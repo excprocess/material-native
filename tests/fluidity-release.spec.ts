@@ -49,6 +49,7 @@ const SANDBOX_HTML = `<!doctype html>
       }
       import '/src/components/m3e-circular-progress.ts';
       import '/src/components/m3e-alarmo-popup.ts';
+      import '/src/components/m3e-media-popup.ts';
       import '/src/cards/m3e-thermostat-card.ts';
       import '/src/cards/m3e-status-card.ts';
       window.__FLUIDITY_READY__ = true;
@@ -377,5 +378,104 @@ test('Regression guard: <m3e-dialog> plays entrance animation (desktop 1280x800 
     expect(res.subtitleClosing).toBe(res.subtitleOpen);
   }
 
+  expect(errors).toEqual([]);
+});
+
+test('Desktop FLIP Morph: Media Player Cast open/close morphs height & width smoothly with zero teleport', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${baseUrl}/fluidity-sandbox.html`, { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => Boolean((window as unknown as { __FLUIDITY_READY__?: boolean }).__FLUIDITY_READY__));
+
+  const res = await page.evaluate(async () => {
+    const popup = document.createElement('m3e-media-popup') as HTMLElement & {
+      hass: unknown;
+      entityId: string;
+      entities: string[];
+      open: () => void;
+      updateComplete: Promise<boolean>;
+      _openCastSheet: () => void;
+      _closeCastSheet: () => void;
+    };
+    popup.hass = {
+      language: 'it',
+      states: {
+        'media_player.spotify': {
+          entity_id: 'media_player.spotify',
+          state: 'playing',
+          attributes: {
+            friendly_name: 'Spotify',
+            media_title: 'Shahmaran',
+            media_artist: 'Sevdaliza',
+            volume_level: 0.45,
+            source_list: ['Salotto', 'Chromecast'],
+            source: 'Salotto',
+          },
+        },
+        'media_player.salotto': {
+          entity_id: 'media_player.salotto',
+          state: 'idle',
+          attributes: { friendly_name: 'Salotto Speaker', volume_level: 0.3 },
+        },
+      },
+      callService: async () => ({}),
+    };
+    popup.entityId = 'media_player.spotify';
+    popup.entities = ['media_player.spotify', 'media_player.salotto'];
+    document.getElementById('mount')!.appendChild(popup);
+    await popup.updateComplete;
+    popup.open();
+    await popup.updateComplete;
+    await new Promise((r) => setTimeout(r, 340));
+
+    const m3eDlg = popup.shadowRoot!.querySelector('m3e-dialog') as HTMLElement;
+    const dlg = m3eDlg.shadowRoot!.querySelector('dialog.m3e-dialog') as HTMLDialogElement;
+    const readRect = () => {
+      const r = dlg.getBoundingClientRect();
+      return { w: Math.round(r.width), h: Math.round(r.height), anims: dlg.getAnimations().length };
+    };
+
+    const beforeOpen = readRect();
+
+    // Open Cast -> sample during 320ms FLIP morph
+    popup._openCastSheet();
+    await popup.updateComplete;
+    await new Promise((r) => setTimeout(r, 40));
+    const open40 = readRect();
+    await new Promise((r) => setTimeout(r, 80));
+    const open120 = readRect();
+    await new Promise((r) => setTimeout(r, 260));
+    const afterOpen = readRect();
+
+    // Close Cast -> must morph back immediately in ONE continuous gesture (no vertical stuck pause!)
+    popup._closeCastSheet();
+    await popup.updateComplete;
+    await new Promise((r) => setTimeout(r, 40));
+    const close40 = readRect();
+    await new Promise((r) => setTimeout(r, 90));
+    const close130 = readRect();
+    await new Promise((r) => setTimeout(r, 260));
+    const afterClose = readRect();
+
+    popup.remove();
+    return { beforeOpen, open40, open120, afterOpen, close40, close130, afterClose };
+  });
+
+  // Verify real morph animation runs on open and height/width transition smoothly (not 1-frame snap)
+  expect(res.open40.anims).toBeGreaterThan(0);
+  expect(res.afterOpen.h).toBeGreaterThan(res.beforeOpen.h + 20);
+  expect(res.open40.h).toBeGreaterThan(res.beforeOpen.h);
+  expect(res.open40.h).toBeLessThan(res.afterOpen.h);
+
+  // Verify close starts morphing immediately at 40ms (no 220ms vertical freeze!) and returns to baseline
+  expect(res.close40.anims).toBeGreaterThan(0);
+  expect(res.close130.h).toBeLessThan(res.afterOpen.h);
+  expect(res.close130.h).toBeGreaterThan(res.beforeOpen.h - 2);
+  expect(Math.abs(res.afterClose.h - res.beforeOpen.h)).toBeLessThanOrEqual(2);
+  expect(Math.abs(res.afterClose.w - res.beforeOpen.w)).toBeLessThanOrEqual(2);
   expect(errors).toEqual([]);
 });

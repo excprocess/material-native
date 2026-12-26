@@ -18,6 +18,9 @@ import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
 import '../components/m3e-loading-indicator';
 import '../components/m3e-popup-header';
 import '../components/m3e-toggle-control';
+import '../components/m3e-confirm-dialog';
+import { buildToggleConfirmCopy, shouldConfirmToggle } from '../utils/confirm-action';
+import { getLocale } from '../utils/i18n';
 import '../components/m3e-device-selectors';
 import '../components/m3e-sub-sheet';
 import '../components/m3e-option-selector';
@@ -36,6 +39,8 @@ export class M3EToggleCard extends LitElement {
   @state() private _featuresLoaded = false;
   @state() private _selectorSheet: RemoteSelectorRequest | null = null;
   @state() private _selectorSheetOpen = false;
+  @state() private _confirmOpen = false;
+  private _pendingConfirmFn: (() => void) | null = null;
 
   @query('m3e-dialog') private _dialogEl?: M3EDialog;
   @query('.toggle-tile') private _tileEl?: HTMLElement;
@@ -123,6 +128,7 @@ export class M3EToggleCard extends LitElement {
       changedProps.has('_config') ||
       changedProps.has('_pressed') ||
       changedProps.has('_popupOpen') ||
+      changedProps.has('_confirmOpen') ||
       changedProps.has('_featuresLoaded') ||
       changedProps.has(PENDING_PROP)
     ) {
@@ -165,7 +171,7 @@ export class M3EToggleCard extends LitElement {
     }
   }
 
-  private _toggle(): void {
+  private _executeToggle(): void {
     if (!this.hass || !this._config || this._isUnavailable) return;
     const entityId = this._config.entity;
     const domain = entityId.split('.')[0];
@@ -190,7 +196,17 @@ export class M3EToggleCard extends LitElement {
     this.hass.callService('homeassistant', 'toggle', { entity_id: entityId });
   }
 
-  private _setState(turnOn: boolean): void {
+  private _toggle(): void {
+    if (!this.hass || !this._config || this._isUnavailable) return;
+    if (shouldConfirmToggle(this._config.confirm_toggle, this._isOn)) {
+      this._pendingConfirmFn = () => this._executeToggle();
+      this._confirmOpen = true;
+      return;
+    }
+    this._executeToggle();
+  }
+
+  private _executeSetState(turnOn: boolean): void {
     if (!this.hass || !this._config || this._isUnavailable) return;
     if (turnOn === this._isOn) return;
     const entityId = this._config.entity;
@@ -209,6 +225,17 @@ export class M3EToggleCard extends LitElement {
     this.hass.callService(domain, turnOn ? 'turn_on' : 'turn_off', {
       entity_id: entityId,
     });
+  }
+
+  private _setState(turnOn: boolean): void {
+    if (!this.hass || !this._config || this._isUnavailable) return;
+    if (turnOn === this._isOn) return;
+    if (shouldConfirmToggle(this._config.confirm_toggle, this._isOn)) {
+      this._pendingConfirmFn = () => this._executeSetState(turnOn);
+      this._confirmOpen = true;
+      return;
+    }
+    this._executeSetState(turnOn);
   }
 
   public openPopup(): void {
@@ -592,6 +619,34 @@ export class M3EToggleCard extends LitElement {
             `
           : nothing}
       </m3e-dialog>
+
+      ${(() => {
+        const isIt = getLocale(this.hass) === 'it';
+        const copy = buildToggleConfirmCopy(isIt, name, this._isOn, this._config?.confirm_toggle);
+        const confirmIcon =
+          (this._isOn ? this._config?.icon_on : this._config?.icon_off) ||
+          String(this._entity?.attributes?.icon || 'mdi:power');
+        return html`
+          <m3e-confirm-dialog
+            .hass=${this.hass}
+            .open=${this._confirmOpen}
+            .title=${copy.title}
+            .message=${copy.message}
+            .icon=${confirmIcon}
+            .tone=${copy.tone}
+            @m3e-confirm=${() => {
+              const fn = this._pendingConfirmFn;
+              this._pendingConfirmFn = null;
+              this._confirmOpen = false;
+              fn?.();
+            }}
+            @m3e-cancel=${() => {
+              this._pendingConfirmFn = null;
+              this._confirmOpen = false;
+            }}
+          ></m3e-confirm-dialog>
+        `;
+      })()}
     `;
   }
 

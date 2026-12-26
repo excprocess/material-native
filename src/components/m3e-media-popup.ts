@@ -54,7 +54,6 @@ export class M3EMediaPopup extends LitElement {
 
   @state() private _open = false;
   @state() private _castSheetOpen = false;
-  @state() private _castSheetRendered = false;
   @state() private _pendingSource: string | null = null;
   @state() private _nowTick = Date.now();
   @state() private _scrubbing = false;
@@ -91,7 +90,6 @@ export class M3EMediaPopup extends LitElement {
 
   private _openCastSheet(): void {
     if (this.hideCastToggle) return;
-    this._castSheetRendered = true;
     this._castSheetOpen = true;
   }
 
@@ -107,7 +105,6 @@ export class M3EMediaPopup extends LitElement {
     }
     window.getSelection()?.removeAllRanges();
     this._originRect = originRect ?? null;
-    this._castSheetRendered = allowCast;
     this._castSheetOpen = allowCast;
     this._open = true;
     this._nowTick = Date.now();
@@ -125,7 +122,6 @@ export class M3EMediaPopup extends LitElement {
     this._dialogEl?.forceClose(() => {
       this._open = false;
       this._castSheetOpen = false;
-      this._castSheetRendered = false;
     });
   }
 
@@ -648,12 +644,12 @@ export class M3EMediaPopup extends LitElement {
 
     return html`
       <m3e-dialog
-        class="is-media-2pane ${!this.hideCastToggle && this._castSheetRendered ? 'has-cast-pane' : ''}"
+        class="is-media-2pane ${!this.hideCastToggle && this._castSheetOpen ? 'has-cast-pane' : ''}"
         data-progress-style=${this.progressStyle === 'flat' ? 'flat' : 'wavy'}
         .open=${this._open}
         .originRect=${this._originRect}
         .archetype=${this.fullscreen ? 'fullscreen' : 'two-pane'}
-        .hasSidePane=${!this.hideCastToggle && this._castSheetRendered}
+        .hasSidePane=${!this.hideCastToggle && this._castSheetOpen}
         style="--m3e-pane-cols: 300px 1fr; --m3e-pane-gap: 32px; --m3e-dialog-wide-width: 820px; ${paletteVars}"
         @m3e-close=${(e: Event) => {
           if (e.target !== e.currentTarget) return;
@@ -667,7 +663,6 @@ export class M3EMediaPopup extends LitElement {
           this._clearPendingSource();
           this._open = false;
           this._castSheetOpen = false;
-          this._castSheetRendered = false;
         }}
       >
                 <m3e-popup-header
@@ -948,7 +943,7 @@ export class M3EMediaPopup extends LitElement {
                         this._castSheetOpen = false;
                       }}
                       @m3e-sub-closed=${() => {
-                        this._castSheetRendered = false;
+                        this._castSheetOpen = false;
                       }}
                     >
                       ${renderCastBody()}

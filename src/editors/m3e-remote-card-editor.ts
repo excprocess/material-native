@@ -438,6 +438,7 @@ export class M3ERemoteCardEditor extends LitElement {
 
         <m3e-optional-settings-editor
           .hass=${this.hass}
+          .entityId=${this._config.entity}
           .options=${['show_device_selectors']}
           .value=${{
             show_device_selectors: Boolean(

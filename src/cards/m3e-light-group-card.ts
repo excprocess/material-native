@@ -22,8 +22,10 @@ import '../components/m3e-color-selector';
 import '../components/m3e-option-selector';
 import {
   activateLightPickerOption,
+  supportsLightDimming,
   type M3ELightPickerTarget,
 } from '../components/m3e-light-control';
+import { releaseM3EPress } from '../utils/m3e-press';
 import './m3e-light-card';
 import { defineSchemaHeaderEditor } from '../editors/m3e-schema-header-editor';
 
@@ -82,11 +84,51 @@ export class M3ELightGroupCard extends LitElement {
   }
 
   public static getConfigElement(): HTMLElement {
-    defineSchemaHeaderEditor('m3e-light-group-card-editor', () => M3ELightGroupCard.getConfigForm());
+    defineSchemaHeaderEditor('m3e-light-group-card-editor', (cfg, hass) =>
+      M3ELightGroupCard.getConfigForm(cfg as Partial<M3ELightGroupCardConfig> | undefined, hass),
+    );
     return document.createElement('m3e-light-group-card-editor');
   }
 
-  public static getConfigForm() {
+  public static getConfigForm(config?: Partial<M3ELightGroupCardConfig>, hass?: HomeAssistant) {
+    const isIt = String(hass?.language ?? 'it').toLowerCase().startsWith('it');
+    const isCompact = Boolean(config?.compact);
+    const contentSchema: unknown[] = [
+      {
+        name: 'name',
+        selector: { entity_name: {} },
+        context: { entity: 'entity' },
+      },
+      { name: 'icon', selector: { icon: {} } },
+      {
+        name: 'card_style',
+        selector: {
+          select: {
+            mode: 'dropdown',
+            options: [
+              { value: 'default', label: 'Google Home (Default 28px)' },
+              { value: 'morph', label: 'Google Home Morph (28px ↔ Pillola)' },
+              { value: 'pill', label: 'Pillola piena (M3 Stadium)' },
+              { value: 'expressive', label: 'M3 Expressive Morph (20px ↔ Pillola)' },
+              { value: 'compact', label: 'Compatta (56px / 18px)' },
+            ],
+          },
+        },
+      },
+      { name: 'use_entity_icon', selector: { boolean: {} } },
+      { name: 'hide_state', selector: { boolean: {} } },
+      {
+        name: 'state_content',
+        selector: { ui_state_content: { allow_name: false } },
+        context: { filter_entity: 'entity' },
+      },
+      { name: 'use_light_color', selector: { boolean: {} } },
+      { name: 'compact', selector: { boolean: {} } },
+    ];
+    if (!isCompact) {
+      contentSchema.push({ name: 'expanded', selector: { boolean: {} } });
+    }
+
     return {
       schema: [
         { name: 'entity', required: true, selector: { entity: { domain: 'light' } } },
@@ -96,70 +138,48 @@ export class M3ELightGroupCard extends LitElement {
           flatten: true,
           icon: 'mdi:text-short',
           title: 'Content',
-          schema: [
-            {
-              name: 'name',
-              selector: { entity_name: {} },
-              context: { entity: 'entity' },
-            },
-            { name: 'icon', selector: { icon: {} } },
-            {
-              name: 'card_style',
-              selector: {
-                select: {
-                  mode: 'dropdown',
-                  options: [
-                    { value: 'default', label: 'Google Home (Default 28px)' },
-                    { value: 'morph', label: 'Google Home Morph (28px ↔ Pillola)' },
-                    { value: 'pill', label: 'Pillola piena (M3 Stadium)' },
-                    { value: 'expressive', label: 'M3 Expressive Morph (20px ↔ Pillola)' },
-                    { value: 'compact', label: 'Compatta (56px / 18px)' },
-                  ],
-                },
-              },
-            },
-            {
-              type: 'grid',
-              name: '',
-              schema: [
-                { name: 'use_entity_icon', selector: { boolean: {} } },
-                { name: 'hide_state', selector: { boolean: {} } },
-              ],
-            },
-            {
-              name: 'state_content',
-              selector: { ui_state_content: { allow_name: false } },
-              context: { filter_entity: 'entity' },
-            },
-            { name: 'use_light_color', selector: { boolean: {} } },
-          ],
-        },
-        {
-          type: 'expandable',
-          name: '',
-          flatten: true,
-          icon: 'mdi:gesture-tap',
-          title: 'Interactions',
-          schema: [
-            { name: 'compact', selector: { boolean: {} } },
-            { name: 'expanded', selector: { boolean: {} } },
-          ],
+          schema: contentSchema,
         },
       ],
       computeLabel: (schema: { name: string }) => {
-        const labels: Record<string, string> = {
-          entity: 'Gruppo luci (entità light con luci figlie)',
-          name: 'Nome',
-          icon: 'Icona personalizzata (vuoto = lampade Google Home)',
-          use_entity_icon: 'Usa icona entità HA (al posto di Google Home)',
-          hide_state: 'Nascondi stato',
-          state_content: 'Contenuto stato (stato / attributi)',
-          compact: 'Modalità compatta (mezza larghezza con popup)',
-          expanded: 'Espanso di default (solo modalità estesa)',
-          use_light_color: 'Usa colore reale delle luci',
-          card_style: 'Design della pillola (Material 3)',
-        };
+        const labels: Record<string, string> = isIt
+          ? {
+              entity: 'Gruppo luci',
+              name: 'Nome',
+              icon: 'Icona personalizzata',
+              use_entity_icon: 'Usa icona entità HA',
+              hide_state: 'Nascondi stato',
+              state_content: 'Contenuto stato',
+              compact: 'Modalità compatta',
+              expanded: 'Espanso di default',
+              use_light_color: 'Usa colore reale delle luci',
+              card_style: 'Design della pillola',
+            }
+          : {
+              entity: 'Light group',
+              name: 'Name',
+              icon: 'Custom icon',
+              use_entity_icon: 'Use HA entity icon',
+              hide_state: 'Hide state',
+              state_content: 'State content',
+              compact: 'Compact mode',
+              expanded: 'Expanded by default',
+              use_light_color: 'Use actual light color',
+              card_style: 'Card style',
+            };
         return labels[schema.name] ?? schema.name;
+      },
+      computeHelper: (schema: { name: string }) => {
+        const helpers: Record<string, string> = isIt
+          ? {
+              compact: 'Mezza larghezza con popup',
+              expanded: 'Valido solo in modalità estesa',
+            }
+          : {
+              compact: 'Half-width tile with popup',
+              expanded: 'Applies only in expanded mode',
+            };
+        return helpers[schema.name];
       },
     };
   }
@@ -196,7 +216,11 @@ export class M3ELightGroupCard extends LitElement {
   private get _childEntityIds(): string[] {
     const raw = this._groupEntity?.attributes.entity_id;
     if (!Array.isArray(raw)) return [];
-    return raw.filter((id): id is string => typeof id === 'string' && id.startsWith('light.'));
+    return raw.filter(
+      (id): id is string =>
+        typeof id === 'string' &&
+        (id.startsWith('light.') || id.startsWith('switch.') || id.startsWith('input_boolean.')),
+    );
   }
 
   protected shouldUpdate(changedProps: PropertyValues): boolean {
@@ -412,6 +436,8 @@ export class M3ELightGroupCard extends LitElement {
   }
 
   private _openPopup(): void {
+    this._resetPointer(this._headerEl);
+    releaseM3EPress(this._headerEl);
     this._popupOriginRect = this._headerEl?.getBoundingClientRect() ?? null;
     this._popupOpen = true;
   }
@@ -581,6 +607,7 @@ export class M3ELightGroupCard extends LitElement {
         ? `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`
         : 'var(--m3e-group-accent, #ffe066)';
     const isChildPickerOpen = this._pickerTarget?.source === 'child';
+    const canDim = supportsLightDimming(child);
 
     return html`
       <m3e-sub-sheet
@@ -624,26 +651,30 @@ export class M3ELightGroupCard extends LitElement {
         >
           <ha-icon icon="mdi:history"></ha-icon>
         </button>
-        <button
-          slot="header-actions"
-          type="button"
-          class="child-power-btn ${isOn ? 'is-on' : ''}"
-          aria-label=${isOn ? 'Turn off' : 'Turn on'}
-          @click=${() => {
-            this.hass?.callService('light', isOn ? 'turn_off' : 'turn_on', {
-              entity_id: child.entity_id,
-            });
-          }}
-        >
-          <ha-icon icon="mdi:power"></ha-icon>
-        </button>
+        ${canDim
+          ? html`
+              <button
+                slot="header-actions"
+                type="button"
+                class="child-power-btn ${isOn ? 'is-on' : ''}"
+                aria-label=${isOn ? 'Turn off' : 'Turn on'}
+                @click=${() => {
+                  this.hass?.callService('light', isOn ? 'turn_off' : 'turn_on', {
+                    entity_id: child.entity_id,
+                  });
+                }}
+              >
+                <ha-icon icon="mdi:power"></ha-icon>
+              </button>
+            `
+          : nothing}
 
         <div class="child-main-view ${isChildPickerOpen ? 'hide-on-desktop' : ''}">
           <m3e-light-control
             .hass=${this.hass}
             .entityId=${child.entity_id}
-            .showSwatches=${true}
-            .showColorPicker=${true}
+            .showSwatches=${canDim}
+            .showColorPicker=${canDim}
             .accentColor=${childAccent}
             @m3e-open-light-picker=${(
               e: CustomEvent<{ entityId: string; target: M3ELightPickerTarget }>,
@@ -752,6 +783,8 @@ export class M3ELightGroupCard extends LitElement {
           @pointermove=${this._onHeaderPointerMove}
           @pointerup=${this._onHeaderPointerUp}
           @pointercancel=${(e: PointerEvent) => this._resetPointer(e.currentTarget as HTMLElement)}
+          @pointerleave=${(e: PointerEvent) => this._resetPointer(e.currentTarget as HTMLElement)}
+          @lostpointercapture=${(e: PointerEvent) => this._resetPointer(e.currentTarget as HTMLElement)}
         >
           <div class="header-track" aria-hidden="true">
             <div class="header-fill"></div>
@@ -975,6 +1008,7 @@ export class M3ELightGroupCard extends LitElement {
         cursor: pointer;
         touch-action: pan-y;
         outline: none;
+        overflow: hidden;
         border-radius: var(--m3e-card-border-radius, 28px);
         transition:
           transform var(--m3e-spring-spatial-fast),
@@ -1001,6 +1035,8 @@ export class M3ELightGroupCard extends LitElement {
       .header-track {
         position: absolute;
         inset: 0;
+        border-radius: inherit;
+        overflow: hidden;
         pointer-events: none;
       }
 
@@ -1026,6 +1062,8 @@ export class M3ELightGroupCard extends LitElement {
       .state-layer {
         position: absolute;
         inset: 0;
+        border-radius: inherit;
+        overflow: hidden;
         pointer-events: none;
         background: currentColor;
         opacity: 0;
@@ -1443,8 +1481,20 @@ export class M3ELightGroupCard extends LitElement {
           display: none;
         }
 
+        .master-control-pane {
+          max-width: 280px;
+          margin-inline: auto;
+        }
+
+        .popup-child-grid {
+          max-width: 560px;
+          width: 100%;
+          margin-inline: auto;
+        }
+
         .popup-child-item.is-inspected {
-          border-radius: 26px;
+          border-radius: 24px;
+          overflow: hidden;
           box-shadow: inset 0 0 0 1px var(--md-sys-color-outline-variant, rgba(255, 255, 255, 0.16));
           --ha-card-background: var(--md-sys-color-secondary-container, #384359);
         }

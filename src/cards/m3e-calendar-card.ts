@@ -11,6 +11,7 @@ import { SwipeRowController } from '../utils/swipe-row';
 import { m3eCollapsibleStyles } from '../utils/m3e-collapsible';
 import '../components/m3e-popup-header';
 import '../components/m3e-dialog';
+import '../components/m3e-confirm-dialog';
 
 // HA CalendarEntityFeature bitmask
 const CAL_FEATURE_CREATE = 1;
@@ -1858,15 +1859,7 @@ export class M3ECalendarCard extends LitElement {
             if (e.detail.action === 'edit' && canEdit) {
               this._transitionDetailToEdit(ev);
             } else if (e.detail.action === 'delete' && canDelete && !this._saving) {
-              if (!this._detailConfirmDelete) {
-                this._detailConfirmDelete = true;
-                return;
-              }
-              void this._deleteEvent({
-                entityId: ev.entityId,
-                uid: ev.uid,
-                recurrenceId: ev.recurrenceId,
-              });
+              this._detailConfirmDelete = true;
             }
           }}
         ></m3e-popup-header>
@@ -1926,29 +1919,34 @@ export class M3ECalendarCard extends LitElement {
               `
             : nothing}
 
-          ${this._detailConfirmDelete
-            ? html`
-                <div class="event-detail-confirm-bar">
-                  <span>${it ? 'Tocca di nuovo elimina per confermare' : 'Tap delete again to confirm'}</span>
-                  <button
-                    type="button"
-                    class="event-detail-cancel-del"
-                    @pointerdown=${m3ePress}
-                    @click=${() => {
-                      this._detailConfirmDelete = false;
-                    }}
-                  >
-                    ${it ? 'Annulla' : 'Cancel'}
-                  </button>
-                </div>
-              `
-            : nothing}
-
           ${this._popupError
             ? html`<div class="popup-error">${this._popupError}</div>`
             : nothing}
         </div>
       </m3e-dialog>
+
+      <m3e-confirm-dialog
+        .hass=${this.hass}
+        .open=${this._detailConfirmDelete}
+        .headerTitle=${it ? 'Elimina evento' : 'Delete event'}
+        .title=${ev.title}
+        .message=${it ? 'Questa azione rimuoverà definitivamente l’evento.' : 'This action will permanently delete the event.'}
+        icon="mdi:delete-outline"
+        .confirmLabel=${it ? 'Elimina' : 'Delete'}
+        tone="destructive"
+        .busy=${this._saving}
+        @m3e-confirm=${async () => {
+          await this._deleteEvent({
+            entityId: ev.entityId,
+            uid: ev.uid,
+            recurrenceId: ev.recurrenceId,
+          });
+          this._detailConfirmDelete = false;
+        }}
+        @m3e-cancel=${() => {
+          this._detailConfirmDelete = false;
+        }}
+      ></m3e-confirm-dialog>
     `;
   }
 
