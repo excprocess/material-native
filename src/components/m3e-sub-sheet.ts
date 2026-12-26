@@ -120,6 +120,13 @@ export class M3ESubSheet extends LitElement {
       });
     }
 
+    if (this._sheetEl && typeof this._sheetEl.getAnimations === 'function') {
+      for (const a of this._sheetEl.getAnimations()) a.cancel();
+    }
+    if (this._backdropEl && typeof this._backdropEl.getAnimations === 'function') {
+      for (const a of this._backdropEl.getAnimations()) a.cancel();
+    }
+
     requestAnimationFrame(() => {
       if (!this.open || this.closing) return;
       this._detents.reset();
@@ -429,6 +436,17 @@ export class M3ESubSheet extends LitElement {
         padding: 0;
         touch-action: none;
         cursor: grab;
+        outline: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      .m3e-sheet-handle-zone:focus {
+        outline: none;
+      }
+
+      .m3e-sheet-handle-zone:focus-visible .m3e-sheet-handle {
+        outline: 2px solid var(--md-sys-color-primary, #a8c7fa);
+        outline-offset: 3px;
       }
 
       /* Expand touch hit target to >= 44px without shifting visual spacing */
@@ -624,23 +642,28 @@ export class M3ESubSheet extends LitElement {
           );
         }
 
+        .sheet.is-detent-expanded {
+          height: 100%;
+          max-height: 100%;
+        }
+
         .sheet[data-dragging="true"] {
           transition: none !important;
         }
       }
 
-      /* Desktop (>= 768px): fixed-width Right Supporting Pane revealed by parent dialog FLIP morph.
-       * On close, detaches to position: absolute so the parent dialog immediately morphs back
-       * in one continuous gesture while the exiting pane fades out cleanly. */
+      /* Desktop (>= 768px): pure static flex child inside parent <m3e-dialog> .m3e-dialog-side-inner.
+       * The parent side-slot owns the smooth width/opacity clipping transition with zero overlap. */
       @media (min-width: 768px) {
         :host([data-rendered]) {
           display: flex;
           flex-direction: column;
-          flex: 0 0 auto;
-          flex-shrink: 0;
-          width: var(--m3e-side-pane-width, 360px);
-          max-width: var(--m3e-side-pane-width, 360px);
+          flex: 1 1 auto;
+          width: 100%;
+          max-width: 100%;
+          min-width: 0;
           min-height: 0;
+          height: 100%;
           max-height: 100%;
           overflow: hidden;
           background: var(--m3e-sub-sheet-bg, var(--md-sys-color-surface, #131316));
@@ -648,13 +671,7 @@ export class M3ESubSheet extends LitElement {
         }
 
         :host([data-rendered][closing]) {
-          position: absolute;
-          top: 0;
-          right: 0;
-          bottom: 0;
-          z-index: 2;
           pointer-events: none;
-          animation: m3eSubSheetDesktopFadeOut 140ms cubic-bezier(0.3, 0, 0.8, 0.15) forwards;
         }
 
         .sub-sheet-overlay {
@@ -666,10 +683,10 @@ export class M3ESubSheet extends LitElement {
         }
 
         .sheet {
-          flex: 0 0 auto;
-          width: var(--m3e-side-pane-width, 360px);
-          max-width: var(--m3e-side-pane-width, 360px);
-          min-width: var(--m3e-side-pane-width, 360px);
+          flex: 1 1 auto;
+          width: 100%;
+          max-width: 100%;
+          min-width: 0;
           min-height: 0;
           max-height: 100%;
           height: 100%;
@@ -678,7 +695,7 @@ export class M3ESubSheet extends LitElement {
           --m3e-sheet-pad-x: var(--m3e-close-inset);
           padding: var(--m3e-close-inset) var(--m3e-close-inset) 0 var(--m3e-close-inset);
           background: var(--m3e-sub-sheet-bg, var(--md-sys-color-surface, #131316));
-          animation: m3eSubSheetContentIn 180ms cubic-bezier(0.2, 0, 0, 1) 60ms both;
+          animation: none;
         }
 
         .sheet-header {

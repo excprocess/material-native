@@ -5124,6 +5124,7 @@ export class M3EStatusCard extends LitElement {
               name,
               isActive,
               this._config?.confirm_toggle,
+              this._config?.entity,
             );
             const confirmIcon =
               icon || String(this._entity?.attributes?.icon || 'mdi:power');

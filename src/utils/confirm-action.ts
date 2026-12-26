@@ -21,8 +21,18 @@ export const CONFIRMABLE_TOGGLE_DOMAINS = new Set([
   'automation',
   'valve',
   'script',
+  'scene',
+  'button',
   'cover',
 ]);
+
+export const STATELESS_CONFIRM_DOMAINS = new Set(['scene', 'script', 'button']);
+
+export function isStatelessConfirmEntity(entityId: string | undefined): boolean {
+  if (!entityId) return false;
+  const domain = entityId.split('.')[0]?.toLowerCase() ?? '';
+  return STATELESS_CONFIRM_DOMAINS.has(domain);
+}
 
 export function supportsConfirmToggle(entityId: string | undefined): boolean {
   if (!entityId) return false;
@@ -53,18 +63,34 @@ export function buildToggleConfirmCopy(
   entityName: string,
   isCurrentlyOn: boolean,
   confirmConfig?: M3eConfirmConfig,
+  entityId?: string,
 ): { title: string; message: string; tone: 'default' | 'destructive' } {
-  const defaultTitle = isCurrentlyOn
-    ? isIt
-      ? `Spegnere ${entityName}?`
-      : `Turn off ${entityName}?`
-    : isIt
-      ? `Accendere ${entityName}?`
-      : `Turn on ${entityName}?`;
+  const domain = entityId?.split('.')[0]?.toLowerCase() ?? '';
+  let defaultTitle: string;
+  let defaultTone: 'default' | 'destructive' = isCurrentlyOn ? 'destructive' : 'default';
+
+  if (domain === 'scene') {
+    defaultTitle = isIt ? `Attivare ${entityName}?` : `Activate ${entityName}?`;
+    defaultTone = 'default';
+  } else if (domain === 'script') {
+    defaultTitle = isIt ? `Avviare ${entityName}?` : `Run ${entityName}?`;
+    defaultTone = 'default';
+  } else if (domain === 'button') {
+    defaultTitle = isIt ? `Premere ${entityName}?` : `Press ${entityName}?`;
+    defaultTone = 'default';
+  } else {
+    defaultTitle = isCurrentlyOn
+      ? isIt
+        ? `Spegnere ${entityName}?`
+        : `Turn off ${entityName}?`
+      : isIt
+        ? `Accendere ${entityName}?`
+        : `Turn on ${entityName}?`;
+  }
   return {
     title: confirmConfig?.title?.trim() || defaultTitle,
     message: confirmConfig?.message?.trim() || '',
-    tone: isCurrentlyOn ? 'destructive' : 'default',
+    tone: defaultTone,
   };
 }
 
@@ -76,6 +102,7 @@ export function buildToggleConfirmCopy(
 @customElement('m3e-confirm-action-editor')
 export class M3EConfirmActionEditor extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
+  @property({ type: String }) public entityId?: string;
   @property({ attribute: false }) public value?: M3eConfirmConfig;
 
   private get _isIt(): boolean {
@@ -99,6 +126,7 @@ export class M3EConfirmActionEditor extends LitElement {
 
   protected override render() {
     const it = this._isIt;
+    const isStateless = isStatelessConfirmEntity(this.entityId);
     const mode: M3eConfirmMode = this.value?.mode ?? 'never';
     const enabled = mode !== 'never';
 
@@ -126,7 +154,7 @@ export class M3EConfirmActionEditor extends LitElement {
               } else {
                 this._emit({
                   ...(this.value ?? {}),
-                  mode: 'turn_off',
+                  mode: isStateless ? 'always' : 'turn_off',
                 });
               }
             }}
@@ -136,25 +164,29 @@ export class M3EConfirmActionEditor extends LitElement {
         <div class="m3e-collapsible ${enabled ? 'is-open' : ''}">
           <div class="m3e-collapsible-inner">
             <div class="confirm-sub-fields">
-              <label class="confirm-field">
-                <span class="confirm-sub-label">
-                  ${it ? 'Quando richiedere conferma' : 'When to confirm'}
-                </span>
-                <select
-                  class="confirm-select"
-                  .value=${enabled ? mode : 'turn_off'}
-                  @change=${(e: Event) => {
-                    const nextMode = (e.target as HTMLSelectElement).value as M3eConfirmMode;
-                    this._emit({ ...(this.value ?? {}), mode: nextMode });
-                  }}
-                >
-                  ${modeOptions.map(
-                    (o) => html`
-                      <option value=${o.value} ?selected=${mode === o.value}>${o.label}</option>
-                    `,
-                  )}
-                </select>
-              </label>
+              ${isStateless
+                ? ''
+                : html`
+                    <label class="confirm-field">
+                      <span class="confirm-sub-label">
+                        ${it ? 'Quando richiedere conferma' : 'When to confirm'}
+                      </span>
+                      <select
+                        class="confirm-select"
+                        .value=${enabled ? mode : 'turn_off'}
+                        @change=${(e: Event) => {
+                          const nextMode = (e.target as HTMLSelectElement).value as M3eConfirmMode;
+                          this._emit({ ...(this.value ?? {}), mode: nextMode });
+                        }}
+                      >
+                        ${modeOptions.map(
+                          (o) => html`
+                            <option value=${o.value} ?selected=${mode === o.value}>${o.label}</option>
+                          `,
+                        )}
+                      </select>
+                    </label>
+                  `}
 
               <label class="confirm-field">
                 <span class="confirm-sub-label">

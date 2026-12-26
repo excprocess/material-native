@@ -39,6 +39,7 @@ export class M3EDialog extends LitElement {
   @property({ type: Boolean }) public expandable = true;
   @property({ type: Boolean, attribute: 'disable-detent-collapse' }) public disableDetentCollapse = false;
   @property({ type: Boolean, attribute: 'has-side-pane' }) public hasSidePane = false;
+  @property({ type: Boolean, attribute: 'keep-2pane-with-side' }) public keepTwoPaneWithSide = false;
   @property({ type: Boolean, attribute: 'split-scroll' }) public splitScroll = false;
   @property({ type: Boolean, attribute: 'mobile-fullscreen' }) public mobileFullscreen = false;
   @property({ type: String, attribute: 'mobile-mode' }) public mobileMode: 'auto' | 'fullscreen' | 'sheet' = 'auto';
@@ -55,16 +56,21 @@ export class M3EDialog extends LitElement {
 
   @query('dialog.m3e-dialog') private _dialogEl?: HTMLDialogElement;
   @query('.m3e-dialog-surface') private _surfaceEl?: HTMLElement;
+  @query('.m3e-dialog-side-slot') private _sideSlotEl?: HTMLElement;
 
   @property({ type: Boolean, reflect: true }) public closing = false;
+  @state() private _sideSlotOpen = false;
+  @state() private _sideSlotClosing = false;
   private _frozenArchetype: M3EDialogArchetype | null = null;
   private _frozenHasSidePane: boolean | null = null;
   private _frozenMobileFullscreen: boolean | null = null;
   private _backdropPressStarted = false;
   private _autoPromoteRo: ResizeObserver | null = null;
   private _autoPromoteRaf: number | null = null;
-  private _morphAnim: Animation | null = null;
-  private _pendingFlipRect: { width: number; height: number } | null = null;
+  private _sideSlotOpenRaf: number | null = null;
+  private _sideSlotCloseTimer: number | null = null;
+  private _pendingSideSlotExpand = false;
+  private _prevWantSideOpen = false;
 
   private _prefersReducedMotion(): boolean {
     return (
@@ -74,18 +80,16 @@ export class M3EDialog extends LitElement {
     );
   }
 
-  private _cancelMorphAnim(): void {
-    if (this._morphAnim) {
-      try {
-        this._morphAnim.cancel();
-      } catch {
-        // ignore
-      }
-      this._morphAnim = null;
+  private _cancelSideSlotTimers(): void {
+    if (this._sideSlotOpenRaf !== null && typeof cancelAnimationFrame !== 'undefined') {
+      cancelAnimationFrame(this._sideSlotOpenRaf);
+      this._sideSlotOpenRaf = null;
     }
-    if (this._dialogEl) {
-      this._dialogEl.style.overflow = '';
+    if (this._sideSlotCloseTimer !== null) {
+      window.clearTimeout(this._sideSlotCloseTimer);
+      this._sideSlotCloseTimer = null;
     }
+    this._pendingSideSlotExpand = false;
   }
 
   private _detents = new SheetDetentController({
@@ -211,13 +215,16 @@ export class M3EDialog extends LitElement {
     this._backdropPressStarted = false;
     this._headerSubAction = null;
     this._headerSubOpen = false;
+    this._sideSlotOpen = false;
+    this._sideSlotClosing = false;
+    this._prevWantSideOpen = false;
     this._detachAutoPromote();
     this._detents.reset();
-    this._cancelMorphAnim();
-    this._pendingFlipRect = null;
+    this._cancelSideSlotTimers();
     if (this._dialogEl) {
       this._dialogEl.style.width = '';
       this._dialogEl.style.removeProperty('--m3e-dialog-primary-width');
+      this._dialogEl.style.removeProperty('--m3e-side-pane-width');
     }
   }
 
@@ -269,65 +276,69 @@ export class M3EDialog extends LitElement {
       this._rendered = true;
       this._clearFreeze();
     }
-    if (
-      changedProps.has('hasSidePane') &&
-      this._dialogEl &&
-      this._dialogEl.open &&
-      this.open &&
-      !this.closing &&
-      this.archetype !== 'fullscreen' &&
-      typeof window !== 'undefined' &&
-      window.matchMedia('(min-width: 768px)').matches
-    ) {
-      const wasSide = Boolean(changedProps.get('hasSidePane'));
-      if (this.hasSidePane !== wasSide) {
-        const curRect = this._dialogEl.getBoundingClientRect();
-        this._cancelMorphAnim();
-        if (!this._prefersReducedMotion() && curRect.width > 40 && curRect.height > 40) {
-          this._pendingFlipRect = { width: curRect.width, height: curRect.height };
-        }
-        if (this.hasSidePane && !wasSide && this.archetype !== 'two-pane') {
-          const w = this._surfaceEl?.getBoundingClientRect().width ?? 0;
-          if (w > 120) {
-            this._dialogEl.style.setProperty('--m3e-dialog-primary-width', `${Math.round(w)}px`);
+
+    const wantSideOpen = Boolean(this.hasSidePane || this._headerSubOpen);
+    const isDesktop =
+      typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches;
+
+    if (wantSideOpen !== this._prevWantSideOpen) {
+      const wasWant = this._prevWantSideOpen;
+      this._prevWantSideOpen = wantSideOpen;
+
+      if (wantSideOpen && !wasWant) {
+        this._cancelSideSlotTimers();
+        this._sideSlotClosing = false;
+        if (isDesktop && this._dialogEl?.open && !this.closing && this.archetype !== 'fullscreen') {
+          if (this.archetype !== 'two-pane' && !this._dialogEl.style.getPropertyValue('--m3e-dialog-primary-width')) {
+            const w = this._surfaceEl?.getBoundingClientRect().width ?? 0;
+            if (w > 120) {
+              this._dialogEl.style.setProperty('--m3e-dialog-primary-width', `${Math.round(w)}px`);
+            }
           }
-        } else if (!this.hasSidePane && wasSide) {
-          this._dialogEl.style.removeProperty('--m3e-dialog-primary-width');
+          if (this._prefersReducedMotion()) {
+            this._sideSlotOpen = true;
+          } else {
+            this._sideSlotOpen = false;
+            this._pendingSideSlotExpand = true;
+          }
+        } else {
+          this._sideSlotOpen = true;
+        }
+      } else if (!wantSideOpen && wasWant) {
+        this._cancelSideSlotTimers();
+        this._sideSlotOpen = false;
+        if (isDesktop && this._dialogEl?.open && !this.closing && this.archetype !== 'fullscreen') {
+          const ms = this._prefersReducedMotion() ? 0 : 290;
+          if (ms === 0) {
+            this._sideSlotClosing = false;
+            this._dialogEl.style.removeProperty('--m3e-dialog-primary-width');
+          } else {
+            this._sideSlotClosing = true;
+            this._sideSlotCloseTimer = window.setTimeout(() => {
+              this._sideSlotCloseTimer = null;
+              this._sideSlotClosing = false;
+              this._dialogEl?.style.removeProperty('--m3e-dialog-primary-width');
+            }, ms);
+          }
+        } else {
+          this._sideSlotClosing = false;
+          this._dialogEl?.style.removeProperty('--m3e-dialog-primary-width');
         }
       }
     }
   }
 
   protected updated(changedProps: PropertyValues): void {
-    if (this._pendingFlipRect && this._dialogEl?.open && !this.closing) {
-      const first = this._pendingFlipRect;
-      this._pendingFlipRect = null;
-      const dialog = this._dialogEl;
-      const last = dialog.getBoundingClientRect();
-      const dw = Math.abs(last.width - first.width);
-      const dh = Math.abs(last.height - first.height);
-      if ((dw > 1 || dh > 1) && typeof dialog.animate === 'function') {
-        dialog.style.overflow = 'hidden';
-        const anim = dialog.animate(
-          [
-            { width: `${first.width}px`, height: `${first.height}px` },
-            { width: `${last.width}px`, height: `${last.height}px` },
-          ],
-          {
-            duration: 320,
-            easing: 'cubic-bezier(0.2, 0, 0, 1)',
-          },
-        );
-        this._morphAnim = anim;
-        const cleanup = () => {
-          if (this._morphAnim === anim) {
-            this._morphAnim = null;
-            dialog.style.overflow = '';
-          }
-        };
-        anim.onfinish = cleanup;
-        anim.oncancel = cleanup;
-      }
+    if (this._pendingSideSlotExpand && this._dialogEl?.open && !this.closing) {
+      this._pendingSideSlotExpand = false;
+      // Force browser paint of width: 0px frame before expanding side-slot -> 360px
+      void this._sideSlotEl?.offsetWidth;
+      this._sideSlotOpenRaf = requestAnimationFrame(() => {
+        this._sideSlotOpenRaf = null;
+        if (this._prevWantSideOpen && this._dialogEl?.open && !this.closing) {
+          this._sideSlotOpen = true;
+        }
+      });
     }
 
     if (!changedProps.has('open')) return;
@@ -399,8 +410,7 @@ export class M3EDialog extends LitElement {
         this._detentState === 'expanded');
     this._detachAutoPromote();
     this._detents.cancelAnimation();
-    this._cancelMorphAnim();
-    this._pendingFlipRect = null;
+    this._cancelSideSlotTimers();
     if (
       this._dialogEl &&
       typeof window !== 'undefined' &&
@@ -528,7 +538,9 @@ export class M3EDialog extends LitElement {
 
   protected render() {
     const effectiveArchetype = this._frozenArchetype ?? this.archetype;
-    const effectiveHasSidePane = (this._frozenHasSidePane ?? this.hasSidePane) || Boolean(this._headerSubAction);
+    const effectiveHasSidePane =
+      (this._frozenHasSidePane ?? (this.hasSidePane || this._sideSlotClosing)) ||
+      Boolean(this._headerSubAction);
     const effectiveMobileFullscreen =
       this._frozenMobileFullscreen ??
       (!this._userCollapsedToResting &&
@@ -542,6 +554,7 @@ export class M3EDialog extends LitElement {
       'is-wide-grid': effectiveArchetype === 'wide-grid',
       'is-side-sheet': effectiveArchetype === 'side-sheet',
       'has-side-pane': effectiveHasSidePane,
+      'keep-2pane-with-side': this.keepTwoPaneWithSide,
       'is-mobile-fullscreen': effectiveMobileFullscreen,
       'is-sheet-mode':
         (this.mobileMode === 'sheet' || this._userCollapsedToResting) && !effectiveMobileFullscreen,
@@ -621,22 +634,26 @@ export class M3EDialog extends LitElement {
                     </div>
                   </div>
                 </div>
-                <slot name="side-pane"></slot>
-                ${this._headerSubAction
-                  ? html`
-                      <m3e-header-action-sheet
-                        .open=${this._headerSubOpen}
-                        .actionDetail=${this._headerSubAction}
-                        @m3e-close=${() => {
-                          this._headerSubOpen = false;
-                        }}
-                        @m3e-sub-closed=${() => {
-                          this._headerSubAction = null;
-                          this._headerSubOpen = false;
-                        }}
-                      ></m3e-header-action-sheet>
-                    `
-                  : nothing}
+                <div class="m3e-dialog-side-slot" ?data-side-open=${this._sideSlotOpen}>
+                  <div class="m3e-dialog-side-inner">
+                    <slot name="side-pane"></slot>
+                    ${this._headerSubAction
+                      ? html`
+                          <m3e-header-action-sheet
+                            .open=${this._headerSubOpen}
+                            .actionDetail=${this._headerSubAction}
+                            @m3e-close=${() => {
+                              this._headerSubOpen = false;
+                            }}
+                            @m3e-sub-closed=${() => {
+                              this._headerSubAction = null;
+                              this._headerSubOpen = false;
+                            }}
+                          ></m3e-header-action-sheet>
+                        `
+                      : nothing}
+                  </div>
+                </div>
               </div>
             `
           : nothing}
@@ -657,6 +674,11 @@ export class M3EDialog extends LitElement {
       }
 
       .m3e-dialog-stage {
+        display: contents;
+      }
+
+      .m3e-dialog-side-slot,
+      .m3e-dialog-side-inner {
         display: contents;
       }
 
@@ -687,6 +709,17 @@ export class M3EDialog extends LitElement {
         padding: 0;
         touch-action: none;
         cursor: grab;
+        outline: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      .m3e-sheet-handle-zone:focus {
+        outline: none;
+      }
+
+      .m3e-sheet-handle-zone:focus-visible .m3e-sheet-handle {
+        outline: 2px solid var(--md-sys-color-primary, #a8c7fa);
+        outline-offset: 3px;
       }
 
       .m3e-sheet-handle-zone::after {
@@ -897,7 +930,13 @@ export class M3EDialog extends LitElement {
       }
 
       @media (min-width: 768px) {
-        dialog.m3e-dialog[open].has-side-pane .m3e-dialog-stage {
+        dialog.m3e-dialog[open]:not(.is-fullscreen) {
+          width: fit-content;
+          max-width: calc(100vw - 48px);
+          overflow: hidden;
+        }
+
+        dialog.m3e-dialog[open] .m3e-dialog-stage {
           display: flex;
           flex-direction: row;
           align-items: stretch;
@@ -907,33 +946,80 @@ export class M3EDialog extends LitElement {
           max-height: inherit;
           background: var(--md-sys-color-surface, #131316);
           border-radius: inherit;
+          overflow: hidden;
         }
 
-        dialog.m3e-dialog[open].is-fullscreen.has-side-pane .m3e-dialog-stage {
+        dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-stage {
           flex: 1 1 auto;
           width: 100%;
         }
 
-        /* Synchronously detach exiting side-pane the instant hasSidePane flips false
-         * so FLIP measures the true single-pane target rect without stacking vertically. */
-        dialog.m3e-dialog[open]:not(.has-side-pane) ::slotted([slot="side-pane"]) {
-          position: absolute !important;
-          top: 0;
-          right: 0;
-          bottom: 0;
-          z-index: 2;
+        dialog.m3e-dialog[open] .m3e-dialog-surface {
+          flex: 0 0 auto;
+          flex-shrink: 0;
+        }
+
+        dialog.m3e-dialog[open]:not(.is-fullscreen):not(.is-wide-2pane):not(.is-wide-grid) .m3e-dialog-surface {
+          width: var(--m3e-dialog-primary-width, min(var(--m3e-dialog-max-width, 440px), calc(100vw - 48px)));
+        }
+
+        dialog.m3e-dialog[open].is-wide-2pane:not(.is-fullscreen):not(.has-side-pane) .m3e-dialog-surface,
+        dialog.m3e-dialog[open].is-wide-2pane.keep-2pane-with-side:not(.is-fullscreen) .m3e-dialog-surface {
+          width: min(var(--m3e-dialog-wide-width, 780px), calc(100vw - 48px));
+        }
+
+        dialog.m3e-dialog[open].is-wide-2pane.keep-2pane-with-side.has-side-pane:not(.is-fullscreen) .m3e-dialog-surface {
+          width: min(var(--m3e-dialog-wide-width, 720px), calc(100vw - var(--m3e-side-pane-width, 360px) - 48px));
+        }
+
+        dialog.m3e-dialog[open].is-wide-grid:not(.is-fullscreen) .m3e-dialog-surface {
+          width: min(var(--m3e-dialog-max-width, 680px), calc(100vw - 48px));
+        }
+
+        dialog.m3e-dialog[open] .m3e-dialog-side-slot {
+          display: flex;
+          flex-direction: column;
+          flex: 0 0 auto;
+          width: 0px;
+          min-width: 0;
+          max-height: inherit;
+          overflow: hidden;
+          opacity: 0;
           pointer-events: none;
+          border-left: 0 solid transparent;
+          box-sizing: border-box;
+          transition:
+            width 280ms cubic-bezier(0.2, 0, 0, 1),
+            opacity 180ms cubic-bezier(0.2, 0, 0, 1);
+        }
+
+        dialog.m3e-dialog[open] .m3e-dialog-side-slot[data-side-open] {
+          width: var(--m3e-side-pane-width, 360px);
+          opacity: 1;
+          pointer-events: auto;
+          border-left: 1px solid var(--md-sys-color-outline-variant, rgba(255, 255, 255, 0.12));
+        }
+
+        dialog.m3e-dialog[open] .m3e-dialog-side-inner {
+          display: flex;
+          flex-direction: column;
+          width: var(--m3e-side-pane-width, 360px);
+          min-width: var(--m3e-side-pane-width, 360px);
+          height: 100%;
+          max-height: inherit;
+          min-height: 0;
+          box-sizing: border-box;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          dialog.m3e-dialog[open] .m3e-dialog-side-slot {
+            transition: none;
+          }
         }
 
         .m3e-sheet-handle-zone,
         .m3e-sheet-handle {
           display: none !important;
-        }
-
-        dialog.m3e-dialog[open].is-wide-grid:not(.is-fullscreen) {
-          --m3e-dialog-max-width: min(680px, 94vw);
-          width: min(var(--m3e-dialog-max-width), calc(100vw - 32px));
-          max-width: min(var(--m3e-dialog-max-width), calc(100vw - 32px));
         }
       }
 
@@ -949,7 +1035,7 @@ export class M3EDialog extends LitElement {
           margin-top: 0;
         }
 
-        dialog.m3e-dialog[open].is-wide-2pane.has-side-pane .m3e-dialog-body.is-two-pane {
+        dialog.m3e-dialog[open].is-wide-2pane.has-side-pane:not(.keep-2pane-with-side) .m3e-dialog-body.is-two-pane {
           grid-template-columns: 1fr;
         }
       }

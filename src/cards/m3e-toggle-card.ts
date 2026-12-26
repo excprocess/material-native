@@ -177,6 +177,18 @@ export class M3EToggleCard extends LitElement {
     const domain = entityId.split('.')[0];
     this._pending.start('toggle', String(this._entity?.state ?? ''));
 
+    if (domain === 'scene') {
+      this.hass.callService('scene', 'turn_on', { entity_id: entityId });
+      return;
+    }
+    if (domain === 'script') {
+      this.hass.callService('script', 'turn_on', { entity_id: entityId });
+      return;
+    }
+    if (domain === 'button') {
+      this.hass.callService('button', 'press', { entity_id: entityId });
+      return;
+    }
     if (domain === 'lock') {
       this.hass.callService('lock', this._isOn ? 'lock' : 'unlock', { entity_id: entityId });
       return;
@@ -212,6 +224,18 @@ export class M3EToggleCard extends LitElement {
     const entityId = this._config.entity;
     const domain = entityId.split('.')[0];
     this._pending.start('toggle', String(this._entity?.state ?? ''));
+    if (domain === 'scene') {
+      this.hass.callService('scene', 'turn_on', { entity_id: entityId });
+      return;
+    }
+    if (domain === 'script') {
+      this.hass.callService('script', 'turn_on', { entity_id: entityId });
+      return;
+    }
+    if (domain === 'button') {
+      this.hass.callService('button', 'press', { entity_id: entityId });
+      return;
+    }
     if (domain === 'lock') {
       this.hass.callService('lock', turnOn ? 'unlock' : 'lock', { entity_id: entityId });
       return;
@@ -622,7 +646,13 @@ export class M3EToggleCard extends LitElement {
 
       ${(() => {
         const isIt = getLocale(this.hass) === 'it';
-        const copy = buildToggleConfirmCopy(isIt, name, this._isOn, this._config?.confirm_toggle);
+        const copy = buildToggleConfirmCopy(
+          isIt,
+          name,
+          this._isOn,
+          this._config?.confirm_toggle,
+          this._config?.entity,
+        );
         const confirmIcon =
           (this._isOn ? this._config?.icon_on : this._config?.icon_off) ||
           String(this._entity?.attributes?.icon || 'mdi:power');

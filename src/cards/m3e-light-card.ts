@@ -1169,18 +1169,7 @@ export class M3ELightCard extends LitElement {
                   </svg>
                 </span>
               `
-            : isToggleOnly
-              ? html`
-                  <span
-                    class="m3e-tile-switch ${isOn ? 'is-on' : ''}"
-                    role="switch"
-                    aria-checked=${String(isOn)}
-                    aria-hidden="true"
-                  >
-                    <span class="m3e-tile-switch-thumb"></span>
-                  </span>
-                `
-              : nothing}
+            : nothing}
         </div>
       </ha-card>
 
@@ -1856,57 +1845,18 @@ export class M3ELightCard extends LitElement {
 
       .cover-pill-wrapper {
         position: relative;
-        width: clamp(148px, 44vw, 180px);
-        height: clamp(300px, 50dvh, 410px);
-      }
-
-      .m3e-tile-switch {
-        position: relative;
-        flex: 0 0 44px;
-        width: 44px;
-        height: 26px;
-        border-radius: 9999px;
-        border: 2px solid var(--md-sys-color-outline, #8e9099);
-        background: var(--md-sys-color-surface-container-highest, #33353b);
-        box-sizing: border-box;
-        transition:
-          background-color 220ms cubic-bezier(0.2, 0, 0, 1),
-          border-color 220ms cubic-bezier(0.2, 0, 0, 1);
-      }
-
-      .m3e-tile-switch.is-on {
-        border-color: var(--md-sys-color-primary, #bac3ff);
-        background: var(--md-sys-color-primary, #bac3ff);
-      }
-
-      .m3e-tile-switch-thumb {
-        position: absolute;
-        top: 50%;
-        left: 4px;
-        width: 14px;
-        height: 14px;
-        border-radius: 9999px;
-        background: var(--md-sys-color-outline, #8e9099);
-        transform: translateY(-50%);
-        transition:
-          left 240ms var(--m3e-spring-spatial-fast),
-          width 200ms cubic-bezier(0.2, 0, 0, 1),
-          height 200ms cubic-bezier(0.2, 0, 0, 1),
-          background-color 200ms cubic-bezier(0.2, 0, 0, 1);
-      }
-
-      .m3e-tile-switch.is-on .m3e-tile-switch-thumb {
-        left: 19px;
-        width: 18px;
-        height: 18px;
-        background: var(--md-sys-color-on-primary, #1f2b5a);
+        flex: 0 0 auto;
+        width: clamp(148px, 44vw, 176px);
+        height: clamp(280px, 48dvh, 380px);
+        margin-inline: auto;
       }
 
       @media (min-width: 601px) {
         .cover-pill-wrapper {
-          width: 120px;
-          max-width: 136px;
-          height: clamp(240px, 42dvh, 320px);
+          flex: 0 0 auto;
+          width: 168px;
+          max-width: 176px;
+          height: clamp(280px, 44dvh, 360px);
           margin-inline: auto;
         }
 

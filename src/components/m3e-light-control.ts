@@ -598,7 +598,7 @@ export class M3ELightControl extends LitElement {
 
       .capsule-wrapper {
         position: relative;
-        flex-shrink: 0;
+        flex: 0 0 auto;
         margin-inline: auto;
         width: clamp(148px, 42vw, 176px);
         height: clamp(230px, 38dvh, 320px);
@@ -608,22 +608,25 @@ export class M3ELightControl extends LitElement {
       }
 
       .capsule-stage.is-compact .capsule-wrapper {
-        width: 120px;
-        height: 220px;
+        flex: 0 0 auto;
+        width: 148px;
+        height: 240px;
       }
 
       @media (min-width: 601px) {
         .capsule-wrapper {
-          width: 120px;
-          max-width: 136px;
-          height: clamp(220px, 36dvh, 280px);
+          flex: 0 0 auto;
+          width: 168px;
+          max-width: 176px;
+          height: clamp(260px, 38dvh, 316px);
           margin-inline: auto;
         }
 
         .capsule-stage.is-compact .capsule-wrapper {
-          width: 120px;
-          max-width: 128px;
-          height: 220px;
+          flex: 0 0 auto;
+          width: 148px;
+          max-width: 160px;
+          height: 240px;
         }
       }
 

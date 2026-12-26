@@ -396,12 +396,12 @@ test('3. Desktop (1280x800) light & group popup sliders stay compact (<= 150px) 
     };
   });
 
-  // Desktop slider width <= 150px and child grid constrained
-  expect(desktopMetrics.masterSliderWidth).toBeGreaterThanOrEqual(100);
-  expect(desktopMetrics.masterSliderWidth).toBeLessThanOrEqual(150);
+  // Desktop Google Home slider proportions (156..180px) and child grid constrained
+  expect(desktopMetrics.masterSliderWidth).toBeGreaterThanOrEqual(156);
+  expect(desktopMetrics.masterSliderWidth).toBeLessThanOrEqual(180);
   expect(desktopMetrics.childGridWidth).toBeLessThanOrEqual(580);
 
-  // Sottoletto (dimmable) vs Mini orchid (on/off-only)
+  // Sottoletto (dimmable) vs Mini orchid (on/off-only: clean tile without switch/dimmer bar)
   expect(desktopMetrics.sotto.role).toBe('slider');
   expect(desktopMetrics.sotto.hasTrack).toBe(true);
   expect(desktopMetrics.sotto.hasSwitch).toBe(false);
@@ -409,7 +409,7 @@ test('3. Desktop (1280x800) light & group popup sliders stay compact (<= 150px) 
 
   expect(desktopMetrics.orchid.role).toBe('button');
   expect(desktopMetrics.orchid.hasTrack).toBe(false);
-  expect(desktopMetrics.orchid.hasSwitch).toBe(true);
+  expect(desktopMetrics.orchid.hasSwitch).toBe(false);
   expect(desktopMetrics.orchid.subtitle).toBe('On');
   expect(desktopMetrics.orchid.subtitle).not.toContain('%');
 
@@ -460,6 +460,6 @@ test('3. Desktop (1280x800) light & group popup sliders stay compact (<= 150px) 
 
   expect(sottoSub.hasDimmerSlider).toBe(true);
   expect(sottoSub.hasPowerBtn).toBe(true);
-  expect(sottoSub.sliderWidth).toBeGreaterThanOrEqual(100);
-  expect(sottoSub.sliderWidth).toBeLessThanOrEqual(150);
+  expect(sottoSub.sliderWidth).toBeGreaterThanOrEqual(156);
+  expect(sottoSub.sliderWidth).toBeLessThanOrEqual(180);
 });

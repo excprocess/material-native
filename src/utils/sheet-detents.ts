@@ -650,13 +650,8 @@ export class SheetDetentController {
         const shouldExpand = this._p >= 0.35 || (!isCancel && vel < -0.45);
         this._animateToDetent(shouldExpand ? 'expanded' : 'resting', isCancel ? 0 : vel);
       } else {
-        // Started from expanded: on cancel, still complete collapse if user dragged past 25% (p <= 0.75)
-        const extremeOverPull = !isCancel && this._dismissY / 0.25 > 160 && vel > 0.65;
-        if (extremeOverPull) {
-          triggerHaptic('light');
-          this._opts.onDismiss(this._dismissY);
-          return;
-        }
+        // Strict invariant: a drag started from 'expanded' NEVER dismisses in the same gesture.
+        // Release can only settle on 'resting' or snap back to 'expanded'.
         const shouldCollapseToResting = isCancel
           ? this._p <= 0.75
           : this._p <= 0.72 || vel > 0.35;
@@ -747,8 +742,12 @@ export class SheetDetentController {
     surface.style.paddingTop = '';
 
     if (isExpanded) {
-      surface.style.height = '100dvh';
-      surface.style.maxHeight = '100dvh';
+      const vh = getViewportHeight();
+      const parent = surface.parentElement;
+      const parentIsFullOverlay =
+        parent !== null && Math.abs(parent.getBoundingClientRect().height - vh) <= 4;
+      surface.style.height = parentIsFullOverlay ? '100%' : `${vh}px`;
+      surface.style.maxHeight = parentIsFullOverlay ? '100%' : `${vh}px`;
       this._detachRestObserver();
     } else {
       surface.style.height = '';

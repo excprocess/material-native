@@ -936,7 +936,7 @@ export class M3EAlarmCard extends LitElement {
         >
           <m3e-popup-header
             .hass=${this.hass}
-            .config=${this._config?.header}
+            .config=${isDialMode ? { actions: [] } : this._config?.header}
             .fullscreen=${Boolean(this._config?.popup_fullscreen)}
             .defaultTitle=${isEdit
               ? it

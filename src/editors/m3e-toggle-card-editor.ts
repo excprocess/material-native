@@ -53,6 +53,9 @@ export class M3EToggleCardEditor extends LitElement {
               'humidifier',
               'lock',
               'cover',
+              'scene',
+              'script',
+              'button',
             ],
           },
         },
@@ -330,6 +333,7 @@ export class M3EToggleCardEditor extends LitElement {
             ></ha-form>
             <m3e-confirm-action-editor
               .hass=${this.hass}
+              .entityId=${entityId}
               .value=${this._config.confirm_toggle}
               @m3e-confirm-changed=${(e: CustomEvent<{ value: M3eConfirmConfig | undefined }>) => {
                 e.stopPropagation();

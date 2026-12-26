@@ -246,6 +246,8 @@ export class M3EToggleControl extends LitElement {
       /* Vertical Morphing Track: 28px rounded rect (Off) <-> 88px full pill (On) */
       .vertical-switch {
         position: relative;
+        flex: 0 0 auto;
+        margin-inline: auto;
         width: 176px;
         height: 316px;
         padding: 12px;

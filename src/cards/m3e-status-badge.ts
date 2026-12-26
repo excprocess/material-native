@@ -569,6 +569,7 @@ export class M3EStatusBadge extends LitElement {
               name,
               isActive,
               this._config?.confirm_toggle,
+              this._config?.entity,
             );
             const confirmIcon =
               this._config?.icon || String(entity?.attributes?.icon || 'mdi:power');

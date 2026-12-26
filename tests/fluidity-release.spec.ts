@@ -434,47 +434,65 @@ test('Desktop FLIP Morph: Media Player Cast open/close morphs height & width smo
 
     const m3eDlg = popup.shadowRoot!.querySelector('m3e-dialog') as HTMLElement;
     const dlg = m3eDlg.shadowRoot!.querySelector('dialog.m3e-dialog') as HTMLDialogElement;
+    const surface = m3eDlg.shadowRoot!.querySelector('.m3e-dialog-surface') as HTMLElement;
+    const slot = m3eDlg.shadowRoot!.querySelector('.m3e-dialog-side-slot') as HTMLElement;
     const readRect = () => {
       const r = dlg.getBoundingClientRect();
-      return { w: Math.round(r.width), h: Math.round(r.height), anims: dlg.getAnimations().length };
+      const s = slot.getBoundingClientRect();
+      const p = surface.getBoundingClientRect();
+      return {
+        w: Math.round(r.width),
+        h: Math.round(r.height),
+        slotW: Math.round(s.width),
+        slotLeft: Math.round(s.left),
+        primaryRight: Math.round(p.right),
+      };
     };
 
     const beforeOpen = readRect();
 
-    // Open Cast -> sample during 320ms FLIP morph
+    // Open Cast -> sample during 280ms CSS flex side-slot expansion
     popup._openCastSheet();
     await popup.updateComplete;
-    await new Promise((r) => setTimeout(r, 40));
-    const open40 = readRect();
+    await new Promise((r) => setTimeout(r, 60));
+    const open60 = readRect();
     await new Promise((r) => setTimeout(r, 80));
-    const open120 = readRect();
-    await new Promise((r) => setTimeout(r, 260));
+    const open140 = readRect();
+    await new Promise((r) => setTimeout(r, 240));
     const afterOpen = readRect();
 
-    // Close Cast -> must morph back immediately in ONE continuous gesture (no vertical stuck pause!)
+    // Close Cast -> sample during 280ms CSS flex side-slot collapse (zero overlap!)
     popup._closeCastSheet();
     await popup.updateComplete;
-    await new Promise((r) => setTimeout(r, 40));
-    const close40 = readRect();
-    await new Promise((r) => setTimeout(r, 90));
-    const close130 = readRect();
-    await new Promise((r) => setTimeout(r, 260));
+    await new Promise((r) => setTimeout(r, 60));
+    const close60 = readRect();
+    await new Promise((r) => setTimeout(r, 80));
+    const close140 = readRect();
+    await new Promise((r) => setTimeout(r, 240));
     const afterClose = readRect();
 
     popup.remove();
-    return { beforeOpen, open40, open120, afterOpen, close40, close130, afterClose };
+    return { beforeOpen, open60, open140, afterOpen, close60, close140, afterClose };
   });
 
-  // Verify real morph animation runs on open and height/width transition smoothly (not 1-frame snap)
-  expect(res.open40.anims).toBeGreaterThan(0);
-  expect(res.afterOpen.h).toBeGreaterThan(res.beforeOpen.h + 20);
-  expect(res.open40.h).toBeGreaterThan(res.beforeOpen.h);
-  expect(res.open40.h).toBeLessThan(res.afterOpen.h);
+  // Verify real CSS side-slot expansion (not 1-frame snap) and zero overlap
+  expect(res.beforeOpen.slotW).toBe(0);
+  expect(res.afterOpen.slotW).toBeGreaterThanOrEqual(320);
+  expect(
+    (res.open60.slotW > 10 && res.open60.slotW < res.afterOpen.slotW - 10) ||
+      (res.open140.slotW > 10 && res.open140.slotW < res.afterOpen.slotW - 10),
+  ).toBe(true);
+  expect(res.open60.slotLeft).toBeGreaterThanOrEqual(res.open60.primaryRight - 2);
+  expect(res.open140.slotLeft).toBeGreaterThanOrEqual(res.open140.primaryRight - 2);
 
-  // Verify close starts morphing immediately at 40ms (no 220ms vertical freeze!) and returns to baseline
-  expect(res.close40.anims).toBeGreaterThan(0);
-  expect(res.close130.h).toBeLessThan(res.afterOpen.h);
-  expect(res.close130.h).toBeGreaterThan(res.beforeOpen.h - 2);
+  // Verify smooth close collapse with zero overlap and exact return to baseline
+  expect(
+    (res.close60.slotW > 10 && res.close60.slotW < res.afterOpen.slotW - 10) ||
+      (res.close140.slotW > 10 && res.close140.slotW < res.afterOpen.slotW - 10),
+  ).toBe(true);
+  expect(res.close60.slotLeft).toBeGreaterThanOrEqual(res.close60.primaryRight - 2);
+  expect(res.close140.slotLeft).toBeGreaterThanOrEqual(res.close140.primaryRight - 2);
+  expect(res.afterClose.slotW).toBe(0);
   expect(Math.abs(res.afterClose.h - res.beforeOpen.h)).toBeLessThanOrEqual(2);
   expect(Math.abs(res.afterClose.w - res.beforeOpen.w)).toBeLessThanOrEqual(2);
   expect(errors).toEqual([]);

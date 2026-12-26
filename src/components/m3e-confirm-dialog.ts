@@ -98,6 +98,7 @@ export class M3EConfirmDialog extends LitElement {
         .open=${this.open}
         archetype="compact"
         .draggable=${true}
+        .expandable=${false}
         @m3e-close=${(e: Event) => {
           if (e.target !== e.currentTarget) return;
           this._emitCancel();

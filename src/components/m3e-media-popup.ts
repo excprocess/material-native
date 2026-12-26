@@ -642,14 +642,16 @@ export class M3EMediaPopup extends LitElement {
       return renderCastBody();
     }
 
+    const isSplitOpen = !this.hideCastToggle && this._castSheetOpen;
+
     return html`
       <m3e-dialog
-        class="is-media-2pane ${!this.hideCastToggle && this._castSheetOpen ? 'has-cast-pane' : ''}"
+        class="is-media-2pane ${isSplitOpen ? 'has-cast-pane' : ''}"
         data-progress-style=${this.progressStyle === 'flat' ? 'flat' : 'wavy'}
         .open=${this._open}
         .originRect=${this._originRect}
         .archetype=${this.fullscreen ? 'fullscreen' : 'two-pane'}
-        .hasSidePane=${!this.hideCastToggle && this._castSheetOpen}
+        .hasSidePane=${isSplitOpen}
         style="--m3e-pane-cols: 300px 1fr; --m3e-pane-gap: 32px; --m3e-dialog-wide-width: 820px; ${paletteVars}"
         @m3e-close=${(e: Event) => {
           if (e.target !== e.currentTarget) return;
@@ -943,7 +945,10 @@ export class M3EMediaPopup extends LitElement {
                         this._castSheetOpen = false;
                       }}
                       @m3e-sub-closed=${() => {
-                        this._castSheetOpen = false;
+                        // Guard against stale close event firing after a rapid reopen
+                        if (!this._castSheetOpen) {
+                          this._castSheetOpen = false;
+                        }
                       }}
                     >
                       ${renderCastBody()}

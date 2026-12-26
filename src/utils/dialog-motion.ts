@@ -316,7 +316,7 @@ function installGlobalDialogListeners(): void {
 
 export function animateDialogOpen(
   surface: HTMLElement | undefined | null,
-  originRect?: DOMRect | null,
+  _originRect?: DOMRect | null,
 ): void {
   if (!surface) return;
   const dialog = surface.closest('dialog');
@@ -326,6 +326,14 @@ export function animateDialogOpen(
   surface.style.transition = '';
   for (const a of surface.getAnimations()) {
     a.cancel();
+  }
+
+  if (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ) {
+    return;
   }
 
   const isMobile = window.matchMedia('(max-width: 600px)').matches;
@@ -348,36 +356,6 @@ export function animateDialogOpen(
     return;
   }
 
-  if (originRect && !isMobile) {
-    const targetRect = surface.getBoundingClientRect();
-    if (targetRect.width > 0 && targetRect.height > 0) {
-      const dx = originRect.left + originRect.width / 2 - (targetRect.left + targetRect.width / 2);
-      const dy = originRect.top + originRect.height / 2 - (targetRect.top + targetRect.height / 2);
-      const sx = Math.max(0.35, Math.min(1, originRect.width / targetRect.width));
-      const sy = Math.max(0.22, Math.min(1, originRect.height / targetRect.height));
-
-      surface.animate(
-        [
-          {
-            transform: `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`,
-            borderRadius: '28px',
-            opacity: 0.65,
-          },
-          {
-            transform: 'translate3d(0, 0, 0) scale(1, 1)',
-            borderRadius: '32px',
-            opacity: 1,
-          },
-        ],
-        {
-          duration: 320,
-          easing: M3_EMPHASIZED_DECEL,
-        },
-      );
-      return;
-    }
-  }
-
   surface.animate(
     isMobile
       ? [
@@ -385,12 +363,12 @@ export function animateDialogOpen(
           { transform: 'translate3d(0, 0, 0)' },
         ]
       : [
-          { transform: 'translate3d(0, 12px, 0) scale(0.94)', opacity: 0 },
+          { transform: 'translate3d(0, 8px, 0) scale(0.95)', opacity: 0 },
           { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
         ],
     {
-      duration: isMobile ? 300 : 260,
-      easing: M3_EMPHASIZED_DECEL,
+      duration: isMobile ? 300 : 220,
+      easing: isMobile ? M3_EMPHASIZED_DECEL : 'cubic-bezier(0.2, 0, 0, 1)',
     },
   );
 }
@@ -467,11 +445,34 @@ export function animateDialogClose(
     }
   }
 
+  const reducedMotion =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (reducedMotion) {
+    if (dialog.open) {
+      try {
+        dialog.close();
+      } catch {
+        // ignore
+      }
+    }
+    dialog.removeAttribute('open');
+    dialog.classList.remove('is-closing');
+    dialog.style.pointerEvents = '';
+    surface.style.pointerEvents = '';
+    surface.style.transform = '';
+    surface.style.transition = '';
+    onDone();
+    return;
+  }
+
   const anim = hasDesktopSidePane
     ? dialog.animate(
         [
-          { transform: 'scale(1)', opacity: 1 },
-          { transform: 'scale(0.95)', opacity: 0 },
+          { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
+          { transform: 'translate3d(0, 6px, 0) scale(0.96)', opacity: 0 },
         ],
         {
           duration: 180,
@@ -492,10 +493,10 @@ export function animateDialogClose(
               ]
             : [
                 { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
-                { transform: 'translate3d(0, 10px, 0) scale(0.94)', opacity: 0 },
+                { transform: 'translate3d(0, 6px, 0) scale(0.96)', opacity: 0 },
               ],
         {
-          duration: isSideSheet ? 220 : isMobile ? mobileDuration : 190,
+          duration: isSideSheet ? 220 : isMobile ? mobileDuration : 180,
           easing: M3_EMPHASIZED_ACCEL,
           fill: 'forwards',
         },
@@ -864,7 +865,10 @@ export function animateSubSheetClose(
     return;
   }
   if (window.matchMedia('(min-width: 768px)').matches) {
-    window.setTimeout(onDone, 160);
+    const reduced =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.setTimeout(onDone, reduced ? 0 : 280);
     return;
   }
   if (!sheetEl) {

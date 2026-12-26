@@ -317,6 +317,7 @@ export class M3EStatusBadgeEditor extends LitElement {
               ? html`
                   <m3e-confirm-action-editor
                     .hass=${this.hass}
+                    .entityId=${this._config.entity}
                     .value=${this._config.confirm_toggle}
                     @m3e-confirm-changed=${(
                       e: CustomEvent<{ value: M3eConfirmConfig | undefined }>,

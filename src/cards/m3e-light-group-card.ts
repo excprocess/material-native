@@ -878,13 +878,10 @@ export class M3ELightGroupCard extends LitElement {
               .open=${this._popupOpen}
               .originRect=${this._popupOriginRect}
               .splitScroll=${true}
-              .archetype=${this._config?.popup_fullscreen
-                ? 'fullscreen'
-                : this._inspectedChildId
-                  ? 'single'
-                  : 'two-pane'}
+              .archetype=${this._config?.popup_fullscreen ? 'fullscreen' : 'two-pane'}
               .hasSidePane=${Boolean(this._inspectedChildId || this._pickerTarget)}
-              style="${accentCss}; --m3e-pane-cols: 280px 1fr; --m3e-pane-gap: 28px;"
+              .keepTwoPaneWithSide=${true}
+              style="${accentCss}; --m3e-pane-cols: 236px 1fr; --m3e-pane-gap: 24px; --m3e-dialog-wide-width: 720px; --m3e-side-pane-width: 360px;"
               @m3e-close=${(e: Event) => {
                 if (e.target !== e.currentTarget) return;
                 this._popupOpen = false;
@@ -910,7 +907,7 @@ export class M3ELightGroupCard extends LitElement {
                         }}
                       ></m3e-popup-header>
 
-              <div slot="primary" class="master-control-pane ${this._inspectedChildId ? 'hide-on-desktop' : ''}">
+              <div slot="primary" class="master-control-pane">
                           <m3e-light-control
                             .hass=${this.hass}
                             .entityId=${this._config.entity}
@@ -1463,32 +1460,16 @@ export class M3ELightGroupCard extends LitElement {
       }
 
       @media (min-width: 768px) {
-        dialog.group-dialog.is-wide-2pane {
-          --m3e-pane-cols: 280px 1fr;
-          --m3e-pane-gap: 28px;
-        }
-
-        dialog.group-dialog[open].has-side-pane .child-sheet.m3e-side-pane,
-        dialog.group-dialog[open].has-side-pane .picker-sheet.m3e-side-pane {
-          --m3e-side-pane-width: 380px;
-        }
-
-        .master-control-pane.hide-on-desktop {
-          display: none;
-        }
-
-        dialog.group-dialog[open].has-child-detail .master-control-pane {
-          display: none;
-        }
-
         .master-control-pane {
-          max-width: 280px;
+          flex: 0 0 auto;
+          width: 236px;
+          max-width: 236px;
           margin-inline: auto;
         }
 
         .popup-child-grid {
-          max-width: 560px;
           width: 100%;
+          max-width: 460px;
           margin-inline: auto;
         }
 

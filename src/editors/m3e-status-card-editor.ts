@@ -640,6 +640,7 @@ export class M3EStatusCardEditor extends LitElement {
               ? html`
                   <m3e-confirm-action-editor
                     .hass=${this.hass}
+                    .entityId=${entityId}
                     .value=${this._config.confirm_toggle}
                     @m3e-confirm-changed=${(
                       e: CustomEvent<{ value: M3eConfirmConfig | undefined }>,
