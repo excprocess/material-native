@@ -966,13 +966,19 @@ test('7. Media Player Cast: synchronized direct open, continuous Done morph (no 
       (subSheet.shadowRoot!.querySelector('.close-btn') as HTMLElement).click();
     }
 
-    const morphSamples: Array<{ t: number; w: number; h: number }> = [];
+    const morphSamples: Array<{ t: number; w: number; h: number; bodyOp: number }> = [];
+    const bodyEl = surface.querySelector('.m3e-dialog-body') as HTMLElement;
     let prev = 0;
-    for (const t of [40, 100, 160, 320]) {
+    for (const t of [20, 40, 50, 90, 150, 200, 340]) {
       await wait(t - prev);
       prev = t;
-      const r = stage.getBoundingClientRect();
-      morphSamples.push({ t, w: Math.round(r.width), h: Math.round(r.height) });
+      const r = surface.getBoundingClientRect();
+      morphSamples.push({
+        t,
+        w: Math.round(r.width),
+        h: Math.round(r.height),
+        bodyOp: Number(parseFloat(getComputedStyle(bodyEl).opacity).toFixed(3)),
+      });
     }
     const afterDone = morphSamples[morphSamples.length - 1];
     const stageCs = getComputedStyle(stage);
@@ -1007,7 +1013,7 @@ test('7. Media Player Cast: synchronized direct open, continuous Done morph (no 
       castLayoutDirect,
       castLayoutReopen,
       beforeDoneW: Math.round(beforeDone.width),
-      beforeDoneH: Math.round(beforeDone.height),
+      beforeDoneH: Math.round(surfaceOpenRect.height),
       afterDoneW: afterDone.w,
       afterDoneH: afterDone.h,
       morphSamples,
@@ -1033,10 +1039,29 @@ test('7. Media Player Cast: synchronized direct open, continuous Done morph (no 
   for (const s of res.morphSamples) {
     expect(s.w, `width at t=${s.t}ms must not drop to narrow vertical phase`).toBeGreaterThanOrEqual(minAllowedW);
   }
-  const hasIntermediateH = res.morphSamples.some(
-    (s) => s.h > res.afterDoneH + 10 && s.h < res.beforeDoneH - 10,
+
+  // 1. Zero white flash at t=20ms, 50ms: horizontal body opacity must stay >= 0.70 (never 0)
+  const s20 = res.morphSamples.find((s) => s.t === 20)!;
+  const s50 = res.morphSamples.find((s) => s.t === 50)!;
+  expect(s20.bodyOp).toBeGreaterThanOrEqual(0.7);
+  expect(s50.bodyOp).toBeGreaterThanOrEqual(0.7);
+
+  // 2. Real continuous height reduction of the white surface (zero 240ms 1-frame snap)
+  const hBefore = res.beforeDoneH;
+  const hAfter = res.afterDoneH;
+  const totalDelta = hBefore - hAfter;
+  expect(totalDelta).toBeGreaterThanOrEqual(120);
+  const h90 = res.morphSamples.find((s) => s.t === 90)!.h;
+  const h150 = res.morphSamples.find((s) => s.t === 150)!.h;
+  const h200 = res.morphSamples.find((s) => s.t === 200)!.h;
+  expect(h90, `h90=${h90} must drop >25% from hBefore=${hBefore} toward hAfter=${hAfter}`).toBeLessThan(
+    hBefore - totalDelta * 0.25,
   );
-  expect(hasIntermediateH, `height must animate smoothly from ${res.beforeDoneH} to ${res.afterDoneH}`).toBe(true);
+  expect(h150, `h150=${h150} must be at least 15px lower than h90=${h90}`).toBeLessThan(h90 - 15);
+  expect(h200 - hAfter, `no >40% snap between t=200ms (${h200}) and settle (${hAfter})`).toBeLessThanOrEqual(
+    totalDelta * 0.4,
+  );
+
   for (const r of res.closedCorners) {
     expect(r).toBeGreaterThanOrEqual(24);
   }

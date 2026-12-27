@@ -220,12 +220,18 @@ export class M3EDialog extends LitElement {
     const bodyEl = this._surfaceEl?.querySelector('.m3e-dialog-body') as HTMLElement | null;
     if (bodyEl && typeof bodyEl.animate === 'function') {
       this._morphChildAnims.push(
-        bodyEl.animate([{ opacity: 0 }, { opacity: 1 }], {
-          duration: 160,
-          delay: 40,
-          easing: 'cubic-bezier(0.2, 0, 0, 1)',
-          fill: 'backwards',
-        }),
+        isOpeningSide
+          ? bodyEl.animate([{ opacity: 0 }, { opacity: 1 }], {
+              duration: 160,
+              delay: 40,
+              easing: 'cubic-bezier(0.2, 0, 0, 1)',
+              fill: 'backwards',
+            })
+          : bodyEl.animate([{ opacity: 0.82 }, { opacity: 1 }], {
+              duration: 120,
+              delay: 0,
+              easing: 'cubic-bezier(0.2, 0, 0, 1)',
+            }),
       );
     }
     if (isOpeningSide && this._sideInnerEl && typeof this._sideInnerEl.animate === 'function') {
@@ -865,7 +871,11 @@ export class M3EDialog extends LitElement {
                     </div>
                   </div>
                 </div>
-                <div class="m3e-dialog-side-slot" ?data-side-open=${this._sideSlotOpen}>
+                <div
+                  class="m3e-dialog-side-slot"
+                  ?data-side-open=${this._sideSlotOpen}
+                  ?data-side-collapsed=${!this._sideSlotOpen && !this._sideSlotClosing && !this._pendingSideSlotExpand}
+                >
                   <div class="m3e-dialog-side-inner">
                     <slot name="side-pane"></slot>
                     ${this._headerSubAction
@@ -1199,12 +1209,18 @@ export class M3EDialog extends LitElement {
         }
 
         dialog.m3e-dialog[open] .m3e-dialog-stage[data-morphing="close-side"] {
-          align-items: center;
+          align-items: stretch;
           justify-content: center;
+          overflow: hidden;
         }
 
         dialog.m3e-dialog[open] .m3e-dialog-stage[data-morphing="close-side"] .m3e-dialog-surface {
-          align-self: center;
+          align-self: stretch;
+          height: 100%;
+        }
+
+        dialog.m3e-dialog[open] .m3e-dialog-stage[data-morphing="close-side"] .m3e-dialog-body {
+          justify-content: center;
         }
 
         dialog.m3e-dialog[open].is-side-sheet:not(.is-fullscreen) {
@@ -1356,6 +1372,12 @@ export class M3EDialog extends LitElement {
           transition:
             width 280ms cubic-bezier(0.2, 0, 0, 1),
             opacity 180ms cubic-bezier(0.2, 0, 0, 1);
+        }
+
+        dialog.m3e-dialog[open] .m3e-dialog-side-slot[data-side-collapsed] {
+          height: 0;
+          max-height: 0;
+          overflow: hidden;
         }
 
         dialog.m3e-dialog[open] .m3e-dialog-side-slot[data-side-open] {
