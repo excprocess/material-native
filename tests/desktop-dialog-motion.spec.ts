@@ -1452,7 +1452,6 @@ test('11. Desktop Fullscreen (1280x800) with Collapsing Large Top App Bar: 100% 
   expect(Math.abs(atTop.top)).toBeLessThanOrEqual(1);
   expect(Math.abs(atTop.width - 1280)).toBeLessThanOrEqual(1);
   expect(Math.abs(atTop.height - 800)).toBeLessThanOrEqual(1);
-  expect(atTop.docOverflow).toBe('hidden');
   expect(atTop.compactOp).toBeLessThanOrEqual(0.05);
   expect(atTop.largeOp).toBeGreaterThanOrEqual(0.95);
   expect(atTop.scrollHeight).toBeGreaterThan(atTop.clientHeight + 200);
@@ -1496,4 +1495,172 @@ test('11. Desktop Fullscreen (1280x800) with Collapsing Large Top App Bar: 100% 
     return parseFloat(getComputedStyle(compactTitle).opacity);
   });
   expect(backTopOp).toBeLessThanOrEqual(0.05);
+});
+
+test('12. Desktop scroll preservation (zero reset to 0) + uniform spatial originRect motion from bottom-right card (zero Thermostat oval)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${baseUrl}/desktop-dialog-motion.html`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => Boolean((window as unknown as { __MOTION_READY__?: boolean }).__MOTION_READY__));
+
+  // A. Scroll preservation on window (scrollY = 600) & HA container (scrollTop = 600) across standard & fullscreen dialogs
+  await page.evaluate(async () => {
+    document.body.style.height = '2600px';
+    const mount = document.getElementById('mount')!;
+    mount.innerHTML = '';
+    mount.style.maxWidth = 'none';
+
+    const haScroller = document.createElement('div');
+    haScroller.id = 'ha-scroller';
+    haScroller.style.cssText = 'position:fixed;left:0;top:0;width:240px;height:300px;overflow-y:auto;';
+    haScroller.innerHTML = '<div style="height:1800px;">HA Scroller</div>';
+    mount.appendChild(haScroller);
+    haScroller.scrollTop = 600;
+    window.scrollTo(0, 600);
+
+    const card = document.createElement('m3e-status-card') as HTMLElement & {
+      setConfig: (c: Record<string, unknown>) => void;
+      hass: unknown;
+      openPopup: (origin?: DOMRect) => void;
+      closePopup: () => void;
+      updateComplete: Promise<unknown>;
+    };
+    card.id = 'scroll-card';
+    card.style.cssText = 'position:absolute;left:820px;top:1160px;width:280px;';
+    card.setConfig({ type: 'custom:m3e-status-card', entity: 'sensor.illuminance' });
+    card.hass = {
+      language: 'it',
+      callService: () => {},
+      callWS: async () => ({}),
+      states: {
+        'sensor.illuminance': {
+          entity_id: 'sensor.illuminance',
+          state: '142',
+          attributes: { friendly_name: 'Illuminance', device_class: 'illuminance', unit_of_measurement: 'lx' },
+          last_changed: new Date().toISOString(),
+          last_updated: new Date().toISOString(),
+        },
+      },
+    };
+    mount.appendChild(card);
+    await card.updateComplete;
+  });
+
+  // Open standard popup from bottom-right card (viewport center ~960, 620) & measure early spatial position
+  const spatialRes = await page.evaluate(async () => {
+    const card = document.getElementById('scroll-card') as HTMLElement & {
+      openPopup: (origin?: DOMRect) => void;
+      closePopup: () => void;
+      updateComplete: Promise<unknown>;
+    };
+    const originRect = new DOMRect(820, 560, 280, 120); // center = (960, 620)
+    card.openPopup(originRect);
+    await card.updateComplete;
+    await new Promise((r) => setTimeout(r, 25));
+
+    const dlg = card.shadowRoot!.querySelector('m3e-dialog')!;
+    const stage = dlg.shadowRoot!.querySelector('.m3e-dialog-stage') as HTMLElement;
+    const earlyR = stage.getBoundingClientRect();
+    const scrollAfterOpen = {
+      winY: window.scrollY,
+      haTop: (document.getElementById('ha-scroller') as HTMLElement).scrollTop,
+    };
+
+    await new Promise((r) => setTimeout(r, 280));
+    const settledR = stage.getBoundingClientRect();
+    return {
+      earlyCenterX: earlyR.left + earlyR.width / 2,
+      earlyCenterY: earlyR.top + earlyR.height / 2,
+      settledCenterX: settledR.left + settledR.width / 2,
+      settledCenterY: settledR.top + settledR.height / 2,
+      scrollAfterOpen,
+    };
+  });
+
+  console.log('[Motion#12A] Spatial origin & scroll:', JSON.stringify(spatialRes));
+  expect(Math.abs(spatialRes.scrollAfterOpen.winY - 600)).toBeLessThanOrEqual(1);
+  expect(Math.abs(spatialRes.scrollAfterOpen.haTop - 600)).toBeLessThanOrEqual(1);
+  expect(spatialRes.earlyCenterX).toBeGreaterThan(spatialRes.settledCenterX + 20);
+  expect(spatialRes.earlyCenterY).toBeGreaterThan(spatialRes.settledCenterY + 15);
+
+  // Wheel on external backdrop -> background scroll stays locked at 600
+  await page.mouse.move(40, 400);
+  await page.mouse.wheel(0, 300);
+  await page.waitForTimeout(100);
+
+  const afterWheelAndClose = await page.evaluate(async () => {
+    const winDuringWheel = window.scrollY;
+    const card = document.getElementById('scroll-card') as HTMLElement & { closePopup: () => void };
+    card.closePopup();
+    await new Promise((r) => setTimeout(r, 280));
+    return {
+      winDuringWheel,
+      winAfterClose: window.scrollY,
+      haAfterClose: (document.getElementById('ha-scroller') as HTMLElement).scrollTop,
+    };
+  });
+
+  expect(Math.abs(afterWheelAndClose.winDuringWheel - 600)).toBeLessThanOrEqual(1);
+  expect(Math.abs(afterWheelAndClose.winAfterClose - 600)).toBeLessThanOrEqual(1);
+  expect(Math.abs(afterWheelAndClose.haAfterClose - 600)).toBeLessThanOrEqual(1);
+
+  // B. Thermostat opened from bottom-right card -> uniform scale (dialWidth === dialHeight in every frame!)
+  const thermoDial = await page.evaluate(async () => {
+    const mount = document.getElementById('mount')!;
+    const card = document.createElement('m3e-thermostat-card') as HTMLElement & {
+      setConfig: (c: Record<string, unknown>) => void;
+      hass: unknown;
+      updateComplete: Promise<unknown>;
+    };
+    const now = new Date().toISOString();
+    card.setConfig({ type: 'custom:m3e-thermostat-card', entity: 'climate.salone' });
+    card.hass = {
+      language: 'it',
+      callService: async () => {},
+      states: {
+        'climate.salone': {
+          entity_id: 'climate.salone',
+          state: 'heat',
+          attributes: {
+            friendly_name: 'Clima Salone',
+            current_temperature: 21.5,
+            temperature: 22,
+            min_temp: 16,
+            max_temp: 30,
+            hvac_modes: ['off', 'heat', 'cool'],
+          },
+          last_changed: now,
+          last_updated: now,
+        },
+      },
+    };
+    mount.appendChild(card);
+    await card.updateComplete;
+
+    const statusHost = card.shadowRoot!.querySelector('m3e-status-card') as HTMLElement & {
+      openPopup: (origin?: DOMRect) => void;
+      updateComplete: Promise<unknown>;
+    };
+    statusHost.openPopup(new DOMRect(820, 560, 280, 120));
+    await statusHost.updateComplete;
+
+    const diffs: number[] = [];
+    for (const ms of [25, 65, 120, 260]) {
+      await new Promise((r) => setTimeout(r, ms === 25 ? 25 : 45));
+      const dial = statusHost.shadowRoot!.querySelector('m3e-climate-dial') as HTMLElement | null;
+      const svg = (dial?.shadowRoot?.querySelector('svg') ?? dial) as HTMLElement | null;
+      if (svg) {
+        const r = svg.getBoundingClientRect();
+        diffs.push(Math.abs(r.width - r.height));
+      }
+    }
+    return { diffs, winScrollY: window.scrollY };
+  });
+
+  expect(thermoDial.diffs.length).toBeGreaterThanOrEqual(3);
+  for (const d of thermoDial.diffs) {
+    expect(d).toBeLessThanOrEqual(2);
+  }
+  expect(Math.abs(thermoDial.winScrollY - 600)).toBeLessThanOrEqual(1);
 });

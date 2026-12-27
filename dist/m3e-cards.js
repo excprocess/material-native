@@ -3,18 +3,18 @@
  * Copyright 2019 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const Ga = globalThis, Jl = Ga.ShadowRoot && (Ga.ShadyCSS === void 0 || Ga.ShadyCSS.nativeShadow) && "adoptedStyleSheets" in Document.prototype && "replace" in CSSStyleSheet.prototype, Ql = Symbol(), Nc = /* @__PURE__ */ new WeakMap();
-let Vp = class {
+const Ga = globalThis, Yl = Ga.ShadowRoot && (Ga.ShadyCSS === void 0 || Ga.ShadyCSS.nativeShadow) && "adoptedStyleSheets" in Document.prototype && "replace" in CSSStyleSheet.prototype, Xl = Symbol(), Lc = /* @__PURE__ */ new WeakMap();
+let jp = class {
   constructor(t, i, s) {
-    if (this._$cssResult$ = !0, s !== Ql) throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");
+    if (this._$cssResult$ = !0, s !== Xl) throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");
     this.cssText = t, this.t = i;
   }
   get styleSheet() {
     let t = this.o;
     const i = this.t;
-    if (Jl && t === void 0) {
+    if (Yl && t === void 0) {
       const s = i !== void 0 && i.length === 1;
-      s && (t = Nc.get(i)), t === void 0 && ((this.o = t = new CSSStyleSheet()).replaceSync(this.cssText), s && Nc.set(i, t));
+      s && (t = Lc.get(i)), t === void 0 && ((this.o = t = new CSSStyleSheet()).replaceSync(this.cssText), s && Lc.set(i, t));
     }
     return t;
   }
@@ -22,33 +22,33 @@ let Vp = class {
     return this.cssText;
   }
 };
-const pu = (e) => new Vp(typeof e == "string" ? e : e + "", void 0, Ql), F = (e, ...t) => {
+const hu = (e) => new jp(typeof e == "string" ? e : e + "", void 0, Xl), F = (e, ...t) => {
   const i = e.length === 1 ? e[0] : t.reduce((s, n, o) => s + ((a) => {
     if (a._$cssResult$ === !0) return a.cssText;
     if (typeof a == "number") return a;
     throw Error("Value passed to 'css' function must be a 'css' function result: " + a + ". Use 'unsafeCSS' to pass non-literal values, but take care to ensure page security.");
   })(n) + e[o + 1], e[0]);
-  return new Vp(i, e, Ql);
-}, hu = (e, t) => {
-  if (Jl) e.adoptedStyleSheets = t.map((i) => i instanceof CSSStyleSheet ? i : i.styleSheet);
+  return new jp(i, e, Xl);
+}, uu = (e, t) => {
+  if (Yl) e.adoptedStyleSheets = t.map((i) => i instanceof CSSStyleSheet ? i : i.styleSheet);
   else for (const i of t) {
     const s = document.createElement("style"), n = Ga.litNonce;
     n !== void 0 && s.setAttribute("nonce", n), s.textContent = i.cssText, e.appendChild(s);
   }
-}, Fc = Jl ? (e) => e : (e) => e instanceof CSSStyleSheet ? ((t) => {
+}, Rc = Yl ? (e) => e : (e) => e instanceof CSSStyleSheet ? ((t) => {
   let i = "";
   for (const s of t.cssRules) i += s.cssText;
-  return pu(i);
+  return hu(i);
 })(e) : e;
 /**
  * @license
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const { is: uu, defineProperty: mu, getOwnPropertyDescriptor: fu, getOwnPropertyNames: gu, getOwnPropertySymbols: _u, getPrototypeOf: bu } = Object, Er = globalThis, Bc = Er.trustedTypes, vu = Bc ? Bc.emptyScript : "", yu = Er.reactiveElementPolyfillSupport, aa = (e, t) => e, rr = { toAttribute(e, t) {
+const { is: mu, defineProperty: fu, getOwnPropertyDescriptor: gu, getOwnPropertyNames: _u, getOwnPropertySymbols: bu, getPrototypeOf: vu } = Object, Mr = globalThis, Nc = Mr.trustedTypes, yu = Nc ? Nc.emptyScript : "", xu = Mr.reactiveElementPolyfillSupport, aa = (e, t) => e, rr = { toAttribute(e, t) {
   switch (t) {
     case Boolean:
-      e = e ? vu : null;
+      e = e ? yu : null;
       break;
     case Object:
     case Array:
@@ -73,8 +73,8 @@ const { is: uu, defineProperty: mu, getOwnPropertyDescriptor: fu, getOwnProperty
       }
   }
   return i;
-} }, ec = (e, t) => !uu(e, t), Hc = { attribute: !0, type: String, converter: rr, reflect: !1, useDefault: !1, hasChanged: ec };
-Symbol.metadata ??= Symbol("metadata"), Er.litPropertyMetadata ??= /* @__PURE__ */ new WeakMap();
+} }, Jl = (e, t) => !mu(e, t), Fc = { attribute: !0, type: String, converter: rr, reflect: !1, useDefault: !1, hasChanged: Jl };
+Symbol.metadata ??= Symbol("metadata"), Mr.litPropertyMetadata ??= /* @__PURE__ */ new WeakMap();
 let Pn = class extends HTMLElement {
   static addInitializer(t) {
     this._$Ei(), (this.l ??= []).push(t);
@@ -82,14 +82,14 @@ let Pn = class extends HTMLElement {
   static get observedAttributes() {
     return this.finalize(), this._$Eh && [...this._$Eh.keys()];
   }
-  static createProperty(t, i = Hc) {
+  static createProperty(t, i = Fc) {
     if (i.state && (i.attribute = !1), this._$Ei(), this.prototype.hasOwnProperty(t) && ((i = Object.create(i)).wrapped = !0), this.elementProperties.set(t, i), !i.noAccessor) {
       const s = Symbol(), n = this.getPropertyDescriptor(t, s, i);
-      n !== void 0 && mu(this.prototype, t, n);
+      n !== void 0 && fu(this.prototype, t, n);
     }
   }
   static getPropertyDescriptor(t, i, s) {
-    const { get: n, set: o } = fu(this.prototype, t) ?? { get() {
+    const { get: n, set: o } = gu(this.prototype, t) ?? { get() {
       return this[i];
     }, set(a) {
       this[i] = a;
@@ -100,17 +100,17 @@ let Pn = class extends HTMLElement {
     }, configurable: !0, enumerable: !0 };
   }
   static getPropertyOptions(t) {
-    return this.elementProperties.get(t) ?? Hc;
+    return this.elementProperties.get(t) ?? Fc;
   }
   static _$Ei() {
     if (this.hasOwnProperty(aa("elementProperties"))) return;
-    const t = bu(this);
+    const t = vu(this);
     t.finalize(), t.l !== void 0 && (this.l = [...t.l]), this.elementProperties = new Map(t.elementProperties);
   }
   static finalize() {
     if (this.hasOwnProperty(aa("finalized"))) return;
     if (this.finalized = !0, this._$Ei(), this.hasOwnProperty(aa("properties"))) {
-      const i = this.properties, s = [...gu(i), ..._u(i)];
+      const i = this.properties, s = [..._u(i), ...bu(i)];
       for (const n of s) this.createProperty(n, i[n]);
     }
     const t = this[Symbol.metadata];
@@ -129,8 +129,8 @@ let Pn = class extends HTMLElement {
     const i = [];
     if (Array.isArray(t)) {
       const s = new Set(t.flat(1 / 0).reverse());
-      for (const n of s) i.unshift(Fc(n));
-    } else t !== void 0 && i.push(Fc(t));
+      for (const n of s) i.unshift(Rc(n));
+    } else t !== void 0 && i.push(Rc(t));
     return i;
   }
   static _$Eu(t, i) {
@@ -156,7 +156,7 @@ let Pn = class extends HTMLElement {
   }
   createRenderRoot() {
     const t = this.shadowRoot ?? this.attachShadow(this.constructor.shadowRootOptions);
-    return hu(t, this.constructor.elementStyles), t;
+    return uu(t, this.constructor.elementStyles), t;
   }
   connectedCallback() {
     this.renderRoot ??= this.createRenderRoot(), this.enableUpdating(!0), this._$EO?.forEach((t) => t.hostConnected?.());
@@ -188,7 +188,7 @@ let Pn = class extends HTMLElement {
   requestUpdate(t, i, s, n = !1, o) {
     if (t !== void 0) {
       const a = this.constructor;
-      if (n === !1 && (o = this[t]), s ??= a.getPropertyOptions(t), !((s.hasChanged ?? ec)(o, i) || s.useDefault && s.reflect && o === this._$Ej?.get(t) && !this.hasAttribute(a._$Eu(t, s)))) return;
+      if (n === !1 && (o = this[t]), s ??= a.getPropertyOptions(t), !((s.hasChanged ?? Jl)(o, i) || s.useDefault && s.reflect && o === this._$Ej?.get(t) && !this.hasAttribute(a._$Eu(t, s)))) return;
       this.C(t, i, s);
     }
     this.isUpdatePending === !1 && (this._$ES = this._$EP());
@@ -256,48 +256,48 @@ let Pn = class extends HTMLElement {
   firstUpdated(t) {
   }
 };
-Pn.elementStyles = [], Pn.shadowRootOptions = { mode: "open" }, Pn[aa("elementProperties")] = /* @__PURE__ */ new Map(), Pn[aa("finalized")] = /* @__PURE__ */ new Map(), yu?.({ ReactiveElement: Pn }), (Er.reactiveElementVersions ??= []).push("2.1.2");
+Pn.elementStyles = [], Pn.shadowRootOptions = { mode: "open" }, Pn[aa("elementProperties")] = /* @__PURE__ */ new Map(), Pn[aa("finalized")] = /* @__PURE__ */ new Map(), xu?.({ ReactiveElement: Pn }), (Mr.reactiveElementVersions ??= []).push("2.1.2");
 /**
  * @license
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const tc = globalThis, jc = (e) => e, lr = tc.trustedTypes, Uc = lr ? lr.createPolicy("lit-html", { createHTML: (e) => e }) : void 0, Wp = "$lit$", xs = `lit$${Math.random().toFixed(9).slice(2)}$`, qp = "?" + xs, xu = `<${qp}>`, sn = document, ha = () => sn.createComment(""), ua = (e) => e === null || typeof e != "object" && typeof e != "function", ic = Array.isArray, wu = (e) => ic(e) || typeof e?.[Symbol.iterator] == "function", Xr = `[ 	
-\f\r]`, Bo = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, Vc = /-->/g, Wc = />/g, Ns = RegExp(`>|${Xr}(?:([^\\s"'>=/]+)(${Xr}*=${Xr}*(?:[^ 	
-\f\r"'\`<>=]|("|')|))|$)`, "g"), qc = /'/g, Kc = /"/g, Kp = /^(?:script|style|textarea|title)$/i, Zp = (e) => (t, ...i) => ({ _$litType$: e, strings: t, values: i }), p = Zp(1), X = Zp(2), Xi = Symbol.for("lit-noChange"), g = Symbol.for("lit-nothing"), Zc = /* @__PURE__ */ new WeakMap(), Xs = sn.createTreeWalker(sn, 129);
-function Gp(e, t) {
-  if (!ic(e) || !e.hasOwnProperty("raw")) throw Error("invalid template strings array");
-  return Uc !== void 0 ? Uc.createHTML(t) : t;
+const Ql = globalThis, Bc = (e) => e, lr = Ql.trustedTypes, Hc = lr ? lr.createPolicy("lit-html", { createHTML: (e) => e }) : void 0, Up = "$lit$", xs = `lit$${Math.random().toFixed(9).slice(2)}$`, Vp = "?" + xs, wu = `<${Vp}>`, sn = document, ha = () => sn.createComment(""), ua = (e) => e === null || typeof e != "object" && typeof e != "function", ec = Array.isArray, $u = (e) => ec(e) || typeof e?.[Symbol.iterator] == "function", Yr = `[ 	
+\f\r]`, Bo = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, jc = /-->/g, Uc = />/g, Ns = RegExp(`>|${Yr}(?:([^\\s"'>=/]+)(${Yr}*=${Yr}*(?:[^ 	
+\f\r"'\`<>=]|("|')|))|$)`, "g"), Vc = /'/g, Wc = /"/g, Wp = /^(?:script|style|textarea|title)$/i, qp = (e) => (t, ...i) => ({ _$litType$: e, strings: t, values: i }), p = qp(1), X = qp(2), Xi = Symbol.for("lit-noChange"), g = Symbol.for("lit-nothing"), qc = /* @__PURE__ */ new WeakMap(), Xs = sn.createTreeWalker(sn, 129);
+function Kp(e, t) {
+  if (!ec(e) || !e.hasOwnProperty("raw")) throw Error("invalid template strings array");
+  return Hc !== void 0 ? Hc.createHTML(t) : t;
 }
-const $u = (e, t) => {
+const Su = (e, t) => {
   const i = e.length - 1, s = [];
   let n, o = t === 2 ? "<svg>" : t === 3 ? "<math>" : "", a = Bo;
   for (let r = 0; r < i; r++) {
     const l = e[r];
     let c, d, h = -1, u = 0;
-    for (; u < l.length && (a.lastIndex = u, d = a.exec(l), d !== null); ) u = a.lastIndex, a === Bo ? d[1] === "!--" ? a = Vc : d[1] !== void 0 ? a = Wc : d[2] !== void 0 ? (Kp.test(d[2]) && (n = RegExp("</" + d[2], "g")), a = Ns) : d[3] !== void 0 && (a = Ns) : a === Ns ? d[0] === ">" ? (a = n ?? Bo, h = -1) : d[1] === void 0 ? h = -2 : (h = a.lastIndex - d[2].length, c = d[1], a = d[3] === void 0 ? Ns : d[3] === '"' ? Kc : qc) : a === Kc || a === qc ? a = Ns : a === Vc || a === Wc ? a = Bo : (a = Ns, n = void 0);
+    for (; u < l.length && (a.lastIndex = u, d = a.exec(l), d !== null); ) u = a.lastIndex, a === Bo ? d[1] === "!--" ? a = jc : d[1] !== void 0 ? a = Uc : d[2] !== void 0 ? (Wp.test(d[2]) && (n = RegExp("</" + d[2], "g")), a = Ns) : d[3] !== void 0 && (a = Ns) : a === Ns ? d[0] === ">" ? (a = n ?? Bo, h = -1) : d[1] === void 0 ? h = -2 : (h = a.lastIndex - d[2].length, c = d[1], a = d[3] === void 0 ? Ns : d[3] === '"' ? Wc : Vc) : a === Wc || a === Vc ? a = Ns : a === jc || a === Uc ? a = Bo : (a = Ns, n = void 0);
     const m = a === Ns && e[r + 1].startsWith("/>") ? " " : "";
-    o += a === Bo ? l + xu : h >= 0 ? (s.push(c), l.slice(0, h) + Wp + l.slice(h) + xs + m) : l + xs + (h === -2 ? r : m);
+    o += a === Bo ? l + wu : h >= 0 ? (s.push(c), l.slice(0, h) + Up + l.slice(h) + xs + m) : l + xs + (h === -2 ? r : m);
   }
-  return [Gp(e, o + (e[i] || "<?>") + (t === 2 ? "</svg>" : t === 3 ? "</math>" : "")), s];
+  return [Kp(e, o + (e[i] || "<?>") + (t === 2 ? "</svg>" : t === 3 ? "</math>" : "")), s];
 };
 class ma {
   constructor({ strings: t, _$litType$: i }, s) {
     let n;
     this.parts = [];
     let o = 0, a = 0;
-    const r = t.length - 1, l = this.parts, [c, d] = $u(t, i);
+    const r = t.length - 1, l = this.parts, [c, d] = Su(t, i);
     if (this.el = ma.createElement(c, s), Xs.currentNode = this.el.content, i === 2 || i === 3) {
       const h = this.el.content.firstChild;
       h.replaceWith(...h.childNodes);
     }
     for (; (n = Xs.nextNode()) !== null && l.length < r; ) {
       if (n.nodeType === 1) {
-        if (n.hasAttributes()) for (const h of n.getAttributeNames()) if (h.endsWith(Wp)) {
+        if (n.hasAttributes()) for (const h of n.getAttributeNames()) if (h.endsWith(Up)) {
           const u = d[a++], m = n.getAttribute(h).split(xs), f = /([.?@])?(.*)/.exec(u);
-          l.push({ type: 1, index: o, name: f[2], strings: m, ctor: f[1] === "." ? ku : f[1] === "?" ? Cu : f[1] === "@" ? Mu : Tr }), n.removeAttribute(h);
+          l.push({ type: 1, index: o, name: f[2], strings: m, ctor: f[1] === "." ? Cu : f[1] === "?" ? Mu : f[1] === "@" ? Eu : Er }), n.removeAttribute(h);
         } else h.startsWith(xs) && (l.push({ type: 6, index: o }), n.removeAttribute(h));
-        if (Kp.test(n.tagName)) {
+        if (Wp.test(n.tagName)) {
           const h = n.textContent.split(xs), u = h.length - 1;
           if (u > 0) {
             n.textContent = lr ? lr.emptyScript : "";
@@ -305,7 +305,7 @@ class ma {
             n.append(h[u], ha());
           }
         }
-      } else if (n.nodeType === 8) if (n.data === qp) l.push({ type: 2, index: o });
+      } else if (n.nodeType === 8) if (n.data === Vp) l.push({ type: 2, index: o });
       else {
         let h = -1;
         for (; (h = n.data.indexOf(xs, h + 1)) !== -1; ) l.push({ type: 7, index: o }), h += xs.length - 1;
@@ -324,7 +324,7 @@ function Kn(e, t, i = e, s) {
   const o = ua(t) ? void 0 : t._$litDirective$;
   return n?.constructor !== o && (n?._$AO?.(!1), o === void 0 ? n = void 0 : (n = new o(e), n._$AT(e, i, s)), s !== void 0 ? (i._$Co ??= [])[s] = n : i._$Cl = n), n !== void 0 && (t = Kn(e, n._$AS(e, t.values), n, s)), t;
 }
-class Su {
+class ku {
   constructor(t, i) {
     this._$AV = [], this._$AN = void 0, this._$AD = t, this._$AM = i;
   }
@@ -341,7 +341,7 @@ class Su {
     for (; l !== void 0; ) {
       if (a === l.index) {
         let c;
-        l.type === 2 ? c = new $o(o, o.nextSibling, this, t) : l.type === 1 ? c = new l.ctor(o, l.name, l.strings, this, t) : l.type === 6 && (c = new Eu(o, this, t)), this._$AV.push(c), l = s[++r];
+        l.type === 2 ? c = new $o(o, o.nextSibling, this, t) : l.type === 1 ? c = new l.ctor(o, l.name, l.strings, this, t) : l.type === 6 && (c = new Tu(o, this, t)), this._$AV.push(c), l = s[++r];
       }
       a !== l?.index && (o = Xs.nextNode(), a++);
     }
@@ -371,7 +371,7 @@ class $o {
     return this._$AB;
   }
   _$AI(t, i = this) {
-    t = Kn(this, t, i), ua(t) ? t === g || t == null || t === "" ? (this._$AH !== g && this._$AR(), this._$AH = g) : t !== this._$AH && t !== Xi && this._(t) : t._$litType$ !== void 0 ? this.$(t) : t.nodeType !== void 0 ? this.T(t) : wu(t) ? this.k(t) : this._(t);
+    t = Kn(this, t, i), ua(t) ? t === g || t == null || t === "" ? (this._$AH !== g && this._$AR(), this._$AH = g) : t !== this._$AH && t !== Xi && this._(t) : t._$litType$ !== void 0 ? this.$(t) : t.nodeType !== void 0 ? this.T(t) : $u(t) ? this.k(t) : this._(t);
   }
   O(t) {
     return this._$AA.parentNode.insertBefore(t, this._$AB);
@@ -383,19 +383,19 @@ class $o {
     this._$AH !== g && ua(this._$AH) ? this._$AA.nextSibling.data = t : this.T(sn.createTextNode(t)), this._$AH = t;
   }
   $(t) {
-    const { values: i, _$litType$: s } = t, n = typeof s == "number" ? this._$AC(t) : (s.el === void 0 && (s.el = ma.createElement(Gp(s.h, s.h[0]), this.options)), s);
+    const { values: i, _$litType$: s } = t, n = typeof s == "number" ? this._$AC(t) : (s.el === void 0 && (s.el = ma.createElement(Kp(s.h, s.h[0]), this.options)), s);
     if (this._$AH?._$AD === n) this._$AH.p(i);
     else {
-      const o = new Su(n, this), a = o.u(this.options);
+      const o = new ku(n, this), a = o.u(this.options);
       o.p(i), this.T(a), this._$AH = o;
     }
   }
   _$AC(t) {
-    let i = Zc.get(t.strings);
-    return i === void 0 && Zc.set(t.strings, i = new ma(t)), i;
+    let i = qc.get(t.strings);
+    return i === void 0 && qc.set(t.strings, i = new ma(t)), i;
   }
   k(t) {
-    ic(this._$AH) || (this._$AH = [], this._$AR());
+    ec(this._$AH) || (this._$AH = [], this._$AR());
     const i = this._$AH;
     let s, n = 0;
     for (const o of t) n === i.length ? i.push(s = new $o(this.O(ha()), this.O(ha()), this, this.options)) : s = i[n], s._$AI(o), n++;
@@ -403,15 +403,15 @@ class $o {
   }
   _$AR(t = this._$AA.nextSibling, i) {
     for (this._$AP?.(!1, !0, i); t !== this._$AB; ) {
-      const s = jc(t).nextSibling;
-      jc(t).remove(), t = s;
+      const s = Bc(t).nextSibling;
+      Bc(t).remove(), t = s;
     }
   }
   setConnected(t) {
     this._$AM === void 0 && (this._$Cv = t, this._$AP?.(t));
   }
 }
-class Tr {
+class Er {
   get tagName() {
     return this.element.tagName;
   }
@@ -436,7 +436,7 @@ class Tr {
     t === g ? this.element.removeAttribute(this.name) : this.element.setAttribute(this.name, t ?? "");
   }
 }
-class ku extends Tr {
+class Cu extends Er {
   constructor() {
     super(...arguments), this.type = 3;
   }
@@ -444,7 +444,7 @@ class ku extends Tr {
     this.element[this.name] = t === g ? void 0 : t;
   }
 }
-class Cu extends Tr {
+class Mu extends Er {
   constructor() {
     super(...arguments), this.type = 4;
   }
@@ -452,7 +452,7 @@ class Cu extends Tr {
     this.element.toggleAttribute(this.name, !!t && t !== g);
   }
 }
-class Mu extends Tr {
+class Eu extends Er {
   constructor(t, i, s, n, o) {
     super(t, i, s, n, o), this.type = 5;
   }
@@ -465,7 +465,7 @@ class Mu extends Tr {
     typeof this._$AH == "function" ? this._$AH.call(this.options?.host ?? this.element, t) : this._$AH.handleEvent(t);
   }
 }
-class Eu {
+class Tu {
   constructor(t, i, s) {
     this.element = t, this.type = 6, this._$AN = void 0, this._$AM = i, this.options = s;
   }
@@ -476,9 +476,9 @@ class Eu {
     Kn(this, t);
   }
 }
-const Tu = { I: $o }, Pu = tc.litHtmlPolyfillSupport;
-Pu?.(ma, $o), (tc.litHtmlVersions ??= []).push("3.3.3");
-const Iu = (e, t, i) => {
+const Pu = { I: $o }, Iu = Ql.litHtmlPolyfillSupport;
+Iu?.(ma, $o), (Ql.litHtmlVersions ??= []).push("3.3.3");
+const Au = (e, t, i) => {
   const s = i?.renderBefore ?? t;
   let n = s._$litPart$;
   if (n === void 0) {
@@ -492,7 +492,7 @@ const Iu = (e, t, i) => {
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const sc = globalThis;
+const tc = globalThis;
 let B = class extends Pn {
   constructor() {
     super(...arguments), this.renderOptions = { host: this }, this._$Do = void 0;
@@ -503,7 +503,7 @@ let B = class extends Pn {
   }
   update(t) {
     const i = this.render();
-    this.hasUpdated || (this.renderOptions.isConnected = this.isConnected), super.update(t), this._$Do = Iu(i, this.renderRoot, this.renderOptions);
+    this.hasUpdated || (this.renderOptions.isConnected = this.isConnected), super.update(t), this._$Do = Au(i, this.renderRoot, this.renderOptions);
   }
   connectedCallback() {
     super.connectedCallback(), this._$Do?.setConnected(!0);
@@ -515,10 +515,10 @@ let B = class extends Pn {
     return Xi;
   }
 };
-B._$litElement$ = !0, B.finalized = !0, sc.litElementHydrateSupport?.({ LitElement: B });
-const Au = sc.litElementPolyfillSupport;
-Au?.({ LitElement: B });
-(sc.litElementVersions ??= []).push("4.2.2");
+B._$litElement$ = !0, B.finalized = !0, tc.litElementHydrateSupport?.({ LitElement: B });
+const zu = tc.litElementPolyfillSupport;
+zu?.({ LitElement: B });
+(tc.litElementVersions ??= []).push("4.2.2");
 /**
  * @license
  * Copyright 2017 Google LLC
@@ -534,7 +534,7 @@ const H = (e) => (t, i) => {
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const zu = { attribute: !0, type: String, converter: rr, reflect: !1, hasChanged: ec }, Du = (e = zu, t, i) => {
+const Du = { attribute: !0, type: String, converter: rr, reflect: !1, hasChanged: Jl }, Ou = (e = Du, t, i) => {
   const { kind: s, metadata: n } = i;
   let o = globalThis.litPropertyMetadata.get(n);
   if (o === void 0 && globalThis.litPropertyMetadata.set(n, o = /* @__PURE__ */ new Map()), s === "setter" && ((e = Object.create(e)).wrapped = !0), o.set(i.name, e), s === "accessor") {
@@ -556,7 +556,7 @@ const zu = { attribute: !0, type: String, converter: rr, reflect: !1, hasChanged
   throw Error("Unsupported decorator location: " + s);
 };
 function w(e) {
-  return (t, i) => typeof i == "object" ? Du(e, t, i) : ((s, n, o) => {
+  return (t, i) => typeof i == "object" ? Ou(e, t, i) : ((s, n, o) => {
     const a = n.hasOwnProperty(o);
     return n.constructor.createProperty(o, s), a ? Object.getOwnPropertyDescriptor(n, o) : void 0;
   })(e, t, i);
@@ -574,7 +574,7 @@ function b(e) {
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-function Ou(e) {
+function Lu(e) {
   return (t, i) => {
     const s = typeof t == "function" ? t : t[i];
     Object.assign(s, e);
@@ -585,7 +585,7 @@ function Ou(e) {
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const Lu = (e, t, i) => (i.configurable = !0, i.enumerable = !0, Reflect.decorate && typeof t != "object" && Object.defineProperty(e, t, i), i);
+const Ru = (e, t, i) => (i.configurable = !0, i.enumerable = !0, Reflect.decorate && typeof t != "object" && Object.defineProperty(e, t, i), i);
 /**
  * @license
  * Copyright 2017 Google LLC
@@ -594,7 +594,7 @@ const Lu = (e, t, i) => (i.configurable = !0, i.enumerable = !0, Reflect.decorat
 function U(e, t) {
   return (i, s, n) => {
     const o = (a) => a.renderRoot?.querySelector(e) ?? null;
-    return Lu(i, s, { get() {
+    return Ru(i, s, { get() {
       return o(this);
     } });
   };
@@ -604,8 +604,8 @@ function U(e, t) {
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const Pr = { ATTRIBUTE: 1, CHILD: 2 }, Ir = (e) => (...t) => ({ _$litDirective$: e, values: t });
-let Ar = class {
+const Tr = { ATTRIBUTE: 1, CHILD: 2 }, Pr = (e) => (...t) => ({ _$litDirective$: e, values: t });
+let Ir = class {
   constructor(t) {
   }
   get _$AU() {
@@ -626,9 +626,9 @@ let Ar = class {
  * Copyright 2018 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const ce = Ir(class extends Ar {
+const ce = Pr(class extends Ir {
   constructor(e) {
-    if (super(e), e.type !== Pr.ATTRIBUTE || e.name !== "class" || e.strings?.length > 2) throw Error("`classMap()` can only be used in the `class` attribute and must be the only part in the attribute.");
+    if (super(e), e.type !== Tr.ATTRIBUTE || e.name !== "class" || e.strings?.length > 2) throw Error("`classMap()` can only be used in the `class` attribute and must be the only part in the attribute.");
   }
   render(e) {
     return " " + Object.keys(e).filter((t) => e[t]).join(" ") + " ";
@@ -647,12 +647,12 @@ const ce = Ir(class extends Ar {
     }
     return Xi;
   }
-}), Yp = F`@keyframes m3e-ripple-expand{from{transform:translate(-50%,-50%) scale(0)}to{transform:translate(-50%,-50%) scale(1)}}.m3e-ripple{position:absolute !important;border-radius:50%;background:currentColor;opacity:0.12;pointer-events:none;z-index:0;transform:translate(-50%,-50%) scale(0);animation:m3e-ripple-expand 240ms cubic-bezier(0.2,0,0,1) forwards;transition:opacity 180ms cubic-bezier(0.2,0,0,1)}.m3e-ripple.is-fading{opacity:0 !important}.m3e-connected-group{display:flex;align-items:stretch;gap:2px}.m3e-connected-group.is-vertical{flex-direction:column}.m3e-connected-btn{--_r-outer:var(--m3e-connected-outer-radius,26px);--_r-inner:8px;--_tl:var(--_r-inner);--_tr:var(--_r-inner);--_br:var(--_r-inner);--_bl:var(--_r-inner);position:relative;overflow:hidden;user-select:none;-webkit-tap-highlight-color:transparent;border-radius:var(--_tl) var(--_tr) var(--_br) var(--_bl);transition:border-radius var(--m3e-spring-spatial-fast,350ms cubic-bezier(0.2,0,0,1)),background-color 180ms cubic-bezier(0.2,0,0,1),color 180ms cubic-bezier(0.2,0,0,1)}.m3e-connected-btn>*{position:relative;z-index:1}.m3e-connected-btn>.m3e-ripple{position:absolute;z-index:0}.m3e-connected-group:not(.is-vertical)>.m3e-connected-btn:first-child{--_tl:var(--_r-outer);--_bl:var(--_r-outer)}.m3e-connected-group:not(.is-vertical)>.m3e-connected-btn:last-child{--_tr:var(--_r-outer);--_br:var(--_r-outer)}.m3e-connected-group.is-vertical>.m3e-connected-btn:first-child{--_tl:var(--_r-outer);--_tr:var(--_r-outer)}.m3e-connected-group.is-vertical>.m3e-connected-btn:last-child{--_bl:var(--_r-outer);--_br:var(--_r-outer)}.m3e-connected-btn.is-pressed{--_r-inner:4px}.m3e-connected-btn.is-selected:not(.is-pressed){--_r-inner:var(--_r-outer)}.m3e-square-fab{position:relative;overflow:hidden;user-select:none;-webkit-tap-highlight-color:transparent;border:0;padding:0;border-radius:var(--m3e-fab-radius,16px);background:var(--md-sys-color-primary-container,#4c5c92);color:var(--md-sys-color-on-primary-container,#ced7ff);display:grid;place-items:center;cursor:pointer;transition:background-color 180ms cubic-bezier(0.2,0,0,1),color 180ms cubic-bezier(0.2,0,0,1)}.m3e-square-fab.is-elevated{box-shadow:var(--md-sys-elevation-level3,0 4px 12px rgba(0,0,0,0.16))}.m3e-square-fab>*{position:relative;z-index:1}.m3e-square-fab>.m3e-ripple{position:absolute;z-index:0}.m3e-icon-btn{position:relative;overflow:hidden;user-select:none;-webkit-tap-highlight-color:transparent;border-radius:var(--m3e-icon-btn-radius,50%);transition:border-radius var(--m3e-spring-spatial-fast,350ms cubic-bezier(0.2,0,0,1)),background-color 180ms cubic-bezier(0.2,0,0,1),color 180ms cubic-bezier(0.2,0,0,1)}.m3e-icon-btn.is-pressed{border-radius:var(--m3e-icon-btn-pressed-radius,14px)}.m3e-icon-btn>*{position:relative;z-index:1}.m3e-icon-btn>.m3e-ripple{position:absolute;z-index:0}.m3e-btn-filled,.m3e-btn-tonal,.m3e-btn-outlined,.m3e-btn-text{position:relative;overflow:hidden;appearance:none;height:var(--m3e-btn-height,44px);padding:0 20px;border:0;border-radius:22px;font-family:inherit;font-size:14px;font-weight:500;letter-spacing:0.1px;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;transition:border-radius var(--m3e-spring-spatial-fast,350ms cubic-bezier(0.2,0,0,1)),background-color 180ms cubic-bezier(0.2,0,0,1),color 180ms cubic-bezier(0.2,0,0,1),opacity 150ms ease}.m3e-btn-filled>*,.m3e-btn-tonal>*,.m3e-btn-outlined>*,.m3e-btn-text>*{position:relative;z-index:1}.m3e-btn-filled>.m3e-ripple,.m3e-btn-tonal>.m3e-ripple,.m3e-btn-outlined>.m3e-ripple,.m3e-btn-text>.m3e-ripple{position:absolute;z-index:0}.m3e-btn-filled{background:var(--md-sys-color-primary,#b5c4ff);color:var(--md-sys-color-on-primary,#1c2d60)}.m3e-btn-tonal{background:var(--md-sys-color-secondary-container,#40465c);color:var(--md-sys-color-on-secondary-container,#dbe1ff)}.m3e-btn-outlined{background:transparent;color:var(--md-sys-color-primary,#b5c4ff);border:1px solid var(--md-sys-color-outline,#8f909a)}.m3e-btn-text{background:transparent;color:var(--md-sys-color-primary,#b5c4ff);padding:0 12px}.m3e-btn-filled.is-pressed:not(:disabled),.m3e-btn-tonal.is-pressed:not(:disabled),.m3e-btn-outlined.is-pressed:not(:disabled),.m3e-btn-text.is-pressed:not(:disabled){border-radius:12px}.m3e-btn-filled:disabled,.m3e-btn-tonal:disabled,.m3e-btn-outlined:disabled,.m3e-btn-text:disabled{opacity:0.38;cursor:default}.m3e-segmented-btn{display:grid;grid-template-columns:1fr 1fr;height:40px;border:1px solid var(--md-sys-color-outline,#8f909a);border-radius:20px;background-color:transparent;overflow:hidden;box-sizing:border-box}.m3e-seg-option{position:relative;overflow:hidden;appearance:none;border:none;background:transparent;color:var(--md-sys-color-on-surface,#e4e2e7);font-family:inherit;font-size:14px;font-weight:500;letter-spacing:0.1px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0 12px;user-select:none;-webkit-tap-highlight-color:transparent;transition:background-color 200ms cubic-bezier(0.2,0,0,1),color 180ms cubic-bezier(0.2,0,0,1)}.m3e-seg-option>*{position:relative;z-index:1}.m3e-seg-option>.m3e-ripple{position:absolute;z-index:0}.m3e-seg-option + .m3e-seg-option{border-left:1px solid var(--md-sys-color-outline,#8f909a)}.m3e-seg-option.selected,.m3e-seg-option.active{background-color:var(--md-sys-color-secondary-container,#40465c);color:var(--md-sys-color-on-secondary-container,#dbe1ff);font-weight:600}.m3e-gh-segmented{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:0 !important;width:100%;min-height:var(--m3e-gh-seg-height,56px);border-radius:9999px;background:var(--m3e-gh-seg-bg,var(--md-sys-color-surface-container-high,#282930));overflow:hidden;box-sizing:border-box}.m3e-gh-seg-btn{position:relative;overflow:hidden;appearance:none;border:0;margin:0;min-height:var(--m3e-gh-seg-height,56px);padding:0 16px;background:transparent;color:var(--md-sys-color-on-surface,#e3e2e6);font:inherit;font-size:14.5px;font-weight:500;letter-spacing:0.1px;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;transform:none !important;box-sizing:border-box;transition:color 180ms cubic-bezier(0.2,0,0,1),background-color 180ms cubic-bezier(0.2,0,0,1),box-shadow 220ms cubic-bezier(0.2,0,0,1)}.m3e-gh-segmented>.m3e-gh-seg-btn:first-child{border-radius:9999px 0 0 9999px !important}.m3e-gh-segmented>.m3e-gh-seg-btn:last-child{border-radius:0 9999px 9999px 0 !important}.m3e-gh-segmented>.m3e-gh-seg-btn:not(:first-child):not(:last-child){border-radius:0 !important}.m3e-gh-seg-btn::before{content:'';position:absolute;left:var(--_gh-x,50%);top:var(--_gh-y,50%);width:260%;aspect-ratio:1 / 1;border-radius:50%;background:var(--m3e-gh-seg-active-bg,var(--md-sys-color-secondary-container,#40465c));transform:translate(-50%,-50%) scale(0);opacity:0;pointer-events:none;z-index:0;transition:transform 340ms cubic-bezier(0.2,0,0,1),opacity 220ms cubic-bezier(0.2,0,0,1)}.m3e-gh-seg-btn.is-selected::before,.m3e-gh-seg-btn.is-pulsing::before{transform:translate(-50%,-50%) scale(1);opacity:1}.m3e-gh-seg-btn>*{position:relative;z-index:1}.m3e-gh-seg-btn>.m3e-ripple{position:absolute;z-index:0}.m3e-gh-seg-btn ha-icon{--mdc-icon-size:18px;flex:0 0 auto;display:inline-flex}.m3e-gh-seg-btn:hover:not(.is-selected):not(.is-pulsing){background:color-mix(in srgb,currentColor 8%,transparent)}.m3e-gh-seg-btn.is-selected,.m3e-gh-seg-btn.is-pulsing{color:var(--m3e-gh-seg-active-fg,var(--md-sys-color-on-secondary-container,#dbe1ff));font-weight:600;box-shadow:inset 0 0 0 1.5px var( --m3e-gh-seg-active-border,color-mix(in srgb,var(--md-sys-color-on-secondary-container,#dbe1ff) 42%,transparent) )}.m3e-gh-seg-btn:focus-visible{outline:2px solid var(--md-sys-color-primary,#4c5c92);outline-offset:-3px}.m3e-seg-check-wrap{display:inline-flex;align-items:center;justify-content:center;width:0;opacity:0;margin-right:0;overflow:hidden;transform:scale(0.5);transition:width 200ms cubic-bezier(0.2,0,0,1),margin-right 200ms cubic-bezier(0.2,0,0,1),opacity 160ms ease,transform 200ms cubic-bezier(0.2,0,0,1)}.m3e-seg-check-wrap.is-shown{width:18px;margin-right:6px;opacity:1;transform:scale(1)}.m3e-seg-check{--mdc-icon-size:18px}.m3e-chips-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.m3e-filter-chip,.m3e-assist-chip{position:relative;overflow:hidden;appearance:none;border:1px solid var(--md-sys-color-outline,#8f909a);background:transparent;color:var(--md-sys-color-on-surface-variant,#c5c6d1);height:32px;padding:0 16px;border-radius:8px;display:inline-flex;align-items:center;gap:6px;font-family:inherit;font-size:13px;font-weight:500;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;transition:background-color 200ms cubic-bezier(0.2,0,0,1),border-color 180ms cubic-bezier(0.2,0,0,1),color 180ms cubic-bezier(0.2,0,0,1),padding 200ms cubic-bezier(0.2,0,0,1)}.m3e-filter-chip>*,.m3e-assist-chip>*{position:relative;z-index:1}.m3e-filter-chip>.m3e-ripple,.m3e-assist-chip>.m3e-ripple{position:absolute;z-index:0}.m3e-filter-chip:hover,.m3e-assist-chip:hover{background-color:color-mix(in srgb,var(--md-sys-color-on-surface,#e4e2e7) 8%,transparent)}.m3e-filter-chip.selected{border-color:transparent;padding:0 16px 0 8px;background-color:var(--md-sys-color-secondary-container,#40465c);color:var(--md-sys-color-on-secondary-container,#dbe1ff);font-weight:600}.m3e-chip-check-wrap{display:inline-flex;align-items:center;width:0;opacity:0;margin-right:0;overflow:hidden;transform:scale(0.5);transition:width 200ms cubic-bezier(0.2,0,0,1),margin-right 200ms cubic-bezier(0.2,0,0,1),opacity 160ms ease,transform 200ms cubic-bezier(0.2,0,0,1)}.m3e-chip-check-wrap.is-shown{width:18px;margin-right:2px;opacity:1;transform:scale(1)}.m3e-chip-icon{--mdc-icon-size:18px}.m3e-switch{position:relative;appearance:none;box-sizing:border-box;width:52px;height:32px;border-radius:9999px;border:none;box-shadow:inset 0 0 0 2px var(--md-sys-color-outline,#8f909a);background:var(--md-sys-color-surface-container-highest,#343438);padding:0;cursor:pointer;flex-shrink:0;overflow:visible;touch-action:pan-y;user-select:none;-webkit-tap-highlight-color:transparent;transition:background-color var(--m3e-spring-effects-fast,150ms cubic-bezier(0.2,0,0,1)),box-shadow var(--m3e-spring-effects-fast,150ms cubic-bezier(0.2,0,0,1))}.m3e-switch::after{content:'';position:absolute;inset:-8px -2px}.m3e-switch.is-on:not(.is-drag-off),.m3e-switch[aria-checked='true']:not(.is-drag-off),.m3e-switch.is-drag-on{box-shadow:none;background:var(--md-sys-color-primary,#b5c4ff)}.m3e-switch:disabled{opacity:0.38;cursor:default;pointer-events:none}.m3e-switch-thumb{position:absolute;left:16px;top:16px;width:16px;height:16px;border-radius:50%;background:var(--md-sys-color-outline,#8f909a);color:var(--md-sys-color-surface-container-highest,#343438);display:grid;place-items:center;pointer-events:none;transform:translate(-50%,-50%) translateX(var(--_switch-x,0px));transition:transform var(--m3e-spring-spatial-fast,350ms cubic-bezier(0.2,0,0,1)),width var(--m3e-spring-spatial-fast,350ms cubic-bezier(0.2,0,0,1)),height var(--m3e-spring-spatial-fast,350ms cubic-bezier(0.2,0,0,1)),background-color var(--m3e-spring-effects-fast,150ms cubic-bezier(0.2,0,0,1)),color var(--m3e-spring-effects-fast,150ms cubic-bezier(0.2,0,0,1))}.m3e-switch-thumb::before{content:'';position:absolute;left:50%;top:50%;width:40px;height:40px;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;background:var(--md-sys-color-on-surface,#e4e2e7);opacity:0;transition:opacity 150ms cubic-bezier(0.2,0,0,1),background-color 150ms cubic-bezier(0.2,0,0,1)}.m3e-switch.is-on:not(.is-drag-off) .m3e-switch-thumb::before,.m3e-switch[aria-checked='true']:not(.is-drag-off) .m3e-switch-thumb::before,.m3e-switch.is-drag-on .m3e-switch-thumb::before{background:var(--md-sys-color-primary,#b5c4ff)}.m3e-switch:hover:not(:disabled) .m3e-switch-thumb::before{opacity:0.08}.m3e-switch:focus-visible .m3e-switch-thumb::before,.m3e-switch.is-pressed:not(:disabled) .m3e-switch-thumb::before,.m3e-switch.is-dragging:not(:disabled) .m3e-switch-thumb::before{opacity:0.1}.m3e-switch.has-icon .m3e-switch-thumb,.m3e-switch:has(ha-icon,svg) .m3e-switch-thumb{width:24px;height:24px}.m3e-switch.is-on:not(.is-drag-off) .m3e-switch-thumb,.m3e-switch[aria-checked='true']:not(.is-drag-off) .m3e-switch-thumb,.m3e-switch.is-drag-on .m3e-switch-thumb{--_switch-x:20px;width:24px;height:24px;background:var(--md-sys-color-on-primary,#1c2d60);color:var(--md-sys-color-on-primary-container,var(--md-sys-color-primary,#b5c4ff))}.m3e-switch.is-pressed:not(:disabled) .m3e-switch-thumb,.m3e-switch.is-dragging:not(:disabled) .m3e-switch-thumb,.m3e-switch:active:not(:disabled) .m3e-switch-thumb{width:28px;height:28px}.m3e-switch.is-dragging .m3e-switch-thumb{transition:width var(--m3e-spring-spatial-fast,350ms cubic-bezier(0.2,0,0,1)),height var(--m3e-spring-spatial-fast,350ms cubic-bezier(0.2,0,0,1)),background-color var(--m3e-spring-effects-fast,150ms cubic-bezier(0.2,0,0,1)),color var(--m3e-spring-effects-fast,150ms cubic-bezier(0.2,0,0,1))}.m3e-switch-thumb ha-icon{position:relative;z-index:1;--mdc-icon-size:16px}.m3e-switch-thumb svg{position:relative;z-index:1;width:16px;height:16px}.m3e-text-field{display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:56px;padding:8px 16px;border-radius:4px 4px 0 0;background-color:var(--md-sys-color-surface-container-highest,#343438);border-bottom:1px solid var(--md-sys-color-on-surface-variant,#c5c6d1);box-sizing:border-box;transition:border-color 150ms cubic-bezier(0.2,0,0,1)}.m3e-text-field:focus-within{border-bottom:2px solid var(--md-sys-color-primary,#b5c4ff);padding-bottom:7px}.m3e-tf-label{font-size:12px;font-weight:500;line-height:16px;color:var(--md-sys-color-on-surface-variant,#c5c6d1)}.m3e-text-field:focus-within .m3e-tf-label{color:var(--md-sys-color-primary,#b5c4ff)}.m3e-tf-input{width:100%;border:0;padding:0;background:transparent;color:var(--md-sys-color-on-surface,#e4e2e7);caret-color:var(--md-sys-color-primary,#b5c4ff);font-family:inherit;font-size:16px;line-height:24px;outline:none}.m3e-tf-input::placeholder{color:var(--md-sys-color-on-surface-variant,#c5c6d1);opacity:0.7}.m3e-sheet-handle-zone{display:flex;justify-content:center;padding:4px 0 6px;cursor:grab;touch-action:none}.m3e-sheet-handle{width:36px;height:4px;border-radius:9999px;background:color-mix(in srgb,var(--md-sys-color-on-surface-variant,#c5c6d1) 42%,transparent)}.m3e-dialog-header{display:flex;align-items:flex-start;gap:12px}.m3e-dialog-header:first-child{margin-inline:calc(var(--m3e-close-inset) - var(--m3e-header-bleed-x,20px))}.m3e-close-btn{position:relative;appearance:none;flex:0 0 var(--m3e-close-size,40px);width:var(--m3e-close-size,40px);height:var(--m3e-close-size,40px);align-self:flex-start;border:0;padding:0;border-radius:9999px;overflow:hidden;background:transparent;color:var(--md-sys-color-on-surface,#e4e2e7);display:grid;place-items:center;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;transition:background-color 150ms cubic-bezier(0.2,0,0,1)}.m3e-close-btn:hover{background:color-mix(in srgb,currentColor 8%,transparent)}.m3e-close-btn.is-over-media{background:var(--md-sys-color-surface-container-high,#28292e)}.m3e-close-btn.is-over-media:hover{background:var(--md-sys-color-surface-container-highest,#343438)}.m3e-close-btn:focus-visible{outline:2px solid var(--md-sys-color-primary,#b5c4ff);outline-offset:2px}.m3e-close-btn ha-icon,.m3e-close-btn svg{width:var(--m3e-close-icon-size,20px);height:var(--m3e-close-icon-size,20px);--mdc-icon-size:var(--m3e-close-icon-size,20px);flex-shrink:0}.m3e-segmented-list{display:flex;flex-direction:column;gap:2px}.m3e-seg-item{position:relative;overflow:hidden;appearance:none;border:none;width:100%;text-align:left;background-color:var(--md-sys-color-surface-container-high,#292a2e);color:var(--md-sys-color-on-surface,#e4e2e7);border-radius:4px;transition:background-color 180ms cubic-bezier(0.2,0,0,1)}.m3e-seg-item:first-child{border-top-left-radius:var(--m3e-seg-list-outer-radius,16px);border-top-right-radius:var(--m3e-seg-list-outer-radius,16px)}.m3e-seg-item:last-child{border-bottom-left-radius:var(--m3e-seg-list-outer-radius,16px);border-bottom-right-radius:var(--m3e-seg-list-outer-radius,16px)}@keyframes m3e-check-bounce{0%{transform:scale(1)}35%{transform:scale(0.84)}75%{transform:scale(1.08)}100%{transform:scale(1)}}.m3e-check-btn{appearance:none;border:none;position:relative;width:44px;height:44px;border-radius:50%;background:transparent;display:grid;place-items:center;flex-shrink:0;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent}.m3e-check-state-layer{position:absolute;width:40px;height:40px;border-radius:50%;background:transparent;pointer-events:none;transition:background-color 180ms cubic-bezier(0.2,0,0,1),transform 200ms cubic-bezier(0.2,0,0,1)}.m3e-check-btn:hover .m3e-check-state-layer{background:color-mix(in srgb,var(--md-sys-color-on-surface,#e4e2e7) 8%,transparent)}.m3e-check-btn.is-checked:hover .m3e-check-state-layer{background:color-mix(in srgb,var(--md-sys-color-primary,#b5c4ff) 12%,transparent)}.m3e-check-btn:active .m3e-check-state-layer{background:color-mix(in srgb,var(--md-sys-color-primary,#b5c4ff) 20%,transparent);transform:scale(1.06)}.m3e-check-box{position:relative;z-index:1;width:18px;height:18px;border-radius:2px;border:2px solid var(--md-sys-color-on-surface-variant,#c5c6d1);background:transparent;display:grid;place-items:center;box-sizing:border-box;transition:background-color 160ms cubic-bezier(0.2,0,0,1),border-color 160ms cubic-bezier(0.2,0,0,1)}.m3e-check-btn.is-checked .m3e-check-box{background:var(--md-sys-color-primary,#b5c4ff);border-color:var(--md-sys-color-primary,#b5c4ff);animation:m3e-check-bounce 320ms cubic-bezier(0.34,1.56,0.64,1)}.m3e-check-svg{width:14px;height:14px;display:block}.m3e-check-path{fill:none;stroke:var(--md-sys-color-on-primary,#1c2d60);stroke-width:2.2;stroke-linecap:square;stroke-linejoin:miter;stroke-dasharray:18;stroke-dashoffset:18;transition:stroke-dashoffset 220ms cubic-bezier(0.2,0,0,1) 40ms}.m3e-check-btn.is-checked .m3e-check-path{stroke-dashoffset:0}.m3e-tile{display:flex;align-items:center;min-height:84px;padding:12px 12px 12px 14px;gap:10px;border-radius:var(--ha-card-border-radius,28px);box-sizing:border-box;transition:border-radius var(--m3e-spring-spatial-default,500ms cubic-bezier(0.2,0,0,1))}.m3e-tile.is-compact{min-height:56px;padding:8px 10px 8px 12px;gap:8px}.m3e-tile.is-active,.m3e-tile.is-pill{border-radius:9999px}.m3e-tile-icon{width:24px;height:24px;flex:0 0 24px;display:grid;place-items:center}.m3e-tile-info{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}.m3e-tile-title{font-size:14.5px;line-height:18px;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}.m3e-tile-subtitle{font-size:13px;line-height:17px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.m3e-tile-chevron{width:18px;height:18px;flex:0 0 18px;margin-inline-start:-8px;opacity:0.7}.m3e-status-ring{width:var(--m3e-ring-size,180px);height:var(--m3e-ring-size,180px);border-radius:50%;border:14px solid var(--md-sys-color-surface-container-highest,#323236);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding-inline:12px;text-align:center;box-sizing:border-box;transition:border-color var(--m3e-spring-effects-default,250ms cubic-bezier(0.2,0,0,1))}.m3e-status-ring.is-active{border-color:var(--m3e-ring-accent,var(--md-sys-color-primary-container,#364067))}.m3e-status-ring-icon{width:28px;height:28px;color:var(--md-sys-color-on-surface,#e3e2e6);display:grid;place-items:center}.m3e-status-ring-value{font-size:22px;font-weight:500;font-variant-numeric:tabular-nums;text-align:center;color:var(--md-sys-color-on-surface,#e3e2e6)}.m3e-status-ring-label{font-size:13px;text-align:center;color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.m3e-collapse-group{display:flex;flex-direction:column}.m3e-collapse-header{position:relative;overflow:hidden;appearance:none;border:none;width:100%;min-height:54px;padding:8px 16px;background:var(--md-sys-color-surface-container-high,#292a2e);color:var(--md-sys-color-on-surface,#e4e2e7);display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;text-align:left;font-family:inherit;-webkit-tap-highlight-color:transparent;transition:border-radius 320ms cubic-bezier(0.2,0,0,1),background-color 180ms cubic-bezier(0.2,0,0,1)}.m3e-collapse-header:hover{background:var(--md-sys-color-surface-container-highest,#343438)}.m3e-collapse-header.expanded{border-radius:20px 20px 4px 4px}.m3e-collapse-header.collapsed{border-radius:20px}.m3e-collapse-title-wrap{display:flex;align-items:center;gap:12px;min-width:0;flex:1}.m3e-collapse-icon{--mdc-icon-size:20px;color:var(--md-sys-color-on-surface-variant,#c5c6d1);flex-shrink:0}.m3e-collapse-chevron-pill{width:32px;height:32px;border-radius:9999px;background:var(--md-sys-color-surface-container,#1f1f23);display:grid;place-items:center;flex-shrink:0}.m3e-collapse-chevron{--mdc-icon-size:20px;color:var(--md-sys-color-on-surface-variant,#c5c6d1);flex-shrink:0;transition:transform var(--m3e-spring-spatial-fast,350ms cubic-bezier(0.34,1.45,0.64,1))}.m3e-collapse-chevron.rotated{transform:rotate(180deg)}.m3e-collapse{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows 340ms cubic-bezier(0.2,0,0,1),opacity 240ms cubic-bezier(0.2,0,0,1),margin-top 340ms cubic-bezier(0.2,0,0,1)}.m3e-collapse.expanded{grid-template-rows:1fr;opacity:1;margin-top:2px}.m3e-collapse-inner{overflow:hidden;min-height:0}`, zr = F`.m3e-selector-trigger{position:relative;overflow:hidden;width:100%;min-height:66px;padding:12px 16px;border:0;border-radius:20px;background:var(--md-sys-color-surface-container-high,#292a2e);color:var(--md-sys-color-on-surface,#e4e2e7);display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;font-family:inherit;box-sizing:border-box;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform var(--m3e-spring-spatial-fast),background-color var(--m3e-spring-effects-fast)}.m3e-selector-trigger:active:not(:disabled),.m3e-selector-trigger.is-pressed:not(:disabled){transform:scale(0.98)}.m3e-selector-trigger:focus-visible{outline:2px solid var(--md-sys-color-primary);outline-offset:2px}.m3e-selector-trigger:disabled{opacity:0.38;cursor:not-allowed}.m3e-selector-left{position:relative;z-index:1;display:flex;align-items:center;gap:12px;min-width:0;flex:1 1 auto}.m3e-selector-icon{--mdc-icon-size:22px;width:22px;height:22px;color:var(--md-sys-color-on-surface-variant,#c5c6d1);flex-shrink:0}.m3e-selector-text{display:flex;flex-direction:column;min-width:0;flex:1 1 auto;gap:2px}.m3e-selector-title{font-size:14.5px;font-weight:600;line-height:18px;color:var(--md-sys-color-on-surface,#e4e2e7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.m3e-selector-value{font-size:14px;font-weight:400;line-height:20px;color:var(--md-sys-color-on-surface-variant,#c5c6d1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.m3e-selector-chevron{position:relative;z-index:1;--mdc-icon-size:20px;width:20px;height:20px;color:var(--md-sys-color-on-surface-variant,#c5c6d1);flex-shrink:0}.m3e-selector-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%;box-sizing:border-box}.m3e-selector-grid>:only-child{grid-column:1 / -1}`, Xp = F`.m3e-alert-tone-error{--m3e-alert-bg:var(--md-sys-color-error-container,#93000a);--m3e-alert-fg:var(--md-sys-color-on-error-container,#ffdad6);--m3e-alert-accent:var(--md-sys-color-error,#ffb4ab)}.m3e-alert-tone-tertiary{--m3e-alert-bg:var(--md-sys-color-tertiary-container,#633b48);--m3e-alert-fg:var(--md-sys-color-on-tertiary-container,#ffd8e4);--m3e-alert-accent:var(--md-sys-color-tertiary,#efb8c8)}.m3e-alert-tone-primary{--m3e-alert-bg:var(--md-sys-color-primary-container,#364067);--m3e-alert-fg:var(--md-sys-color-on-primary-container,#dce2ff);--m3e-alert-accent:var(--md-sys-color-primary,#b5c4ff)}.m3e-alert-tone-secondary{--m3e-alert-bg:var(--md-sys-color-secondary-container,#424659);--m3e-alert-fg:var(--md-sys-color-on-secondary-container,#dee1f9);--m3e-alert-accent:var(--md-sys-color-secondary,#c2c5dd)}.m3e-alert-active{background:var(--m3e-alert-bg) !important;color:var(--m3e-alert-fg) !important;transition:background-color 280ms cubic-bezier(0.2,0,0,1),color 280ms cubic-bezier(0.2,0,0,1)}.m3e-alert-pulse{position:relative;overflow:hidden}.m3e-alert-pulse::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0;background:var(--m3e-alert-accent,var(--md-sys-color-error));opacity:0;box-shadow:inset 0 0 0 2px var(--m3e-alert-accent,var(--md-sys-color-error));animation:m3e-alert-breathe 2.2s cubic-bezier(0.4,0,0.2,1) infinite;will-change:opacity}@keyframes m3e-alert-breathe{0%,100%{opacity:0.04}50%{opacity:0.22}}.is-arming{animation:m3e-arming-pulse 1.3s ease-in-out infinite}@keyframes m3e-arming-pulse{0%,100%{background-color:var(--md-sys-color-primary-container,#364067)}50%{background-color:color-mix( in srgb,var(--md-sys-color-primary-container,#364067) 35%,var(--md-sys-color-surface-container-low,#1b1b1f) )}}@media (prefers-reduced-motion:reduce){.m3e-alert-pulse::after{animation:none;opacity:0.14}.is-arming{animation:none}}`, Gc = "m3e-google-sans-flex";
-if (typeof document < "u" && !document.getElementById(Gc)) {
+}), Zp = F`@keyframes m3e-ripple-expand{from{transform:translate(-50%,-50%) scale(0)}to{transform:translate(-50%,-50%) scale(1)}}.m3e-ripple{position:absolute !important;border-radius:50%;background:currentColor;opacity:0.12;pointer-events:none;z-index:0;transform:translate(-50%,-50%) scale(0);animation:m3e-ripple-expand 240ms cubic-bezier(0.2,0,0,1) forwards;transition:opacity 180ms cubic-bezier(0.2,0,0,1)}.m3e-ripple.is-fading{opacity:0 !important}.m3e-connected-group{display:flex;align-items:stretch;gap:2px}.m3e-connected-group.is-vertical{flex-direction:column}.m3e-connected-btn{--_r-outer:var(--m3e-connected-outer-radius,26px);--_r-inner:8px;--_tl:var(--_r-inner);--_tr:var(--_r-inner);--_br:var(--_r-inner);--_bl:var(--_r-inner);position:relative;overflow:hidden;user-select:none;-webkit-tap-highlight-color:transparent;border-radius:var(--_tl) var(--_tr) var(--_br) var(--_bl);transition:border-radius var(--m3e-spring-spatial-fast,350ms cubic-bezier(0.2,0,0,1)),background-color 180ms cubic-bezier(0.2,0,0,1),color 180ms cubic-bezier(0.2,0,0,1)}.m3e-connected-btn>*{position:relative;z-index:1}.m3e-connected-btn>.m3e-ripple{position:absolute;z-index:0}.m3e-connected-group:not(.is-vertical)>.m3e-connected-btn:first-child{--_tl:var(--_r-outer);--_bl:var(--_r-outer)}.m3e-connected-group:not(.is-vertical)>.m3e-connected-btn:last-child{--_tr:var(--_r-outer);--_br:var(--_r-outer)}.m3e-connected-group.is-vertical>.m3e-connected-btn:first-child{--_tl:var(--_r-outer);--_tr:var(--_r-outer)}.m3e-connected-group.is-vertical>.m3e-connected-btn:last-child{--_bl:var(--_r-outer);--_br:var(--_r-outer)}.m3e-connected-btn.is-pressed{--_r-inner:4px}.m3e-connected-btn.is-selected:not(.is-pressed){--_r-inner:var(--_r-outer)}.m3e-square-fab{position:relative;overflow:hidden;user-select:none;-webkit-tap-highlight-color:transparent;border:0;padding:0;border-radius:var(--m3e-fab-radius,16px);background:var(--md-sys-color-primary-container,#4c5c92);color:var(--md-sys-color-on-primary-container,#ced7ff);display:grid;place-items:center;cursor:pointer;transition:background-color 180ms cubic-bezier(0.2,0,0,1),color 180ms cubic-bezier(0.2,0,0,1)}.m3e-square-fab.is-elevated{box-shadow:var(--md-sys-elevation-level3,0 4px 12px rgba(0,0,0,0.16))}.m3e-square-fab>*{position:relative;z-index:1}.m3e-square-fab>.m3e-ripple{position:absolute;z-index:0}.m3e-icon-btn{position:relative;overflow:hidden;user-select:none;-webkit-tap-highlight-color:transparent;border-radius:var(--m3e-icon-btn-radius,50%);transition:border-radius var(--m3e-spring-spatial-fast,350ms cubic-bezier(0.2,0,0,1)),background-color 180ms cubic-bezier(0.2,0,0,1),color 180ms cubic-bezier(0.2,0,0,1)}.m3e-icon-btn.is-pressed{border-radius:var(--m3e-icon-btn-pressed-radius,14px)}.m3e-icon-btn>*{position:relative;z-index:1}.m3e-icon-btn>.m3e-ripple{position:absolute;z-index:0}.m3e-btn-filled,.m3e-btn-tonal,.m3e-btn-outlined,.m3e-btn-text{position:relative;overflow:hidden;appearance:none;height:var(--m3e-btn-height,44px);padding:0 20px;border:0;border-radius:22px;font-family:inherit;font-size:14px;font-weight:500;letter-spacing:0.1px;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;transition:border-radius var(--m3e-spring-spatial-fast,350ms cubic-bezier(0.2,0,0,1)),background-color 180ms cubic-bezier(0.2,0,0,1),color 180ms cubic-bezier(0.2,0,0,1),opacity 150ms ease}.m3e-btn-filled>*,.m3e-btn-tonal>*,.m3e-btn-outlined>*,.m3e-btn-text>*{position:relative;z-index:1}.m3e-btn-filled>.m3e-ripple,.m3e-btn-tonal>.m3e-ripple,.m3e-btn-outlined>.m3e-ripple,.m3e-btn-text>.m3e-ripple{position:absolute;z-index:0}.m3e-btn-filled{background:var(--md-sys-color-primary,#b5c4ff);color:var(--md-sys-color-on-primary,#1c2d60)}.m3e-btn-tonal{background:var(--md-sys-color-secondary-container,#40465c);color:var(--md-sys-color-on-secondary-container,#dbe1ff)}.m3e-btn-outlined{background:transparent;color:var(--md-sys-color-primary,#b5c4ff);border:1px solid var(--md-sys-color-outline,#8f909a)}.m3e-btn-text{background:transparent;color:var(--md-sys-color-primary,#b5c4ff);padding:0 12px}.m3e-btn-filled.is-pressed:not(:disabled),.m3e-btn-tonal.is-pressed:not(:disabled),.m3e-btn-outlined.is-pressed:not(:disabled),.m3e-btn-text.is-pressed:not(:disabled){border-radius:12px}.m3e-btn-filled:disabled,.m3e-btn-tonal:disabled,.m3e-btn-outlined:disabled,.m3e-btn-text:disabled{opacity:0.38;cursor:default}.m3e-segmented-btn{display:grid;grid-template-columns:1fr 1fr;height:40px;border:1px solid var(--md-sys-color-outline,#8f909a);border-radius:20px;background-color:transparent;overflow:hidden;box-sizing:border-box}.m3e-seg-option{position:relative;overflow:hidden;appearance:none;border:none;background:transparent;color:var(--md-sys-color-on-surface,#e4e2e7);font-family:inherit;font-size:14px;font-weight:500;letter-spacing:0.1px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0 12px;user-select:none;-webkit-tap-highlight-color:transparent;transition:background-color 200ms cubic-bezier(0.2,0,0,1),color 180ms cubic-bezier(0.2,0,0,1)}.m3e-seg-option>*{position:relative;z-index:1}.m3e-seg-option>.m3e-ripple{position:absolute;z-index:0}.m3e-seg-option + .m3e-seg-option{border-left:1px solid var(--md-sys-color-outline,#8f909a)}.m3e-seg-option.selected,.m3e-seg-option.active{background-color:var(--md-sys-color-secondary-container,#40465c);color:var(--md-sys-color-on-secondary-container,#dbe1ff);font-weight:600}.m3e-gh-segmented{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:0 !important;width:100%;min-height:var(--m3e-gh-seg-height,56px);border-radius:9999px;background:var(--m3e-gh-seg-bg,var(--md-sys-color-surface-container-high,#282930));overflow:hidden;box-sizing:border-box}.m3e-gh-seg-btn{position:relative;overflow:hidden;appearance:none;border:0;margin:0;min-height:var(--m3e-gh-seg-height,56px);padding:0 16px;background:transparent;color:var(--md-sys-color-on-surface,#e3e2e6);font:inherit;font-size:14.5px;font-weight:500;letter-spacing:0.1px;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;transform:none !important;box-sizing:border-box;transition:color 180ms cubic-bezier(0.2,0,0,1),background-color 180ms cubic-bezier(0.2,0,0,1),box-shadow 220ms cubic-bezier(0.2,0,0,1)}.m3e-gh-segmented>.m3e-gh-seg-btn:first-child{border-radius:9999px 0 0 9999px !important}.m3e-gh-segmented>.m3e-gh-seg-btn:last-child{border-radius:0 9999px 9999px 0 !important}.m3e-gh-segmented>.m3e-gh-seg-btn:not(:first-child):not(:last-child){border-radius:0 !important}.m3e-gh-seg-btn::before{content:'';position:absolute;left:var(--_gh-x,50%);top:var(--_gh-y,50%);width:260%;aspect-ratio:1 / 1;border-radius:50%;background:var(--m3e-gh-seg-active-bg,var(--md-sys-color-secondary-container,#40465c));transform:translate(-50%,-50%) scale(0);opacity:0;pointer-events:none;z-index:0;transition:transform 340ms cubic-bezier(0.2,0,0,1),opacity 220ms cubic-bezier(0.2,0,0,1)}.m3e-gh-seg-btn.is-selected::before,.m3e-gh-seg-btn.is-pulsing::before{transform:translate(-50%,-50%) scale(1);opacity:1}.m3e-gh-seg-btn>*{position:relative;z-index:1}.m3e-gh-seg-btn>.m3e-ripple{position:absolute;z-index:0}.m3e-gh-seg-btn ha-icon{--mdc-icon-size:18px;flex:0 0 auto;display:inline-flex}.m3e-gh-seg-btn:hover:not(.is-selected):not(.is-pulsing){background:color-mix(in srgb,currentColor 8%,transparent)}.m3e-gh-seg-btn.is-selected,.m3e-gh-seg-btn.is-pulsing{color:var(--m3e-gh-seg-active-fg,var(--md-sys-color-on-secondary-container,#dbe1ff));font-weight:600;box-shadow:inset 0 0 0 1.5px var( --m3e-gh-seg-active-border,color-mix(in srgb,var(--md-sys-color-on-secondary-container,#dbe1ff) 42%,transparent) )}.m3e-gh-seg-btn:focus-visible{outline:2px solid var(--md-sys-color-primary,#4c5c92);outline-offset:-3px}.m3e-seg-check-wrap{display:inline-flex;align-items:center;justify-content:center;width:0;opacity:0;margin-right:0;overflow:hidden;transform:scale(0.5);transition:width 200ms cubic-bezier(0.2,0,0,1),margin-right 200ms cubic-bezier(0.2,0,0,1),opacity 160ms ease,transform 200ms cubic-bezier(0.2,0,0,1)}.m3e-seg-check-wrap.is-shown{width:18px;margin-right:6px;opacity:1;transform:scale(1)}.m3e-seg-check{--mdc-icon-size:18px}.m3e-chips-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.m3e-filter-chip,.m3e-assist-chip{position:relative;overflow:hidden;appearance:none;border:1px solid var(--md-sys-color-outline,#8f909a);background:transparent;color:var(--md-sys-color-on-surface-variant,#c5c6d1);height:32px;padding:0 16px;border-radius:8px;display:inline-flex;align-items:center;gap:6px;font-family:inherit;font-size:13px;font-weight:500;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;transition:background-color 200ms cubic-bezier(0.2,0,0,1),border-color 180ms cubic-bezier(0.2,0,0,1),color 180ms cubic-bezier(0.2,0,0,1),padding 200ms cubic-bezier(0.2,0,0,1)}.m3e-filter-chip>*,.m3e-assist-chip>*{position:relative;z-index:1}.m3e-filter-chip>.m3e-ripple,.m3e-assist-chip>.m3e-ripple{position:absolute;z-index:0}.m3e-filter-chip:hover,.m3e-assist-chip:hover{background-color:color-mix(in srgb,var(--md-sys-color-on-surface,#e4e2e7) 8%,transparent)}.m3e-filter-chip.selected{border-color:transparent;padding:0 16px 0 8px;background-color:var(--md-sys-color-secondary-container,#40465c);color:var(--md-sys-color-on-secondary-container,#dbe1ff);font-weight:600}.m3e-chip-check-wrap{display:inline-flex;align-items:center;width:0;opacity:0;margin-right:0;overflow:hidden;transform:scale(0.5);transition:width 200ms cubic-bezier(0.2,0,0,1),margin-right 200ms cubic-bezier(0.2,0,0,1),opacity 160ms ease,transform 200ms cubic-bezier(0.2,0,0,1)}.m3e-chip-check-wrap.is-shown{width:18px;margin-right:2px;opacity:1;transform:scale(1)}.m3e-chip-icon{--mdc-icon-size:18px}.m3e-switch{position:relative;appearance:none;box-sizing:border-box;width:52px;height:32px;border-radius:9999px;border:none;box-shadow:inset 0 0 0 2px var(--md-sys-color-outline,#8f909a);background:var(--md-sys-color-surface-container-highest,#343438);padding:0;cursor:pointer;flex-shrink:0;overflow:visible;touch-action:pan-y;user-select:none;-webkit-tap-highlight-color:transparent;transition:background-color var(--m3e-spring-effects-fast,150ms cubic-bezier(0.2,0,0,1)),box-shadow var(--m3e-spring-effects-fast,150ms cubic-bezier(0.2,0,0,1))}.m3e-switch::after{content:'';position:absolute;inset:-8px -2px}.m3e-switch.is-on:not(.is-drag-off),.m3e-switch[aria-checked='true']:not(.is-drag-off),.m3e-switch.is-drag-on{box-shadow:none;background:var(--md-sys-color-primary,#b5c4ff)}.m3e-switch:disabled{opacity:0.38;cursor:default;pointer-events:none}.m3e-switch-thumb{position:absolute;left:16px;top:16px;width:16px;height:16px;border-radius:50%;background:var(--md-sys-color-outline,#8f909a);color:var(--md-sys-color-surface-container-highest,#343438);display:grid;place-items:center;pointer-events:none;transform:translate(-50%,-50%) translateX(var(--_switch-x,0px));transition:transform var(--m3e-spring-spatial-fast,350ms cubic-bezier(0.2,0,0,1)),width var(--m3e-spring-spatial-fast,350ms cubic-bezier(0.2,0,0,1)),height var(--m3e-spring-spatial-fast,350ms cubic-bezier(0.2,0,0,1)),background-color var(--m3e-spring-effects-fast,150ms cubic-bezier(0.2,0,0,1)),color var(--m3e-spring-effects-fast,150ms cubic-bezier(0.2,0,0,1))}.m3e-switch-thumb::before{content:'';position:absolute;left:50%;top:50%;width:40px;height:40px;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;background:var(--md-sys-color-on-surface,#e4e2e7);opacity:0;transition:opacity 150ms cubic-bezier(0.2,0,0,1),background-color 150ms cubic-bezier(0.2,0,0,1)}.m3e-switch.is-on:not(.is-drag-off) .m3e-switch-thumb::before,.m3e-switch[aria-checked='true']:not(.is-drag-off) .m3e-switch-thumb::before,.m3e-switch.is-drag-on .m3e-switch-thumb::before{background:var(--md-sys-color-primary,#b5c4ff)}.m3e-switch:hover:not(:disabled) .m3e-switch-thumb::before{opacity:0.08}.m3e-switch:focus-visible .m3e-switch-thumb::before,.m3e-switch.is-pressed:not(:disabled) .m3e-switch-thumb::before,.m3e-switch.is-dragging:not(:disabled) .m3e-switch-thumb::before{opacity:0.1}.m3e-switch.has-icon .m3e-switch-thumb,.m3e-switch:has(ha-icon,svg) .m3e-switch-thumb{width:24px;height:24px}.m3e-switch.is-on:not(.is-drag-off) .m3e-switch-thumb,.m3e-switch[aria-checked='true']:not(.is-drag-off) .m3e-switch-thumb,.m3e-switch.is-drag-on .m3e-switch-thumb{--_switch-x:20px;width:24px;height:24px;background:var(--md-sys-color-on-primary,#1c2d60);color:var(--md-sys-color-on-primary-container,var(--md-sys-color-primary,#b5c4ff))}.m3e-switch.is-pressed:not(:disabled) .m3e-switch-thumb,.m3e-switch.is-dragging:not(:disabled) .m3e-switch-thumb,.m3e-switch:active:not(:disabled) .m3e-switch-thumb{width:28px;height:28px}.m3e-switch.is-dragging .m3e-switch-thumb{transition:width var(--m3e-spring-spatial-fast,350ms cubic-bezier(0.2,0,0,1)),height var(--m3e-spring-spatial-fast,350ms cubic-bezier(0.2,0,0,1)),background-color var(--m3e-spring-effects-fast,150ms cubic-bezier(0.2,0,0,1)),color var(--m3e-spring-effects-fast,150ms cubic-bezier(0.2,0,0,1))}.m3e-switch-thumb ha-icon{position:relative;z-index:1;--mdc-icon-size:16px}.m3e-switch-thumb svg{position:relative;z-index:1;width:16px;height:16px}.m3e-text-field{display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:56px;padding:8px 16px;border-radius:4px 4px 0 0;background-color:var(--md-sys-color-surface-container-highest,#343438);border-bottom:1px solid var(--md-sys-color-on-surface-variant,#c5c6d1);box-sizing:border-box;transition:border-color 150ms cubic-bezier(0.2,0,0,1)}.m3e-text-field:focus-within{border-bottom:2px solid var(--md-sys-color-primary,#b5c4ff);padding-bottom:7px}.m3e-tf-label{font-size:12px;font-weight:500;line-height:16px;color:var(--md-sys-color-on-surface-variant,#c5c6d1)}.m3e-text-field:focus-within .m3e-tf-label{color:var(--md-sys-color-primary,#b5c4ff)}.m3e-tf-input{width:100%;border:0;padding:0;background:transparent;color:var(--md-sys-color-on-surface,#e4e2e7);caret-color:var(--md-sys-color-primary,#b5c4ff);font-family:inherit;font-size:16px;line-height:24px;outline:none}.m3e-tf-input::placeholder{color:var(--md-sys-color-on-surface-variant,#c5c6d1);opacity:0.7}.m3e-sheet-handle-zone{display:flex;justify-content:center;padding:4px 0 6px;cursor:grab;touch-action:none}.m3e-sheet-handle{width:36px;height:4px;border-radius:9999px;background:color-mix(in srgb,var(--md-sys-color-on-surface-variant,#c5c6d1) 42%,transparent)}.m3e-dialog-header{display:flex;align-items:flex-start;gap:12px}.m3e-dialog-header:first-child{margin-inline:calc(var(--m3e-close-inset) - var(--m3e-header-bleed-x,20px))}.m3e-close-btn{position:relative;appearance:none;flex:0 0 var(--m3e-close-size,40px);width:var(--m3e-close-size,40px);height:var(--m3e-close-size,40px);align-self:flex-start;border:0;padding:0;border-radius:9999px;overflow:hidden;background:transparent;color:var(--md-sys-color-on-surface,#e4e2e7);display:grid;place-items:center;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;transition:background-color 150ms cubic-bezier(0.2,0,0,1)}.m3e-close-btn:hover{background:color-mix(in srgb,currentColor 8%,transparent)}.m3e-close-btn.is-over-media{background:var(--md-sys-color-surface-container-high,#28292e)}.m3e-close-btn.is-over-media:hover{background:var(--md-sys-color-surface-container-highest,#343438)}.m3e-close-btn:focus-visible{outline:2px solid var(--md-sys-color-primary,#b5c4ff);outline-offset:2px}.m3e-close-btn ha-icon,.m3e-close-btn svg{width:var(--m3e-close-icon-size,20px);height:var(--m3e-close-icon-size,20px);--mdc-icon-size:var(--m3e-close-icon-size,20px);flex-shrink:0}.m3e-segmented-list{display:flex;flex-direction:column;gap:2px}.m3e-seg-item{position:relative;overflow:hidden;appearance:none;border:none;width:100%;text-align:left;background-color:var(--md-sys-color-surface-container-high,#292a2e);color:var(--md-sys-color-on-surface,#e4e2e7);border-radius:4px;transition:background-color 180ms cubic-bezier(0.2,0,0,1)}.m3e-seg-item:first-child{border-top-left-radius:var(--m3e-seg-list-outer-radius,16px);border-top-right-radius:var(--m3e-seg-list-outer-radius,16px)}.m3e-seg-item:last-child{border-bottom-left-radius:var(--m3e-seg-list-outer-radius,16px);border-bottom-right-radius:var(--m3e-seg-list-outer-radius,16px)}@keyframes m3e-check-bounce{0%{transform:scale(1)}35%{transform:scale(0.84)}75%{transform:scale(1.08)}100%{transform:scale(1)}}.m3e-check-btn{appearance:none;border:none;position:relative;width:44px;height:44px;border-radius:50%;background:transparent;display:grid;place-items:center;flex-shrink:0;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent}.m3e-check-state-layer{position:absolute;width:40px;height:40px;border-radius:50%;background:transparent;pointer-events:none;transition:background-color 180ms cubic-bezier(0.2,0,0,1),transform 200ms cubic-bezier(0.2,0,0,1)}.m3e-check-btn:hover .m3e-check-state-layer{background:color-mix(in srgb,var(--md-sys-color-on-surface,#e4e2e7) 8%,transparent)}.m3e-check-btn.is-checked:hover .m3e-check-state-layer{background:color-mix(in srgb,var(--md-sys-color-primary,#b5c4ff) 12%,transparent)}.m3e-check-btn:active .m3e-check-state-layer{background:color-mix(in srgb,var(--md-sys-color-primary,#b5c4ff) 20%,transparent);transform:scale(1.06)}.m3e-check-box{position:relative;z-index:1;width:18px;height:18px;border-radius:2px;border:2px solid var(--md-sys-color-on-surface-variant,#c5c6d1);background:transparent;display:grid;place-items:center;box-sizing:border-box;transition:background-color 160ms cubic-bezier(0.2,0,0,1),border-color 160ms cubic-bezier(0.2,0,0,1)}.m3e-check-btn.is-checked .m3e-check-box{background:var(--md-sys-color-primary,#b5c4ff);border-color:var(--md-sys-color-primary,#b5c4ff);animation:m3e-check-bounce 320ms cubic-bezier(0.34,1.56,0.64,1)}.m3e-check-svg{width:14px;height:14px;display:block}.m3e-check-path{fill:none;stroke:var(--md-sys-color-on-primary,#1c2d60);stroke-width:2.2;stroke-linecap:square;stroke-linejoin:miter;stroke-dasharray:18;stroke-dashoffset:18;transition:stroke-dashoffset 220ms cubic-bezier(0.2,0,0,1) 40ms}.m3e-check-btn.is-checked .m3e-check-path{stroke-dashoffset:0}.m3e-tile{display:flex;align-items:center;min-height:84px;padding:12px 12px 12px 14px;gap:10px;border-radius:var(--ha-card-border-radius,28px);box-sizing:border-box;transition:border-radius var(--m3e-spring-spatial-default,500ms cubic-bezier(0.2,0,0,1))}.m3e-tile.is-compact{min-height:56px;padding:8px 10px 8px 12px;gap:8px}.m3e-tile.is-active,.m3e-tile.is-pill{border-radius:9999px}.m3e-tile-icon{width:24px;height:24px;flex:0 0 24px;display:grid;place-items:center}.m3e-tile-info{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}.m3e-tile-title{font-size:14.5px;line-height:18px;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}.m3e-tile-subtitle{font-size:13px;line-height:17px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.m3e-tile-chevron{width:18px;height:18px;flex:0 0 18px;margin-inline-start:-8px;opacity:0.7}.m3e-status-ring{width:var(--m3e-ring-size,180px);height:var(--m3e-ring-size,180px);border-radius:50%;border:14px solid var(--md-sys-color-surface-container-highest,#323236);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding-inline:12px;text-align:center;box-sizing:border-box;transition:border-color var(--m3e-spring-effects-default,250ms cubic-bezier(0.2,0,0,1))}.m3e-status-ring.is-active{border-color:var(--m3e-ring-accent,var(--md-sys-color-primary-container,#364067))}.m3e-status-ring-icon{width:28px;height:28px;color:var(--md-sys-color-on-surface,#e3e2e6);display:grid;place-items:center}.m3e-status-ring-value{font-size:22px;font-weight:500;font-variant-numeric:tabular-nums;text-align:center;color:var(--md-sys-color-on-surface,#e3e2e6)}.m3e-status-ring-label{font-size:13px;text-align:center;color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.m3e-collapse-group{display:flex;flex-direction:column}.m3e-collapse-header{position:relative;overflow:hidden;appearance:none;border:none;width:100%;min-height:54px;padding:8px 16px;background:var(--md-sys-color-surface-container-high,#292a2e);color:var(--md-sys-color-on-surface,#e4e2e7);display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;text-align:left;font-family:inherit;-webkit-tap-highlight-color:transparent;transition:border-radius 320ms cubic-bezier(0.2,0,0,1),background-color 180ms cubic-bezier(0.2,0,0,1)}.m3e-collapse-header:hover{background:var(--md-sys-color-surface-container-highest,#343438)}.m3e-collapse-header.expanded{border-radius:20px 20px 4px 4px}.m3e-collapse-header.collapsed{border-radius:20px}.m3e-collapse-title-wrap{display:flex;align-items:center;gap:12px;min-width:0;flex:1}.m3e-collapse-icon{--mdc-icon-size:20px;color:var(--md-sys-color-on-surface-variant,#c5c6d1);flex-shrink:0}.m3e-collapse-chevron-pill{width:32px;height:32px;border-radius:9999px;background:var(--md-sys-color-surface-container,#1f1f23);display:grid;place-items:center;flex-shrink:0}.m3e-collapse-chevron{--mdc-icon-size:20px;color:var(--md-sys-color-on-surface-variant,#c5c6d1);flex-shrink:0;transition:transform var(--m3e-spring-spatial-fast,350ms cubic-bezier(0.34,1.45,0.64,1))}.m3e-collapse-chevron.rotated{transform:rotate(180deg)}.m3e-collapse{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows 340ms cubic-bezier(0.2,0,0,1),opacity 240ms cubic-bezier(0.2,0,0,1),margin-top 340ms cubic-bezier(0.2,0,0,1)}.m3e-collapse.expanded{grid-template-rows:1fr;opacity:1;margin-top:2px}.m3e-collapse-inner{overflow:hidden;min-height:0}`, Ar = F`.m3e-selector-trigger{position:relative;overflow:hidden;width:100%;min-height:66px;padding:12px 16px;border:0;border-radius:20px;background:var(--md-sys-color-surface-container-high,#292a2e);color:var(--md-sys-color-on-surface,#e4e2e7);display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;font-family:inherit;box-sizing:border-box;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform var(--m3e-spring-spatial-fast),background-color var(--m3e-spring-effects-fast)}.m3e-selector-trigger:active:not(:disabled),.m3e-selector-trigger.is-pressed:not(:disabled){transform:scale(0.98)}.m3e-selector-trigger:focus-visible{outline:2px solid var(--md-sys-color-primary);outline-offset:2px}.m3e-selector-trigger:disabled{opacity:0.38;cursor:not-allowed}.m3e-selector-left{position:relative;z-index:1;display:flex;align-items:center;gap:12px;min-width:0;flex:1 1 auto}.m3e-selector-icon{--mdc-icon-size:22px;width:22px;height:22px;color:var(--md-sys-color-on-surface-variant,#c5c6d1);flex-shrink:0}.m3e-selector-text{display:flex;flex-direction:column;min-width:0;flex:1 1 auto;gap:2px}.m3e-selector-title{font-size:14.5px;font-weight:600;line-height:18px;color:var(--md-sys-color-on-surface,#e4e2e7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.m3e-selector-value{font-size:14px;font-weight:400;line-height:20px;color:var(--md-sys-color-on-surface-variant,#c5c6d1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.m3e-selector-chevron{position:relative;z-index:1;--mdc-icon-size:20px;width:20px;height:20px;color:var(--md-sys-color-on-surface-variant,#c5c6d1);flex-shrink:0}.m3e-selector-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%;box-sizing:border-box}.m3e-selector-grid>:only-child{grid-column:1 / -1}`, Gp = F`.m3e-alert-tone-error{--m3e-alert-bg:var(--md-sys-color-error-container,#93000a);--m3e-alert-fg:var(--md-sys-color-on-error-container,#ffdad6);--m3e-alert-accent:var(--md-sys-color-error,#ffb4ab)}.m3e-alert-tone-tertiary{--m3e-alert-bg:var(--md-sys-color-tertiary-container,#633b48);--m3e-alert-fg:var(--md-sys-color-on-tertiary-container,#ffd8e4);--m3e-alert-accent:var(--md-sys-color-tertiary,#efb8c8)}.m3e-alert-tone-primary{--m3e-alert-bg:var(--md-sys-color-primary-container,#364067);--m3e-alert-fg:var(--md-sys-color-on-primary-container,#dce2ff);--m3e-alert-accent:var(--md-sys-color-primary,#b5c4ff)}.m3e-alert-tone-secondary{--m3e-alert-bg:var(--md-sys-color-secondary-container,#424659);--m3e-alert-fg:var(--md-sys-color-on-secondary-container,#dee1f9);--m3e-alert-accent:var(--md-sys-color-secondary,#c2c5dd)}.m3e-alert-active{background:var(--m3e-alert-bg) !important;color:var(--m3e-alert-fg) !important;transition:background-color 280ms cubic-bezier(0.2,0,0,1),color 280ms cubic-bezier(0.2,0,0,1)}.m3e-alert-pulse{position:relative;overflow:hidden}.m3e-alert-pulse::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0;background:var(--m3e-alert-accent,var(--md-sys-color-error));opacity:0;box-shadow:inset 0 0 0 2px var(--m3e-alert-accent,var(--md-sys-color-error));animation:m3e-alert-breathe 2.2s cubic-bezier(0.4,0,0.2,1) infinite;will-change:opacity}@keyframes m3e-alert-breathe{0%,100%{opacity:0.04}50%{opacity:0.22}}.is-arming{animation:m3e-arming-pulse 1.3s ease-in-out infinite}@keyframes m3e-arming-pulse{0%,100%{background-color:var(--md-sys-color-primary-container,#364067)}50%{background-color:color-mix( in srgb,var(--md-sys-color-primary-container,#364067) 35%,var(--md-sys-color-surface-container-low,#1b1b1f) )}}@media (prefers-reduced-motion:reduce){.m3e-alert-pulse::after{animation:none;opacity:0.14}.is-arming{animation:none}}`, Kc = "m3e-google-sans-flex";
+if (typeof document < "u" && !document.getElementById(Kc)) {
   const e = document.createElement("link");
-  e.id = Gc, e.rel = "stylesheet", e.href = "https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,1..1000&display=swap", document.head.appendChild(e);
+  e.id = Kc, e.rel = "stylesheet", e.href = "https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,1..1000&display=swap", document.head.appendChild(e);
 }
-const Y = F`:host{display:block;height:auto;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-family:'Google Sans Flex',var( --font-family,var(--ha-font-family-body,'Google Sans','Roboto Flex',Roboto,system-ui,sans-serif) );--m3e-safe-top:max( var(--app-safe-area-inset-top,0px),var(--safe-area-inset-top,0px),env(safe-area-inset-top,0px),var(--m3e-runtime-safe-top,0px) );--m3e-badge-height:48px;--m3e-spring-spatial-fast:var( --md-sys-motion-expressive-spatial-fast,350ms linear( 0,0.232 6.8%,0.789 20.6%,1.045 33.7%,1.09 42.3%,1.023 58.6%,0.992 73.1%,1.002 88.2%,1 ) );--m3e-spring-spatial-default:var( --md-sys-motion-expressive-spatial-default,500ms linear( 0,0.14 6.5%,0.52 17.5%,0.85 30.8%,1.01 46.8%,1.03 56.5%,1.005 74.2%,1 ) );--m3e-spring-effects-fast:var( --md-sys-motion-expressive-effects-fast,150ms cubic-bezier(0.2,0,0,1) );--m3e-spring-effects-default:var( --md-sys-motion-expressive-effects-default,250ms cubic-bezier(0.2,0,0,1) );--m3e-spring-bouncy:520ms linear( 0,0.168 7%,0.618 18%,0.962 31%,1.072 43%,1.038 56%,0.992 71%,1.005 86%,1 );--m3e-corner-xs:var(--md-sys-shape-corner-extra-small,4px);--m3e-corner-sm:var(--md-sys-shape-corner-small,8px);--m3e-corner-md:var(--md-sys-shape-corner-medium,12px);--m3e-corner-lg:var(--md-sys-shape-corner-large,16px);--m3e-corner-xl:var(--md-sys-shape-corner-extra-large,28px);--m3e-corner-full:var(--md-sys-shape-corner-full,9999px);--m3e-press-scale-tile:0.965;--m3e-press-scale-card:0.978;--m3e-close-size:40px;--m3e-close-icon-size:20px;--m3e-close-inset:12px;--m3e-sheet-handle-clearance:16px;--m3e-scroll-fade-size:14px}*,*::before,*::after{box-sizing:border-box}ha-state-icon{--mdc-icon-size:24px;display:inline-flex;align-items:center;justify-content:center;line-height:0}ha-card{display:block;position:relative;height:auto;min-height:100%;overflow:hidden;background:var(--ha-card-background,var(--md-sys-color-surface-container-low,#f3f3fa));box-shadow:var(--ha-card-box-shadow,var(--md-sys-elevation-level1,none));border-style:solid;border-width:var(--ha-card-border-width,0px);border-color:var(--ha-card-border-color,transparent);border-radius:var(--m3e-card-border-radius,var(--ha-card-border-radius,28px));color:var(--md-sys-color-on-surface,#1b1b1f);transition:transform var(--m3e-spring-spatial-fast),background-color var(--m3e-spring-effects-default),border-color var(--m3e-spring-effects-default),box-shadow var(--m3e-spring-effects-default)}ha-card.is-pressed:not(.is-dragging):not(.is-unavailable){transform:scale(var(--m3e-press-scale-tile,0.965))}ha-card.is-wide-card.is-pressed:not(.is-dragging):not(.is-unavailable){transform:scale(var(--m3e-press-scale-card,0.978))}ha-card.style-pill{--ha-card-border-radius:var(--m3e-corner-full);border-radius:var(--m3e-corner-full)}ha-card.style-morph{--ha-card-border-radius:var(--m3e-card-border-radius,28px);border-radius:var(--m3e-card-border-radius,28px);transition:border-radius 520ms linear( 0,0.168 7%,0.618 18%,0.962 31%,1.072 43%,1.038 56%,0.992 71%,1.005 86%,1 ),transform var(--m3e-spring-spatial-fast),background-color var(--m3e-spring-effects-default),border-color var(--m3e-spring-effects-default),box-shadow var(--m3e-spring-effects-default)}ha-card.style-morph.is-on,ha-card.style-morph.is-active{--ha-card-border-radius:var(--m3e-corner-full);border-radius:var(--m3e-corner-full)}ha-card.style-expressive{--ha-card-border-radius:20px;border-radius:20px;transition:border-radius 520ms linear( 0,0.168 7%,0.618 18%,0.962 31%,1.072 43%,1.038 56%,0.992 71%,1.005 86%,1 ),transform var(--m3e-spring-spatial-fast),background-color var(--m3e-spring-effects-default),border-color var(--m3e-spring-effects-default),box-shadow var(--m3e-spring-effects-default)}ha-card.style-expressive.is-on,ha-card.style-expressive.is-active{--ha-card-border-radius:var(--m3e-corner-full);border-radius:var(--m3e-corner-full)}ha-card.style-expressive.is-pressed{--ha-card-border-radius:14px;border-radius:14px}ha-card.style-compact{min-height:56px;--ha-card-border-radius:18px;border-radius:18px}ha-card.style-compact .tile-content,ha-card.style-compact .tile-inner{min-height:56px;padding:8px 10px 8px 12px;gap:8px}ha-card.is-unavailable{opacity:1 !important;cursor:not-allowed;background:color-mix( in srgb,var(--md-sys-color-on-surface,#1b1b1f) 11%,var(--md-sys-color-surface,#faf8ff) ) !important;box-shadow:none !important}ha-card.is-unavailable .title,ha-card.is-unavailable .subtitle,ha-card.is-unavailable .tile-title,ha-card.is-unavailable .tile-subtitle,ha-card.is-unavailable .bulb-icon,ha-card.is-unavailable .tile-icon,ha-card.is-unavailable .scene-icon,ha-card.is-unavailable .offline-badge{color:color-mix( in srgb,var(--md-sys-color-on-surface,#1b1b1f) 46%,transparent ) !important}.offline-badge{flex:0 0 auto;margin-inline-start:auto;width:24px;height:24px;display:grid;place-items:center}.offline-badge svg{width:22px;height:22px}@keyframes m3e-fade-in{from{opacity:0}to{opacity:1}}@keyframes m3e-sheet-up{from{transform:translate3d(0,48px,0)}to{transform:translate3d(0,0,0)}}dialog[open]::backdrop{animation:m3e-fade-in 220ms cubic-bezier(0.2,0,0,1);transition:opacity 220ms cubic-bezier(0.3,0,0.8,0.15),background-color 220ms cubic-bezier(0.3,0,0.8,0.15)}dialog.is-closing::backdrop{opacity:0 !important;background-color:transparent !important}.m3e-bleed-x{width:calc(100% + var(--_m3e-bleed-x,20px) * 2);max-width:none;margin-inline:calc(-1 * var(--_m3e-bleed-x,20px));padding-inline:var(--_m3e-bleed-x,20px);scroll-padding-inline:var(--_m3e-bleed-x,20px);box-sizing:border-box}.m3e-scroll-fade{-webkit-mask-image:none;mask-image:none}.m3e-scroll-fade[data-fade-left],.m3e-scroll-fade[data-fade-right]{--_fl-e:var(--_m3e-fade-l,0);--_fr-e:var(--_m3e-fade-r,0);--_fl-w:calc(var(--m3e-scroll-fade-size,14px) * var(--_fl-e));--_fr-w:calc(var(--m3e-scroll-fade-size,14px) * var(--_fr-e));-webkit-mask-image:linear-gradient( to right,rgba(0,0,0,calc(1 - var(--_fl-e) * 1)) 0,rgba(0,0,0,calc(1 - var(--_fl-e) * 0.78)) calc(var(--_fl-w) * 0.25),rgba(0,0,0,calc(1 - var(--_fl-e) * 0.42)) calc(var(--_fl-w) * 0.55),rgba(0,0,0,calc(1 - var(--_fl-e) * 0.14)) calc(var(--_fl-w) * 0.8),#000 var(--_fl-w),#000 calc(100% - var(--_fr-w)),rgba(0,0,0,calc(1 - var(--_fr-e) * 0.14)) calc(100% - var(--_fr-w) * 0.8),rgba(0,0,0,calc(1 - var(--_fr-e) * 0.42)) calc(100% - var(--_fr-w) * 0.55),rgba(0,0,0,calc(1 - var(--_fr-e) * 0.78)) calc(100% - var(--_fr-w) * 0.25),rgba(0,0,0,calc(1 - var(--_fr-e) * 1)) 100% );mask-image:linear-gradient( to right,rgba(0,0,0,calc(1 - var(--_fl-e) * 1)) 0,rgba(0,0,0,calc(1 - var(--_fl-e) * 0.78)) calc(var(--_fl-w) * 0.25),rgba(0,0,0,calc(1 - var(--_fl-e) * 0.42)) calc(var(--_fl-w) * 0.55),rgba(0,0,0,calc(1 - var(--_fl-e) * 0.14)) calc(var(--_fl-w) * 0.8),#000 var(--_fl-w),#000 calc(100% - var(--_fr-w)),rgba(0,0,0,calc(1 - var(--_fr-e) * 0.14)) calc(100% - var(--_fr-w) * 0.8),rgba(0,0,0,calc(1 - var(--_fr-e) * 0.42)) calc(100% - var(--_fr-w) * 0.55),rgba(0,0,0,calc(1 - var(--_fr-e) * 0.78)) calc(100% - var(--_fr-w) * 0.25),rgba(0,0,0,calc(1 - var(--_fr-e) * 1)) 100% )}${Yp}`, ji = F`dialog.m3e-dialog{--m3e-safe-top:max( var(--app-safe-area-inset-top,0px),var(--safe-area-inset-top,0px),env(safe-area-inset-top,0px),var(--m3e-runtime-safe-top,0px) );--m3e-badge-height:48px;margin:auto;padding:0;border:0;border-radius:0;background:transparent;overflow:visible;width:min(var(--m3e-dialog-max-width,440px),calc(100vw - 24px));max-width:min(var(--m3e-dialog-max-width,440px),calc(100vw - 24px));max-height:calc(100dvh - 24px);overscroll-behavior:contain;touch-action:pan-y;pointer-events:auto;color:var(--md-sys-color-on-surface,#e3e2e6)}dialog.m3e-dialog:not([open]){display:none !important}dialog.m3e-dialog::backdrop{background:color-mix(in srgb,var(--md-sys-color-scrim,#000000) 52%,transparent)}.m3e-dialog-surface{position:relative;isolation:isolate;background:var(--md-sys-color-surface,#131316);color:var(--md-sys-color-on-surface,#e3e2e6);border-radius:32px;clip-path:inset(0 round 32px);--m3e-header-bleed-x:20px;--m3e-header-bleed-top:var(--m3e-close-inset);--m3e-sheet-pad-x:20px;padding:var(--m3e-close-inset) 20px 24px;display:flex;flex-direction:column;gap:16px;max-height:calc(100dvh - 24px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;box-shadow:var( --m3e-dialog-elevation,0 8px 24px -4px rgba(0,0,0,0.16),0 2px 8px rgba(0,0,0,0.08) )}@media (prefers-color-scheme:light){.m3e-dialog-surface{--m3e-dialog-elevation:0 8px 24px -4px rgba(0,0,0,0.12),0 2px 8px rgba(0,0,0,0.06)}}dialog.m3e-dialog[open].is-fullscreen{position:fixed;inset:0;margin:0;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;overflow:visible}dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface{width:100%;height:100%;max-height:100dvh;border-radius:0;clip-path:none;box-shadow:none;--m3e-header-bleed-top:calc(var(--m3e-safe-top) + var(--m3e-close-inset));padding-top:calc(var(--m3e-safe-top) + var(--m3e-close-inset));padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}@media (max-width:600px){dialog.m3e-dialog{position:fixed;inset:auto 0 0 0;margin:auto 0 0 0;width:100vw;max-width:100vw;max-height:var(--m3e-dialog-mobile-max-height,100dvh);border-radius:0;overflow:visible;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}dialog.m3e-dialog input,dialog.m3e-dialog textarea{user-select:text;-webkit-user-select:text}dialog.m3e-dialog:not(.is-fullscreen):not(.is-mobile-fullscreen):not(.is-sheet-mode){height:auto;min-height:0;max-height:var(--m3e-dialog-mobile-max-height,100dvh)}dialog.m3e-dialog:not(.is-fullscreen):not(.is-mobile-fullscreen):not(.is-sheet-mode) .m3e-dialog-surface{height:auto;min-height:0;max-height:var(--m3e-dialog-mobile-max-height,100dvh)}dialog.m3e-dialog.is-sheet-mode{max-height:calc(100dvh - var(--m3e-safe-top,0px) - 24px)}dialog.m3e-dialog.is-sheet-mode .m3e-dialog-surface{max-height:calc(100dvh - var(--m3e-safe-top,0px) - 24px)}dialog.m3e-dialog[open].is-fullscreen{max-height:100dvh}.m3e-dialog-surface{display:flex;flex-direction:column;border-radius:28px 28px 0 0;clip-path:inset(0 round 28px 28px 0 0);max-height:var(--m3e-dialog-mobile-max-height,100dvh);box-sizing:border-box;box-shadow:none;--m3e-header-bleed-x:16px;--m3e-header-bleed-top:var(--m3e-close-inset);--m3e-sheet-pad-x:16px;padding:var(--m3e-close-inset) 16px calc(24px + env(safe-area-inset-bottom,0px))}dialog.m3e-dialog[open].is-fullscreen-sheet .m3e-dialog-surface,dialog.m3e-dialog[open][data-fullscreen-sheet] .m3e-dialog-surface{max-height:100dvh;border-radius:0;clip-path:none;--m3e-header-bleed-top:calc(var(--m3e-safe-top) + var(--m3e-close-inset));padding-top:calc(var(--m3e-safe-top) + var(--m3e-close-inset))}}.m3e-adaptive-panes,.m3e-pane{display:contents}@media (min-width:768px){dialog.m3e-dialog[open].is-side-sheet:not(.is-fullscreen){position:fixed;inset:0 0 0 auto;margin:0 0 0 auto;width:min(var(--m3e-side-sheet-width,420px),100vw);max-width:min(var(--m3e-side-sheet-width,420px),100vw);height:100dvh;max-height:100dvh}dialog.m3e-dialog[open].is-side-sheet:not(.is-fullscreen) .m3e-dialog-surface{height:100%;max-height:100dvh;border-radius:28px 0 0 28px;clip-path:inset(0 round 28px 0 0 28px)}dialog.m3e-dialog[open].is-wide-2pane:not(.is-fullscreen){--m3e-dialog-max-width:var(--m3e-dialog-wide-width,840px);width:min(var(--m3e-dialog-max-width),calc(100vw - 32px));max-width:min(var(--m3e-dialog-max-width),calc(100vw - 32px))}dialog.m3e-dialog.is-wide-2pane .m3e-adaptive-panes{display:grid;grid-template-columns:var(--m3e-pane-cols,minmax(0,1fr) minmax(0,1fr));gap:var(--m3e-pane-gap,28px);align-items:start}dialog.m3e-dialog.is-wide-2pane .m3e-pane{display:flex;flex-direction:column;gap:16px;min-width:0}dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface>*{width:100%;max-width:var(--m3e-fullscreen-content-max-width,880px);margin-inline:auto;box-sizing:border-box}dialog.m3e-dialog[open].has-side-pane{display:flex;flex-direction:row;align-items:stretch;background:var(--md-sys-color-surface,#131316);border-radius:32px;overflow:hidden;box-shadow:0 24px 48px rgba(0,0,0,0.36)}dialog.m3e-dialog[open].has-side-pane:not(.is-fullscreen):not(.is-side-sheet){width:fit-content;max-width:calc(100vw - 32px)}dialog.m3e-dialog[open].has-side-pane:not(.is-fullscreen){max-height:min(86dvh,740px)}dialog.m3e-dialog[open].is-wide-2pane.has-side-pane:not(.is-fullscreen){--m3e-dialog-primary-width:min(500px,calc(100vw - 48px))}dialog.m3e-dialog[open].is-wide-2pane.has-side-pane .m3e-adaptive-panes{grid-template-columns:1fr}dialog.m3e-dialog[open].is-side-sheet.has-side-pane:not(.is-fullscreen){width:fit-content;max-width:min(780px,94vw);border-radius:28px 0 0 28px}dialog.m3e-dialog[open].is-fullscreen.has-side-pane{border-radius:0;clip-path:none;box-shadow:none}dialog.m3e-dialog[open].has-side-pane .m3e-dialog-surface{flex:0 0 auto;flex-shrink:0;width:var(--m3e-dialog-primary-width,min(var(--m3e-dialog-max-width,440px),calc(100vw - 48px)));max-width:calc(100vw - 32px);min-width:0;border-radius:0;clip-path:none;box-shadow:none;max-height:100%;display:flex;flex-direction:column;min-height:0;overflow-y:auto}dialog.m3e-dialog[open].is-fullscreen.has-side-pane .m3e-dialog-surface{flex:1 1 auto;width:auto;max-width:none}dialog.m3e-dialog[open].has-side-pane .m3e-side-pane-backdrop{display:contents;animation:none}dialog.m3e-dialog[open].has-side-pane .m3e-side-pane{position:static;width:var(--m3e-side-pane-width,360px);flex:0 0 var(--m3e-side-pane-width,360px);max-width:var(--m3e-side-pane-width,360px);min-height:0;max-height:100%;height:auto;margin:0;padding:20px 24px 24px 20px;border-radius:0;clip-path:none;box-shadow:none;background:var(--md-sys-color-surface,#131316);box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;animation:m3eSidePaneOpen 360ms cubic-bezier(0.05,0.7,0.1,1) both}dialog.m3e-dialog[open].has-side-pane .m3e-side-pane>*{min-width:calc(var(--m3e-side-pane-width,360px) - 44px);animation:m3eSidePaneContentIn 280ms cubic-bezier(0.2,0,0,1) both}dialog.m3e-dialog[open].has-side-pane .m3e-side-pane>m3e-option-selector{flex:1 1 0;min-height:240px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}dialog.m3e-dialog[open].has-side-pane .m3e-side-pane.is-closing{animation:m3eSidePaneClose 240ms cubic-bezier(0.3,0,0.8,0.15) forwards}dialog.m3e-dialog[open].has-side-pane .m3e-side-pane.is-closing>*{animation:m3eSidePaneContentOut 180ms cubic-bezier(0.3,0,0.8,0.15) forwards}dialog.m3e-dialog.is-closing .m3e-side-pane,dialog.m3e-dialog.is-closing .m3e-side-pane>*,dialog.m3e-dialog.is-closing m3e-sub-sheet{animation:none}dialog.m3e-dialog[open].has-side-pane .m3e-side-pane .sheet-handle-zone,dialog.m3e-dialog[open].has-side-pane .m3e-side-pane .m3e-sheet-handle-zone,dialog.m3e-dialog .sheet-handle-zone,dialog.m3e-dialog .sheet-handle,dialog.m3e-dialog .m3e-sheet-handle-zone,dialog.m3e-dialog .m3e-sheet-handle{display:none !important}}@media (max-width:767px){dialog.m3e-dialog[open] .m3e-side-pane{display:flex;flex-direction:column;max-height:88dvh;width:100%;overflow:hidden}dialog.m3e-dialog[open] .m3e-side-pane>m3e-option-selector,dialog.m3e-dialog[open] .m3e-side-pane>m3e-color-selector,dialog.m3e-dialog[open] .m3e-side-pane>.m3e-side-pane-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}}.m3e-side-pane-header,.m3e-side-pane-footer{flex:0 0 auto}.m3e-side-pane-body--list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}.m3e-side-pane-body--hero{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}@media (min-width:768px){.m3e-side-pane-body--list{flex:1 1 0;min-height:240px}.m3e-side-pane-body--hero{flex:1 0 auto}}@keyframes m3eSidePaneOpen{from{width:0;flex-basis:0;max-width:0;padding-left:0;padding-right:0;opacity:0}to{width:var(--m3e-side-pane-width,360px);flex-basis:var(--m3e-side-pane-width,360px);max-width:var(--m3e-side-pane-width,360px);padding-left:20px;padding-right:24px;opacity:1}}@keyframes m3eSidePaneClose{from{width:var(--m3e-side-pane-width,360px);flex-basis:var(--m3e-side-pane-width,360px);max-width:var(--m3e-side-pane-width,360px);padding-left:20px;padding-right:24px;opacity:1}to{width:0;flex-basis:0;max-width:0;padding-left:0;padding-right:0;opacity:0}}@keyframes m3eSidePaneContentIn{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:translateX(0)}}@keyframes m3eSidePaneContentOut{from{opacity:1;transform:translateX(0)}to{opacity:0;transform:translateX(12px)}}`, Ru = {
+const Y = F`:host{display:block;height:auto;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-family:'Google Sans Flex',var( --font-family,var(--ha-font-family-body,'Google Sans','Roboto Flex',Roboto,system-ui,sans-serif) );--m3e-safe-top:max( var(--app-safe-area-inset-top,0px),var(--safe-area-inset-top,0px),env(safe-area-inset-top,0px),var(--m3e-runtime-safe-top,0px) );--m3e-badge-height:48px;--m3e-spring-spatial-fast:var( --md-sys-motion-expressive-spatial-fast,350ms linear( 0,0.232 6.8%,0.789 20.6%,1.045 33.7%,1.09 42.3%,1.023 58.6%,0.992 73.1%,1.002 88.2%,1 ) );--m3e-spring-spatial-default:var( --md-sys-motion-expressive-spatial-default,500ms linear( 0,0.14 6.5%,0.52 17.5%,0.85 30.8%,1.01 46.8%,1.03 56.5%,1.005 74.2%,1 ) );--m3e-spring-effects-fast:var( --md-sys-motion-expressive-effects-fast,150ms cubic-bezier(0.2,0,0,1) );--m3e-spring-effects-default:var( --md-sys-motion-expressive-effects-default,250ms cubic-bezier(0.2,0,0,1) );--m3e-spring-bouncy:520ms linear( 0,0.168 7%,0.618 18%,0.962 31%,1.072 43%,1.038 56%,0.992 71%,1.005 86%,1 );--m3e-corner-xs:var(--md-sys-shape-corner-extra-small,4px);--m3e-corner-sm:var(--md-sys-shape-corner-small,8px);--m3e-corner-md:var(--md-sys-shape-corner-medium,12px);--m3e-corner-lg:var(--md-sys-shape-corner-large,16px);--m3e-corner-xl:var(--md-sys-shape-corner-extra-large,28px);--m3e-corner-full:var(--md-sys-shape-corner-full,9999px);--m3e-press-scale-tile:0.965;--m3e-press-scale-card:0.978;--m3e-close-size:40px;--m3e-close-icon-size:20px;--m3e-close-inset:12px;--m3e-sheet-handle-clearance:16px;--m3e-scroll-fade-size:14px}*,*::before,*::after{box-sizing:border-box}ha-state-icon{--mdc-icon-size:24px;display:inline-flex;align-items:center;justify-content:center;line-height:0}ha-card{display:block;position:relative;height:auto;min-height:100%;overflow:hidden;background:var(--ha-card-background,var(--md-sys-color-surface-container-low,#f3f3fa));box-shadow:var(--ha-card-box-shadow,var(--md-sys-elevation-level1,none));border-style:solid;border-width:var(--ha-card-border-width,0px);border-color:var(--ha-card-border-color,transparent);border-radius:var(--m3e-card-border-radius,var(--ha-card-border-radius,28px));color:var(--md-sys-color-on-surface,#1b1b1f);transition:transform var(--m3e-spring-spatial-fast),background-color var(--m3e-spring-effects-default),border-color var(--m3e-spring-effects-default),box-shadow var(--m3e-spring-effects-default)}ha-card.is-pressed:not(.is-dragging):not(.is-unavailable){transform:scale(var(--m3e-press-scale-tile,0.965))}ha-card.is-wide-card.is-pressed:not(.is-dragging):not(.is-unavailable){transform:scale(var(--m3e-press-scale-card,0.978))}ha-card.style-pill{--ha-card-border-radius:var(--m3e-corner-full);border-radius:var(--m3e-corner-full)}ha-card.style-morph{--ha-card-border-radius:var(--m3e-card-border-radius,28px);border-radius:var(--m3e-card-border-radius,28px);transition:border-radius 520ms linear( 0,0.168 7%,0.618 18%,0.962 31%,1.072 43%,1.038 56%,0.992 71%,1.005 86%,1 ),transform var(--m3e-spring-spatial-fast),background-color var(--m3e-spring-effects-default),border-color var(--m3e-spring-effects-default),box-shadow var(--m3e-spring-effects-default)}ha-card.style-morph.is-on,ha-card.style-morph.is-active{--ha-card-border-radius:var(--m3e-corner-full);border-radius:var(--m3e-corner-full)}ha-card.style-expressive{--ha-card-border-radius:20px;border-radius:20px;transition:border-radius 520ms linear( 0,0.168 7%,0.618 18%,0.962 31%,1.072 43%,1.038 56%,0.992 71%,1.005 86%,1 ),transform var(--m3e-spring-spatial-fast),background-color var(--m3e-spring-effects-default),border-color var(--m3e-spring-effects-default),box-shadow var(--m3e-spring-effects-default)}ha-card.style-expressive.is-on,ha-card.style-expressive.is-active{--ha-card-border-radius:var(--m3e-corner-full);border-radius:var(--m3e-corner-full)}ha-card.style-expressive.is-pressed{--ha-card-border-radius:14px;border-radius:14px}ha-card.style-compact{min-height:56px;--ha-card-border-radius:18px;border-radius:18px}ha-card.style-compact .tile-content,ha-card.style-compact .tile-inner{min-height:56px;padding:8px 10px 8px 12px;gap:8px}ha-card.is-unavailable{opacity:1 !important;cursor:not-allowed;background:color-mix( in srgb,var(--md-sys-color-on-surface,#1b1b1f) 11%,var(--md-sys-color-surface,#faf8ff) ) !important;box-shadow:none !important}ha-card.is-unavailable .title,ha-card.is-unavailable .subtitle,ha-card.is-unavailable .tile-title,ha-card.is-unavailable .tile-subtitle,ha-card.is-unavailable .bulb-icon,ha-card.is-unavailable .tile-icon,ha-card.is-unavailable .scene-icon,ha-card.is-unavailable .offline-badge{color:color-mix( in srgb,var(--md-sys-color-on-surface,#1b1b1f) 46%,transparent ) !important}.offline-badge{flex:0 0 auto;margin-inline-start:auto;width:24px;height:24px;display:grid;place-items:center}.offline-badge svg{width:22px;height:22px}@keyframes m3e-fade-in{from{opacity:0}to{opacity:1}}@keyframes m3e-sheet-up{from{transform:translate3d(0,48px,0)}to{transform:translate3d(0,0,0)}}dialog[open]::backdrop{animation:m3e-fade-in 220ms cubic-bezier(0.2,0,0,1);transition:opacity 220ms cubic-bezier(0.3,0,0.8,0.15),background-color 220ms cubic-bezier(0.3,0,0.8,0.15)}dialog.is-closing::backdrop{opacity:0 !important;background-color:transparent !important}.m3e-bleed-x{width:calc(100% + var(--_m3e-bleed-x,20px) * 2);max-width:none;margin-inline:calc(-1 * var(--_m3e-bleed-x,20px));padding-inline:var(--_m3e-bleed-x,20px);scroll-padding-inline:var(--_m3e-bleed-x,20px);box-sizing:border-box}.m3e-scroll-fade{-webkit-mask-image:none;mask-image:none}.m3e-scroll-fade[data-fade-left],.m3e-scroll-fade[data-fade-right]{--_fl-e:var(--_m3e-fade-l,0);--_fr-e:var(--_m3e-fade-r,0);--_fl-w:calc(var(--m3e-scroll-fade-size,14px) * var(--_fl-e));--_fr-w:calc(var(--m3e-scroll-fade-size,14px) * var(--_fr-e));-webkit-mask-image:linear-gradient( to right,rgba(0,0,0,calc(1 - var(--_fl-e) * 1)) 0,rgba(0,0,0,calc(1 - var(--_fl-e) * 0.78)) calc(var(--_fl-w) * 0.25),rgba(0,0,0,calc(1 - var(--_fl-e) * 0.42)) calc(var(--_fl-w) * 0.55),rgba(0,0,0,calc(1 - var(--_fl-e) * 0.14)) calc(var(--_fl-w) * 0.8),#000 var(--_fl-w),#000 calc(100% - var(--_fr-w)),rgba(0,0,0,calc(1 - var(--_fr-e) * 0.14)) calc(100% - var(--_fr-w) * 0.8),rgba(0,0,0,calc(1 - var(--_fr-e) * 0.42)) calc(100% - var(--_fr-w) * 0.55),rgba(0,0,0,calc(1 - var(--_fr-e) * 0.78)) calc(100% - var(--_fr-w) * 0.25),rgba(0,0,0,calc(1 - var(--_fr-e) * 1)) 100% );mask-image:linear-gradient( to right,rgba(0,0,0,calc(1 - var(--_fl-e) * 1)) 0,rgba(0,0,0,calc(1 - var(--_fl-e) * 0.78)) calc(var(--_fl-w) * 0.25),rgba(0,0,0,calc(1 - var(--_fl-e) * 0.42)) calc(var(--_fl-w) * 0.55),rgba(0,0,0,calc(1 - var(--_fl-e) * 0.14)) calc(var(--_fl-w) * 0.8),#000 var(--_fl-w),#000 calc(100% - var(--_fr-w)),rgba(0,0,0,calc(1 - var(--_fr-e) * 0.14)) calc(100% - var(--_fr-w) * 0.8),rgba(0,0,0,calc(1 - var(--_fr-e) * 0.42)) calc(100% - var(--_fr-w) * 0.55),rgba(0,0,0,calc(1 - var(--_fr-e) * 0.78)) calc(100% - var(--_fr-w) * 0.25),rgba(0,0,0,calc(1 - var(--_fr-e) * 1)) 100% )}${Zp}`, Ui = F`dialog.m3e-dialog{--m3e-safe-top:max( var(--app-safe-area-inset-top,0px),var(--safe-area-inset-top,0px),env(safe-area-inset-top,0px),var(--m3e-runtime-safe-top,0px) );--m3e-badge-height:48px;margin:auto;padding:0;border:0;border-radius:0;background:transparent;overflow:visible;width:min(var(--m3e-dialog-max-width,440px),calc(100vw - 24px));max-width:min(var(--m3e-dialog-max-width,440px),calc(100vw - 24px));max-height:calc(100dvh - 24px);overscroll-behavior:contain;touch-action:pan-y;pointer-events:auto;color:var(--md-sys-color-on-surface,#e3e2e6)}dialog.m3e-dialog:not([open]){display:none !important}dialog.m3e-dialog::backdrop{background:color-mix(in srgb,var(--md-sys-color-scrim,#000000) 52%,transparent)}.m3e-dialog-surface{position:relative;isolation:isolate;background:var(--md-sys-color-surface,#131316);color:var(--md-sys-color-on-surface,#e3e2e6);border-radius:32px;clip-path:inset(0 round 32px);--m3e-header-bleed-x:20px;--m3e-header-bleed-top:var(--m3e-close-inset);--m3e-sheet-pad-x:20px;padding:var(--m3e-close-inset) 20px 24px;display:flex;flex-direction:column;gap:16px;max-height:calc(100dvh - 24px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;box-shadow:var( --m3e-dialog-elevation,0 8px 24px -4px rgba(0,0,0,0.16),0 2px 8px rgba(0,0,0,0.08) )}@media (prefers-color-scheme:light){.m3e-dialog-surface{--m3e-dialog-elevation:0 8px 24px -4px rgba(0,0,0,0.12),0 2px 8px rgba(0,0,0,0.06)}}dialog.m3e-dialog[open].is-fullscreen{position:fixed;inset:0;margin:0;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;overflow:visible}dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface{width:100%;height:100%;max-height:100dvh;border-radius:0;clip-path:none;box-shadow:none;--m3e-header-bleed-top:calc(var(--m3e-safe-top) + var(--m3e-close-inset));padding-top:calc(var(--m3e-safe-top) + var(--m3e-close-inset));padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}@media (max-width:600px){dialog.m3e-dialog{position:fixed;inset:auto 0 0 0;margin:auto 0 0 0;width:100vw;max-width:100vw;max-height:var(--m3e-dialog-mobile-max-height,100dvh);border-radius:0;overflow:visible;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}dialog.m3e-dialog input,dialog.m3e-dialog textarea{user-select:text;-webkit-user-select:text}dialog.m3e-dialog:not(.is-fullscreen):not(.is-mobile-fullscreen):not(.is-sheet-mode){height:auto;min-height:0;max-height:var(--m3e-dialog-mobile-max-height,100dvh)}dialog.m3e-dialog:not(.is-fullscreen):not(.is-mobile-fullscreen):not(.is-sheet-mode) .m3e-dialog-surface{height:auto;min-height:0;max-height:var(--m3e-dialog-mobile-max-height,100dvh)}dialog.m3e-dialog.is-sheet-mode{max-height:calc(100dvh - var(--m3e-safe-top,0px) - 24px)}dialog.m3e-dialog.is-sheet-mode .m3e-dialog-surface{max-height:calc(100dvh - var(--m3e-safe-top,0px) - 24px)}dialog.m3e-dialog[open].is-fullscreen{max-height:100dvh}.m3e-dialog-surface{display:flex;flex-direction:column;border-radius:28px 28px 0 0;clip-path:inset(0 round 28px 28px 0 0);max-height:var(--m3e-dialog-mobile-max-height,100dvh);box-sizing:border-box;box-shadow:none;--m3e-header-bleed-x:16px;--m3e-header-bleed-top:var(--m3e-close-inset);--m3e-sheet-pad-x:16px;padding:var(--m3e-close-inset) 16px calc(24px + env(safe-area-inset-bottom,0px))}dialog.m3e-dialog[open].is-fullscreen-sheet .m3e-dialog-surface,dialog.m3e-dialog[open][data-fullscreen-sheet] .m3e-dialog-surface{max-height:100dvh;border-radius:0;clip-path:none;--m3e-header-bleed-top:calc(var(--m3e-safe-top) + var(--m3e-close-inset));padding-top:calc(var(--m3e-safe-top) + var(--m3e-close-inset))}}.m3e-adaptive-panes,.m3e-pane{display:contents}@media (min-width:768px){dialog.m3e-dialog[open].is-side-sheet:not(.is-fullscreen){position:fixed;inset:0 0 0 auto;margin:0 0 0 auto;width:min(var(--m3e-side-sheet-width,420px),100vw);max-width:min(var(--m3e-side-sheet-width,420px),100vw);height:100dvh;max-height:100dvh}dialog.m3e-dialog[open].is-side-sheet:not(.is-fullscreen) .m3e-dialog-surface{height:100%;max-height:100dvh;border-radius:28px 0 0 28px;clip-path:inset(0 round 28px 0 0 28px)}dialog.m3e-dialog[open].is-wide-2pane:not(.is-fullscreen){--m3e-dialog-max-width:var(--m3e-dialog-wide-width,840px);width:min(var(--m3e-dialog-max-width),calc(100vw - 32px));max-width:min(var(--m3e-dialog-max-width),calc(100vw - 32px))}dialog.m3e-dialog.is-wide-2pane .m3e-adaptive-panes{display:grid;grid-template-columns:var(--m3e-pane-cols,minmax(0,1fr) minmax(0,1fr));gap:var(--m3e-pane-gap,28px);align-items:start}dialog.m3e-dialog.is-wide-2pane .m3e-pane{display:flex;flex-direction:column;gap:16px;min-width:0}dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface>*{width:100%;max-width:var(--m3e-fullscreen-content-max-width,880px);margin-inline:auto;box-sizing:border-box}dialog.m3e-dialog[open].has-side-pane{display:flex;flex-direction:row;align-items:stretch;background:var(--md-sys-color-surface,#131316);border-radius:32px;overflow:hidden;box-shadow:0 24px 48px rgba(0,0,0,0.36)}dialog.m3e-dialog[open].has-side-pane:not(.is-fullscreen):not(.is-side-sheet){width:fit-content;max-width:calc(100vw - 32px)}dialog.m3e-dialog[open].has-side-pane:not(.is-fullscreen){max-height:min(86dvh,740px)}dialog.m3e-dialog[open].is-wide-2pane.has-side-pane:not(.is-fullscreen){--m3e-dialog-primary-width:min(500px,calc(100vw - 48px))}dialog.m3e-dialog[open].is-wide-2pane.has-side-pane .m3e-adaptive-panes{grid-template-columns:1fr}dialog.m3e-dialog[open].is-side-sheet.has-side-pane:not(.is-fullscreen){width:fit-content;max-width:min(780px,94vw);border-radius:28px 0 0 28px}dialog.m3e-dialog[open].is-fullscreen.has-side-pane{border-radius:0;clip-path:none;box-shadow:none}dialog.m3e-dialog[open].has-side-pane .m3e-dialog-surface{flex:0 0 auto;flex-shrink:0;width:var(--m3e-dialog-primary-width,min(var(--m3e-dialog-max-width,440px),calc(100vw - 48px)));max-width:calc(100vw - 32px);min-width:0;border-radius:0;clip-path:none;box-shadow:none;max-height:100%;display:flex;flex-direction:column;min-height:0;overflow-y:auto}dialog.m3e-dialog[open].is-fullscreen.has-side-pane .m3e-dialog-surface{flex:1 1 auto;width:auto;max-width:none}dialog.m3e-dialog[open].has-side-pane .m3e-side-pane-backdrop{display:contents;animation:none}dialog.m3e-dialog[open].has-side-pane .m3e-side-pane{position:static;width:var(--m3e-side-pane-width,360px);flex:0 0 var(--m3e-side-pane-width,360px);max-width:var(--m3e-side-pane-width,360px);min-height:0;max-height:100%;height:auto;margin:0;padding:20px 24px 24px 20px;border-radius:0;clip-path:none;box-shadow:none;background:var(--md-sys-color-surface,#131316);box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;animation:m3eSidePaneOpen 360ms cubic-bezier(0.05,0.7,0.1,1) both}dialog.m3e-dialog[open].has-side-pane .m3e-side-pane>*{min-width:calc(var(--m3e-side-pane-width,360px) - 44px);animation:m3eSidePaneContentIn 280ms cubic-bezier(0.2,0,0,1) both}dialog.m3e-dialog[open].has-side-pane .m3e-side-pane>m3e-option-selector{flex:1 1 0;min-height:240px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}dialog.m3e-dialog[open].has-side-pane .m3e-side-pane.is-closing{animation:m3eSidePaneClose 240ms cubic-bezier(0.3,0,0.8,0.15) forwards}dialog.m3e-dialog[open].has-side-pane .m3e-side-pane.is-closing>*{animation:m3eSidePaneContentOut 180ms cubic-bezier(0.3,0,0.8,0.15) forwards}dialog.m3e-dialog.is-closing .m3e-side-pane,dialog.m3e-dialog.is-closing .m3e-side-pane>*,dialog.m3e-dialog.is-closing m3e-sub-sheet{animation:none}dialog.m3e-dialog[open].has-side-pane .m3e-side-pane .sheet-handle-zone,dialog.m3e-dialog[open].has-side-pane .m3e-side-pane .m3e-sheet-handle-zone,dialog.m3e-dialog .sheet-handle-zone,dialog.m3e-dialog .sheet-handle,dialog.m3e-dialog .m3e-sheet-handle-zone,dialog.m3e-dialog .m3e-sheet-handle{display:none !important}}@media (max-width:767px){dialog.m3e-dialog[open] .m3e-side-pane{display:flex;flex-direction:column;max-height:88dvh;width:100%;overflow:hidden}dialog.m3e-dialog[open] .m3e-side-pane>m3e-option-selector,dialog.m3e-dialog[open] .m3e-side-pane>m3e-color-selector,dialog.m3e-dialog[open] .m3e-side-pane>.m3e-side-pane-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}}.m3e-side-pane-header,.m3e-side-pane-footer{flex:0 0 auto}.m3e-side-pane-body--list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}.m3e-side-pane-body--hero{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}@media (min-width:768px){.m3e-side-pane-body--list{flex:1 1 0;min-height:240px}.m3e-side-pane-body--hero{flex:1 0 auto}}@keyframes m3eSidePaneOpen{from{width:0;flex-basis:0;max-width:0;padding-left:0;padding-right:0;opacity:0}to{width:var(--m3e-side-pane-width,360px);flex-basis:var(--m3e-side-pane-width,360px);max-width:var(--m3e-side-pane-width,360px);padding-left:20px;padding-right:24px;opacity:1}}@keyframes m3eSidePaneClose{from{width:var(--m3e-side-pane-width,360px);flex-basis:var(--m3e-side-pane-width,360px);max-width:var(--m3e-side-pane-width,360px);padding-left:20px;padding-right:24px;opacity:1}to{width:0;flex-basis:0;max-width:0;padding-left:0;padding-right:0;opacity:0}}@keyframes m3eSidePaneContentIn{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:translateX(0)}}@keyframes m3eSidePaneContentOut{from{opacity:1;transform:translateX(0)}to{opacity:0;transform:translateX(12px)}}`, Nu = {
   selection: 8,
   light: 12,
   medium: 22,
@@ -660,8 +660,8 @@ const Y = F`:host{display:block;height:auto;box-sizing:border-box;-webkit-tap-hi
   success: [12, 45, 18],
   warning: [20, 40, 20],
   failure: [25, 35, 25, 35, 25]
-}, Yc = /* @__PURE__ */ new Map();
-function Nu() {
+}, Zc = /* @__PURE__ */ new Map();
+function Fu() {
   if (typeof window > "u") return !1;
   const e = window;
   return !!(e.externalApp || e.webkit?.messageHandlers?.haptic);
@@ -670,21 +670,21 @@ function W(e, t) {
   if (typeof window > "u") return;
   const i = t?.throttleMs ?? 0;
   if (i > 0) {
-    const s = performance.now(), n = Yc.get(e) ?? 0;
+    const s = performance.now(), n = Zc.get(e) ?? 0;
     if (s - n < i) return;
-    Yc.set(e, s);
+    Zc.set(e, s);
   }
   try {
     window.dispatchEvent(new CustomEvent("haptic", { detail: e }));
   } catch {
   }
-  if (!Nu() && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
+  if (!Fu() && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
     try {
-      navigator.vibrate?.(Ru[e]);
+      navigator.vibrate?.(Nu[e]);
     } catch {
     }
 }
-function si(e, t) {
+function ni(e, t) {
   if (!t || !t.open) return;
   const i = e.composedPath();
   for (const s of i) {
@@ -696,24 +696,18 @@ function si(e, t) {
   }
   e.cancelable && e.preventDefault();
 }
-const ii = [];
-let cr = !1, Dl = null, Ol = null, dr = !1;
-function Fu() {
-  dr || typeof document > "u" || (Dl = document.documentElement.style.overflow, Ol = document.body?.style.overflow ?? "", document.documentElement.style.overflow = "hidden", document.body && (document.body.style.overflow = "hidden"), dr = !0);
-}
-function Bu() {
-  !dr || typeof document > "u" || (document.documentElement.style.overflow = Dl ?? "", document.body && (document.body.style.overflow = Ol ?? ""), Dl = null, Ol = null, dr = !1);
-}
-function Jp(e) {
-  for (let r = ii.length - 1; r >= 0; r--) {
-    const l = ii[r];
-    (!l.isConnected || !l.open) && ii.splice(r, 1);
+const si = [];
+let cr = !1;
+function Yp(e) {
+  for (let r = si.length - 1; r >= 0; r--) {
+    const l = si[r];
+    (!l.isConnected || !l.open) && si.splice(r, 1);
   }
-  if (ii.length === 0) {
-    Qp();
+  if (si.length === 0) {
+    Xp();
     return;
   }
-  const t = ii[ii.length - 1], i = e.composedPath(), s = i.indexOf(t);
+  const t = si[si.length - 1], i = e.composedPath(), s = i.indexOf(t);
   if (s <= 0) {
     e.cancelable && e.preventDefault();
     return;
@@ -731,22 +725,39 @@ function Jp(e) {
   }
   e.cancelable && e.preventDefault();
 }
-function Qp() {
-  cr && typeof window < "u" && (window.removeEventListener("wheel", Jp, !0), cr = !1), Bu();
+function Xp() {
+  cr && typeof window < "u" && (window.removeEventListener("wheel", Yp, !0), cr = !1);
+}
+function Bu(e) {
+  if (!e || typeof window > "u") return;
+  const t = si.indexOf(e);
+  t !== -1 && si.splice(t, 1), si.push(e), cr || (window.addEventListener("wheel", Yp, { passive: !1, capture: !0 }), cr = !0);
 }
 function Hu(e) {
-  if (!e || typeof window > "u") return;
-  const t = ii.indexOf(e);
-  t !== -1 && ii.splice(t, 1), ii.push(e), Fu(), cr || (window.addEventListener("wheel", Jp, { passive: !1, capture: !0 }), cr = !0);
-}
-function ju(e) {
   if (!e) return;
-  const t = ii.indexOf(e);
-  t !== -1 && ii.splice(t, 1), ii.length === 0 && Qp();
+  const t = si.indexOf(e);
+  t !== -1 && si.splice(t, 1), si.length === 0 && Xp();
 }
-const eh = "cubic-bezier(0.05, 0.7, 0.1, 1.0)", pr = "cubic-bezier(0.3, 0.0, 0.8, 0.15)", Dr = "__m3eDialogId", Yi = [], Ut = [];
-let th = 0, en = 0, Js = null, Xc = !1, La = !1, Jr = null, Ra = null, Na = null;
-function Uu(e) {
+const Jp = "cubic-bezier(0.05, 0.7, 0.1, 1.0)", dr = "cubic-bezier(0.3, 0.0, 0.8, 0.15)", zr = "__m3eDialogId", Ni = [], Ut = [];
+let Qp = 0, en = 0, Js = null, Gc = !1, zl = null, eh = 0;
+function Yc(e, t) {
+  return Math.max(-t, Math.min(t, e));
+}
+function th(e) {
+  return e && e.width > 0 && e.height > 0 ? e : zl && performance.now() - eh < 650 ? zl : null;
+}
+function ih(e, t) {
+  if (!e || e.width <= 0 || e.height <= 0) return null;
+  const i = t.getBoundingClientRect();
+  if (i.width <= 0 || i.height <= 0) return null;
+  const s = e.left + e.width / 2, n = e.top + e.height / 2, o = i.left + i.width / 2, a = i.top + i.height / 2;
+  return {
+    dx: Math.round(Yc((s - o) * 0.55, 260)),
+    dy: Math.round(Yc((n - a) * 0.55, 200))
+  };
+}
+let La = !1, Xr = null, Ra = null, Na = null;
+function ju(e) {
   const t = e.trim();
   if (/^#[0-9a-f]{6}$/i.test(t)) return t.toLowerCase();
   if (/^#[0-9a-f]{3}$/i.test(t)) {
@@ -758,21 +769,21 @@ function Uu(e) {
   const s = (n) => Math.max(0, Math.min(255, Number(n))).toString(16).padStart(2, "0");
   return `#${s(i[1])}${s(i[2])}${s(i[3])}`;
 }
-function Jc() {
+function Xc() {
   try {
     const e = window;
     typeof e.externalApp?.externalBus == "function" ? e.externalApp.externalBus(JSON.stringify({ type: "theme-update" })) : typeof e.webkit?.messageHandlers?.externalBus?.postMessage == "function" && e.webkit.messageHandlers.externalBus.postMessage({ type: "theme-update" });
   } catch {
   }
 }
-function ih() {
+function sh() {
   if (typeof document > "u" || typeof window > "u") return;
   let e = null;
-  for (let i = Yi.length - 1; i >= 0; i--) {
-    const s = Yi[i];
+  for (let i = Ni.length - 1; i >= 0; i--) {
+    const s = Ni[i];
     if (s.isFullscreenSheet && s.surface && s.dialog.open) {
       try {
-        e = Uu(getComputedStyle(s.surface).backgroundColor);
+        e = ju(getComputedStyle(s.surface).backgroundColor);
       } catch {
         e = null;
       }
@@ -783,11 +794,11 @@ function ih() {
   if (e) {
     if (La || (Ra = t?.getAttribute("content") ?? null, Na = document.documentElement.style.getPropertyValue(
       "--app-header-background-color"
-    ), La = !0), Jr === e) return;
-    Jr = e, t && t.setAttribute("content", e), document.documentElement.style.setProperty("--app-header-background-color", e), Jc();
-  } else La && (La = !1, Jr = null, t && Ra !== null && t.setAttribute("content", Ra), Na ? document.documentElement.style.setProperty("--app-header-background-color", Na) : document.documentElement.style.removeProperty("--app-header-background-color"), Ra = null, Na = null, Jc());
+    ), La = !0), Xr === e) return;
+    Xr = e, t && t.setAttribute("content", e), document.documentElement.style.setProperty("--app-header-background-color", e), Xc();
+  } else La && (La = !1, Xr = null, t && Ra !== null && t.setAttribute("content", Ra), Na ? document.documentElement.style.setProperty("--app-header-background-color", Na) : document.documentElement.style.removeProperty("--app-header-background-color"), Ra = null, Na = null, Xc());
 }
-function sh(e, t) {
+function nh(e, t) {
   if (typeof window > "u" || !window.matchMedia("(max-width: 600px)").matches) return;
   let s = 0;
   try {
@@ -803,8 +814,8 @@ function sh(e, t) {
     }
   s <= 0 && window.externalApp && (s = 36), s > 0 && e.style.setProperty("--m3e-runtime-safe-top", `${Math.round(s)}px`);
 }
-function Qc(e) {
-  if (typeof window > "u" || !e.surface) return;
+function Jc(e) {
+  if (typeof window > "u" || !e.surface || e.surface.classList.contains("is-draggable")) return;
   const t = window.matchMedia("(max-width: 600px)").matches;
   let s = e.dialog.classList.contains("is-fullscreen");
   if (!s && t && e.dialog.open && e.dialog.isConnected) {
@@ -814,16 +825,16 @@ function Qc(e) {
     );
     s = n.height >= o - 2 && o > 0;
   }
-  s && sh(e.dialog), e.isFullscreenSheet !== s && (e.isFullscreenSheet = s, e.dialog.classList.toggle("is-fullscreen-sheet", s), e.dialog.toggleAttribute("data-fullscreen-sheet", s), ih());
+  s && nh(e.dialog), e.isFullscreenSheet !== s && (e.isFullscreenSheet = s, e.dialog.classList.toggle("is-fullscreen-sheet", s), e.dialog.toggleAttribute("data-fullscreen-sheet", s), sh());
 }
-function nc() {
+function ic() {
   Js !== null && window.clearTimeout(Js), Js = window.setTimeout(() => {
     en = 0, Js = null;
   }, 500);
 }
 function wa() {
   try {
-    const t = window.history.state?.[Dr];
+    const t = window.history.state?.[zr];
     return typeof t == "number" ? t : void 0;
   } catch {
     return;
@@ -835,7 +846,7 @@ function So(e) {
     const t = window.history.state;
     if (t && typeof t == "object") {
       const i = { ...t };
-      delete i[Dr], window.history.replaceState(
+      delete i[zr], window.history.replaceState(
         Object.keys(i).length > 0 ? i : null,
         "",
         window.location.href
@@ -845,13 +856,13 @@ function So(e) {
   } catch {
   }
 }
-function oc(e) {
-  const t = Yi.findIndex((s) => s.dialog === e);
+function sc(e) {
+  const t = Ni.findIndex((s) => s.dialog === e);
   if (t === -1) return;
-  const [i] = Yi.splice(t, 1);
-  return e.removeEventListener("close", i.closeListener), e.removeEventListener("click", i.ghostClickGuard, !0), e.removeEventListener("pointerdown", i.backdropPointerDownGuard, !0), e.removeEventListener("pointercancel", i.backdropPointerCancelGuard, !0), i.resizeObserver?.disconnect(), i.resizeObserver = void 0, e.classList.remove("is-fullscreen-sheet"), e.removeAttribute("data-fullscreen-sheet"), ju(e), ih(), i;
+  const [i] = Ni.splice(t, 1);
+  return e.removeEventListener("close", i.closeListener), e.removeEventListener("click", i.ghostClickGuard, !0), e.removeEventListener("pointerdown", i.backdropPointerDownGuard, !0), e.removeEventListener("pointercancel", i.backdropPointerCancelGuard, !0), i.resizeObserver?.disconnect(), i.resizeObserver = void 0, e.classList.remove("is-fullscreen-sheet"), e.removeAttribute("data-fullscreen-sheet"), Hu(e), sh(), i;
 }
-function Vu(e) {
+function Uu(e) {
   if (!e.open) return !1;
   try {
     return e.matches(":modal");
@@ -859,41 +870,57 @@ function Vu(e) {
     return e.open;
   }
 }
-function nh() {
-  Xc || typeof window > "u" || (Xc = !0, window.addEventListener(
+function oh() {
+  if (Gc || typeof window > "u") return;
+  Gc = !0;
+  const e = (t) => {
+    const i = typeof t.composedPath == "function" ? t.composedPath() : [];
+    for (const s of i)
+      if (s instanceof HTMLElement) {
+        if (s.closest?.("dialog.m3e-dialog")) return;
+        if (s.matches?.('ha-card, .tile-card, .card, .thermostat-card, .status-card, button, [role="button"]') || s.tagName.startsWith("M3E-")) {
+          const n = s.getBoundingClientRect();
+          if (n.width >= 24 && n.height >= 24 && n.width < window.innerWidth * 0.9) {
+            zl = n, eh = performance.now();
+            return;
+          }
+        }
+      }
+  };
+  window.addEventListener("pointerdown", e, { capture: !0, passive: !0 }), window.addEventListener("click", e, { capture: !0, passive: !0 }), window.addEventListener(
     "popstate",
-    (e) => {
+    (t) => {
       if (en > 0) {
-        en--, en <= 0 && Js !== null && (window.clearTimeout(Js), Js = null), e.stopImmediatePropagation(), e.stopPropagation();
+        en--, en <= 0 && Js !== null && (window.clearTimeout(Js), Js = null), t.stopImmediatePropagation(), t.stopPropagation();
         return;
       }
-      const t = wa(), i = Ut[Ut.length - 1];
-      if (i && i.pushedHistory && t !== i.id) {
-        i.historyPopped = !0, Ut.pop(), e.stopImmediatePropagation(), e.stopPropagation(), i.onRequestClose();
+      const i = wa(), s = Ut[Ut.length - 1];
+      if (s && s.pushedHistory && i !== s.id) {
+        s.historyPopped = !0, Ut.pop(), t.stopImmediatePropagation(), t.stopPropagation(), s.onRequestClose();
         return;
       }
-      const s = Yi[Yi.length - 1];
-      if (!s) return;
-      if (s.pushedHistory && t !== s.id) {
-        s.historyPopped = !0, e.stopImmediatePropagation(), e.stopPropagation(), s.dialog.isConnected ? s.onRequestClose() : Je(s.dialog, s.surface, s.onForceReset);
+      const n = Ni[Ni.length - 1];
+      if (!n) return;
+      if (n.pushedHistory && i !== n.id) {
+        n.historyPopped = !0, t.stopImmediatePropagation(), t.stopPropagation(), n.dialog.isConnected ? n.onRequestClose() : Je(n.dialog, n.surface, n.onForceReset);
         return;
       }
-      const n = window.location.pathname + window.location.search, o = Yi.filter((a) => a.originPath !== n);
-      for (const a of o)
-        Je(a.dialog, a.surface, a.onForceReset);
+      const o = window.location.pathname + window.location.search, a = Ni.filter((r) => r.originPath !== o);
+      for (const r of a)
+        Je(r.dialog, r.surface, r.onForceReset);
     },
     !0
   ), window.addEventListener(
     "location-changed",
     () => {
-      const e = window.location.pathname + window.location.search, t = Yi.filter((i) => i.originPath !== e);
-      for (const i of t)
-        Je(i.dialog, i.surface, i.onForceReset);
+      const t = window.location.pathname + window.location.search, i = Ni.filter((s) => s.originPath !== t);
+      for (const s of i)
+        Je(s.dialog, s.surface, s.onForceReset);
     },
     !0
-  ));
+  );
 }
-function Wu(e, t, i, s) {
+function Vu(e, t, i, s) {
   if (!t) return null;
   if (!i && !s && e) {
     const n = e.querySelector(".m3e-dialog-stage");
@@ -901,15 +928,15 @@ function Wu(e, t, i, s) {
   }
   return t;
 }
-function qu(e, t) {
+function Wu(e, t) {
   if (!e) return;
   const i = e.closest("dialog");
   i?.classList.remove("is-closing"), e.style.pointerEvents = "", e.style.transform = "", e.style.transition = "";
-  const s = window.matchMedia("(max-width: 600px)").matches, n = !s && !!i?.classList.contains("is-side-sheet") && !i?.classList.contains("is-fullscreen"), o = Wu(i, e, s, n) ?? e, a = i?.querySelector(".m3e-dialog-backdrop");
-  for (const l of [i, a, o, e])
-    if (!(!l || typeof l.getAnimations != "function"))
-      for (const c of l.getAnimations())
-        c.cancel();
+  const s = window.matchMedia("(max-width: 600px)").matches, n = !s && !!i?.classList.contains("is-side-sheet") && !i?.classList.contains("is-fullscreen"), o = Vu(i, e, s, n) ?? e, a = i?.querySelector(".m3e-dialog-backdrop");
+  for (const c of [i, a, o, e])
+    if (!(!c || typeof c.getAnimations != "function"))
+      for (const d of c.getAnimations())
+        d.cancel();
   if (typeof window < "u" && typeof window.matchMedia == "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches)
     return;
   if (n) {
@@ -920,7 +947,7 @@ function qu(e, t) {
       ],
       {
         duration: 300,
-        easing: eh
+        easing: Jp
       }
     );
     return;
@@ -929,13 +956,18 @@ function qu(e, t) {
   !r && a && typeof a.animate == "function" && a.animate([{ opacity: 0 }, { opacity: 1 }], {
     duration: s ? 260 : 240,
     easing: "cubic-bezier(0.2, 0, 0, 1)"
-  }), o.animate(
+  });
+  const l = !s && !r ? ih(th(t), o) : null;
+  o.animate(
     s ? [
       { transform: "translate3d(0, 100%, 0)" },
       { transform: "translate3d(0, 0, 0)" }
     ] : r ? [
       { opacity: 0 },
       { opacity: 1 }
+    ] : l ? [
+      { transform: `translate3d(${l.dx}px, ${l.dy}px, 0) scale(0.86)`, opacity: 0 },
+      { transform: "translate3d(0, 0, 0) scale(1)", opacity: 1 }
     ] : [
       { transform: "translate3d(0, 8px, 0) scale(0.95)", opacity: 0 },
       { transform: "translate3d(0, 0, 0) scale(1)", opacity: 1 }
@@ -946,7 +978,7 @@ function qu(e, t) {
     }
   );
 }
-function Ku(e, t, i, s) {
+function qu(e, t, i, s) {
   if (!e || !e.open) {
     e?.removeAttribute("open"), i();
     return;
@@ -963,20 +995,20 @@ function Ku(e, t, i, s) {
   }
   e.classList.add("is-closing"), e.style.pointerEvents = "none", t.style.pointerEvents = "none";
   const n = window.matchMedia("(max-width: 600px)").matches, o = !n && e.classList.contains("is-side-sheet") && !e.classList.contains("is-fullscreen"), a = !n && !o ? e.querySelector(".m3e-dialog-stage") : null, r = !n && !a && e.classList.contains("has-side-pane"), l = a ?? (r ? e : t), c = e.querySelector(".m3e-dialog-backdrop");
-  for (const k of [e, c, a, t])
-    if (!(!k || typeof k.getAnimations != "function"))
-      for (const $ of k.getAnimations())
-        $.cancel();
+  for (const C of [e, c, a, t])
+    if (!(!C || typeof C.getAnimations != "function"))
+      for (const M of C.getAnimations())
+        M.cancel();
   let d = 0;
   if (n && !o)
     if (typeof s?.fromY == "number" && s.fromY > 0)
       d = s.fromY;
     else
       try {
-        const k = window.getComputedStyle(t).transform;
-        if (k && k !== "none") {
-          const $ = new DOMMatrix(k);
-          $.m42 > 0 && (d = $.m42);
+        const C = window.getComputedStyle(t).transform;
+        if (C && C !== "none") {
+          const M = new DOMMatrix(C);
+          M.m42 > 0 && (d = M.m42);
         }
       } catch {
       }
@@ -994,10 +1026,10 @@ function Ku(e, t, i, s) {
   let v = null;
   !f && c && typeof c.animate == "function" && (v = c.animate([{ opacity: 1 }, { opacity: 0 }], {
     duration: _,
-    easing: pr,
+    easing: dr,
     fill: "forwards"
   }));
-  const x = l.animate(
+  const x = Ni.find((C) => C.dialog === e), y = !n && !f && !o ? ih(x?.originRect ?? null, l) : null, S = l.animate(
     o ? [
       { transform: "translate3d(0, 0, 0)" },
       { transform: "translate3d(100%, 0, 0)" }
@@ -1007,32 +1039,38 @@ function Ku(e, t, i, s) {
     ] : f ? [
       { opacity: 1 },
       { opacity: 0 }
+    ] : y ? [
+      { transform: "translate3d(0, 0, 0) scale(1)", opacity: 1 },
+      {
+        transform: `translate3d(${Math.round(y.dx * 0.35)}px, ${Math.round(y.dy * 0.35)}px, 0) scale(0.90)`,
+        opacity: 0
+      }
     ] : [
       { transform: "translate3d(0, 0, 0) scale(1)", opacity: 1 },
       { transform: "translate3d(0, 8px, 0) scale(0.95)", opacity: 0 }
     ],
     {
       duration: _,
-      easing: pr,
+      easing: dr,
       fill: "forwards"
     }
   );
-  let y = !1;
-  const S = () => {
-    if (!y) {
-      if (y = !0, e.open)
+  let k = !1;
+  const $ = () => {
+    if (!k) {
+      if (k = !0, e.open)
         try {
           e.close();
         } catch {
         }
-      e.removeAttribute("open"), e.classList.remove("is-closing"), e.style.pointerEvents = "", t.style.pointerEvents = "", t.style.transform = "", t.style.transition = "", v?.cancel(), x.cancel(), i();
+      e.removeAttribute("open"), e.classList.remove("is-closing"), e.style.pointerEvents = "", t.style.pointerEvents = "", t.style.transform = "", t.style.transition = "", v?.cancel(), S.cancel(), i();
     }
   };
-  x.onfinish = S, x.oncancel = S;
+  S.onfinish = $, S.oncancel = $;
 }
-function ni(e, t, i) {
+function oi(e, t, i) {
   if (!e || !e.isConnected) return;
-  if (nh(), oc(e), e.hasAttribute("open") && !Vu(e)) {
+  if (oh(), sc(e), e.hasAttribute("open") && !Uu(e)) {
     try {
       e.close();
     } catch {
@@ -1040,12 +1078,12 @@ function ni(e, t, i) {
     e.removeAttribute("open");
   }
   e.open || e.showModal();
-  const s = ++th, n = i.pushHistory !== !1;
+  const s = ++Qp, n = i.pushHistory !== !1;
   let o = !1;
   if (n)
     try {
-      const m = window.history.state && typeof window.history.state == "object" ? window.history.state : {};
-      window.history.pushState({ ...m, [Dr]: s }, "", window.location.href), o = !0;
+      const f = window.history.state && typeof window.history.state == "object" ? window.history.state : {};
+      window.history.pushState({ ...f, [zr]: s }, "", window.location.href), o = !0;
     } catch {
       o = !1;
     }
@@ -1053,23 +1091,24 @@ function ni(e, t, i) {
   let r = !1;
   const l = () => {
     Je(e, t, i.onForceReset);
-  }, c = (m) => {
-    r = m.target === e && m.composedPath()[0] === e;
+  }, c = (f) => {
+    r = f.target === e && f.composedPath()[0] === e;
   }, d = () => {
     r = !1;
-  }, h = (m) => {
-    if (m.target === e) {
+  }, h = (f) => {
+    if (f.target === e) {
       if (performance.now() - a < 320 || !r) {
-        r = !1, m.stopImmediatePropagation(), m.preventDefault();
+        r = !1, f.stopImmediatePropagation(), f.preventDefault();
         return;
       }
       r = !1;
     } else
       r = !1;
-  }, u = {
+  }, u = th(i.originRect), m = {
     id: s,
     dialog: e,
     surface: t ?? null,
+    originRect: u,
     originPath: window.location.pathname + window.location.search,
     pushedHistory: o,
     historyPopped: !1,
@@ -1081,28 +1120,28 @@ function ni(e, t, i) {
     backdropPointerDownGuard: c,
     backdropPointerCancelGuard: d
   };
-  if ((e.classList.contains("is-fullscreen") || e.classList.contains("is-fullscreen-sheet") || e.classList.contains("is-mobile-fullscreen")) && sh(e), Yi.push(u), Hu(e), e.addEventListener("close", l), e.addEventListener("pointerdown", c, !0), e.addEventListener("pointercancel", d, !0), e.addEventListener("click", h, !0), qu(t, i.originRect), t && typeof ResizeObserver < "u") {
-    const m = new ResizeObserver(() => {
-      Qc(u);
+  if ((e.classList.contains("is-fullscreen") || e.classList.contains("is-fullscreen-sheet") || e.classList.contains("is-mobile-fullscreen")) && nh(e), Ni.push(m), Bu(e), e.addEventListener("close", l), e.addEventListener("pointerdown", c, !0), e.addEventListener("pointercancel", d, !0), e.addEventListener("click", h, !0), Wu(t, u), t && typeof ResizeObserver < "u") {
+    const f = new ResizeObserver(() => {
+      Jc(m);
     });
-    m.observe(t), u.resizeObserver = m;
+    f.observe(t), m.resizeObserver = f;
   }
-  window.requestAnimationFrame(() => Qc(u));
+  window.requestAnimationFrame(() => Jc(m));
 }
-function oi(e, t, i, s) {
-  const n = e ? oc(e) : void 0;
+function ai(e, t, i, s) {
+  const n = e ? sc(e) : void 0;
   if (n?.pushedHistory && !n.historyPopped && wa() === n.id) {
-    en++, nc();
+    en++, ic();
     try {
       window.history.back();
     } catch {
       So(n.id);
     }
   }
-  Ku(e, t, i, s);
+  qu(e, t, i, s);
 }
 function Je(e, t, i) {
-  const s = e ? oc(e) : void 0;
+  const s = e ? sc(e) : void 0;
   if (s?.pushedHistory && !s.historyPopped && So(s.id), t) {
     for (const n of t.getAnimations())
       n.cancel();
@@ -1118,7 +1157,7 @@ function Je(e, t, i) {
   }
   i?.();
 }
-function ac(e, t, i, s) {
+function nc(e, t, i, s) {
   for (; Ut.length > 0; ) {
     const n = Ut.pop();
     n?.pushedHistory && !n.historyPopped && So(n.id);
@@ -1127,13 +1166,13 @@ function ac(e, t, i, s) {
     s();
   });
 }
-function Or(e) {
-  nh();
-  const t = ++th;
+function Dr(e) {
+  oh();
+  const t = ++Qp;
   let i = !1;
   try {
     const s = window.history.state && typeof window.history.state == "object" ? window.history.state : {};
-    window.history.pushState({ ...s, [Dr]: t }, "", window.location.href), i = !0;
+    window.history.pushState({ ...s, [zr]: t }, "", window.location.href), i = !0;
   } catch {
     i = !1;
   }
@@ -1150,7 +1189,7 @@ function fa(e) {
   if (t === -1) return;
   const [i] = Ut.splice(t, 1);
   if (i.pushedHistory && !i.historyPopped && wa() === i.id) {
-    en++, nc();
+    en++, ic();
     try {
       window.history.back();
     } catch {
@@ -1165,11 +1204,11 @@ function wi(e) {
   const [i] = Ut.splice(t, 1);
   i.pushedHistory && !i.historyPopped && So(i.id);
 }
-function Zu() {
+function Ku() {
   const e = Ut[Ut.length - 1];
   if (!e) return !1;
   if (Ut.pop(), e.pushedHistory && !e.historyPopped && wa() === e.id) {
-    e.historyPopped = !0, en++, nc();
+    e.historyPopped = !0, en++, ic();
     try {
       window.history.back();
     } catch {
@@ -1178,7 +1217,7 @@ function Zu() {
   }
   return e.onRequestClose(), !0;
 }
-function Gu(e, t) {
+function Zu(e, t) {
   if (!(typeof window > "u" || window.matchMedia("(min-width: 768px)").matches)) {
     if (e && typeof e.animate == "function") {
       for (const i of e.getAnimations()) i.cancel();
@@ -1193,13 +1232,13 @@ function Gu(e, t) {
         [{ transform: "translate3d(0, 100%, 0)" }, { transform: "translate3d(0, 0, 0)" }],
         {
           duration: 320,
-          easing: eh
+          easing: Jp
         }
       );
     }
   }
 }
-function Yu(e, t, i, s) {
+function Gu(e, t, i, s) {
   if (typeof window > "u") {
     i();
     return;
@@ -1249,7 +1288,7 @@ function Yu(e, t, i, s) {
       ],
       {
         duration: a,
-        easing: pr,
+        easing: dr,
         fill: "forwards"
       }
     );
@@ -1257,7 +1296,7 @@ function Yu(e, t, i, s) {
       for (const h of e.getAnimations()) h.cancel();
       e.animate([{ opacity: c }, { opacity: 0 }], {
         duration: a,
-        easing: pr,
+        easing: dr,
         fill: "forwards"
       });
     }
@@ -1265,7 +1304,7 @@ function Yu(e, t, i, s) {
   } else
     window.setTimeout(l, a);
 }
-const ed = 28, td = 0.01;
+const Qc = 28, ed = 0.01;
 function us(e) {
   if (!e) return;
   const t = e.scrollWidth - e.clientWidth;
@@ -1273,8 +1312,8 @@ function us(e) {
     e.style.setProperty("--_m3e-fade-l", "0"), e.style.setProperty("--_m3e-fade-r", "0"), e.removeAttribute("data-fade-left"), e.removeAttribute("data-fade-right");
     return;
   }
-  const i = Math.max(0, Math.min(1, e.scrollLeft / ed)), s = Math.max(0, Math.min(1, (t - e.scrollLeft) / ed)), n = 1 - (1 - i) * (1 - i), o = 1 - (1 - s) * (1 - s);
-  e.style.setProperty("--_m3e-fade-l", n.toFixed(3)), e.style.setProperty("--_m3e-fade-r", o.toFixed(3)), e.toggleAttribute("data-fade-left", n > td), e.toggleAttribute("data-fade-right", o > td);
+  const i = Math.max(0, Math.min(1, e.scrollLeft / Qc)), s = Math.max(0, Math.min(1, (t - e.scrollLeft) / Qc)), n = 1 - (1 - i) * (1 - i), o = 1 - (1 - s) * (1 - s);
+  e.style.setProperty("--_m3e-fade-l", n.toFixed(3)), e.style.setProperty("--_m3e-fade-r", o.toFixed(3)), e.toggleAttribute("data-fade-left", n > ed), e.toggleAttribute("data-fade-right", o > ed);
 }
 class Ds {
   constructor(t) {
@@ -1375,7 +1414,7 @@ class yt {
     this._host.requestUpdate(rt);
   }
 }
-const Xu = {
+const Yu = {
   en: {
     close: "Close",
     done: "Done",
@@ -1459,10 +1498,10 @@ function J(e) {
   return (e?.language ?? "en").toLowerCase().startsWith("it") ? "it" : "en";
 }
 function ne(e, t) {
-  return Xu[J(e)][t];
+  return Yu[J(e)][t];
 }
-const Ju = 120, Qu = 200, Ys = /* @__PURE__ */ new WeakMap(), Fn = /* @__PURE__ */ new Set();
-function hr(e) {
+const Xu = 120, Ju = 200, Ys = /* @__PURE__ */ new WeakMap(), Fn = /* @__PURE__ */ new Set();
+function pr(e) {
   if (e) {
     const t = Ys.get(e);
     t && t.releaseNow(), e.classList.remove("is-pressed"), e.removeAttribute("data-pressed"), Fn.delete(e);
@@ -1473,10 +1512,10 @@ function hr(e) {
     i && i.releaseNow(), t.classList.remove("is-pressed"), t.removeAttribute("data-pressed"), Fn.delete(t);
   }
 }
-function em(e) {
+function Qu(e) {
   e.classList.add("is-fading"), window.setTimeout(() => {
     e.remove();
-  }, Qu);
+  }, Ju);
 }
 function nn(e, t) {
   if (!e || t.button !== 0 || e.disabled || e.getAttribute("aria-disabled") === "true")
@@ -1505,7 +1544,7 @@ function nn(e, t) {
     releaseNow: () => {
     }
   }, m = () => {
-    c !== null && (window.clearTimeout(c), c = null), u.releaseTimer !== null && (window.clearTimeout(u.releaseTimer), u.releaseTimer = null), Ys.get(e) === u && (Ys.delete(e), e.classList.remove("is-pressed"), e.removeAttribute("data-pressed"), Fn.delete(e)), r && (em(r), r = null);
+    c !== null && (window.clearTimeout(c), c = null), u.releaseTimer !== null && (window.clearTimeout(u.releaseTimer), u.releaseTimer = null), Ys.get(e) === u && (Ys.delete(e), e.classList.remove("is-pressed"), e.removeAttribute("data-pressed"), Fn.delete(e)), r && (Qu(r), r = null);
   }, f = (M) => {
     if (h) return;
     if (h = !0, u.cleanupListeners(), M) {
@@ -1513,7 +1552,7 @@ function nn(e, t) {
       return;
     }
     c !== null && (window.clearTimeout(c), c = null, d());
-    const P = performance.now() - s, I = Math.max(0, Ju - P);
+    const P = performance.now() - s, I = Math.max(0, Xu - P);
     I > 0 ? u.releaseTimer = window.setTimeout(m, I) : m();
   };
   u.releaseNow = () => {
@@ -1539,7 +1578,7 @@ function Ji(e) {
   const i = t.getBoundingClientRect();
   t.style.setProperty("--_gh-x", `${Math.round(e.clientX - i.left)}px`), t.style.setProperty("--_gh-y", `${Math.round(e.clientY - i.top)}px`), W("selection"), nn(t, e);
 }
-function Ll(e, t = 650) {
+function Dl(e, t = 650) {
   if (!e) return;
   const i = e.closest(".m3e-gh-segmented");
   i && i.querySelectorAll(".m3e-gh-seg-btn.is-pulsing").forEach((o) => {
@@ -1595,10 +1634,10 @@ function ko(e, t, i) {
   };
   s.addEventListener("pointermove", c), s.addEventListener("pointerup", h), s.addEventListener("pointercancel", u);
 }
-var tm = Object.defineProperty, im = Object.getOwnPropertyDescriptor, Lr = (e, t, i, s) => {
-  for (var n = s > 1 ? void 0 : s ? im(t, i) : t, o = e.length - 1, a; o >= 0; o--)
+var em = Object.defineProperty, tm = Object.getOwnPropertyDescriptor, Or = (e, t, i, s) => {
+  for (var n = s > 1 ? void 0 : s ? tm(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
-  return s && n && tm(t, i, n), n;
+  return s && n && em(t, i, n), n;
 };
 function gn(e, t = 12) {
   const n = [], o = Math.PI * 2 / t, a = 1e-3;
@@ -1614,15 +1653,15 @@ function gn(e, t = 12) {
   }
   return `${c} Z`;
 }
-const Rl = gn((e) => 15.2 + 2.4 * Math.cos(6 * e)), sm = gn((e) => 15 + 2.8 * Math.cos(4 * e)), nm = gn((e) => 15.5 + 3 * Math.cos(2 * e)), om = gn((e) => 15.4 + 2 * Math.cos(5 * e)), am = gn((e) => 14.8 + 3.1 * Math.cos(3 * e)), rm = gn((e) => 15 + 3.6 * Math.cos(2 * (e + Math.PI / 4))), lm = gn((e) => 15.6 + 2.1 * Math.cos(6 * (e + Math.PI / 6))), cm = [
-  Rl,
+const Ol = gn((e) => 15.2 + 2.4 * Math.cos(6 * e)), im = gn((e) => 15 + 2.8 * Math.cos(4 * e)), sm = gn((e) => 15.5 + 3 * Math.cos(2 * e)), nm = gn((e) => 15.4 + 2 * Math.cos(5 * e)), om = gn((e) => 14.8 + 3.1 * Math.cos(3 * e)), am = gn((e) => 15 + 3.6 * Math.cos(2 * (e + Math.PI / 4))), rm = gn((e) => 15.6 + 2.1 * Math.cos(6 * (e + Math.PI / 6))), lm = [
+  Ol,
+  im,
   sm,
   nm,
   om,
   am,
   rm,
-  lm,
-  Rl
+  Ol
 ].join(";");
 let Zn = class extends B {
   constructor() {
@@ -1639,14 +1678,14 @@ let Zn = class extends B {
         aria-busy="true"
       >
         <svg class="loader-svg" viewBox="0 0 48 48" aria-hidden="true">
-          <path class="loader-shape" d=${Rl} fill="currentColor">
+          <path class="loader-shape" d=${Ol} fill="currentColor">
             <animate
               attributeName="d"
               dur="4.2s"
               repeatCount="indefinite"
               calcMode="spline"
               keySplines="0.2 0 0 1;0.2 0 0 1;0.2 0 0 1;0.2 0 0 1;0.2 0 0 1;0.2 0 0 1;0.2 0 0 1"
-              values=${cm}
+              values=${lm}
             />
           </path>
         </svg>
@@ -1655,22 +1694,22 @@ let Zn = class extends B {
   }
 };
 Zn.styles = F`:host{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;line-height:0;flex-shrink:0}.loader-root{width:var(--m3e-loader-size,24px);height:var(--m3e-loader-size,24px);display:inline-flex;align-items:center;justify-content:center;border-radius:50%;color:inherit}.loader-root.is-contained{background:var(--m3e-loader-container,var(--md-sys-color-primary-container,#2e4379));color:var(--m3e-loader-color,var(--md-sys-color-on-primary-container,#dae2ff));padding:calc(var(--m3e-loader-size,48px) * 0.1);box-sizing:border-box}.loader-svg{width:100%;height:100%;display:block;animation:m3e-loader-spin 3.2s linear infinite;transform-origin:center center}@keyframes m3e-loader-spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.loader-svg{animation:none}}`;
-Lr([
+Or([
   w({ type: Number })
 ], Zn.prototype, "size", 2);
-Lr([
+Or([
   w({ type: String })
 ], Zn.prototype, "variant", 2);
-Lr([
+Or([
   w({ type: String })
 ], Zn.prototype, "label", 2);
-Zn = Lr([
+Zn = Or([
   H("m3e-loading-indicator")
 ], Zn);
-var dm = Object.defineProperty, pm = Object.getOwnPropertyDescriptor, Rr = (e, t, i, s) => {
-  for (var n = s > 1 ? void 0 : s ? pm(t, i) : t, o = e.length - 1, a; o >= 0; o--)
+var cm = Object.defineProperty, dm = Object.getOwnPropertyDescriptor, Lr = (e, t, i, s) => {
+  for (var n = s > 1 ? void 0 : s ? dm(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
-  return s && n && dm(t, i, n), n;
+  return s && n && cm(t, i, n), n;
 };
 let Gn = class extends B {
   constructor() {
@@ -1798,16 +1837,16 @@ Gn.styles = [
   Y,
   F`:host{display:block;width:100%}.clock-picker{display:flex;flex-direction:column;align-items:center;gap:16px;width:100%}.dial-header-boxes{display:flex;align-items:center;justify-content:center;gap:8px}.dial-box{width:92px;height:70px;border:0;border-radius:18px;background:var(--md-sys-color-surface-container-high,#2b2930);color:var(--md-sys-color-on-surface,#e6e1e5);font-family:inherit;font-size:42px;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color 180ms ease,color 180ms ease,transform 200ms cubic-bezier(0.2,0,0,1)}.dial-box.is-selected{background:var(--md-sys-color-primary-container,#4f378b);color:var(--md-sys-color-on-primary-container,#eaddff);transform:scale(1.03)}.dial-sep{font-size:36px;font-weight:600;color:var(--md-sys-color-on-surface-variant,#cac4d0)}.dial-face{position:relative;width:240px;height:240px;margin:0 auto;border-radius:120px;background:var(--md-sys-color-surface-container-high,#2b2930);touch-action:none;user-select:none;cursor:pointer;-webkit-tap-highlight-color:transparent}.dial-center-dot{position:absolute;left:50%;top:50%;width:8px;height:8px;border-radius:4px;background:var(--md-sys-color-primary,#d0bcff);transform:translate(-50%,-50%);z-index:2}.dial-hand{position:absolute;left:50%;top:50%;width:2px;background:var(--md-sys-color-primary,#d0bcff);transform-origin:bottom center;transition:transform 260ms cubic-bezier(0.05,0.7,0.1,1),height 260ms cubic-bezier(0.05,0.7,0.1,1);z-index:1}.dial-hand::before{content:'';position:absolute;top:-19px;left:50%;width:38px;height:38px;border-radius:19px;background:var(--md-sys-color-primary,#d0bcff);transform:translateX(-50%)}.dial-tick{position:absolute;width:34px;height:34px;border-radius:17px;display:grid;place-items:center;font-size:14px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--md-sys-color-on-surface,#e6e1e5);transform:translate(-50%,-50%);z-index:3;pointer-events:none;transition:color 160ms ease}.dial-tick.is-inner{font-size:11.5px;color:var(--md-sys-color-on-surface-variant,#cac4d0)}.dial-tick.is-active{color:var(--md-sys-color-on-primary,#381e72);font-weight:700}`
 ];
-Rr([
+Lr([
   w({ type: Number })
 ], Gn.prototype, "hour", 2);
-Rr([
+Lr([
   w({ type: Number })
 ], Gn.prototype, "minute", 2);
-Rr([
+Lr([
   w({ type: String })
 ], Gn.prototype, "mode", 2);
-Gn = Rr([
+Gn = Lr([
   H("m3e-clock-picker")
 ], Gn);
 function Yn(e, t, i, s = {}) {
@@ -1891,23 +1930,23 @@ function Yn(e, t, i, s = {}) {
   };
   window.addEventListener("pointermove", _), window.addEventListener("pointerup", v), window.addEventListener("pointercancel", v);
 }
-var hm = Object.defineProperty, um = Object.getOwnPropertyDescriptor, Ei = (e, t, i, s) => {
-  for (var n = s > 1 ? void 0 : s ? um(t, i) : t, o = e.length - 1, a; o >= 0; o--)
+var pm = Object.defineProperty, hm = Object.getOwnPropertyDescriptor, Ei = (e, t, i, s) => {
+  for (var n = s > 1 ? void 0 : s ? hm(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
-  return s && n && hm(t, i, n), n;
+  return s && n && pm(t, i, n), n;
 };
-const mm = p`
+const um = p`
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <path fill="currentColor" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2Z" />
   </svg>
-`, fm = p`
+`, mm = p`
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <path
       fill="currentColor"
       d="M18.3 5.71a1 1 0 0 0-1.41 0L12 10.59 7.11 5.7A1 1 0 0 0 5.7 7.11L10.59 12 5.7 16.89a1 1 0 1 0 1.41 1.41L12 13.41l4.89 4.89a1 1 0 0 0 1.41-1.41L13.41 12l4.89-4.89a1 1 0 0 0 0-1.4Z"
     />
   </svg>
-`, gm = p`
+`, fm = p`
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <path
       fill="currentColor"
@@ -1915,7 +1954,7 @@ const mm = p`
     />
   </svg>
 `;
-function _m(e) {
+function gm(e) {
   const t = e.trim().toLowerCase();
   return t === "heat" ? p`
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -1965,7 +2004,7 @@ function _m(e) {
     </svg>
   `;
 }
-function bm(e) {
+function _m(e) {
   const t = e.trim().toLowerCase();
   return t === "heat" ? "tone-heat" : t === "cool" ? "tone-cool" : t === "auto" || t === "heat_cool" ? "tone-auto" : t === "dry" ? "tone-dry" : t === "fan_only" || t === "fan" ? "tone-fan" : "tone-off";
 }
@@ -2037,7 +2076,7 @@ let Vt = class extends B {
                 aria-label=${this.backMode ? "Back" : "Close"}
                 @click=${() => this._onClose()}
               >
-                ${this.backMode ? mm : fm}
+                ${this.backMode ? um : mm}
               </button>
               <span class="sheet-title">${this.sheetTitle}</span>
             </div>
@@ -2050,7 +2089,7 @@ let Vt = class extends B {
           aria-label=${this.sheetTitle || this.ariaLabel}
         >
         ${this.options.map((t) => {
-      const i = this._isSelected(t.value), s = !!this.pendingValue && (this.caseInsensitive ? t.value.trim().toLowerCase() === this.pendingValue.trim().toLowerCase() : t.value === this.pendingValue), n = t.hvacMode ?? t.value, o = e && i ? bm(n) : "", a = e ? _m(n) : t.icon ?? g;
+      const i = this._isSelected(t.value), s = !!this.pendingValue && (this.caseInsensitive ? t.value.trim().toLowerCase() === this.pendingValue.trim().toLowerCase() : t.value === this.pendingValue), n = t.hvacMode ?? t.value, o = e && i ? _m(n) : "", a = e ? gm(n) : t.icon ?? g;
       return p`
             <button
               type="button"
@@ -2067,7 +2106,7 @@ let Vt = class extends B {
 
               ${s ? p`<m3e-loading-indicator size="20"></m3e-loading-indicator>` : e ? p`
                       <span class="opt-check ${i ? "is-visible" : ""}" aria-hidden="true">
-                        ${gm}
+                        ${fm}
                       </span>
                     ` : p`
                       <span class="opt-radio ${i ? "is-checked" : ""}" aria-hidden="true">
@@ -2123,11 +2162,11 @@ function xi(e) {
   const t = (e || "").trim();
   return t ? t.startsWith("#") || t.startsWith("/") ? t.toLowerCase() : `#${t.toLowerCase()}` : "";
 }
-function vm(e) {
+function bm(e) {
   const t = xi(e);
   return t ? (window.__m3ePopupRegistry = window.__m3ePopupRegistry || /* @__PURE__ */ new Set(), window.__m3ePopupRegistry.add(t), t) : "";
 }
-function id(e) {
+function td(e) {
   !e || !window.__m3ePopupRegistry || window.__m3ePopupRegistry.delete(e);
 }
 function Qi(e, t, i) {
@@ -2183,10 +2222,10 @@ function es(e) {
   const o = Math.floor(n / 24);
   return o === 1 ? "1 giorno fa" : `${o} giorni fa`;
 }
-const rc = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/;
+const oc = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/;
 function Qs(e, t) {
   const i = e.trim();
-  if (!rc.test(i)) return null;
+  if (!oc.test(i)) return null;
   const s = new Date(i);
   if (Number.isNaN(s.getTime())) return null;
   const n = J(t) === "it", o = Math.round((s.getTime() - Date.now()) / 1e3), a = Math.round(Math.abs(o) / 60);
@@ -2211,22 +2250,22 @@ function Qs(e, t) {
   const c = Math.floor(r / 24);
   return n ? `${c}g fa` : `${c}d ago`;
 }
-const sd = /\b(uptime|tempo\s+di\s+attivit[aà]|last[\s_-]?boot|boot[\s_-]?time|avvio|attivo\s+da|online\s+since)\b/i;
+const id = /\b(uptime|tempo\s+di\s+attivit[aà]|last[\s_-]?boot|boot[\s_-]?time|avvio|attivo\s+da|online\s+since)\b/i;
 function In(e) {
   if (!e) return !1;
   const t = String(e.state ?? "").trim();
-  if (!rc.test(t)) return !1;
+  if (!oc.test(t)) return !1;
   const i = Date.parse(t);
   if (Number.isNaN(i) || i > Date.now() + 6e4) return !1;
   const s = String(e.attributes.device_class ?? "").toLowerCase();
   if (s === "uptime") return !0;
   if (s !== "timestamp" && s !== "" && s !== "duration") return !1;
   const n = e.entity_id.toLowerCase(), o = String(e.attributes.friendly_name ?? "");
-  return n.includes("uptime") || sd.test(n) || sd.test(o);
+  return n.includes("uptime") || id.test(n) || id.test(o);
 }
 function ia(e, t) {
   const i = e.trim();
-  if (!rc.test(i)) return null;
+  if (!oc.test(i)) return null;
   const s = Date.parse(i);
   if (Number.isNaN(s)) return null;
   const n = Math.max(0, Math.floor((Date.now() - s) / 1e3));
@@ -2305,7 +2344,7 @@ function _n(e, t, i, s) {
     }
   return o.length > 0 ? o.join(" · ") : null;
 }
-const ym = /* @__PURE__ */ new Set(["binary_sensor", "switch", "input_boolean"]), xm = /* @__PURE__ */ new Set([
+const vm = /* @__PURE__ */ new Set(["binary_sensor", "switch", "input_boolean"]), ym = /* @__PURE__ */ new Set([
   "weather",
   "person",
   "device_tracker",
@@ -2319,7 +2358,7 @@ const ym = /* @__PURE__ */ new Set(["binary_sensor", "switch", "input_boolean"])
   "media_player",
   "climate",
   "water_heater"
-]), nd = [
+]), sd = [
   "var(--md-sys-color-tertiary)",
   "var(--md-sys-color-primary)",
   "var(--md-sys-color-secondary)",
@@ -2327,10 +2366,10 @@ const ym = /* @__PURE__ */ new Set(["binary_sensor", "switch", "input_boolean"])
   "var(--md-sys-color-error)",
   "var(--md-sys-color-primary-container)"
 ];
-function wm(e) {
+function xm(e) {
   return String(e ?? "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
 }
-function $m(e) {
+function wm(e) {
   let t = 2166136261;
   for (let i = 0; i < e.length; i++)
     t ^= e.charCodeAt(i), t = Math.imul(t, 16777619);
@@ -2343,24 +2382,24 @@ function Bn(e) {
 function zn(e) {
   if (!e?.entity_id) return !1;
   const t = e.entity_id.split(".")[0] ?? "";
-  if (ym.has(t)) return !1;
+  if (vm.has(t)) return !1;
   const i = e.attributes ?? {}, s = String(i.device_class ?? "").trim().toLowerCase();
   if (s === "timestamp" || s === "date") return !1;
   const n = typeof i.unit_of_measurement == "string" && i.unit_of_measurement.trim() !== "", o = typeof i.state_class == "string" && i.state_class.trim() !== "", a = String(e.state ?? "").trim(), r = a !== "" && !Number.isNaN(Number(a)) && Number.isFinite(Number(a));
   if (n || o || r) return !1;
-  if (s === "enum" || Array.isArray(i.options) && i.options.length > 2 || xm.has(t)) return !0;
+  if (s === "enum" || Array.isArray(i.options) && i.options.length > 2 || ym.has(t)) return !0;
   if (t === "sensor") {
     const l = a.toLowerCase();
     return l !== "" && l !== "on" && l !== "off";
   }
   return !1;
 }
-function Nl(e, t) {
+function Ll(e, t) {
   if (Bn(t)) return "var(--md-sys-color-outline)";
-  const i = e?.entity_id?.split(".")[0] ?? "sensor", s = wm(t) || "state", n = Array.isArray(e?.attributes?.options) ? e.attributes.options.map((c) => String(c).trim().toLowerCase()) : [], o = String(t ?? "").trim().toLowerCase(), a = n.indexOf(o), r = a >= 0 ? a : $m(o), l = nd[r % nd.length];
+  const i = e?.entity_id?.split(".")[0] ?? "sensor", s = xm(t) || "state", n = Array.isArray(e?.attributes?.options) ? e.attributes.options.map((c) => String(c).trim().toLowerCase()) : [], o = String(t ?? "").trim().toLowerCase(), a = n.indexOf(o), r = a >= 0 ? a : wm(o), l = sd[r % sd.length];
   return `var(--state-${i}-${s}-color, ${l})`;
 }
-function ur(e, t, i) {
+function hr(e, t, i) {
   const s = String(i ?? "").trim();
   if (!s) return "—";
   if (t && e && typeof e.formatEntityState == "function")
@@ -2372,7 +2411,7 @@ function ur(e, t, i) {
   const n = s.replace(/_/g, " ");
   return n.charAt(0).toUpperCase() + n.slice(1);
 }
-function od(e = 0) {
+function nd(e = 0) {
   const t = /* @__PURE__ */ new Date(), i = new Date(t.getFullYear(), t.getMonth(), t.getDate() + e), s = e === 0 ? t : new Date(t.getFullYear(), t.getMonth(), t.getDate() + e + 1);
   return { startMs: i.getTime(), endMs: s.getTime() };
 }
@@ -2383,11 +2422,11 @@ function ra(e, t) {
     hour12: !1
   }).format(new Date(e));
 }
-function mr(e) {
+function ur(e) {
   const t = Math.max(1, Math.round(e / 6e4)), i = Math.floor(t / 60), s = t % 60;
   return i > 0 && s > 0 ? `${i}h ${s}m` : i > 0 ? `${i}h` : `${s}m`;
 }
-function Sm(e) {
+function $m(e) {
   if (typeof e.lu == "number" && Number.isFinite(e.lu))
     return e.lu * 1e3;
   const t = e.last_changed ?? e.last_updated;
@@ -2397,7 +2436,7 @@ function Sm(e) {
   }
   return null;
 }
-async function oh(e, t, i, s, n) {
+async function ah(e, t, i, s, n) {
   if (!e?.callWS || !t) return [];
   const o = e.states[t], r = (await e.callWS({
     type: "history/history_during_period",
@@ -2414,19 +2453,19 @@ async function oh(e, t, i, s, n) {
     return n?.hideUnavailable && Bn(h) ? [] : [
       {
         rawState: h,
-        label: ur(e, o, h),
+        label: hr(e, o, h),
         startMs: i,
         endMs: s,
         durationMs: Math.max(0, s - i),
         isCurrent: s >= Date.now() - 6e4,
         isUnavailable: Bn(h),
-        color: Nl(o, h)
+        color: Ll(o, h)
       }
     ];
   }
   const l = [];
   for (const h of r) {
-    const u = Sm(h), m = String(h.s ?? h.state ?? "");
+    const u = $m(h), m = String(h.s ?? h.state ?? "");
     if (u === null) continue;
     const f = Math.max(i, Math.min(s, u));
     l.length > 0 && l[l.length - 1].rawState === m || l.push({ rawState: m, tMs: f });
@@ -2437,35 +2476,35 @@ async function oh(e, t, i, s, n) {
     const u = l[h], m = h + 1 < l.length ? l[h + 1].tMs : s, f = Bn(u.rawState);
     n?.hideUnavailable && f || d.push({
       rawState: u.rawState,
-      label: ur(e, o, u.rawState),
+      label: hr(e, o, u.rawState),
       startMs: u.tMs,
       endMs: m,
       durationMs: Math.max(0, m - u.tMs),
       isCurrent: c && h === l.length - 1,
       isUnavailable: f,
-      color: Nl(o, u.rawState)
+      color: Ll(o, u.rawState)
     });
   }
   return d.reverse(), d;
 }
-const km = "(max-width: 600px)", ad = 47, rd = 6, Cm = 6;
-function Mm() {
+const Sm = "(max-width: 600px)", od = 47, ad = 6, km = 6;
+function Cm() {
   return typeof window > "u" ? 844 : Math.round(window.innerHeight || window.visualViewport?.height || 844);
 }
-function _i(e, t, i) {
+function ii(e, t, i) {
   return Math.max(t, Math.min(i, e));
 }
-function ld(e) {
-  const t = _i((e - 0.78) / 0.22, 0, 1);
+function Mm(e) {
+  const t = ii((e - 0.78) / 0.22, 0, 1);
   return t * t * (3 - 2 * t);
 }
-function Qr() {
+function Jr() {
   return typeof window < "u" && typeof window.matchMedia == "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 function ms() {
-  return typeof window < "u" && typeof window.matchMedia == "function" && window.matchMedia(km).matches;
+  return typeof window < "u" && typeof window.matchMedia == "function" && window.matchMedia(Sm).matches;
 }
-function cd() {
+function rd() {
   if (typeof document > "u") return !1;
   let e = document.activeElement;
   for (; e && e.shadowRoot && e.shadowRoot.activeElement; )
@@ -2474,7 +2513,7 @@ function cd() {
   const t = e.tagName;
   return t === "INPUT" || t === "TEXTAREA" || t === "SELECT";
 }
-function dd(e) {
+function ld(e) {
   const t = e.currentTarget;
   for (const i of e.composedPath()) {
     if (i === t) break;
@@ -2483,13 +2522,13 @@ function dd(e) {
   }
   return !1;
 }
-function pd(e) {
+function cd(e) {
   for (const t of e.composedPath())
     if (t instanceof Element && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.getAttribute("role") === "slider"))
       return !0;
   return !1;
 }
-class ah {
+class rh {
   constructor(t) {
     this._detent = "resting", this._p = 0, this._dismissY = 0, this._restHeight = null, this._rafId = null, this._pendingFrame = !1, this._dirtyFrame = !1, this._restRo = null, this._activePointerId = null, this._activeTouchId = null, this._lastTouchTs = 0, this._gestureSource = "handle", this._startDetent = "resting", this._startX = 0, this._startY = 0, this._startTime = 0, this._startP = 0, this._startHeight = 0, this._startDismissY = 0, this._lastY = 0, this._lastMoveTs = 0, this._velocityPxPerMs = 0, this._dragActivated = !1, this._dragMode = null, this._captureEl = null, this._bodyStartScrollTop = 0, this._activeScroller = null, this._deadzoneOffset = 0, this._onWindowTouchMove = (i) => {
       if (this._activeTouchId === null) return;
@@ -2521,13 +2560,13 @@ class ah {
   _debug(t, i = "") {
     if (typeof window > "u" || !window.__M3E_SHEET_DEBUG__)
       return;
-    const s = this._opts.getScroller?.() ?? null, n = this._getExpandedHeight(), o = this._restHeight ?? 0, a = ld(_i(this._p, 0, 1));
+    const s = this._opts.getScroller?.() ?? null, n = this._getExpandedHeight(), o = this._restHeight ?? 0, a = Mm(ii(this._p, 0, 1));
     console.debug("[M3E Sheet]", t, {
       state: this._detent,
       source: this._gestureSource,
       startHeight: Math.round(this._startHeight),
       restHeight: Math.round(o),
-      targetHeight: Math.round(o + (n - o) * _i(this._p, 0, 1)),
+      targetHeight: Math.round(o + (n - o) * ii(this._p, 0, 1)),
       p: Number(this._p.toFixed(3)),
       cornerP: Number(a.toFixed(3)),
       scrollTop: s ? Math.round(s.scrollTop) : 0,
@@ -2581,7 +2620,7 @@ class ah {
   }
   setDetent(t, i = !1) {
     if (ms()) {
-      if (this._detent === "resting" ? this._measureFreshRestHeight() : this._ensureRestHeight(), i || Qr()) {
+      if (this._detent === "resting" ? this._measureFreshRestHeight() : this._ensureRestHeight(), i || Jr()) {
         this.cancelAnimation(), this._detent = t, this._p = t === "expanded" ? 1 : 0, this._dismissY = 0, this._applySettledState(), this._opts.onDetentChange?.(this._detent);
         return;
       }
@@ -2602,13 +2641,13 @@ class ah {
   }
   // --- Touch Event entrypoints (primary on Android WebView / mobile touch) ---
   onHandleTouchStart(t, i = "handle") {
-    if (!ms() || t.touches.length !== 1 || i === "header" && dd(t)) return;
+    if (!ms() || t.touches.length !== 1 || i === "header" && ld(t)) return;
     this._activeScroller = null, this._lastTouchTs = performance.now();
     const s = t.touches[0];
     this._beginGesture(s.clientX, s.clientY, i, "touch", s.identifier, null);
   }
   onBodyTouchStart(t) {
-    if (!ms() || t.touches.length !== 1 || !this._isExpandable() || cd() || pd(t)) return;
+    if (!ms() || t.touches.length !== 1 || !this._isExpandable() || rd() || cd(t)) return;
     const i = this._findComposedScroller(t);
     if (this._activeScroller = i, this._bodyStartScrollTop = i ? i.scrollTop : 0, this._detent === "expanded" && this._bodyStartScrollTop > 1) return;
     this._lastTouchTs = performance.now();
@@ -2617,7 +2656,7 @@ class ah {
   }
   // --- Pointer Event entrypoints (mouse / pen / fallback) ---
   onHandlePointerDown(t, i = "handle") {
-    ms() && (t.pointerType === "touch" && performance.now() - this._lastTouchTs < 600 || t.pointerType === "mouse" && t.button !== 0 || i === "header" && dd(t) || (this._activeScroller = null, this._beginGesture(
+    ms() && (t.pointerType === "touch" && performance.now() - this._lastTouchTs < 600 || t.pointerType === "mouse" && t.button !== 0 || i === "header" && ld(t) || (this._activeScroller = null, this._beginGesture(
       t.clientX,
       t.clientY,
       i,
@@ -2627,7 +2666,7 @@ class ah {
     )));
   }
   onBodyPointerDown(t) {
-    if (!ms() || t.pointerType === "touch" && performance.now() - this._lastTouchTs < 600 || t.pointerType === "mouse" && t.button !== 0 || !this._isExpandable() || cd() || pd(t)) return;
+    if (!ms() || t.pointerType === "touch" && performance.now() - this._lastTouchTs < 600 || t.pointerType === "mouse" && t.button !== 0 || !this._isExpandable() || rd() || cd(t)) return;
     const i = this._findComposedScroller(t);
     this._activeScroller = i, this._bodyStartScrollTop = i ? i.scrollTop : 0, !(this._detent === "expanded" && this._bodyStartScrollTop > 1) && this._beginGesture(t.clientX, t.clientY, "body", "pointer", t.pointerId, null);
   }
@@ -2645,7 +2684,7 @@ class ah {
    * drag & spring reach exact `top: 0` before `onSettle` with 0px jump.
    */
   _getExpandedHeight() {
-    const t = Mm(), i = this._opts.getSurface(), s = this._getValidBackdrop();
+    const t = Cm(), i = this._opts.getSurface(), s = this._getValidBackdrop();
     if (s) {
       const o = Math.round(s.getBoundingClientRect().height);
       if (o > 200) return o;
@@ -2699,7 +2738,7 @@ class ah {
   _handleMove(t, i, s) {
     const n = t - this._startX, o = i - this._startY, a = performance.now(), r = Math.max(1, a - this._lastMoveTs), l = (i - this._lastY) / r, c = Math.min(1, r / 45);
     if (this._velocityPxPerMs = this._velocityPxPerMs * (1 - c) + l * c, this._lastY = i, this._lastMoveTs = a, !this._dragActivated) {
-      const f = this._gestureSource === "body" ? Cm : rd;
+      const f = this._gestureSource === "body" ? km : ad;
       if (Math.abs(o) < f)
         return this._gestureSource !== "body";
       if (this._gestureSource === "body") {
@@ -2712,7 +2751,7 @@ class ah {
         } else if (o >= 0)
           return this._detachWindowListeners(), this._activePointerId = null, this._activeTouchId = null, !1;
       }
-      this._dragActivated = !0, this._deadzoneOffset = Math.sign(o) * f, hr();
+      this._dragActivated = !0, this._deadzoneOffset = Math.sign(o) * f, pr();
       const _ = this._opts.getSurface();
       if (_ && _.setAttribute("data-dragging", "true"), this._captureEl && s !== null)
         try {
@@ -2725,8 +2764,8 @@ class ah {
     if (this._dragMode === "detent") {
       const f = this._startHeight - m;
       if (f >= h) {
-        const _ = _i(f, h, d);
-        this._p = _ >= d - 0.5 ? 1 : _i((_ - h) / u, 0, 1), this._dismissY = 0;
+        const _ = ii(f, h, d);
+        this._p = _ >= d - 0.5 ? 1 : ii((_ - h) / u, 0, 1), this._dismissY = 0;
       } else if (this._startDetent === "resting")
         this._p = 0, this._dismissY = Math.max(0, h - f);
       else {
@@ -2735,7 +2774,7 @@ class ah {
       }
     } else {
       const f = this._startDismissY + m;
-      f >= 0 ? (this._dismissY = f, this._opts.isLockedFullscreen?.() && (this._p = _i(1 - f / 140, 0, 1))) : this._dismissY = Math.max(-20, f * 0.18);
+      f >= 0 ? (this._dismissY = f, this._opts.isLockedFullscreen?.() && (this._p = ii(1 - f / 140, 0, 1))) : this._dismissY = Math.max(-20, f * 0.18);
     }
     return this._scheduleFrameApply(), !0;
   }
@@ -2745,7 +2784,7 @@ class ah {
     s && s.removeAttribute("data-dragging");
     const n = Math.max(1, performance.now() - this._startTime), o = t - this._startY;
     if (!this._dragActivated) {
-      !i && this._gestureSource === "handle" && Math.abs(o) < rd && n < 260 && this._isExpandable() && this.toggleDetent();
+      !i && this._gestureSource === "handle" && Math.abs(o) < ad && n < 260 && this._isExpandable() && this.toggleDetent();
       return;
     }
     this._dragActivated = !1;
@@ -2779,42 +2818,60 @@ class ah {
     }
     this._dirtyFrame = !0;
   }
+  /** Resolves real safe-area top inset in px for continuous overlap padding (floor 28px). */
+  _resolveSafeTopPx(t) {
+    if (typeof window > "u") return 28;
+    const i = window.getComputedStyle(t), s = (a) => {
+      const r = parseFloat(a.trim());
+      return Number.isFinite(r) && r > 0 ? r : 0;
+    }, n = window.getComputedStyle(document.documentElement), o = Math.max(
+      s(i.getPropertyValue("--m3e-safe-top")),
+      s(i.getPropertyValue("--app-safe-area-inset-top")),
+      s(i.getPropertyValue("--safe-area-inset-top")),
+      s(n.getPropertyValue("--m3e-safe-top")),
+      s(n.getPropertyValue("--app-safe-area-inset-top")),
+      s(n.getPropertyValue("--safe-area-inset-top"))
+    );
+    return Math.max(o, 28);
+  }
   _applyFrameToDom() {
     const t = this._opts.getSurface();
     if (!t) return;
-    const i = this._getExpandedHeight(), s = this._ensureRestHeight(), n = Math.max(1, i - s), o = _i(this._p, 0, 1), a = s + n * o, r = a >= i - 0.5 ? 1 : _i((a - s) / n, 0, 1), l = r >= 1 ? 1 : ld(r);
-    t.classList.add("is-detent-active"), t.style.setProperty("--m3e-sheet-p", r.toFixed(4)), t.style.setProperty("--m3e-sheet-corner-p", l.toFixed(4)), t.style.setProperty("--m3e-sheet-dismiss-y", `${this._dismissY.toFixed(1)}px`), !this._opts.isLockedFullscreen?.() && (r > 1e-3 || this._dragMode === "detent") && (t.style.height = `${a.toFixed(1)}px`, t.style.maxHeight = "none"), this._dismissY !== 0 ? t.style.transform = `translate3d(0, ${this._dismissY.toFixed(1)}px, 0)` : t.style.transform = "";
-    const c = this._getValidBackdrop();
-    c && (c.style.transition = "none", c.style.opacity = this._dismissY > 0 ? String(Math.max(0, 1 - this._dismissY / (s * 0.85))) : "1");
+    const i = this._getExpandedHeight(), s = this._ensureRestHeight(), n = Math.max(1, i - s), o = ii(this._p, 0, 1), a = s + n * o, r = a >= i - 0.5 ? 1 : ii((a - s) / n, 0, 1), l = Math.max(0, i - a), c = this._resolveSafeTopPx(t), d = Math.max(0, Math.min(c, c - l)), h = Math.max(c + 36, 72), u = r >= 1 ? 1 : ii(1 - l / h, 0, 1);
+    t.classList.add("is-detent-active"), t.style.setProperty("--m3e-sheet-p", r.toFixed(4)), t.style.setProperty("--m3e-sheet-corner-p", u.toFixed(4)), t.style.setProperty("--m3e-sheet-safe-pad", `${d.toFixed(2)}px`), t.style.setProperty("--m3e-sheet-dismiss-y", `${this._dismissY.toFixed(1)}px`), !this._opts.isLockedFullscreen?.() && (r > 1e-3 || this._dragMode === "detent") && (t.style.height = `${a.toFixed(1)}px`, t.style.maxHeight = "none"), this._dismissY !== 0 ? t.style.transform = `translate3d(0, ${this._dismissY.toFixed(1)}px, 0)` : t.style.transform = "";
+    const m = this._getValidBackdrop();
+    m && (m.style.transition = "none", m.style.opacity = this._dismissY > 0 ? String(Math.max(0, 1 - this._dismissY / (s * 0.85))) : "1");
   }
   _applySettledState() {
     const t = this._opts.getSurface();
     if (!t) return;
     const i = this._detent === "expanded";
-    if (t.setAttribute("data-detent", this._detent), t.removeAttribute("data-dragging"), t.classList.toggle("is-detent-expanded", i), t.classList.remove("is-detent-active"), t.style.setProperty("--m3e-sheet-p", i ? "1" : "0"), t.style.setProperty("--m3e-sheet-corner-p", i ? "1" : "0"), t.style.setProperty("--m3e-sheet-dismiss-y", "0px"), t.style.transform = "", t.style.borderTopLeftRadius = "", t.style.borderTopRightRadius = "", t.style.paddingTop = "", i) {
-      const n = this._getExpandedHeight(), o = t.parentElement, a = o !== null && Math.abs(o.getBoundingClientRect().height - n) <= 4;
-      t.style.height = a ? "100%" : `${n}px`, t.style.maxHeight = a ? "100%" : "none", this._detachRestObserver();
+    t.setAttribute("data-detent", this._detent), t.removeAttribute("data-dragging"), t.classList.toggle("is-detent-expanded", i), t.classList.remove("is-detent-active");
+    const s = this._resolveSafeTopPx(t);
+    if (t.style.setProperty("--m3e-sheet-p", i ? "1" : "0"), t.style.setProperty("--m3e-sheet-corner-p", i ? "1" : "0"), t.style.setProperty("--m3e-sheet-safe-pad", i ? `${s.toFixed(2)}px` : "0px"), t.style.setProperty("--m3e-sheet-dismiss-y", "0px"), t.style.transform = "", t.style.borderTopLeftRadius = "", t.style.borderTopRightRadius = "", t.style.paddingTop = "", i) {
+      const o = this._getExpandedHeight(), a = t.parentElement, r = a !== null && Math.abs(a.getBoundingClientRect().height - o) <= 4;
+      t.style.height = r ? "100%" : `${o}px`, t.style.maxHeight = r ? "100%" : "none", this._detachRestObserver();
     } else
       t.style.height = "", t.style.maxHeight = "", this._attachRestObserver();
-    const s = this._getValidBackdrop();
-    s && (s.style.opacity = "", s.style.transition = ""), this._debug("settle", this._detent);
+    const n = this._getValidBackdrop();
+    n && (n.style.opacity = "", n.style.transition = ""), this._debug("settle", this._detent);
   }
   _animateToDetent(t, i) {
     this.cancelAnimation();
     const s = t === "expanded" ? 1 : 0;
-    if (Qr() || typeof requestAnimationFrame > "u") {
+    if (Jr() || typeof requestAnimationFrame > "u") {
       this._detent = t, this._p = s, this._dismissY = 0, this._applySettledState(), this._opts.onDetentChange?.(this._detent);
       return;
     }
     const n = this._getExpandedHeight(), o = this._ensureRestHeight(), a = Math.max(80, n - o), r = t === "expanded" ? n : o;
-    let l = o + a * _i(this._p, 0, 1), c = -i * 1e3, d = this._dismissY, h = performance.now();
+    let l = o + a * ii(this._p, 0, 1), c = -i * 1e3, d = this._dismissY, h = performance.now();
     const u = (m) => {
       const f = Math.min(0.032, Math.max(1e-3, (m - h) / 1e3));
       h = m;
-      const _ = l, v = -560 * (l - r) - ad * c;
+      const _ = l, v = -560 * (l - r) - od * c;
       c += v * f, l += c * f;
       let x = !1;
-      if (t === "expanded" && (l >= n - 0.5 || Math.abs(n - l) <= 1 && Math.abs(c) <= 20) ? (_ < n - 0.5 && (x = !0), l = n, c > 0 && (c = 0)) : t === "resting" && (l <= o + 0.5 || Math.abs(o - l) <= 1 && Math.abs(c) <= 20) && (_ > o + 0.5 && (x = !0), l = o, c < 0 && (c = 0)), d *= Math.max(0, 1 - f * 20), this._p = l >= n - 0.5 ? 1 : _i((l - o) / a, 0, 1), this._dismissY = Math.abs(d) < 0.5 ? 0 : d, this._applyFrameToDom(), !x && Math.abs(r - l) <= 0.5 && Math.abs(c) <= 15 && this._dismissY === 0) {
+      if (t === "expanded" && (l >= n - 0.5 || Math.abs(n - l) <= 1 && Math.abs(c) <= 20) ? (_ < n - 0.5 && (x = !0), l = n, c > 0 && (c = 0)) : t === "resting" && (l <= o + 0.5 || Math.abs(o - l) <= 1 && Math.abs(c) <= 20) && (_ > o + 0.5 && (x = !0), l = o, c < 0 && (c = 0)), d *= Math.max(0, 1 - f * 20), this._p = l >= n - 0.5 ? 1 : ii((l - o) / a, 0, 1), this._dismissY = Math.abs(d) < 0.5 ? 0 : d, this._applyFrameToDom(), !x && Math.abs(r - l) <= 0.5 && Math.abs(c) <= 15 && this._dismissY === 0) {
         this._rafId = null, this._detent = t, this._p = s, this._dismissY = 0, this._applySettledState(), this._opts.onDetentChange?.(this._detent);
         return;
       }
@@ -2823,7 +2880,7 @@ class ah {
     this._rafId = requestAnimationFrame(u);
   }
   _animateDismissBack() {
-    if (this.cancelAnimation(), Qr() || typeof requestAnimationFrame > "u") {
+    if (this.cancelAnimation(), Jr() || typeof requestAnimationFrame > "u") {
       this._dismissY = 0, this._p = this._detent === "expanded" ? 1 : 0, this._applySettledState();
       return;
     }
@@ -2831,8 +2888,8 @@ class ah {
     const n = (o) => {
       const a = Math.min(0.032, Math.max(1e-3, (o - s) / 1e3));
       s = o;
-      const r = -560 * t - ad * i;
-      if (i += r * a, t += i * a, this._dismissY = Math.max(0, t), this._opts.isLockedFullscreen?.() && (this._p = _i(1 - this._dismissY / 140, 0, 1)), this._applyFrameToDom(), Math.abs(t) < 0.5 && Math.abs(i) < 10) {
+      const r = -560 * t - od * i;
+      if (i += r * a, t += i * a, this._dismissY = Math.max(0, t), this._opts.isLockedFullscreen?.() && (this._p = ii(1 - this._dismissY / 140, 0, 1)), this._applyFrameToDom(), Math.abs(t) < 0.5 && Math.abs(i) < 10) {
         this._rafId = null, this._dismissY = 0, this._p = this._detent === "expanded" ? 1 : 0, this._applySettledState();
         return;
       }
@@ -2846,10 +2903,10 @@ class ah {
  * Copyright 2020 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const { I: Em } = Tu, hd = (e) => e, Tm = (e) => e.strings === void 0, ud = () => document.createComment(""), jo = (e, t, i) => {
+const { I: Em } = Pu, dd = (e) => e, Tm = (e) => e.strings === void 0, pd = () => document.createComment(""), jo = (e, t, i) => {
   const s = e._$AA.parentNode, n = t === void 0 ? e._$AB : t._$AA;
   if (i === void 0) {
-    const o = s.insertBefore(ud(), n), a = s.insertBefore(ud(), n);
+    const o = s.insertBefore(pd(), n), a = s.insertBefore(pd(), n);
     i = new Em(o, a, e, e.options);
   } else {
     const o = i._$AB.nextSibling, a = i._$AM, r = a !== e;
@@ -2860,13 +2917,13 @@ const { I: Em } = Tu, hd = (e) => e, Tm = (e) => e.strings === void 0, ud = () =
     if (o !== n || r) {
       let l = i._$AA;
       for (; l !== o; ) {
-        const c = hd(l).nextSibling;
-        hd(s).insertBefore(l, n), l = c;
+        const c = dd(l).nextSibling;
+        dd(s).insertBefore(l, n), l = c;
       }
     }
   }
   return i;
-}, Fs = (e, t, i = e) => (e._$AI(t, i), e), Pm = {}, Im = (e, t = Pm) => e._$AH = t, Am = (e) => e._$AH, el = (e) => {
+}, Fs = (e, t, i = e) => (e._$AI(t, i), e), Pm = {}, Im = (e, t = Pm) => e._$AH = t, Am = (e) => e._$AH, Qr = (e) => {
   e._$AR(), e._$AA.remove();
 };
 /**
@@ -2879,13 +2936,13 @@ const la = (e, t) => {
   if (i === void 0) return !1;
   for (const s of i) s._$AO?.(t, !1), la(s, t);
   return !0;
-}, fr = (e) => {
+}, mr = (e) => {
   let t, i;
   do {
     if ((t = e._$AM) === void 0) break;
     i = t._$AN, i.delete(e), e = t;
   } while (i?.size === 0);
-}, rh = (e) => {
+}, lh = (e) => {
   for (let t; t = e._$AM; e = t) {
     let i = t._$AN;
     if (i === void 0) t._$AN = i = /* @__PURE__ */ new Set();
@@ -2894,26 +2951,26 @@ const la = (e, t) => {
   }
 };
 function zm(e) {
-  this._$AN !== void 0 ? (fr(this), this._$AM = e, rh(this)) : this._$AM = e;
+  this._$AN !== void 0 ? (mr(this), this._$AM = e, lh(this)) : this._$AM = e;
 }
 function Dm(e, t = !1, i = 0) {
   const s = this._$AH, n = this._$AN;
-  if (n !== void 0 && n.size !== 0) if (t) if (Array.isArray(s)) for (let o = i; o < s.length; o++) la(s[o], !1), fr(s[o]);
-  else s != null && (la(s, !1), fr(s));
+  if (n !== void 0 && n.size !== 0) if (t) if (Array.isArray(s)) for (let o = i; o < s.length; o++) la(s[o], !1), mr(s[o]);
+  else s != null && (la(s, !1), mr(s));
   else la(this, e);
 }
 const Om = (e) => {
-  e.type == Pr.CHILD && (e._$AP ??= Dm, e._$AQ ??= zm);
+  e.type == Tr.CHILD && (e._$AP ??= Dm, e._$AQ ??= zm);
 };
-class Lm extends Ar {
+class Lm extends Ir {
   constructor() {
     super(...arguments), this._$AN = void 0;
   }
   _$AT(t, i, s) {
-    super._$AT(t, i, s), rh(this), this.isConnected = t._$AU;
+    super._$AT(t, i, s), lh(this), this.isConnected = t._$AU;
   }
   _$AO(t, i = !0) {
-    t !== this.isConnected && (this.isConnected = t, t ? this.reconnected?.() : this.disconnected?.()), i && (la(this, t), fr(this));
+    t !== this.isConnected && (this.isConnected = t, t ? this.reconnected?.() : this.disconnected?.()), i && (la(this, t), mr(this));
   }
   setValue(t) {
     if (Tm(this._$Ct)) this._$Ct._$AI(t, this);
@@ -2927,7 +2984,7 @@ class Lm extends Ar {
   reconnected() {
   }
 }
-const tl = /* @__PURE__ */ new WeakMap(), ga = Ir(class extends Lm {
+const el = /* @__PURE__ */ new WeakMap(), ga = Pr(class extends Lm {
   render(e) {
     return g;
   }
@@ -2938,12 +2995,12 @@ const tl = /* @__PURE__ */ new WeakMap(), ga = Ir(class extends Lm {
   rt(e) {
     if (this.G !== void 0) if (this.isConnected || (e = void 0), typeof this.G == "function") {
       const t = this.ht ?? globalThis;
-      let i = tl.get(t);
-      i === void 0 && (i = /* @__PURE__ */ new WeakMap(), tl.set(t, i)), i.get(this.G) !== void 0 && this.G.call(this.ht, void 0), i.set(this.G, e), e !== void 0 && this.G.call(this.ht, e);
+      let i = el.get(t);
+      i === void 0 && (i = /* @__PURE__ */ new WeakMap(), el.set(t, i)), i.get(this.G) !== void 0 && this.G.call(this.ht, void 0), i.set(this.G, e), e !== void 0 && this.G.call(this.ht, e);
     } else this.G.value = e;
   }
   get lt() {
-    return typeof this.G == "function" ? tl.get(this.ht ?? globalThis)?.get(this.G) : this.G?.value;
+    return typeof this.G == "function" ? el.get(this.ht ?? globalThis)?.get(this.G) : this.G?.value;
   }
   disconnected() {
     this.lt === this.ct && this.rt(void 0);
@@ -2971,7 +3028,7 @@ const tl = /* @__PURE__ */ new WeakMap(), ga = Ir(class extends Lm {
   "select",
   "input_select"
 ]);
-function lh(e, t) {
+function ch(e, t) {
   if (!t) return "multistate";
   const i = t.split(".")[0]?.toLowerCase() ?? "", s = e?.states?.[t], n = String(s?.attributes?.device_class ?? "").toLowerCase(), o = String(s?.attributes?.state_class ?? "").toLowerCase(), a = String(s?.attributes?.unit_of_measurement ?? "").trim();
   if (n === "battery" || i === "sensor" && t.toLowerCase().includes("battery") && a === "%")
@@ -3001,7 +3058,7 @@ function Fm(e) {
   }
 }
 function Bm(e, t, i) {
-  const s = lh(e, t), n = Fm(s);
+  const s = ch(e, t), n = Fm(s);
   return [
     {
       value: "auto",
@@ -3036,7 +3093,7 @@ const Vm = p`
 `;
 let lt = class extends B {
   constructor() {
-    super(...arguments), this.open = !1, this.sheetTitle = "", this.subtitle = "", this.bodyMode = "list", this.backIcon = !1, this.hideHeader = !1, this.expandable = !0, this.zIndex = 40, this.closing = !1, this._rendered = !1, this._hasFooter = !1, this._detentState = "resting", this._subSheetToken = null, this._closeSeq = 0, this._backdropPressStarted = !1, this._detents = new ah({
+    super(...arguments), this.open = !1, this.sheetTitle = "", this.subtitle = "", this.bodyMode = "list", this.backIcon = !1, this.hideHeader = !1, this.expandable = !0, this.zIndex = 40, this.closing = !1, this._rendered = !1, this._hasFooter = !1, this._detentState = "resting", this._subSheetToken = null, this._closeSeq = 0, this._backdropPressStarted = !1, this._detents = new rh({
       getSurface: () => this._sheetEl ?? null,
       getBackdrop: () => this._backdropEl ?? null,
       getScroller: () => this.shadowRoot?.querySelector(".sub-sheet-body") ?? null,
@@ -3071,14 +3128,14 @@ let lt = class extends B {
       window.getSelection?.()?.removeAllRanges();
     } catch {
     }
-    if (this._subSheetToken === null && (this._subSheetToken = Or(() => {
+    if (this._subSheetToken === null && (this._subSheetToken = Dr(() => {
       this._requestClose(0, !0);
     })), this._sheetEl && typeof this._sheetEl.getAnimations == "function")
       for (const e of this._sheetEl.getAnimations()) e.cancel();
     if (this._backdropEl && typeof this._backdropEl.getAnimations == "function")
       for (const e of this._backdropEl.getAnimations()) e.cancel();
     requestAnimationFrame(() => {
-      !this.open || this.closing || (this._detents.reset(), this._detents.initForOpen(!1), this._sheetEl && (this._sheetEl.style.transform = "", this._sheetEl.style.transition = ""), Gu(this._backdropEl ?? null, this._sheetEl ?? null));
+      !this.open || this.closing || (this._detents.reset(), this._detents.initForOpen(!1), this._sheetEl && (this._sheetEl.style.transform = "", this._sheetEl.style.transition = ""), Zu(this._backdropEl ?? null, this._sheetEl ?? null));
     });
   }
   _requestClose(e = 0, t = !1) {
@@ -3093,7 +3150,7 @@ let lt = class extends B {
   _startExitAnimation(e = 0) {
     if (this.closing) return;
     const t = ++this._closeSeq;
-    this.closing = !0, this._detents.cancelAnimation(), fa(this._subSheetToken), this._subSheetToken = null, Yu(
+    this.closing = !0, this._detents.cancelAnimation(), fa(this._subSheetToken), this._subSheetToken = null, Gu(
       this._backdropEl ?? null,
       this._sheetEl ?? null,
       () => {
@@ -3240,7 +3297,7 @@ let lt = class extends B {
 };
 lt.styles = [
   Y,
-  F`:host{display:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;box-sizing:border-box}:host([data-rendered]){display:contents}::slotted(input),::slotted(textarea),input,textarea{user-select:text;-webkit-user-select:text}.sub-sheet-overlay{position:fixed;inset:0;z-index:var(--m3e-sub-sheet-z,40);display:flex;align-items:flex-end;justify-content:center;pointer-events:auto}.backdrop{position:fixed;inset:0;z-index:0;background:color-mix(in srgb,var(--md-sys-color-scrim,#000000) 48%,transparent);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.sheet{position:relative;z-index:1;opacity:1;display:flex;flex-direction:column;width:100%;max-width:100%;min-width:0;height:auto;max-height:min(78dvh,calc(100dvh - var(--m3e-safe-top,0px) - 56px));background:var(--md-sys-color-surface,#131316);color:var(--md-sys-color-on-surface,#e3e2e6);border-radius:28px 28px 0 0;overflow-x:hidden;overflow-y:hidden;box-sizing:border-box;--m3e-sheet-pad-x:var(--m3e-close-inset);padding:0 var(--m3e-close-inset) 0;box-shadow:none}.m3e-sheet-handle-zone{position:relative;z-index:3;flex:0 0 auto;display:flex;align-items:flex-end;justify-content:center;width:100%;height:var(--m3e-sheet-handle-clearance);min-height:var(--m3e-sheet-handle-clearance);padding:0;touch-action:none;cursor:grab;outline:none;-webkit-tap-highlight-color:transparent}.m3e-sheet-handle-zone:focus{outline:none}.m3e-sheet-handle-zone:focus-visible .m3e-sheet-handle{outline:2px solid var(--md-sys-color-primary,#a8c7fa);outline-offset:3px}.m3e-sheet-handle-zone::after{content:'';position:absolute;left:0;right:0;top:-12px;bottom:-16px;touch-action:none}.sheet.is-headless .m3e-sheet-handle-zone{padding:0}.m3e-sheet-handle{width:36px;height:4px;border-radius:9999px;background:color-mix( in srgb,var(--md-sys-color-on-surface-variant,#c4c6d0) 42%,transparent )}.sheet-header{position:relative;z-index:2;flex:0 0 auto;display:flex;align-items:flex-start;gap:8px;margin-top:var(--m3e-close-inset);min-height:var(--m3e-close-size);padding-bottom:8px;min-width:0;touch-action:none}.header-btn{position:relative;flex:0 0 var(--m3e-close-size);width:var(--m3e-close-size);height:var(--m3e-close-size);align-self:flex-start;margin:0;padding:0;border:0;border-radius:9999px;overflow:hidden;background:transparent;color:var(--md-sys-color-on-surface,#e3e2e6);display:grid;place-items:center;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;transition:background-color 150ms cubic-bezier(0.2,0,0,1)}.header-btn:hover{background:color-mix(in srgb,currentColor 8%,transparent)}.header-btn:focus-visible{outline:2px solid var(--md-sys-color-primary,#b5c4ff);outline-offset:2px}.header-btn ha-icon,.header-btn svg{width:var(--m3e-close-icon-size,20px);height:var(--m3e-close-icon-size,20px);--mdc-icon-size:var(--m3e-close-icon-size,20px);flex-shrink:0}.header-text{flex:1 1 auto;min-width:0;min-height:var(--m3e-close-size);display:flex;flex-direction:column;justify-content:center;gap:1px}.header-title{margin:0;font-size:20px;line-height:24px;font-weight:500;color:var(--md-sys-color-on-surface,#e3e2e6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.header-subtitle{font-size:12px;line-height:16px;font-weight:500;color:var(--md-sys-color-on-surface-variant,#c4c6d0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.header-actions{flex:0 0 auto;display:flex;align-items:center;gap:4px}.sub-sheet-body{flex:1 1 auto;min-height:0;width:auto;max-width:none;min-width:0;margin-inline:calc(-1 * var(--m3e-sheet-pad-x,var(--m3e-close-inset)));padding-inline:var(--m3e-sheet-pad-x,var(--m3e-close-inset));--_m3e-bleed-x:var(--m3e-sheet-pad-x,var(--m3e-close-inset));overflow-y:auto;overflow-x:hidden;box-sizing:border-box;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-width:none}.sub-sheet-body::-webkit-scrollbar{display:none}.sub-sheet-body.is-list{display:flex;flex-direction:column;justify-content:flex-start}.sub-sheet-body.is-hero{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-inline:0;gap:12px}.sheet.is-hero-sheet{padding-inline:0}.sheet.is-hero-sheet .sub-sheet-body{margin-inline:0;padding-inline:0;--_m3e-bleed-x:0px}.sheet.is-hero-sheet .sheet-header,.sheet.is-hero-sheet .sheet-footer{padding-inline:var(--m3e-sheet-pad-x,16px)}.sub-sheet-body:not(.has-footer){padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}.sheet-footer{flex:0 0 auto;display:flex;flex-direction:column;gap:8px;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}.sheet-footer.is-empty{display:none}@media (max-width:600px){.sheet{border-top-left-radius:calc(28px * (1 - var(--m3e-sheet-corner-p,0)));border-top-right-radius:calc(28px * (1 - var(--m3e-sheet-corner-p,0)));padding-top:calc( max(var(--m3e-safe-top,0px),28px) * var(--m3e-sheet-corner-p,0) )}.sheet.is-detent-expanded{height:100%;max-height:100%}.sheet[data-dragging="true"]{transition:none !important}}@media (min-width:768px){:host([data-rendered]){display:flex;flex-direction:column;flex:1 1 auto;width:100%;max-width:100%;min-width:0;min-height:0;height:100%;max-height:100%;overflow:hidden;background:var(--m3e-sub-sheet-bg,var(--md-sys-color-surface,#131316));box-sizing:border-box}:host([data-rendered][closing]){pointer-events:none}.sub-sheet-overlay{display:contents}.backdrop{display:none}.sheet{flex:1 1 auto;width:100%;max-width:100%;min-width:0;min-height:0;max-height:100%;height:100%;border-radius:0;box-shadow:none;--m3e-sheet-pad-x:var(--m3e-close-inset);padding:var(--m3e-close-inset) var(--m3e-close-inset) 0 var(--m3e-close-inset);background:var(--m3e-sub-sheet-bg,var(--md-sys-color-surface,#131316));animation:none}.sheet-header{margin-top:0}.sheet.is-closing{animation:none}.m3e-sheet-handle-zone,.m3e-sheet-handle{display:none !important}.sub-sheet-body.is-list{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior-y:contain}.sub-sheet-body.is-hero{flex:1 0 auto;justify-content:flex-start;overflow-y:auto}.sub-sheet-body:not(.has-footer){padding-bottom:24px}.sheet-footer{padding-bottom:24px}}@media (prefers-reduced-motion:reduce){:host([data-rendered][closing]),.sheet{animation:none !important}}`
+  F`:host{display:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;box-sizing:border-box}:host([data-rendered]){display:contents}::slotted(input),::slotted(textarea),input,textarea{user-select:text;-webkit-user-select:text}.sub-sheet-overlay{position:fixed;inset:0;z-index:var(--m3e-sub-sheet-z,40);display:flex;align-items:flex-end;justify-content:center;pointer-events:auto}.backdrop{position:fixed;inset:0;z-index:0;background:color-mix(in srgb,var(--md-sys-color-scrim,#000000) 48%,transparent);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.sheet{position:relative;z-index:1;opacity:1;display:flex;flex-direction:column;width:100%;max-width:100%;min-width:0;height:auto;max-height:min(78dvh,calc(100dvh - var(--m3e-safe-top,0px) - 56px));background:var(--md-sys-color-surface,#131316);color:var(--md-sys-color-on-surface,#e3e2e6);border-radius:28px 28px 0 0;overflow-x:hidden;overflow-y:hidden;box-sizing:border-box;--m3e-sheet-pad-x:var(--m3e-close-inset);padding:0 var(--m3e-close-inset) 0;box-shadow:none}.m3e-sheet-handle-zone{position:relative;z-index:3;flex:0 0 auto;display:flex;align-items:flex-end;justify-content:center;width:100%;height:var(--m3e-sheet-handle-clearance);min-height:var(--m3e-sheet-handle-clearance);padding:0;touch-action:none;cursor:grab;outline:none;-webkit-tap-highlight-color:transparent}.m3e-sheet-handle-zone:focus{outline:none}.m3e-sheet-handle-zone:focus-visible .m3e-sheet-handle{outline:2px solid var(--md-sys-color-primary,#a8c7fa);outline-offset:3px}.m3e-sheet-handle-zone::after{content:'';position:absolute;left:0;right:0;top:-12px;bottom:-16px;touch-action:none}.sheet.is-headless .m3e-sheet-handle-zone{padding:0}.m3e-sheet-handle{width:36px;height:4px;border-radius:9999px;background:color-mix( in srgb,var(--md-sys-color-on-surface-variant,#c4c6d0) 42%,transparent )}.sheet-header{position:relative;z-index:2;flex:0 0 auto;display:flex;align-items:flex-start;gap:8px;margin-top:var(--m3e-close-inset);min-height:var(--m3e-close-size);padding-bottom:8px;min-width:0;touch-action:none}.header-btn{position:relative;flex:0 0 var(--m3e-close-size);width:var(--m3e-close-size);height:var(--m3e-close-size);align-self:flex-start;margin:0;padding:0;border:0;border-radius:9999px;overflow:hidden;background:transparent;color:var(--md-sys-color-on-surface,#e3e2e6);display:grid;place-items:center;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;transition:background-color 150ms cubic-bezier(0.2,0,0,1)}.header-btn:hover{background:color-mix(in srgb,currentColor 8%,transparent)}.header-btn:focus-visible{outline:2px solid var(--md-sys-color-primary,#b5c4ff);outline-offset:2px}.header-btn ha-icon,.header-btn svg{width:var(--m3e-close-icon-size,20px);height:var(--m3e-close-icon-size,20px);--mdc-icon-size:var(--m3e-close-icon-size,20px);flex-shrink:0}.header-text{flex:1 1 auto;min-width:0;min-height:var(--m3e-close-size);display:flex;flex-direction:column;justify-content:center;gap:1px}.header-title{margin:0;font-size:20px;line-height:24px;font-weight:500;color:var(--md-sys-color-on-surface,#e3e2e6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.header-subtitle{font-size:12px;line-height:16px;font-weight:500;color:var(--md-sys-color-on-surface-variant,#c4c6d0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.header-actions{flex:0 0 auto;display:flex;align-items:center;gap:4px}.sub-sheet-body{flex:1 1 auto;min-height:0;width:auto;max-width:none;min-width:0;margin-inline:calc(-1 * var(--m3e-sheet-pad-x,var(--m3e-close-inset)));padding-inline:var(--m3e-sheet-pad-x,var(--m3e-close-inset));--_m3e-bleed-x:var(--m3e-sheet-pad-x,var(--m3e-close-inset));overflow-y:auto;overflow-x:hidden;box-sizing:border-box;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-width:none}.sub-sheet-body::-webkit-scrollbar{display:none}.sub-sheet-body.is-list{display:flex;flex-direction:column;justify-content:flex-start}.sub-sheet-body.is-hero{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-inline:0;gap:12px}.sheet.is-hero-sheet{padding-inline:0}.sheet.is-hero-sheet .sub-sheet-body{margin-inline:0;padding-inline:0;--_m3e-bleed-x:0px}.sheet.is-hero-sheet .sheet-header,.sheet.is-hero-sheet .sheet-footer{padding-inline:var(--m3e-sheet-pad-x,16px)}.sub-sheet-body:not(.has-footer){padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}.sheet-footer{flex:0 0 auto;display:flex;flex-direction:column;gap:8px;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}.sheet-footer.is-empty{display:none}@media (max-width:600px){.sheet{border-top-left-radius:calc(28px * (1 - var(--m3e-sheet-corner-p,0)));border-top-right-radius:calc(28px * (1 - var(--m3e-sheet-corner-p,0)));padding-top:var(--m3e-sheet-safe-pad,0px)}.sheet.is-detent-expanded{height:100%;max-height:100%}.sheet[data-dragging="true"]{transition:none !important}}@media (min-width:768px){:host([data-rendered]){display:flex;flex-direction:column;flex:1 1 auto;width:100%;max-width:100%;min-width:0;min-height:0;height:100%;max-height:100%;overflow:hidden;background:var(--m3e-sub-sheet-bg,var(--md-sys-color-surface,#131316));box-sizing:border-box}:host([data-rendered][closing]){pointer-events:none}.sub-sheet-overlay{display:contents}.backdrop{display:none}.sheet{flex:1 1 auto;width:100%;max-width:100%;min-width:0;min-height:0;max-height:100%;height:100%;border-radius:0;box-shadow:none;--m3e-sheet-pad-x:var(--m3e-close-inset);padding:var(--m3e-close-inset) var(--m3e-close-inset) 0 var(--m3e-close-inset);background:var(--m3e-sub-sheet-bg,var(--md-sys-color-surface,#131316));animation:none}.sheet-header{margin-top:0}.sheet.is-closing{animation:none}.m3e-sheet-handle-zone,.m3e-sheet-handle{display:none !important}.sub-sheet-body.is-list{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior-y:contain}.sub-sheet-body.is-hero{flex:1 0 auto;justify-content:flex-start;overflow-y:auto}.sub-sheet-body:not(.has-footer){padding-bottom:24px}.sheet-footer{padding-bottom:24px}}@media (prefers-reduced-motion:reduce){:host([data-rendered][closing]),.sheet{animation:none !important}}`
 ];
 Mt([
   w({ type: Boolean, reflect: !0 })
@@ -3287,7 +3344,7 @@ Mt([
 lt = Mt([
   H("m3e-sub-sheet")
 ], lt);
-const md = {
+const hd = {
   red: [244, 67, 54],
   pink: [233, 30, 99],
   purple: [156, 39, 176],
@@ -3327,8 +3384,8 @@ function qm(e) {
   }
   if (typeof e == "string") {
     const t = e.trim().toLowerCase();
-    if (t in md)
-      return md[t];
+    if (t in hd)
+      return hd[t];
     const i = t.replace(/^#/, "");
     if (/^[0-9a-f]{6}$/.test(i))
       return [
@@ -3465,10 +3522,10 @@ const Ym = ["D", "W", "M", "3M", "Y"], Xm = {
 function ca(e) {
   return String(e?.language ?? "").toLowerCase().startsWith("it");
 }
-function fd(e, t) {
+function ud(e, t) {
   return String(e?.attributes.friendly_name ?? "").trim() || t;
 }
-function ch(e, t, i) {
+function dh(e, t, i) {
   const s = t === "illuminance" ? 0 : t === "temperature" ? 1 : Number.isInteger(e) ? 0 : 1, n = ca(i) ? "it-IT" : void 0;
   return new Intl.NumberFormat(n, {
     minimumFractionDigits: s,
@@ -3476,10 +3533,10 @@ function ch(e, t, i) {
   }).format(e);
 }
 function Bs(e, t, i, s) {
-  const n = ch(e, t, s), o = i.trim();
+  const n = dh(e, t, s), o = i.trim();
   return o ? o === "%" ? `${n} %` : `${n} ${o}` : n;
 }
-function gd(e, t, i) {
+function md(e, t, i) {
   const s = ca(i), n = s ? "it-IT" : "en-US", o = /* @__PURE__ */ new Date();
   if (e === "D") {
     const f = new Date(o.getFullYear(), o.getMonth(), o.getDate() + t), _ = f.getTime(), v = [], x = [];
@@ -3789,7 +3846,7 @@ let Ce = class extends B {
   }
   async _fetchData() {
     if (!this.hass || this.entityIds.length === 0) return;
-    const e = ++this._fetchSeq, t = [...this.entityIds], i = gd(this._range, this._offset, this.hass);
+    const e = ++this._fetchSeq, t = [...this.entityIds], i = md(this._range, this._offset, this.hass);
     this._spec = i, this._setLoading(!0);
     const s = Date.now(), n = new Date(i.start).toISOString(), o = new Date(Math.min(i.end, s)).toISOString(), a = t.length > 1, r = this._resolveColors();
     try {
@@ -3829,7 +3886,7 @@ let Ce = class extends B {
         const u = this.hass?.states[d], m = a ? r.cumulative[h % r.cumulative.length] : r.singleLine, f = c.get(d) ?? i.bucketStarts.map((_) => ({ t: _, v: null, min: null, max: null }));
         return {
           entityId: d,
-          label: fd(u, d),
+          label: ud(u, d),
           color: m,
           buckets: f
         };
@@ -3838,7 +3895,7 @@ let Ce = class extends B {
       if (e !== this._fetchSeq) return;
       this._series = t.map((l, c) => ({
         entityId: l,
-        label: fd(this.hass?.states[l], l),
+        label: ud(this.hass?.states[l], l),
         color: a ? r.cumulative[c % r.cumulative.length] : r.singleLine,
         buckets: i.bucketStarts.map((d) => ({ t: d, v: null, min: null, max: null }))
       }));
@@ -3913,7 +3970,7 @@ let Ce = class extends B {
   }
   render() {
     if (!this.hass || this.entityIds.length === 0) return g;
-    const e = this._spec ?? gd(this._range, this._offset, this.hass), t = ca(this.hass), i = this._resolveColors(), s = this._computeStats(), { avgLabel: n, noun: o } = this._metricDescriptor(), a = this._series.length > 1;
+    const e = this._spec ?? md(this._range, this._offset, this.hass), t = ca(this.hass), i = this._resolveColors(), s = this._computeStats(), { avgLabel: n, noun: o } = this._metricDescriptor(), a = this._series.length > 1;
     let r;
     if (!s.hasData)
       r = t ? "Nessun dato raccolto" : "No data collected";
@@ -3945,7 +4002,7 @@ let Ce = class extends B {
         q != null && T.push({ cx: A, cy: $(q), val: q, color: O });
       });
     }
-    const R = T.length > 0 && this._scrubIdx !== null, V = R ? T.reduce((A, N) => A + N.val, 0) / T.length : 0, L = R ? ch(V, this.metricKind, this.hass) : "";
+    const R = T.length > 0 && this._scrubIdx !== null, V = R ? T.reduce((A, N) => A + N.val, 0) / T.length : 0, L = R ? dh(V, this.metricKind, this.hass) : "";
     return p`
       <div
         class="m3e-chart-root ${this.compact ? "is-compact" : ""}"
@@ -4251,7 +4308,7 @@ let Ce = class extends B {
   }
 };
 Ce.styles = [
-  Yp,
+  Zp,
   F`:host{display:block;width:100%}.m3e-chart-root{display:flex;flex-direction:column;gap:14px;padding-top:4px}.range-bar{width:100%}.range-btn{flex:1 1 0;height:40px;--m3e-connected-outer-radius:20px;border:0;padding:0;background:var(--md-sys-color-surface-container-high,#23262a);color:var(--md-sys-color-on-surface,#e3e2e6);font:inherit;font-size:13.5px;font-weight:500;display:grid;place-items:center;cursor:pointer}.range-btn.is-selected{background:var(--chart-accent,var(--md-sys-color-primary-container));color:var(--chart-on-accent,var(--md-sys-color-on-primary-container));font-weight:600}.range-btn:hover:not(.is-selected):not(.is-pressed){filter:brightness(1.08)}.range-btn-label{position:relative;z-index:1;pointer-events:none}.chart-header{display:flex;flex-direction:column;gap:4px;min-height:92px}.scrub-value-row{display:flex;align-items:center;gap:12px;margin-top:2px}.scrub-val-group{display:flex;align-items:baseline;gap:4px}.scrub-close-btn{width:28px;height:28px;border:0;padding:0;border-radius:50%;background:var(--md-sys-color-surface-container-high,#23262a);color:var(--md-sys-color-on-surface,#e3e2e6);display:grid;place-items:center;cursor:pointer;flex-shrink:0;-webkit-tap-highlight-color:transparent;transition:background-color 150ms cubic-bezier(0.2,0,0,1)}.scrub-close-btn:hover{filter:brightness(1.1)}.scrub-close-btn svg{width:16px;height:16px}.scrub-date{font-size:0.9375rem;font-weight:500;color:var(--md-sys-color-on-surface,#e3e2e6);line-height:1.3}.period-row{display:flex;align-items:center;justify-content:space-between;gap:10px}.period-label{font-size:1.15rem;font-weight:500;line-height:1.25;color:var(--md-sys-color-on-surface,#e3e2e6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.period-suffix{font-weight:400;color:var(--md-sys-color-on-surface-variant,#c4c7c5)}.nav-group{display:flex;align-items:center;gap:8px;flex-shrink:0}.nav-btn{width:36px;height:36px;border:0;padding:0;border-radius:50%;background:var(--md-sys-color-surface-container-high,#23262a);color:var(--md-sys-color-on-surface,#e3e2e6);display:grid;place-items:center;cursor:pointer;transition:opacity 180ms ease,background-color 180ms ease,color 180ms ease,transform var(--m3e-spring-spatial-fast,200ms ease);-webkit-tap-highlight-color:transparent}.nav-btn:disabled{opacity:0.35;cursor:default}.nav-btn.is-highlighted{background:color-mix(in srgb,var(--chart-accent) 22%,var(--md-sys-color-surface-container-high,#23262a));color:var(--chart-accent)}.nav-btn:not(:disabled):active{transform:scale(0.9)}.nav-btn svg{width:20px;height:20px}.hero-row{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px;margin-top:2px}.hero-val{font-size:2.25rem;font-weight:600;line-height:1.08;letter-spacing:-0.02em;font-variant-numeric:tabular-nums;color:var(--md-sys-color-on-surface,#e3e2e6)}.hero-lbl{font-size:1rem;font-weight:500;color:var(--md-sys-color-on-surface-variant,#c4c7c5)}.summary-sub{font-size:0.875rem;line-height:1.35;color:var(--md-sys-color-on-surface-variant,#c4c7c5);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.chart-area{position:relative;width:100%;height:224px;touch-action:pan-y;cursor:pointer}.chart-area.is-loading .chart-svg{opacity:0.35}.chart-loading-overlay{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:2;--m3e-loader-container:color-mix( in srgb,var(--chart-accent,#76c8f7) 22%,var(--md-sys-color-surface-container-high,#262932) );--m3e-loader-color:var(--chart-accent,#76c8f7)}.chart-svg{width:100%;height:100%;display:block;overflow:visible;transition:opacity 180ms ease}.y-tick-label{font-size:0.75rem;font-weight:500;fill:var(--md-sys-color-outline,#8e918f);font-variant-numeric:tabular-nums}.x-scan-dot{fill:var(--md-sys-color-outline-variant,#5c5f5e)}.x-tick-label{font-size:0.72rem;font-weight:500;fill:var(--md-sys-color-outline,#8e918f);font-variant-numeric:tabular-nums}.series-line{fill:none;stroke-width:2.5px;stroke-linecap:round;stroke-linejoin:round}.series-dot{stroke:var(--md-sys-color-surface,#111315);stroke-width:1.5px}.scrubber-top-line{stroke:var(--chart-accent);stroke-width:1.5;stroke-linecap:round}.scrubber-line{stroke:var(--md-sys-color-on-surface,#ffffff);stroke-width:1.75;stroke-linecap:round}.scrubber-anchor{fill:var(--scrubber-anchor-fill,var(--md-sys-color-surface-container-low,var(--card-background-color,#111315)));stroke:var(--md-sys-color-on-surface,#ffffff);stroke-width:2}.legend-collapsible{display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:2px}.legend-toggle-btn{height:32px;padding:0 12px;border:0;border-radius:9999px;background:var(--md-sys-color-surface-container-high,#23262a);color:var(--md-sys-color-on-surface-variant,#c4c6d0);font:inherit;font-size:0.8rem;font-weight:500;display:inline-flex;align-items:center;gap:6px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform 180ms cubic-bezier(0.2,0,0,1),background-color 150ms ease}.legend-toggle-btn:hover{background:color-mix( in srgb,var(--md-sys-color-on-surface,#e3e2e6) 8%,var(--md-sys-color-surface-container-high,#23262a) )}.legend-toggle-btn:active{transform:scale(0.95)}.legend-toggle-lbl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}.legend-toggle-chev{width:18px;height:18px;flex-shrink:0;transition:transform 220ms cubic-bezier(0.2,0,0,1)}.legend-toggle-btn.is-expanded .legend-toggle-chev{transform:rotate(180deg)}.legend-collapse{display:grid;grid-template-rows:0fr;opacity:0;width:100%;transition:grid-template-rows 260ms cubic-bezier(0.05,0.7,0.1,1),opacity 180ms ease}.legend-collapse.is-open{grid-template-rows:1fr;opacity:1}.legend-collapse-inner{overflow:hidden}.legend-row{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 16px;padding:2px 4px 0}.legend-item{border:0;padding:4px 6px;border-radius:9999px;background:transparent;color:var(--md-sys-color-on-surface,#e3e2e6);font:inherit;font-size:0.85rem;font-weight:500;display:inline-flex;align-items:center;gap:6px;cursor:default;transition:opacity 180ms ease,background-color 150ms ease;-webkit-tap-highlight-color:transparent}.legend-item.is-interactive{cursor:pointer}.legend-item.is-interactive:hover{background:color-mix(in srgb,currentColor 7%,transparent)}.legend-item.is-dimmed{opacity:0.42}.legend-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}.legend-lbl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}.m3e-chart-root.is-compact{gap:10px}.m3e-chart-root.is-compact .chart-header{min-height:82px}.m3e-chart-root.is-compact .hero-val{font-size:1.95rem}.m3e-chart-root.is-compact .chart-area{height:152px}`
 ];
 ze([
@@ -4331,8 +4388,8 @@ const ef = [
   { key: "M", labelIt: "30g", labelEn: "M" },
   { key: "3M", labelIt: "3M", labelEn: "3M" },
   { key: "Y", labelIt: "1A", labelEn: "Y" }
-], Uo = 392, Cn = 4, Fa = 344, dh = 14, ys = 138;
-function _d(e) {
+], Uo = 392, Cn = 4, Fa = 344, ph = 14, ys = 138;
+function fd(e) {
   switch (e) {
     case "D":
       return 24;
@@ -4348,9 +4405,9 @@ function _d(e) {
 }
 function tf(e) {
   const t = Math.max(0, Math.min(100, e));
-  return ys - t / 100 * (ys - dh);
+  return ys - t / 100 * (ys - ph);
 }
-function bd(e, t, i) {
+function gd(e, t, i) {
   return t === "D" ? new Intl.DateTimeFormat(i, { hour: "2-digit", minute: "2-digit" }).format(e) : t === "Y" ? new Intl.DateTimeFormat(i, { day: "numeric", month: "short" }).format(e) : new Intl.DateTimeFormat(i, { day: "numeric", month: "short" }).format(e);
 }
 function sf(e, t, i) {
@@ -4401,7 +4458,7 @@ let Qe = class extends B {
     if (!this.hass || !this.entityId) return;
     const e = ++this._fetchId;
     this._loading = !0, this._scrubIdx = null;
-    const t = _d(this._range), s = Date.now() + this._offset * t * 36e5, n = s - t * 36e5, o = new Date(n).toISOString(), a = new Date(s).toISOString(), l = J(this.hass) === "it" ? "it-IT" : "en-US";
+    const t = fd(this._range), s = Date.now() + this._offset * t * 36e5, n = s - t * 36e5, o = new Date(n).toISOString(), a = new Date(s).toISOString(), l = J(this.hass) === "it" ? "it-IT" : "en-US";
     try {
       let c = [];
       if (this._range === "M" || this._range === "3M" || this._range === "Y") {
@@ -4422,7 +4479,7 @@ let Qe = class extends B {
             const _ = typeof m.start == "number" ? m.start > 1e12 ? m.start : m.start * 1e3 : Date.parse(String(m.start));
             Number.isFinite(_) && c.push({
               t: _,
-              label: bd(_, this._range, l),
+              label: gd(_, this._range, l),
               pct: Math.round(Math.max(0, Math.min(100, Number(f))))
             });
           }
@@ -4443,7 +4500,7 @@ let Qe = class extends B {
           const f = Date.parse(u.last_changed);
           Number.isFinite(f) && c.push({
             t: f,
-            label: bd(f, this._range, l),
+            label: gd(f, this._range, l),
             pct: Math.round(Math.max(0, Math.min(100, m)))
           });
         }
@@ -4496,7 +4553,7 @@ let Qe = class extends B {
     });
   }
   render() {
-    const e = J(this.hass) === "it", t = e ? "it-IT" : "en-US", i = this._entity, s = this.headerTitle || Ee(this.hass, i, void 0, this.entityId), n = Number(i?.state), o = Number.isFinite(n), a = this._buildCoords(), r = this._scrubIdx !== null && a[this._scrubIdx] ? a[this._scrubIdx] : null, l = r ? `${r.pct}%` : o ? `${Math.round(n)}%` : "--%", c = r ? r.label : e ? "attuale" : "current", d = this._points.map(($) => $.pct), h = d.length ? Math.min(...d) : null, u = d.length ? Math.max(...d) : null, m = this._points.length >= 2 ? this._points[this._points.length - 1].pct - this._points[0].pct : 0, f = this._points.length >= 2 ? Math.max(1, (this._points[this._points.length - 1].t - this._points[0].t) / 36e5) : Math.max(1, _d(this._range)), _ = (m / f).toFixed(1).replace(".", e ? "," : "."), v = h !== null && u !== null ? e ? `Scarica media ${_}%/h (min ${h}% – max ${u}%) nella finestra selezionata.` : `Average drain ${_}%/h (min ${h}% – max ${u}%) in the selected window.` : e ? "Nessun dato storico disponibile per questa finestra." : "No history data available for this window.";
+    const e = J(this.hass) === "it", t = e ? "it-IT" : "en-US", i = this._entity, s = this.headerTitle || Ee(this.hass, i, void 0, this.entityId), n = Number(i?.state), o = Number.isFinite(n), a = this._buildCoords(), r = this._scrubIdx !== null && a[this._scrubIdx] ? a[this._scrubIdx] : null, l = r ? `${r.pct}%` : o ? `${Math.round(n)}%` : "--%", c = r ? r.label : e ? "attuale" : "current", d = this._points.map(($) => $.pct), h = d.length ? Math.min(...d) : null, u = d.length ? Math.max(...d) : null, m = this._points.length >= 2 ? this._points[this._points.length - 1].pct - this._points[0].pct : 0, f = this._points.length >= 2 ? Math.max(1, (this._points[this._points.length - 1].t - this._points[0].t) / 36e5) : Math.max(1, fd(this._range)), _ = (m / f).toFixed(1).replace(".", e ? "," : "."), v = h !== null && u !== null ? e ? `Scarica media ${_}%/h (min ${h}% – max ${u}%) nella finestra selezionata.` : `Average drain ${_}%/h (min ${h}% – max ${u}%) in the selected window.` : e ? "Nessun dato storico disponibile per questa finestra." : "No history data available for this window.";
     let x = "", y = "";
     if (a.length >= 2) {
       x = `M ${a[0].x.toFixed(1)} ${a[0].y.toFixed(1)}`;
@@ -4638,7 +4695,7 @@ let Qe = class extends B {
                         <g class="scrubber-group" pointer-events="none">
                           <line
                             x1=${r.x.toFixed(1)}
-                            y1=${dh}
+                            y1=${ph}
                             x2=${r.x.toFixed(1)}
                             y2=${r.y.toFixed(1)}
                             class="scrub-line"
@@ -4768,7 +4825,7 @@ let on = class extends B {
 };
 on.styles = [
   Y,
-  zr,
+  Ar,
   F`:host{display:block;width:100%;min-width:0}`
 ];
 $a([
@@ -4923,7 +4980,7 @@ let ts = class extends B {
 };
 ts.styles = [
   Y,
-  zr,
+  Ar,
   F`:host{display:block;width:100%}:host:empty{display:none}.m3e-devsel-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:28px 16px;text-align:center;color:var(--md-sys-color-on-surface-variant,#c4c6d0);font-size:14px}.m3e-devsel-empty ha-icon{--mdc-icon-size:28px;opacity:0.7}`
 ];
 bn([
@@ -4947,7 +5004,7 @@ bn([
 ts = bn([
   H("m3e-device-selectors")
 ], ts);
-const gr = "__m3eOptimistic";
+const fr = "__m3eOptimistic";
 class Hn {
   constructor(t) {
     this._dragging = !1, this._holding = !1, this._holdTimer = null, this._notifySeq = 0, this._host = t, t.addController(this);
@@ -4969,7 +5026,7 @@ class Hn {
   }
   _notify() {
     const t = this._notifySeq++;
-    this._host[gr] = this._notifySeq, this._host.requestUpdate(gr, t);
+    this._host[fr] = this._notifySeq, this._host.requestUpdate(fr, t);
   }
   startDrag(t) {
     this._dragging = !0, this._dragValue = t, this._notify();
@@ -5021,7 +5078,7 @@ const df = 384, pf = /* @__PURE__ */ new Set([
   "rgbw",
   "rgbww"
 ]);
-function Nr(e) {
+function Rr(e) {
   if (!e || typeof e.entity_id == "string" && !e.entity_id.startsWith("light."))
     return !1;
   const t = e.attributes ?? {}, i = t.supported_color_modes;
@@ -5033,7 +5090,7 @@ function uf(e, t) {
   if (!i) return !1;
   const s = t.split(".")[0];
   if (s === "light")
-    return Nr(i);
+    return Rr(i);
   if (s === "climate") {
     const n = i.attributes?.hvac_modes;
     return Array.isArray(n) ? n.includes("off") : (Number(i.attributes?.supported_features ?? 0) & df) !== 0;
@@ -5056,7 +5113,7 @@ function mf(e, t) {
   }
   return !0;
 }
-function ph(e, t, i, s) {
+function hh(e, t, i, s) {
   const n = [], o = t?.trim(), a = String(e?.language ?? "").toLowerCase().startsWith("it");
   if (o && (!s?.hidePower && uf(e, o) && n.push({
     id: "power",
@@ -5083,7 +5140,7 @@ var ff = Object.defineProperty, gf = Object.getOwnPropertyDescriptor, cs = (e, t
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && ff(t, i, n), n;
 };
-const il = /* @__PURE__ */ new Set(["on", "open", "unlocked", "playing", "active", "home"]), Vo = 140;
+const tl = /* @__PURE__ */ new Set(["on", "open", "unlocked", "playing", "active", "home"]), Vo = 140;
 let Si = class extends B {
   constructor() {
     super(...arguments), this.entityId = "", this.disabled = !1, this.pending = !1, this._dragging = !1, this._dragY = 0, this._pointerId = null, this._startY = 0, this._baseY = 0, this._hasDragged = !1, this._lastCrossedOn = null, this._pending = new yt(this), this._optimistic = new Hn(this), this._onPointerDown = (e) => {
@@ -5114,7 +5171,7 @@ let Si = class extends B {
   }
   get _isOn() {
     const e = String(this._entity?.state ?? "").toLowerCase();
-    return this._optimistic.resolve(il.has(e));
+    return this._optimistic.resolve(tl.has(e));
   }
   get _isUnavailable() {
     const e = this._entity;
@@ -5123,9 +5180,9 @@ let Si = class extends B {
   shouldUpdate(e) {
     if (e.has("hass") && this.entityId && this.hass) {
       const t = String(this.hass.states[this.entityId]?.state ?? "").toLowerCase();
-      this._pending.sync("toggle", t), this._optimistic.syncFromHass(il.has(t));
+      this._pending.sync("toggle", t), this._optimistic.syncFromHass(tl.has(t));
     }
-    if (e.has("entityId") || e.has("icon") || e.has("stateLabel") || e.has("disabled") || e.has("pending") || e.has("_dragging") || e.has("_dragY") || e.has(rt) || e.has(gr))
+    if (e.has("entityId") || e.has("icon") || e.has("stateLabel") || e.has("disabled") || e.has("pending") || e.has("_dragging") || e.has("_dragY") || e.has(rt) || e.has(fr))
       return !0;
     if (e.has("hass")) {
       const t = e.get("hass");
@@ -5136,7 +5193,7 @@ let Si = class extends B {
   _commit(e) {
     if (this.disabled || this._isUnavailable) return;
     const t = String(this._entity?.state ?? "").toLowerCase();
-    this._optimistic.commit(e, 1e4, il.has(t)), W("medium");
+    this._optimistic.commit(e, 1e4, tl.has(t)), W("medium");
     const i = new CustomEvent("m3e-toggle-change", {
       bubbles: !0,
       composed: !0,
@@ -5237,7 +5294,7 @@ var _f = Object.defineProperty, bf = Object.getOwnPropertyDescriptor, Ft = (e, t
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && _f(t, i, n), n;
 };
-const vd = /scene|effect|scena|effetto/i;
+const _d = /scene|effect|scena|effetto/i;
 function vf(e, t, i) {
   const s = (i.attributes.friendly_name || i.entity_id.replace(/^scene\./, "")).trim(), n = e.states[t], o = e.entities?.[t]?.device_id, a = o ? e.devices?.[o] : void 0, r = [
     String(i.attributes.group_name ?? ""),
@@ -5254,7 +5311,7 @@ function vf(e, t, i) {
   }
   return s;
 }
-function hh(e, t, i) {
+function uh(e, t, i) {
   if (!e || !t) return null;
   const s = e.states[t], n = Array.isArray(s?.attributes.supported_color_modes) ? s.attributes.supported_color_modes : [], o = n.some((u) => ["hs", "rgb", "rgbw", "rgbww", "xy"].includes(u)), a = n.includes("color_temp"), r = [], l = /* @__PURE__ */ new Set(), c = (u) => {
     if (l.has(u) || !u.startsWith("scene.")) return;
@@ -5278,7 +5335,7 @@ function hh(e, t, i) {
           const f = e.states[u];
           if (!f) continue;
           const _ = String(f.attributes.friendly_name ?? "");
-          if (!vd.test(u) && !vd.test(_)) continue;
+          if (!_d.test(u) && !_d.test(_)) continue;
           const v = Array.isArray(f.attributes.options) ? f.attributes.options : [];
           for (const x of v) {
             const y = String(x ?? "").trim();
@@ -5316,7 +5373,7 @@ function hh(e, t, i) {
   }
   return o || a ? { mode: "color", options: [], supportsColor: o, supportsTemp: a } : null;
 }
-function uh(e, t, i) {
+function mh(e, t, i) {
   i.kind === "scene" ? e.callService("scene", "turn_on", { entity_id: i.entityId ?? i.id }) : i.kind === "select" && i.entityId && i.value !== void 0 ? e.callService("select", "select_option", { entity_id: i.entityId, option: i.value }) : i.kind === "effect" && i.value !== void 0 && e.callService("light", "turn_on", { entity_id: t, effect: i.value });
 }
 const yf = [
@@ -5383,7 +5440,7 @@ let gt = class extends B {
       const t = this.hass.states[this.entityId];
       this._pending.sync("light", `${t?.state ?? ""}|${t?.attributes.brightness ?? ""}`), this._optimistic.syncFromHass(this._hassBrightnessPct(t));
     }
-    if (e.has("entityId") || e.has("compact") || e.has("showSwatches") || e.has("showColorPicker") || e.has("useLightColor") || e.has("customSwatches") || e.has("overridePct") || e.has("accentColor") || e.has("extraScenes") || e.has("_dragging") || e.has("_selectedSwatch") || e.has(rt) || e.has(gr))
+    if (e.has("entityId") || e.has("compact") || e.has("showSwatches") || e.has("showColorPicker") || e.has("useLightColor") || e.has("customSwatches") || e.has("overridePct") || e.has("accentColor") || e.has("extraScenes") || e.has("_dragging") || e.has("_selectedSwatch") || e.has(rt) || e.has(fr))
       return !0;
     if (e.has("hass")) {
       const t = e.get("hass");
@@ -5441,7 +5498,7 @@ let gt = class extends B {
   }
   render() {
     const e = this._entity, i = String(this.hass?.language ?? "it").toLowerCase().startsWith("it");
-    if (e && typeof this.overridePct != "number" && !Nr(e))
+    if (e && typeof this.overridePct != "number" && !Rr(e))
       return p`
         <div class="capsule-stage is-toggle-only ${this.compact ? "is-compact" : ""}">
           <m3e-toggle-control
@@ -5450,7 +5507,7 @@ let gt = class extends B {
           ></m3e-toggle-control>
         </div>
       `;
-    const s = this.showColorPicker ? hh(this.hass, this.entityId, this.extraScenes) : null, n = this._computePct(), o = this._dragging || this._optimistic.isHolding ? n > 0 : n > 0 || e?.state === "on", a = this._computeAccent(), r = this._resolveSwatches(), l = s !== null || r.length > 0, c = i ? "Luminosità" : "Brightness";
+    const s = this.showColorPicker ? uh(this.hass, this.entityId, this.extraScenes) : null, n = this._computePct(), o = this._dragging || this._optimistic.isHolding ? n > 0 : n > 0 || e?.state === "on", a = this._computeAccent(), r = this._resolveSwatches(), l = s !== null || r.length > 0, c = i ? "Luminosità" : "Brightness";
     return p`
       <div class="capsule-stage ${this.compact ? "is-compact" : ""}">
         <div
@@ -5599,7 +5656,7 @@ var wf = Object.defineProperty, $f = Object.getOwnPropertyDescriptor, Os = (e, t
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && wf(t, i, n), n;
 };
-let Fi = class extends B {
+let Bi = class extends B {
   constructor() {
     super(...arguments), this.actionDetail = null, this.open = !1, this._renderedDetail = null, this._historyCardLoaded = !1, this._remoteCardLoaded = !1, this._mediaPopupLoaded = !1, this._statusCardLoaded = !1, this._onNestedSubAction = (e) => {
       e.preventDefault(), e.stopPropagation(), e.detail && (this._renderedDetail = e.detail, this._ensureLazyModule(e.detail));
@@ -5621,7 +5678,7 @@ let Fi = class extends B {
   }
   _resolveHistoryStyle(e) {
     const t = e.historyStyle ?? "auto";
-    return t !== "auto" ? t : lh(e.hass, e.entityId);
+    return t !== "auto" ? t : ch(e.hass, e.entityId);
   }
   _sheetTitle(e) {
     const t = String(e.hass?.language ?? "it").toLowerCase().startsWith("it"), i = e.hass?.states?.[e.entityId], s = String(i?.attributes?.friendly_name || e.entityId || "");
@@ -5766,34 +5823,34 @@ let Fi = class extends B {
     `;
   }
 };
-Fi.styles = [
+Bi.styles = [
   Y,
   F`:host{display:contents}.sub-body-wrap{display:flex;flex-direction:column;gap:12px;width:100%;min-width:0}.sub-body-wrap.is-center{align-items:center}`
 ];
 Os([
   w({ attribute: !1 })
-], Fi.prototype, "actionDetail", 2);
+], Bi.prototype, "actionDetail", 2);
 Os([
   w({ type: Boolean })
-], Fi.prototype, "open", 2);
+], Bi.prototype, "open", 2);
 Os([
   b()
-], Fi.prototype, "_renderedDetail", 2);
+], Bi.prototype, "_renderedDetail", 2);
 Os([
   b()
-], Fi.prototype, "_historyCardLoaded", 2);
+], Bi.prototype, "_historyCardLoaded", 2);
 Os([
   b()
-], Fi.prototype, "_remoteCardLoaded", 2);
+], Bi.prototype, "_remoteCardLoaded", 2);
 Os([
   b()
-], Fi.prototype, "_mediaPopupLoaded", 2);
+], Bi.prototype, "_mediaPopupLoaded", 2);
 Os([
   b()
-], Fi.prototype, "_statusCardLoaded", 2);
-Fi = Os([
+], Bi.prototype, "_statusCardLoaded", 2);
+Bi = Os([
   H("m3e-header-action-sheet")
-], Fi);
+], Bi);
 var Sf = Object.defineProperty, kf = Object.getOwnPropertyDescriptor, pe = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? kf(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
@@ -5801,7 +5858,7 @@ var Sf = Object.defineProperty, kf = Object.getOwnPropertyDescriptor, pe = (e, t
 };
 let re = class extends B {
   constructor() {
-    super(...arguments), this.open = !1, this.archetype = "single", this.fullscreen = !1, this.draggable = !1, this.expandable = !0, this.disableDetentCollapse = !1, this.hasSidePane = !1, this.keepTwoPaneWithSide = !1, this.splitScroll = !1, this.mobileFullscreen = !1, this.mobileMode = "auto", this._rendered = !1, this._hasSecondary = !1, this._hasCollapsingHeader = !1, this._autoPromotedFullscreen = !1, this._userCollapsedToResting = !1, this._detentState = "resting", this._headerSubAction = null, this._headerSubOpen = !1, this.closing = !1, this._sideSlotOpen = !1, this._sideSlotClosing = !1, this._frozenArchetype = null, this._frozenHasSidePane = null, this._frozenMobileFullscreen = null, this._backdropPressStarted = !1, this._autoPromoteRo = null, this._autoPromoteRaf = null, this._sideSlotOpenRaf = null, this._sideSlotCloseTimer = null, this._stageHeightTimer = null, this._stageStartHeight = null, this._pendingSideSlotExpand = !1, this._prevWantSideOpen = !1, this._stageMorphAnim = null, this._instantSideSlotToggle = !1, this._detents = new ah({
+    super(...arguments), this.open = !1, this.archetype = "single", this.fullscreen = !1, this.draggable = !1, this.expandable = !0, this.disableDetentCollapse = !1, this.hasSidePane = !1, this.keepTwoPaneWithSide = !1, this.splitScroll = !1, this.mobileFullscreen = !1, this.mobileMode = "auto", this._rendered = !1, this._hasSecondary = !1, this._hasCollapsingHeader = !1, this._autoPromotedFullscreen = !1, this._userCollapsedToResting = !1, this._detentState = "resting", this._headerSubAction = null, this._headerSubOpen = !1, this.closing = !1, this._sideSlotOpen = !1, this._sideSlotClosing = !1, this._frozenArchetype = null, this._frozenHasSidePane = null, this._frozenMobileFullscreen = null, this._backdropPressStarted = !1, this._autoPromoteRo = null, this._autoPromoteRaf = null, this._sideSlotOpenRaf = null, this._sideSlotCloseTimer = null, this._stageHeightTimer = null, this._stageStartHeight = null, this._pendingSideSlotExpand = !1, this._prevWantSideOpen = !1, this._stageMorphAnim = null, this._instantSideSlotToggle = !1, this._detents = new rh({
       getSurface: () => this._surfaceEl ?? null,
       getBackdrop: () => this.shadowRoot?.querySelector(".m3e-dialog-backdrop") ?? null,
       getScroller: () => this._surfaceEl?.querySelector(".m3e-dialog-body") ?? null,
@@ -5953,7 +6010,7 @@ let re = class extends B {
     return e ? this._hasCollapsingHeader ? e : e.querySelector(".m3e-dialog-body") ?? e : null;
   }
   handoffToNative(e, t) {
-    ac(
+    nc(
       this._dialogEl,
       this._surfaceEl,
       () => {
@@ -6028,7 +6085,7 @@ let re = class extends B {
       window.getSelection?.()?.removeAllRanges();
     } catch {
     }
-    ni(e, t, {
+    oi(e, t, {
       originRect: this.originRect ?? void 0,
       onRequestClose: () => this._requestClose(0),
       onForceReset: () => {
@@ -6051,7 +6108,7 @@ let re = class extends B {
         const t = this._dialogEl.getBoundingClientRect();
         t.width > 0 && (this._dialogEl.style.width = `${Math.round(t.width)}px`);
       }
-      oi(
+      ai(
         this._dialogEl,
         this._surfaceEl,
         () => {
@@ -6069,7 +6126,7 @@ let re = class extends B {
     this._backdropPressStarted = !1, t && (e.target !== e.currentTarget || e.composedPath()[0] !== e.currentTarget || this._requestClose(0));
   }
   _onCancel(e) {
-    e.target === e.currentTarget && (e.preventDefault(), !Zu() && this._requestClose(0));
+    e.target === e.currentTarget && (e.preventDefault(), !Ku() && this._requestClose(0));
   }
   _onHandlePointerDown(e) {
     if (!(typeof window > "u")) {
@@ -6136,7 +6193,7 @@ let re = class extends B {
         @click=${(o) => this._onBackdropClick(o)}
         @cancel=${(o) => this._onCancel(o)}
         @touchstart=${(o) => (this._dialogEl, void 0)}
-        @touchmove=${(o) => si(o, this._dialogEl)}
+        @touchmove=${(o) => ni(o, this._dialogEl)}
         @touchend=${() => (this._dialogEl, void 0)}
         @touchcancel=${() => (this._dialogEl, void 0)}
         @hass-more-info=${() => {
@@ -6216,8 +6273,8 @@ let re = class extends B {
 };
 re.styles = [
   Y,
-  ji,
-  F`:host{display:contents}dialog.m3e-dialog:not([open]){display:none !important}dialog.m3e-dialog::backdrop{background:transparent}.m3e-dialog-backdrop{position:fixed;inset:0;z-index:0;pointer-events:none;background:color-mix(in srgb,var(--md-sys-color-scrim,#000000) 52%,transparent)}dialog.m3e-dialog.is-fullscreen .m3e-dialog-backdrop{display:none}.m3e-dialog-stage{position:relative;z-index:1;display:contents}.m3e-dialog-side-slot,.m3e-dialog-side-inner{display:contents}.m3e-dialog-surface{position:relative;z-index:1;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}::slotted(input),::slotted(textarea),input,textarea{user-select:text;-webkit-user-select:text}.m3e-sheet-handle-zone{position:relative;z-index:3;flex:0 0 auto;display:flex;align-items:flex-end;justify-content:center;width:100%;height:var(--m3e-sheet-handle-clearance);min-height:var(--m3e-sheet-handle-clearance);padding:0;touch-action:none;cursor:grab;outline:none;-webkit-tap-highlight-color:transparent}.m3e-sheet-handle-zone:focus{outline:none}.m3e-sheet-handle-zone:focus-visible .m3e-sheet-handle{outline:2px solid var(--md-sys-color-primary,#a8c7fa);outline-offset:3px}.m3e-sheet-handle-zone::after{content:'';position:absolute;left:0;right:0;top:-12px;bottom:-16px;touch-action:none}.m3e-sheet-handle{width:36px;height:4px;border-radius:9999px;background:color-mix( in srgb,var(--md-sys-color-on-surface-variant,#c4c6d0) 42%,transparent )}.m3e-dialog-header-slot{flex:0 0 auto;min-width:0}.m3e-dialog-header-slot.is-collapsing-header{display:contents}.m3e-dialog-surface:not(.has-collapsing-header){overflow:hidden}.m3e-dialog-body{display:flex;flex-direction:column;gap:20px;flex:1 1 auto;min-height:0;min-width:0;margin-inline:calc(-1 * var(--m3e-sheet-pad-x,20px));padding-inline:var(--m3e-sheet-pad-x,20px);--_m3e-bleed-x:var(--m3e-sheet-pad-x,20px);justify-content:flex-start;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;scrollbar-width:none}.m3e-dialog-body::-webkit-scrollbar{display:none}.m3e-dialog-surface.has-collapsing-header .m3e-dialog-body{flex:1 0 auto;overflow:visible}.m3e-dialog-primary{display:flex;flex-direction:column;gap:16px;min-width:0;overflow:visible}.m3e-dialog-secondary{display:flex;flex-direction:column;gap:16px;min-width:0;overflow:visible}.m3e-dialog-secondary.is-empty{display:none}@media (max-width:767px){dialog.m3e-dialog .m3e-dialog-surface{box-shadow:none}dialog.m3e-dialog .m3e-dialog-surface:not(.has-collapsing-header){padding-bottom:0;gap:0}dialog.m3e-dialog:not(.is-fullscreen):not(.is-fullscreen-sheet):not([data-fullscreen-sheet]):not(.is-mobile-fullscreen) .m3e-dialog-surface.is-draggable{padding-top:0}dialog.m3e-dialog .m3e-dialog-surface.is-draggable .m3e-dialog-header-slot{margin-top:var(--m3e-close-inset)}dialog.m3e-dialog .m3e-dialog-surface.is-draggable .m3e-dialog-header-slot:not(.is-collapsing-header){touch-action:none;cursor:grab}dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface:not(.is-draggable),dialog.m3e-dialog[open].is-fullscreen-sheet .m3e-dialog-surface:not(.is-draggable),dialog.m3e-dialog[open][data-fullscreen-sheet] .m3e-dialog-surface:not(.is-draggable),dialog.m3e-dialog[open].is-mobile-fullscreen .m3e-dialog-surface:not(.is-draggable){--m3e-header-bleed-top:calc(var(--m3e-safe-top) + var(--m3e-close-inset));padding-top:calc(var(--m3e-safe-top) + var(--m3e-close-inset))}dialog.m3e-dialog[open].is-mobile-fullscreen .m3e-dialog-surface:not(.is-draggable){height:100dvh;max-height:100dvh;border-radius:0;clip-path:none}dialog.m3e-dialog .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-header-slot{margin-bottom:12px}dialog.m3e-dialog .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}}@media (max-width:600px){dialog.m3e-dialog[open]:has(.is-detent-active),dialog.m3e-dialog[open]:has(.is-detent-expanded){max-height:none !important}dialog.m3e-dialog[open] .m3e-dialog-surface:not(.has-collapsing-header){overflow:hidden}dialog.m3e-dialog[open] .m3e-dialog-surface[data-dragging="true"]{transition:none !important}dialog.m3e-dialog[open].is-sheet-mode .m3e-dialog-surface:not(.is-detent-active):not(.is-detent-expanded),dialog.m3e-dialog[open].is-detent-resting-capped .m3e-dialog-surface:not(.is-detent-active):not(.is-detent-expanded){max-height:min(78dvh,calc(100dvh - var(--m3e-safe-top,0px) - 56px))}dialog.m3e-dialog[open] .m3e-dialog-surface.is-draggable,dialog.m3e-dialog[open].is-fullscreen-sheet .m3e-dialog-surface.is-draggable,dialog.m3e-dialog[open][data-fullscreen-sheet] .m3e-dialog-surface.is-draggable{clip-path:none;border-top-left-radius:calc(var(--m3e-sheet-radius,28px) * (1 - var(--m3e-sheet-corner-p,0)));border-top-right-radius:calc(var(--m3e-sheet-radius,28px) * (1 - var(--m3e-sheet-corner-p,0)));--m3e-header-bleed-top:calc( max(var(--m3e-safe-top,0px),28px) * var(--m3e-sheet-corner-p,0) );padding-top:calc( max(var(--m3e-safe-top,0px),28px) * var(--m3e-sheet-corner-p,0) )}dialog.m3e-dialog[open] .m3e-dialog-surface.is-detent-active,dialog.m3e-dialog[open] .m3e-dialog-surface.is-detent-expanded{clip-path:none;max-height:none !important}dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body,dialog.m3e-dialog[open].is-mobile-fullscreen .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body,dialog.m3e-dialog[open].is-fullscreen-sheet .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body,dialog.m3e-dialog[open][data-fullscreen-sheet] .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body,dialog.m3e-dialog[open] .m3e-dialog-surface.is-detent-active:not(.has-collapsing-header) .m3e-dialog-body,dialog.m3e-dialog[open] .m3e-dialog-surface.is-detent-expanded:not(.has-collapsing-header) .m3e-dialog-body{flex:1 1 auto;min-height:0;overflow-y:auto}}@media (max-width:839px) and (min-height:600px){dialog.m3e-dialog .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body.is-split-scroll{overflow:hidden;padding-bottom:0;gap:16px}dialog.m3e-dialog .m3e-dialog-body.is-split-scroll .m3e-dialog-primary{flex:0 0 auto}dialog.m3e-dialog .m3e-dialog-body.is-split-scroll .m3e-dialog-secondary{flex:1 1 auto;min-height:0;margin-inline:calc(-1 * var(--m3e-sheet-pad-x,16px));padding-inline:var(--m3e-sheet-pad-x,16px);--_m3e-bleed-x:var(--m3e-sheet-pad-x,16px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}dialog.m3e-dialog .m3e-dialog-body.is-split-scroll .m3e-dialog-secondary::-webkit-scrollbar{display:none}}@media (min-width:768px){dialog.m3e-dialog[open]:not(.is-fullscreen):not(.is-side-sheet),dialog.m3e-dialog[open].has-side-pane:not(.is-fullscreen):not(.is-side-sheet){width:fit-content;max-width:calc(100vw - 48px);max-height:min(86dvh,740px,calc(100vh - 48px));background:transparent;border-radius:var(--md-sys-shape-corner-dialog,32px);box-shadow:none;overflow:visible}dialog.m3e-dialog[open] .m3e-dialog-stage[data-morph-measure] .m3e-dialog-side-slot{transition:none !important}dialog.m3e-dialog[open].is-side-sheet:not(.is-fullscreen){width:fit-content;max-width:calc(100vw - 48px);overflow:hidden}dialog.m3e-dialog[open] .m3e-dialog-stage{display:flex;flex-direction:row;align-items:stretch;flex:0 0 auto;width:auto;min-width:0;max-height:min(86dvh,740px,calc(100vh - 48px));background:var(--md-sys-color-surface,#131316);border-radius:var(--md-sys-shape-corner-dialog,32px);box-shadow:var( --m3e-dialog-elevation,0 8px 24px -4px rgba(0,0,0,0.16),0 2px 8px rgba(0,0,0,0.08) );overflow:hidden}@media (prefers-color-scheme:light){dialog.m3e-dialog[open] .m3e-dialog-stage{--m3e-dialog-elevation:0 8px 24px -4px rgba(0,0,0,0.12),0 2px 8px rgba(0,0,0,0.06)}}dialog.m3e-dialog[open].is-fullscreen{position:fixed;inset:0;margin:0;padding:0;border:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;border-radius:0;background:transparent;box-shadow:none;display:flex;flex-direction:column;align-items:stretch;justify-content:stretch;overflow:hidden}dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-stage{flex:1 1 auto;align-items:stretch;width:100%;height:100%;max-width:none;max-height:none;min-height:0;border-radius:0;box-shadow:none;overflow:hidden}dialog.m3e-dialog[open] .m3e-dialog-surface{flex:0 0 auto;flex-shrink:0;align-self:flex-start;max-height:min(86dvh,740px,calc(100vh - 48px));border-radius:inherit;overflow:hidden;box-shadow:none}dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface{flex:1 1 auto;align-self:stretch;width:100%;height:100%;max-width:none;max-height:none;min-height:0;box-sizing:border-box;border-radius:0;clip-path:none;box-shadow:none;display:flex;flex-direction:column}dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface:not(.has-collapsing-header){overflow:hidden}dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface.has-collapsing-header{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface:not(.has-collapsing-header)>.m3e-dialog-body{flex:1 1 auto;min-height:0;width:100%;max-width:none;overflow-y:auto;overscroll-behavior:contain}dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface.has-collapsing-header>.m3e-dialog-body{flex:1 0 auto;width:100%;max-width:none;overflow:visible}dialog.m3e-dialog[open]:not(.is-fullscreen):not(.is-wide-2pane):not(.is-wide-grid) .m3e-dialog-surface{width:var(--m3e-dialog-primary-width,min(var(--m3e-dialog-max-width,440px),calc(100vw - 48px)))}dialog.m3e-dialog[open].is-wide-2pane:not(.is-fullscreen):not(.has-side-pane) .m3e-dialog-surface,dialog.m3e-dialog[open].is-wide-2pane.keep-2pane-with-side:not(.is-fullscreen) .m3e-dialog-surface{width:min(var(--m3e-dialog-wide-width,780px),calc(100vw - 48px))}dialog.m3e-dialog[open].is-wide-2pane.keep-2pane-with-side.has-side-pane:not(.is-fullscreen) .m3e-dialog-surface{width:min(var(--m3e-dialog-wide-width,720px),calc(100vw - var(--m3e-side-pane-width,360px) - 48px))}dialog.m3e-dialog[open].is-wide-grid:not(.is-fullscreen) .m3e-dialog-surface{width:min(var(--m3e-dialog-max-width,680px),calc(100vw - 48px))}dialog.m3e-dialog[open] .m3e-dialog-side-slot{display:flex;flex-direction:column;flex:0 0 auto;align-self:stretch;width:0px;min-width:0;max-height:min(max(var(--m3e-primary-height,740px),420px),86dvh,740px,calc(100vh - 48px));overflow:hidden;opacity:0;pointer-events:none;border-left:0;box-sizing:border-box;transition:width 280ms cubic-bezier(0.2,0,0,1),opacity 180ms cubic-bezier(0.2,0,0,1)}dialog.m3e-dialog[open] .m3e-dialog-side-slot[data-side-open]{width:var(--m3e-side-pane-width,360px);opacity:1;pointer-events:auto;border-left:0}dialog.m3e-dialog[open] .m3e-dialog-side-inner{display:flex;flex-direction:column;flex:1 1 auto;width:var(--m3e-side-pane-width,360px);min-width:var(--m3e-side-pane-width,360px);height:100%;max-height:min(max(var(--m3e-primary-height,740px),420px),86dvh,740px,calc(100vh - 48px));min-height:0;overflow:hidden;box-sizing:border-box}@media (prefers-reduced-motion:reduce){dialog.m3e-dialog[open] .m3e-dialog-stage,dialog.m3e-dialog[open] .m3e-dialog-side-slot{transition:none}}.m3e-sheet-handle-zone,.m3e-sheet-handle{display:none !important}}@media (min-width:840px){.m3e-dialog-body.is-two-pane{display:grid;grid-template-columns:var(--m3e-pane-cols,minmax(0,1fr) minmax(0,1fr));gap:var(--m3e-pane-gap,28px);align-items:start}.m3e-dialog-secondary{margin-top:0}dialog.m3e-dialog[open].is-wide-2pane.has-side-pane:not(.keep-2pane-with-side) .m3e-dialog-body.is-two-pane{grid-template-columns:1fr}}`
+  Ui,
+  F`:host{display:contents}dialog.m3e-dialog:not([open]){display:none !important}dialog.m3e-dialog::backdrop{background:transparent}.m3e-dialog-backdrop{position:fixed;inset:0;z-index:0;pointer-events:none;background:color-mix(in srgb,var(--md-sys-color-scrim,#000000) 52%,transparent)}dialog.m3e-dialog.is-fullscreen .m3e-dialog-backdrop{display:none}.m3e-dialog-stage{position:relative;z-index:1;display:contents}.m3e-dialog-side-slot,.m3e-dialog-side-inner{display:contents}.m3e-dialog-surface{position:relative;z-index:1;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}::slotted(input),::slotted(textarea),input,textarea{user-select:text;-webkit-user-select:text}.m3e-sheet-handle-zone{position:relative;z-index:3;flex:0 0 auto;display:flex;align-items:flex-end;justify-content:center;width:100%;height:var(--m3e-sheet-handle-clearance);min-height:var(--m3e-sheet-handle-clearance);padding:0;touch-action:none;cursor:grab;outline:none;-webkit-tap-highlight-color:transparent}.m3e-sheet-handle-zone:focus{outline:none}.m3e-sheet-handle-zone:focus-visible .m3e-sheet-handle{outline:2px solid var(--md-sys-color-primary,#a8c7fa);outline-offset:3px}.m3e-sheet-handle-zone::after{content:'';position:absolute;left:0;right:0;top:-12px;bottom:-16px;touch-action:none}.m3e-sheet-handle{width:36px;height:4px;border-radius:9999px;background:color-mix( in srgb,var(--md-sys-color-on-surface-variant,#c4c6d0) 42%,transparent )}.m3e-dialog-header-slot{flex:0 0 auto;min-width:0}.m3e-dialog-header-slot.is-collapsing-header{display:contents}.m3e-dialog-surface:not(.has-collapsing-header){overflow:hidden}.m3e-dialog-body{display:flex;flex-direction:column;gap:20px;flex:1 1 auto;min-height:0;min-width:0;margin-inline:calc(-1 * var(--m3e-sheet-pad-x,20px));padding-inline:var(--m3e-sheet-pad-x,20px);--_m3e-bleed-x:var(--m3e-sheet-pad-x,20px);justify-content:flex-start;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;scrollbar-width:none}.m3e-dialog-body::-webkit-scrollbar{display:none}.m3e-dialog-surface.has-collapsing-header .m3e-dialog-body{flex:1 0 auto;overflow:visible}.m3e-dialog-primary{display:flex;flex-direction:column;gap:16px;min-width:0;overflow:visible}.m3e-dialog-secondary{display:flex;flex-direction:column;gap:16px;min-width:0;overflow:visible}.m3e-dialog-secondary.is-empty{display:none}@media (max-width:767px){dialog.m3e-dialog .m3e-dialog-surface{box-shadow:none}dialog.m3e-dialog .m3e-dialog-surface:not(.has-collapsing-header){padding-bottom:0;gap:0}dialog.m3e-dialog:not(.is-fullscreen):not(.is-fullscreen-sheet):not([data-fullscreen-sheet]):not(.is-mobile-fullscreen) .m3e-dialog-surface.is-draggable{padding-top:var(--m3e-sheet-safe-pad,0px)}dialog.m3e-dialog .m3e-dialog-surface.is-draggable .m3e-dialog-header-slot{margin-top:var(--m3e-close-inset)}dialog.m3e-dialog .m3e-dialog-surface.is-draggable .m3e-dialog-header-slot:not(.is-collapsing-header){touch-action:none;cursor:grab}dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface:not(.is-draggable),dialog.m3e-dialog[open].is-fullscreen-sheet .m3e-dialog-surface:not(.is-draggable),dialog.m3e-dialog[open][data-fullscreen-sheet] .m3e-dialog-surface:not(.is-draggable),dialog.m3e-dialog[open].is-mobile-fullscreen .m3e-dialog-surface:not(.is-draggable){--m3e-header-bleed-top:calc(var(--m3e-safe-top) + var(--m3e-close-inset));padding-top:calc(var(--m3e-safe-top) + var(--m3e-close-inset))}dialog.m3e-dialog[open].is-mobile-fullscreen .m3e-dialog-surface:not(.is-draggable){height:100dvh;max-height:100dvh;border-radius:0;clip-path:none}dialog.m3e-dialog .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-header-slot{margin-bottom:12px}dialog.m3e-dialog .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}}@media (max-width:600px){dialog.m3e-dialog[open]:has(.is-detent-active),dialog.m3e-dialog[open]:has(.is-detent-expanded){max-height:none !important}dialog.m3e-dialog[open] .m3e-dialog-surface:not(.has-collapsing-header){overflow:hidden}dialog.m3e-dialog[open] .m3e-dialog-surface[data-dragging="true"]{transition:none !important}dialog.m3e-dialog[open].is-sheet-mode .m3e-dialog-surface:not(.is-detent-active):not(.is-detent-expanded),dialog.m3e-dialog[open].is-detent-resting-capped .m3e-dialog-surface:not(.is-detent-active):not(.is-detent-expanded){max-height:min(78dvh,calc(100dvh - var(--m3e-safe-top,0px) - 56px))}dialog.m3e-dialog[open] .m3e-dialog-surface.is-draggable,dialog.m3e-dialog[open].is-fullscreen-sheet .m3e-dialog-surface.is-draggable,dialog.m3e-dialog[open][data-fullscreen-sheet] .m3e-dialog-surface.is-draggable{clip-path:none;border-top-left-radius:calc(var(--m3e-sheet-radius,28px) * (1 - var(--m3e-sheet-corner-p,0)));border-top-right-radius:calc(var(--m3e-sheet-radius,28px) * (1 - var(--m3e-sheet-corner-p,0)));--m3e-header-bleed-top:var(--m3e-sheet-safe-pad,0px);padding-top:var(--m3e-sheet-safe-pad,0px)}dialog.m3e-dialog[open] .m3e-dialog-surface.is-detent-active,dialog.m3e-dialog[open] .m3e-dialog-surface.is-detent-expanded{clip-path:none;max-height:none !important}dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body,dialog.m3e-dialog[open].is-mobile-fullscreen .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body,dialog.m3e-dialog[open].is-fullscreen-sheet .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body,dialog.m3e-dialog[open][data-fullscreen-sheet] .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body,dialog.m3e-dialog[open] .m3e-dialog-surface.is-detent-active:not(.has-collapsing-header) .m3e-dialog-body,dialog.m3e-dialog[open] .m3e-dialog-surface.is-detent-expanded:not(.has-collapsing-header) .m3e-dialog-body{flex:1 1 auto;min-height:0;overflow-y:auto}}@media (max-width:839px) and (min-height:600px){dialog.m3e-dialog .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body.is-split-scroll{overflow:hidden;padding-bottom:0;gap:16px}dialog.m3e-dialog .m3e-dialog-body.is-split-scroll .m3e-dialog-primary{flex:0 0 auto}dialog.m3e-dialog .m3e-dialog-body.is-split-scroll .m3e-dialog-secondary{flex:1 1 auto;min-height:0;margin-inline:calc(-1 * var(--m3e-sheet-pad-x,16px));padding-inline:var(--m3e-sheet-pad-x,16px);--_m3e-bleed-x:var(--m3e-sheet-pad-x,16px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}dialog.m3e-dialog .m3e-dialog-body.is-split-scroll .m3e-dialog-secondary::-webkit-scrollbar{display:none}}@media (min-width:768px){dialog.m3e-dialog[open]:not(.is-fullscreen):not(.is-side-sheet),dialog.m3e-dialog[open].has-side-pane:not(.is-fullscreen):not(.is-side-sheet){width:fit-content;max-width:calc(100vw - 48px);max-height:min(86dvh,740px,calc(100vh - 48px));background:transparent;border-radius:var(--md-sys-shape-corner-dialog,32px);box-shadow:none;overflow:visible}dialog.m3e-dialog[open] .m3e-dialog-stage[data-morph-measure] .m3e-dialog-side-slot{transition:none !important}dialog.m3e-dialog[open].is-side-sheet:not(.is-fullscreen){width:fit-content;max-width:calc(100vw - 48px);overflow:hidden}dialog.m3e-dialog[open] .m3e-dialog-stage{display:flex;flex-direction:row;align-items:stretch;flex:0 0 auto;width:auto;min-width:0;max-height:min(86dvh,740px,calc(100vh - 48px));background:var(--md-sys-color-surface,#131316);border-radius:var(--md-sys-shape-corner-dialog,32px);box-shadow:var( --m3e-dialog-elevation,0 8px 24px -4px rgba(0,0,0,0.16),0 2px 8px rgba(0,0,0,0.08) );overflow:hidden}@media (prefers-color-scheme:light){dialog.m3e-dialog[open] .m3e-dialog-stage{--m3e-dialog-elevation:0 8px 24px -4px rgba(0,0,0,0.12),0 2px 8px rgba(0,0,0,0.06)}}dialog.m3e-dialog[open].is-fullscreen{position:fixed;inset:0;margin:0;padding:0;border:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;border-radius:0;background:transparent;box-shadow:none;display:flex;flex-direction:column;align-items:stretch;justify-content:stretch;overflow:hidden}dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-stage{flex:1 1 auto;align-items:stretch;width:100%;height:100%;max-width:none;max-height:none;min-height:0;border-radius:0;box-shadow:none;overflow:hidden}dialog.m3e-dialog[open] .m3e-dialog-surface{flex:0 0 auto;flex-shrink:0;align-self:flex-start;max-height:min(86dvh,740px,calc(100vh - 48px));border-radius:inherit;overflow:hidden;box-shadow:none}dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface{flex:1 1 auto;align-self:stretch;width:100%;height:100%;max-width:none;max-height:none;min-height:0;box-sizing:border-box;border-radius:0;clip-path:none;box-shadow:none;display:flex;flex-direction:column}dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface:not(.has-collapsing-header){overflow:hidden}dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface.has-collapsing-header{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface:not(.has-collapsing-header)>.m3e-dialog-body{flex:1 1 auto;min-height:0;width:100%;max-width:none;overflow-y:auto;overscroll-behavior:contain}dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface.has-collapsing-header>.m3e-dialog-body{flex:1 0 auto;width:100%;max-width:none;overflow:visible}dialog.m3e-dialog[open]:not(.is-fullscreen):not(.is-wide-2pane):not(.is-wide-grid) .m3e-dialog-surface{width:var(--m3e-dialog-primary-width,min(var(--m3e-dialog-max-width,440px),calc(100vw - 48px)))}dialog.m3e-dialog[open].is-wide-2pane:not(.is-fullscreen):not(.has-side-pane) .m3e-dialog-surface,dialog.m3e-dialog[open].is-wide-2pane.keep-2pane-with-side:not(.is-fullscreen) .m3e-dialog-surface{width:min(var(--m3e-dialog-wide-width,780px),calc(100vw - 48px))}dialog.m3e-dialog[open].is-wide-2pane.keep-2pane-with-side.has-side-pane:not(.is-fullscreen) .m3e-dialog-surface{width:min(var(--m3e-dialog-wide-width,720px),calc(100vw - var(--m3e-side-pane-width,360px) - 48px))}dialog.m3e-dialog[open].is-wide-grid:not(.is-fullscreen) .m3e-dialog-surface{width:min(var(--m3e-dialog-max-width,680px),calc(100vw - 48px))}dialog.m3e-dialog[open] .m3e-dialog-side-slot{display:flex;flex-direction:column;flex:0 0 auto;align-self:stretch;width:0px;min-width:0;max-height:min(max(var(--m3e-primary-height,740px),420px),86dvh,740px,calc(100vh - 48px));overflow:hidden;opacity:0;pointer-events:none;border-left:0;box-sizing:border-box;transition:width 280ms cubic-bezier(0.2,0,0,1),opacity 180ms cubic-bezier(0.2,0,0,1)}dialog.m3e-dialog[open] .m3e-dialog-side-slot[data-side-open]{width:var(--m3e-side-pane-width,360px);opacity:1;pointer-events:auto;border-left:0}dialog.m3e-dialog[open] .m3e-dialog-side-inner{display:flex;flex-direction:column;flex:1 1 auto;width:var(--m3e-side-pane-width,360px);min-width:var(--m3e-side-pane-width,360px);height:100%;max-height:min(max(var(--m3e-primary-height,740px),420px),86dvh,740px,calc(100vh - 48px));min-height:0;overflow:hidden;box-sizing:border-box}@media (prefers-reduced-motion:reduce){dialog.m3e-dialog[open] .m3e-dialog-stage,dialog.m3e-dialog[open] .m3e-dialog-side-slot{transition:none}}.m3e-sheet-handle-zone,.m3e-sheet-handle{display:none !important}}@media (min-width:840px){.m3e-dialog-body.is-two-pane{display:grid;grid-template-columns:var(--m3e-pane-cols,minmax(0,1fr) minmax(0,1fr));gap:var(--m3e-pane-gap,28px);align-items:start}.m3e-dialog-secondary{margin-top:0}dialog.m3e-dialog[open].is-wide-2pane.has-side-pane:not(.keep-2pane-with-side) .m3e-dialog-body.is-two-pane{grid-template-columns:1fr}}`
 ];
 pe([
   w({ type: Boolean, reflect: !0 })
@@ -6306,7 +6363,7 @@ pe([
 re = pe([
   H("m3e-dialog")
 ], re);
-var Cf = Object.defineProperty, Mf = Object.getOwnPropertyDescriptor, pi = (e, t, i, s) => {
+var Cf = Object.defineProperty, Mf = Object.getOwnPropertyDescriptor, hi = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? Mf(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && Cf(t, i, n), n;
@@ -6388,8 +6445,8 @@ let Dt = class extends B {
     this._open = !1;
   }
   _periodBounds() {
-    if (this._period === "today") return od(0);
-    if (this._period === "yesterday") return od(-1);
+    if (this._period === "today") return nd(0);
+    if (this._period === "yesterday") return nd(-1);
     const e = Date.now(), t = this._period === "7d" ? 7 : 30;
     return { startMs: e - t * 864e5, endMs: e };
   }
@@ -6399,7 +6456,7 @@ let Dt = class extends B {
     this._loading = !0;
     const { startMs: t, endMs: i } = this._periodBounds();
     try {
-      const s = await oh(this.hass, this.entityId, t, i, {
+      const s = await ah(this.hass, this.entityId, t, i, {
         hideUnavailable: this.hideUnavailable
       });
       e === this._fetchSeq && (this._segments = s);
@@ -6454,7 +6511,7 @@ let Dt = class extends B {
                       <h3 class="activity-day-header">${d}</h3>
                       <div class="activity-list">
                         ${c.items.map((h) => {
-        const u = ra(h.startMs, t), m = h.durationMs >= 6e4 ? mr(h.durationMs) : "", f = this.multiEntity && s ? `${h.label} - ${s}` : h.label, _ = this.multiEntity ? `${u} · ${o || mr(h.durationMs)}` : m ? `${u} · ${m}` : u;
+        const u = ra(h.startMs, t), m = h.durationMs >= 6e4 ? ur(h.durationMs) : "", f = this.multiEntity && s ? `${h.label} - ${s}` : h.label, _ = this.multiEntity ? `${u} · ${o || ur(h.durationMs)}` : m ? `${u} · ${m}` : u;
         return p`
                             <div class="activity-card ${h.isUnavailable ? "is-unavail" : ""}">
                               <ha-icon class="activity-icon" .icon=${n}></ha-icon>
@@ -6510,45 +6567,45 @@ Dt.styles = [
   Y,
   F`:host{display:contents}.ms-hero-state{width:100%;box-sizing:border-box;text-align:left;padding-inline:4px;margin:4px 0 12px 0;font-family:var(--m3e-font-display,inherit);font-size:clamp(28px,7vw,36px);line-height:1.15;font-weight:500;letter-spacing:-0.25px;color:var(--md-sys-color-on-surface,#e3e2e6);overflow-wrap:break-word;word-break:normal}.ms-inline-wrap{display:flex;flex-direction:column;gap:12px}.activity-filters{position:sticky;top:0;z-index:2;flex:0 0 auto;display:flex;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none;background:var(--md-sys-color-surface,#131316);padding:2px 0 8px}.activity-filters::-webkit-scrollbar{display:none}.filter-chip{position:relative;overflow:hidden;height:32px;padding:0 14px;border-radius:8px;border:1px solid var(--md-sys-color-outline-variant,#44474f);background:transparent;color:var(--md-sys-color-on-surface-variant,#c4c6d0);display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;font-family:inherit;font-size:13px;font-weight:500;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}.filter-chip ha-icon{width:16px;height:16px;--mdc-icon-size:16px}.filter-chip.is-selected{border-color:transparent;background:var(--md-sys-color-secondary-container,#3e4659);color:var(--md-sys-color-on-secondary-container,#dce2f9)}.ms-empty{padding:28px 12px;text-align:center;font-size:13.5px;color:var(--md-sys-color-on-surface-variant,#c4c6d0);display:flex;align-items:center;justify-content:center}.activity-feed{display:flex;flex-direction:column}.activity-day-group{display:flex;flex-direction:column}.activity-day-header{margin:16px 0 12px 4px;font-size:16px;font-weight:500;line-height:1.3;color:var(--md-sys-color-on-surface,#e3e2e6)}.activity-list{display:flex;flex-direction:column;gap:10px}.activity-card{width:100%;min-height:76px;padding:16px 20px;border-radius:20px;background:var(--md-sys-color-surface-container-high,#282930);color:var(--md-sys-color-on-surface,#e3e2e6);display:flex;align-items:center;gap:16px;box-sizing:border-box}.activity-card.is-unavail{opacity:0.65}.activity-icon{width:24px;height:24px;--mdc-icon-size:24px;color:var(--md-sys-color-on-surface-variant,#c4c6d0);flex-shrink:0;background:transparent}.activity-text{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1 1 auto}.activity-title{font-size:15px;font-weight:500;line-height:1.3;color:var(--md-sys-color-on-surface,#e3e2e6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.activity-meta{font-size:13px;font-weight:400;line-height:1.3;color:var(--md-sys-color-on-surface-variant,#c4c6d0);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}`
 ];
-pi([
+hi([
   w({ attribute: !1 })
 ], Dt.prototype, "hass", 2);
-pi([
+hi([
   w({ type: String })
 ], Dt.prototype, "entityId", 2);
-pi([
+hi([
   w({ type: Boolean })
 ], Dt.prototype, "inline", 2);
-pi([
+hi([
   w({ type: Boolean })
 ], Dt.prototype, "hideUnavailable", 2);
-pi([
+hi([
   w({ type: Boolean })
 ], Dt.prototype, "multiEntity", 2);
-pi([
+hi([
   w({ attribute: !1 })
 ], Dt.prototype, "headerConfig", 2);
-pi([
+hi([
   b()
 ], Dt.prototype, "_open", 2);
-pi([
+hi([
   b()
 ], Dt.prototype, "_period", 2);
-pi([
+hi([
   b()
 ], Dt.prototype, "_segments", 2);
-pi([
+hi([
   b()
 ], Dt.prototype, "_loading", 2);
-pi([
+hi([
   U("m3e-dialog")
 ], Dt.prototype, "_dialogEl", 2);
-Dt = pi([
+Dt = hi([
   H("m3e-multistate-popup")
 ], Dt);
-let Ki = null;
+let Zi = null;
 function zf(e, t) {
-  typeof document > "u" || !t || ((!Ki || !Ki.isConnected) && (Ki = document.createElement("m3e-multistate-popup"), Ki.dataset.m3eHistoryOverlay = "1", document.body.appendChild(Ki)), Ki.headerConfig = { actions: [] }, Ki.hass = e, Ki.entityId = t, Ki.open());
+  typeof document > "u" || !t || ((!Zi || !Zi.isConnected) && (Zi = document.createElement("m3e-multistate-popup"), Zi.dataset.m3eHistoryOverlay = "1", document.body.appendChild(Zi)), Zi.headerConfig = { actions: [] }, Zi.hass = e, Zi.entityId = t, Zi.open());
 }
 const Df = /* @__PURE__ */ new Set([
   "m3e-history",
@@ -6599,7 +6656,7 @@ function Rf(e, t, i) {
   const a = s.split(".")[0];
   return a === "climate" ? o !== "off" && o !== "unavailable" && o !== "unknown" : a === "media_player" ? o !== "off" && o !== "standby" && o !== "unavailable" && o !== "unknown" : a === "vacuum" ? o !== "docked" && o !== "idle" && o !== "off" && o !== "unavailable" && o !== "unknown" : Of.includes(o);
 }
-function yd(e, t, i, s) {
+function bd(e, t, i, s) {
   if (!i || typeof i != "object") return;
   const n = i, o = typeof n.action == "string" ? n.action : "none";
   if (o !== "none") {
@@ -6803,7 +6860,7 @@ let Ze = class extends B {
   }
   get _resolvedActions() {
     const e = this.config?.actions ?? this.config?.buttons;
-    return e !== void 0 ? e : ph(this.hass, this.entityId, this.defaultActions, {
+    return e !== void 0 ? e : hh(this.hass, this.entityId, this.defaultActions, {
       hidePower: this.hideDefaultPower
     });
   }
@@ -6875,7 +6932,7 @@ let Ze = class extends B {
     z(t), this._holdFired = !1, this._clearHoldTimer(), !(this.preview || !this._hasExecutableAction(e.hold_action)) && (this._holdTimer = window.setTimeout(() => {
       this._holdTimer = null, this._holdFired = !0;
       const i = e.hold_action && e.hold_history_style && !("history_style" in e.hold_action) ? { ...e.hold_action, history_style: e.hold_history_style } : e.hold_action;
-      yd(this, this.hass, i, this.entityId);
+      bd(this, this.hass, i, this.entityId);
     }, Hf));
   }
   _onActionClick(e) {
@@ -6886,7 +6943,7 @@ let Ze = class extends B {
     if (this.preview) return;
     (e.shape === "power" || e.shape === "power_circle") && W("medium");
     const t = e.tap_action && e.history_style && !("history_style" in e.tap_action) ? { ...e.tap_action, history_style: e.history_style } : e.tap_action;
-    yd(this, this.hass, t, this.entityId);
+    bd(this, this.hass, t, this.entityId);
   }
   _renderAction(e) {
     const t = e.shape ?? "icon_transparent", i = Rf(this.hass, e, this.entityId), s = e.label?.trim() || "", n = e.aria_label?.trim() || s || (this._isIt() ? "Azione" : "Action"), o = e.icon?.trim() || "", a = (u) => this._onActionPointerDown(e, u), r = () => this._onActionClick(e);
@@ -7055,7 +7112,7 @@ var jf = Object.defineProperty, Uf = Object.getOwnPropertyDescriptor, Pe = (e, t
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && jf(t, i, n), n;
 };
-function sl(e, t) {
+function il(e, t) {
   const i = e.entity_id.toLowerCase();
   if (!i.startsWith("sensor.")) return !1;
   const s = e.attributes;
@@ -7064,7 +7121,7 @@ function sl(e, t) {
   const n = t?.entities?.[e.entity_id];
   return n?.platform ? n.platform !== "alexa_media" ? !1 : s.sorted_all !== void 0 || s.sorted_active !== void 0 || i.includes("alarm") || i.includes("allarme") || i.includes("sveglia") : s.sorted_all !== void 0 || s.sorted_active !== void 0 ? i.includes("alarm") || i.includes("allarme") || i.includes("sveglia") : !1;
 }
-function xd(e, t) {
+function vd(e, t) {
   const i = e.entities, s = i?.[t];
   if (s?.device_id && i) {
     for (const l of Object.values(i))
@@ -7189,7 +7246,7 @@ let xe = class extends B {
   static getStubConfig(e) {
     return {
       type: "custom:m3e-alarm-card",
-      entity: e ? Object.values(e.states).find((i) => sl(i, e))?.entity_id : void 0,
+      entity: e ? Object.values(e.states).find((i) => il(i, e))?.entity_id : void 0,
       auto_detect: !0,
       show_disabled: !0,
       tap_action: "popup"
@@ -7214,7 +7271,7 @@ let xe = class extends B {
       i?.trim() && t.add(i.trim());
     if (this._config.auto_detect)
       for (const [i, s] of Object.entries(e.states))
-        sl(s, e) && t.add(i);
+        il(s, e) && t.add(i);
     return Array.from(t);
   }
   _getEchoCompanionEntities(e) {
@@ -7226,7 +7283,7 @@ let xe = class extends B {
     };
   }
   _openSoundSheet() {
-    this._soundSheetClosing = !1, this._soundSheetOpen = !0, this._soundSheetId = Or(() => this._closeSoundSheet());
+    this._soundSheetClosing = !1, this._soundSheetOpen = !0, this._soundSheetId = Dr(() => this._closeSoundSheet());
   }
   _closeSoundSheet() {
     !this._soundSheetOpen || this._soundSheetClosing || (fa(this._soundSheetId), this._soundSheetClosing = !0, window.setTimeout(() => {
@@ -7257,8 +7314,8 @@ let xe = class extends B {
     }
     for (const i of this._collectWatchedSensors(this.hass)) {
       const s = this.hass.states[i];
-      if (!s || !sl(s, this.hass)) continue;
-      const n = xd(this.hass, i);
+      if (!s || !il(s, this.hass)) continue;
+      const n = vd(this.hass, i);
       this.hass.states[n.entityId] && !e.has(n.entityId) && e.set(n.entityId, n.name);
     }
     return Array.from(e.entries()).map(([i, s]) => ({ entityId: i, name: s }));
@@ -7311,7 +7368,7 @@ let xe = class extends B {
     for (const o of i) {
       const a = this.hass.states[o];
       if (!a) continue;
-      const r = xd(this.hass, o), l = [
+      const r = vd(this.hass, o), l = [
         ...this._parseRawAlarmList(a.attributes.sorted_all),
         ...this._parseRawAlarmList(a.attributes.sorted_active)
       ];
@@ -7443,7 +7500,7 @@ let xe = class extends B {
       const s = this._getAlexaPlayers();
       this._createTargetPlayer = t?.mediaPlayerId || s[0]?.entityId || "", this._dialMode = "h", this._createDays = [], this._initialEditDaysKey = "", this._createAlarmType = "default", this._createMusicProvider = "", this._createMusicEntity = "";
     } else e === "edit" && t && (this._createTargetPlayer = t.mediaPlayerId, this._dialMode = "h", this._createHour = t.hour, this._createMinute = t.minute, this._createDays = [...t.days], this._initialEditDaysKey = [...t.days].sort().join(","));
-    this._popupOpen = !0, this._isClosing = !1, await this.updateComplete, this._dialogEl && ni(this._dialogEl, this._surfaceEl ?? null, {
+    this._popupOpen = !0, this._isClosing = !1, await this.updateComplete, this._dialogEl && oi(this._dialogEl, this._surfaceEl ?? null, {
       originRect: i,
       onRequestClose: () => this._closePopup(),
       onForceReset: () => {
@@ -7452,7 +7509,7 @@ let xe = class extends B {
     });
   }
   _closePopup() {
-    !this._dialogEl || this._isClosing || (this._isClosing = !0, this._confirmDeleteId = null, oi(this._dialogEl, this._surfaceEl ?? null, () => {
+    !this._dialogEl || this._isClosing || (this._isClosing = !0, this._confirmDeleteId = null, ai(this._dialogEl, this._surfaceEl ?? null, () => {
       this._popupOpen = !1, this._isClosing = !1;
     }));
   }
@@ -7589,7 +7646,7 @@ let xe = class extends B {
       >
         <div
           class="m3e-dialog-surface alarm-sheet"
-          @touchmove=${(h) => si(h, this._dialogEl)}
+          @touchmove=${(h) => ni(h, this._dialogEl)}
         >
           <m3e-popup-header
             .hass=${this.hass}
@@ -7900,7 +7957,7 @@ let xe = class extends B {
 };
 xe.styles = [
   Y,
-  ji,
+  Ui,
   F`:host{display:block;width:100%}.alarm-section-header{font-size:16px;line-height:24px;font-weight:600;padding-inline:4px;margin-bottom:10px;color:var(--md-sys-color-on-surface)}.alarm-carousel{display:flex;align-items:stretch;gap:8px;width:calc(100% + 12px);margin-inline:-6px;padding:4px 6px 8px;scroll-padding-inline:6px;--m3e-scroll-fade-size:12px;box-sizing:border-box;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;scrollbar-width:none;touch-action:pan-x pan-y}.alarm-carousel::-webkit-scrollbar{display:none}ha-card.alarm-root.alarm-tile{position:relative;flex:0 0 196px;width:196px;min-height:176px;height:auto;border-radius:28px;padding:20px;display:flex;flex-direction:column;justify-content:space-between;gap:16px;box-sizing:border-box;overflow:hidden;scroll-snap-align:start;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;background-color:var(--md-sys-color-surface-container-low);color:var(--md-sys-color-on-surface);transition:transform 350ms cubic-bezier(0.34,1.45,0.64,1),background-color 220ms cubic-bezier(0.2,0,0,1),color 220ms cubic-bezier(0.2,0,0,1)}ha-card.alarm-root.alarm-tile.is-compact-width{flex:0 0 184px;width:184px}ha-card.alarm-root.alarm-tile[data-active='true']{background-color:var(--md-sys-color-primary-container);color:var(--md-sys-color-on-primary-container)}ha-card.alarm-root.alarm-tile:active,ha-card.alarm-root.alarm-tile.is-pressed{transform:scale(0.97)}.tile-top-row{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:8px}.leading-icon{--mdc-icon-size:24px;flex-shrink:0;color:var(--md-sys-color-on-surface-variant);transition:color 220ms cubic-bezier(0.2,0,0,1)}ha-card.alarm-root.alarm-tile[data-active='true'] .leading-icon{color:var(--md-sys-color-on-primary-container)}.tile-bottom-col{position:relative;z-index:1;display:flex;flex-direction:column;gap:2px;min-width:0}.alarm-time{font-size:32px;line-height:40px;letter-spacing:-0.25px;font-weight:500;font-variant-numeric:tabular-nums}.alarm-meta{font-size:12px;line-height:16px;font-weight:500;color:var(--md-sys-color-on-surface-variant);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color 220ms cubic-bezier(0.2,0,0,1)}ha-card.alarm-root.alarm-tile[data-active='true'] .alarm-meta{color:var(--md-sys-color-on-primary-container)}.alarm-switch{position:relative;width:48px;height:28px;border-radius:9999px;border:2px solid var(--md-sys-color-outline);background:var(--md-sys-color-surface-container-highest);padding:0;box-sizing:border-box;cursor:pointer;flex-shrink:0;-webkit-tap-highlight-color:transparent;transition:background-color 180ms cubic-bezier(0.2,0,0,1),border-color 180ms cubic-bezier(0.2,0,0,1)}.alarm-switch.is-on{background:var(--md-sys-color-primary);border-color:var(--md-sys-color-primary)}.alarm-switch-thumb{--_sw-x:4px;position:absolute;top:50%;left:0;width:16px;height:16px;border-radius:9999px;display:grid;place-items:center;background:var(--md-sys-color-outline);color:var(--md-sys-color-primary);transform:translate3d(var(--_sw-x),-50%,0);transition:transform 350ms cubic-bezier(0.34,1.45,0.64,1),width 350ms cubic-bezier(0.34,1.45,0.64,1),height 350ms cubic-bezier(0.34,1.45,0.64,1),background-color 180ms cubic-bezier(0.2,0,0,1)}.alarm-switch.is-on .alarm-switch-thumb{--_sw-x:22px;width:20px;height:20px;background:var(--md-sys-color-on-primary)}.alarm-switch:active .alarm-switch-thumb,.alarm-switch.is-pressed .alarm-switch-thumb{--_sw-x:3px;width:18px;height:18px}.alarm-switch.is-on:active .alarm-switch-thumb,.alarm-switch.is-on.is-pressed .alarm-switch-thumb{--_sw-x:21px;width:22px;height:22px}.alarm-add-tile{flex:0 0 76px;width:76px;min-height:176px;border-radius:28px;border:0;background:var(--md-sys-color-primary-container);color:var(--md-sys-color-on-primary-container);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;scroll-snap-align:start;position:relative;overflow:hidden;padding:0;font-family:inherit;-webkit-tap-highlight-color:transparent;transition:transform 350ms cubic-bezier(0.34,1.45,0.64,1)}.alarm-add-tile:active,.alarm-add-tile.is-pressed{transform:scale(0.95)}.add-icon{--mdc-icon-size:24px}.add-label{font-size:12px;line-height:16px;font-weight:500}@media (prefers-reduced-motion:reduce){ha-card.alarm-root.alarm-tile,.alarm-switch,.alarm-switch-thumb,.alarm-add-tile{transition:transform 120ms linear,width 120ms linear,height 120ms linear,background-color 120ms linear,border-color 120ms linear,color 120ms linear}}.alarm-sheet{display:flex;flex-direction:column;gap:16px;max-width:420px;width:100%}@media (min-width:768px){dialog.alarm-create-dialog.is-wide-2pane{--m3e-pane-cols:320px 1fr;--m3e-pane-gap:32px}dialog.alarm-create-dialog.is-wide-2pane .alarm-sheet{max-width:none}dialog.alarm-create-dialog.is-wide-2pane .alarm-dial-pane{align-self:center}}.sheet-header{display:flex;align-items:flex-start;gap:12px}.sheet-title-col{flex:1 1 auto;min-width:0;min-height:var(--m3e-close-size);display:flex;flex-direction:column;justify-content:center;gap:1px}.sheet-title{font-size:20px;font-weight:500;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sheet-subtitle{font-size:12px;font-weight:500;color:var(--md-sys-color-on-surface-variant);opacity:0.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.m3-settings-stack{display:flex;flex-direction:column;gap:14px}.m3-group{display:flex;flex-direction:column;gap:8px}.m3-group-label{font-size:12px;font-weight:600;letter-spacing:0.02em;color:var(--md-sys-color-on-surface-variant);padding-left:4px}.seg-group{width:100%}.seg-btn{appearance:none;border:0;flex:1 1 0;height:38px;--m3e-connected-outer-radius:19px;padding:0 8px;background:var(--md-sys-color-surface-container-high);color:var(--md-sys-color-on-surface);font-family:inherit;font-size:12.5px;font-weight:500;display:grid;place-items:center;cursor:pointer;white-space:nowrap}.seg-btn.is-selected{background:var(--md-sys-color-primary-container);color:var(--md-sys-color-on-primary-container);font-weight:600}.weekday-row{display:flex;align-items:center;justify-content:space-between;gap:6px}.day-pill{appearance:none;border:0;padding:0;background:var(--md-sys-color-surface-container-high);color:var(--md-sys-color-on-surface-variant);width:40px;height:40px;aspect-ratio:1;flex:0 0 40px;border-radius:50%;--m3e-icon-btn-pressed-radius:12px;font-family:inherit;font-size:12.5px;font-weight:600;display:grid;place-items:center;cursor:pointer}.day-pill.is-selected{background:var(--md-sys-color-primary);color:var(--md-sys-color-on-primary);border-radius:50%}.amp-sound-picker{appearance:none;border:0;margin-top:6px;width:100%;min-height:52px;padding:8px 14px;border-radius:16px;background:var(--md-sys-color-surface-container-high);color:var(--md-sys-color-on-surface);display:flex;align-items:center;gap:12px;cursor:pointer;text-align:left;font-family:inherit}.amp-sound-picker ha-icon{--mdc-icon-size:20px;color:var(--md-sys-color-primary);flex-shrink:0}.amp-sound-text{flex:1;min-width:0;display:flex;flex-direction:column}.amp-sound-label{font-size:11.5px;color:var(--md-sys-color-on-surface-variant)}.amp-sound-val{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.amp-sound-chev{color:var(--md-sys-color-on-surface-variant) !important}.amp-toggle-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 2px}.amp-toggle-info{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:500}.amp-toggle-info ha-icon{--mdc-icon-size:20px;color:var(--md-sys-color-on-surface-variant)}.music-fields{display:flex;flex-direction:column;gap:10px;margin-top:6px}.detail-hero{display:flex;flex-direction:column;align-items:center;padding:8px 0}.detail-clock{font-size:52px;font-weight:600;line-height:1.05;font-variant-numeric:tabular-nums}.detail-sub{font-size:14px;color:var(--md-sys-color-on-surface-variant)}.detail-actions{display:flex;flex-direction:column;gap:10px}.sound-sheet-backdrop{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,0.45);display:flex;align-items:flex-end;justify-content:center}.sound-sheet{width:100%;max-width:460px;max-height:85dvh;background:var(--md-sys-color-surface-container-low);border-radius:28px 28px 0 0;padding:12px 20px calc(24px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box}.m3-pill-btn,.m3-squircle-btn{appearance:none;border:none;cursor:pointer;width:100%;height:50px;flex-shrink:0;padding:0 18px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-family:inherit;font-size:14px;font-weight:600;transition:border-radius 220ms cubic-bezier(0.2,0,0,1),transform 180ms cubic-bezier(0.2,0,0,1)}.m3-pill-btn{border-radius:25px}.m3-pill-btn:active:not(:disabled){border-radius:14px;transform:scale(0.96)}.m3-pill-btn.is-primary{background-color:var(--md-sys-color-primary);color:var(--md-sys-color-on-primary)}.m3-pill-btn.is-tonal{background-color:var(--md-sys-color-secondary-container);color:var(--md-sys-color-on-secondary-container)}.m3-squircle-btn{border-radius:16px;background-color:var(--md-sys-color-surface-container-high);color:var(--md-sys-color-on-surface)}.m3-squircle-btn:active:not(:disabled){border-radius:11px;transform:scale(0.96)}.m3-squircle-btn.is-danger{background-color:var(--md-sys-color-error-container);color:var(--md-sys-color-on-error-container)}`
 ];
 Pe([
@@ -8105,7 +8162,7 @@ let is = class extends B {
       this._selectorOpen = !1;
       return;
     }
-    ni(t, i, {
+    oi(t, i, {
       onRequestClose: () => this.closeModeSelector(),
       onForceReset: () => {
         this._selectorOpen = !1;
@@ -8113,7 +8170,7 @@ let is = class extends B {
     });
   }
   closeModeSelector() {
-    oi(this._dialogEl, this._dialogSurfaceEl, () => {
+    ai(this._dialogEl, this._dialogSurfaceEl, () => {
       this._selectorOpen = !1;
     });
   }
@@ -8214,7 +8271,7 @@ let is = class extends B {
         @cancel=${(n) => {
       n.preventDefault(), this.closeModeSelector();
     }}
-        @touchmove=${(n) => si(n, this._dialogEl)}
+        @touchmove=${(n) => ni(n, this._dialogEl)}
       >
         ${this._selectorOpen && i ? p`
               <div class="dialog-surface">
@@ -8259,7 +8316,7 @@ vn([
 is = vn([
   H("m3e-assist-card")
 ], is);
-class lc {
+class ac {
   constructor(t) {
     this._host = t, this.openKey = null, this._drag = null, this._suppressNextClick = !1, this._host.addController(this);
   }
@@ -8332,13 +8389,13 @@ class lc {
     t.rowEl.style.transform = `translate3d(${i ? t.openX : 0}px, 0, 0)`, t.liEl.style.setProperty("--swipe-progress", i ? "1" : "0");
   }
 }
-const Fr = F`.m3e-collapsible{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows 260ms cubic-bezier(0.2,0,0,1),opacity 190ms cubic-bezier(0.2,0,0,1)}.m3e-collapsible.is-open{grid-template-rows:1fr;opacity:1}.m3e-collapsible-inner{overflow:hidden;min-height:0}.m3e-collapsible-chevron{transition:transform 240ms cubic-bezier(0.2,0,0,1)}.m3e-collapsible-trigger[aria-expanded='true'] .m3e-collapsible-chevron,.m3e-collapsible-chevron.is-open{transform:rotate(180deg)}@media (prefers-reduced-motion:reduce){.m3e-collapsible,.m3e-collapsible-chevron{transition:none}}`;
+const Nr = F`.m3e-collapsible{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows 260ms cubic-bezier(0.2,0,0,1),opacity 190ms cubic-bezier(0.2,0,0,1)}.m3e-collapsible.is-open{grid-template-rows:1fr;opacity:1}.m3e-collapsible-inner{overflow:hidden;min-height:0}.m3e-collapsible-chevron{transition:transform 240ms cubic-bezier(0.2,0,0,1)}.m3e-collapsible-trigger[aria-expanded='true'] .m3e-collapsible-chevron,.m3e-collapsible-chevron.is-open{transform:rotate(180deg)}@media (prefers-reduced-motion:reduce){.m3e-collapsible,.m3e-collapsible-chevron{transition:none}}`;
 var Gf = Object.defineProperty, Yf = Object.getOwnPropertyDescriptor, ds = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? Yf(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && Gf(t, i, n), n;
 };
-const wd = {
+const yd = {
   thin: 4,
   medium: 6,
   thick: 8
@@ -8348,7 +8405,7 @@ let ki = class extends B {
     super(...arguments), this.value = 0, this.max = 100, this.indeterminate = !1, this.size = 48, this.thickness = "medium", this.continuous = !1;
   }
   render() {
-    const e = Math.max(12, Number(this.size) || 48), t = typeof this.strokeWidth == "number" && this.strokeWidth > 0 ? this.strokeWidth : wd[this.thickness] ?? wd.medium, i = Math.min(t, e * 0.28), s = Math.max(2, (e - i) / 2), n = e / 2, o = e / 2, a = 2 * Math.PI * s, r = this.max > 0 ? this.max : 100, l = this.indeterminate ? 0 : Math.max(0, Math.min(1, (Number(this.value) || 0) / r)), d = (typeof this.gapPx == "number" && this.gapPx >= 0 ? this.gapPx : e >= 96 ? Math.max(4, Math.round(i * 0.75)) : 4) + i;
+    const e = Math.max(12, Number(this.size) || 48), t = typeof this.strokeWidth == "number" && this.strokeWidth > 0 ? this.strokeWidth : yd[this.thickness] ?? yd.medium, i = Math.min(t, e * 0.28), s = Math.max(2, (e - i) / 2), n = e / 2, o = e / 2, a = 2 * Math.PI * s, r = this.max > 0 ? this.max : 100, l = this.indeterminate ? 0 : Math.max(0, Math.min(1, (Number(this.value) || 0) / r)), d = (typeof this.gapPx == "number" && this.gapPx >= 0 ? this.gapPx : e >= 96 ? Math.max(4, Math.round(i * 0.75)) : 4) + i;
     let h = g, u = g;
     if (this.indeterminate) {
       const m = a * 0.28;
@@ -8464,7 +8521,7 @@ ds([
 ki = ds([
   H("m3e-circular-progress")
 ], ki);
-var Xf = Object.defineProperty, Jf = Object.getOwnPropertyDescriptor, hi = (e, t, i, s) => {
+var Xf = Object.defineProperty, Jf = Object.getOwnPropertyDescriptor, ui = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? Jf(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && Xf(t, i, n), n;
@@ -8573,40 +8630,40 @@ Ot.styles = [
   Y,
   F`:host{display:contents}.confirm-body{display:flex;flex-direction:column;gap:24px;padding:4px 0 4px}.confirm-hero{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:8px 8px 0}.confirm-icon{--mdc-icon-size:40px;width:40px;height:40px;color:var(--md-sys-color-primary,#a8c7fa)}.confirm-icon.is-destructive{color:var(--md-sys-color-error,#ffb4ab)}.confirm-title{margin:0;font-size:22px;font-weight:500;line-height:28px;color:var(--md-sys-color-on-surface,#e3e2e6);overflow-wrap:anywhere}.confirm-message{margin:0;font-size:14px;line-height:20px;color:var(--md-sys-color-on-surface-variant,#c4c6d0);max-width:340px;overflow-wrap:anywhere}.confirm-actions{display:flex;flex-direction:column;gap:10px;width:100%}.confirm-btn{appearance:none;border:0;width:100%;min-height:48px;padding:0 20px;border-radius:9999px;font:inherit;font-size:15px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;box-sizing:border-box;transition:transform 160ms var(--m3e-spring-spatial-fast,cubic-bezier(0.34,1.45,0.64,1)),opacity 140ms ease}.confirm-btn:disabled{opacity:0.6;cursor:default}.confirm-btn.is-primary{background:var(--md-sys-color-primary,#a8c7fa);color:var(--md-sys-color-on-primary,#062e6f);--m3e-circular-progress-color:currentColor}.confirm-btn.is-primary.is-destructive{background:var(--md-sys-color-error,#ffb4ab);color:var(--md-sys-color-on-error,#690005)}.confirm-btn.is-secondary{background:var(--md-sys-color-surface-container-highest,#34343c);color:var(--md-sys-color-on-surface,#e3e2e6)}@media (prefers-reduced-motion:reduce){.confirm-btn{transition:none}}`
 ];
-hi([
+ui([
   w({ attribute: !1 })
 ], Ot.prototype, "hass", 2);
-hi([
+ui([
   w({ type: Boolean })
 ], Ot.prototype, "open", 2);
-hi([
+ui([
   w({ type: String })
 ], Ot.prototype, "headerTitle", 2);
-hi([
+ui([
   w({ type: String })
 ], Ot.prototype, "title", 2);
-hi([
+ui([
   w({ type: String })
 ], Ot.prototype, "message", 2);
-hi([
+ui([
   w({ type: String })
 ], Ot.prototype, "icon", 2);
-hi([
+ui([
   w({ type: String })
 ], Ot.prototype, "confirmLabel", 2);
-hi([
+ui([
   w({ type: String })
 ], Ot.prototype, "cancelLabel", 2);
-hi([
+ui([
   w({ type: String })
 ], Ot.prototype, "tone", 2);
-hi([
+ui([
   w({ type: Boolean })
 ], Ot.prototype, "busy", 2);
-hi([
+ui([
   b()
 ], Ot.prototype, "_mounted", 2);
-Ot = hi([
+Ot = ui([
   H("m3e-confirm-dialog")
 ], Ot);
 var Qf = Object.defineProperty, eg = Object.getOwnPropertyDescriptor, ve = (e, t, i, s) => {
@@ -8614,7 +8671,7 @@ var Qf = Object.defineProperty, eg = Object.getOwnPropertyDescriptor, ve = (e, t
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && Qf(t, i, n), n;
 };
-const mh = 1, cc = 2, fh = 4, tg = -108, ig = -56, $d = [
+const fh = 1, rc = 2, gh = 4, tg = -108, ig = -56, xd = [
   "var(--md-sys-color-primary, #B5C4FF)",
   "var(--md-sys-color-tertiary, #E3C36D)",
   "#4A8FD4",
@@ -8622,7 +8679,7 @@ const mh = 1, cc = 2, fh = 4, tg = -108, ig = -56, $d = [
   "#7BD389",
   "#FF8A80"
 ];
-function gh(e, t, i, s, n) {
+function _h(e, t, i, s, n) {
   if (!e?.states || !t || t.editable === !1 || t.readOnly === !0 || t.read_only === !0 || t.readonly === !0 || n?.editable === !1 || n?.read_only === !0 || n?.readonly === !0 || !(typeof t.uid == "string" ? t.uid.trim() : "")) return !1;
   const a = (t.entity_id || t.entityId || i || "").trim();
   if (!a) return !1;
@@ -8634,21 +8691,21 @@ function gh(e, t, i, s, n) {
   const c = Number(r.attributes?.supported_features ?? 0);
   return s(c);
 }
-function nl(e, t, i, s) {
-  return gh(
+function sl(e, t, i, s) {
+  return _h(
     e,
     t,
     i,
-    (n) => (n & fh) !== 0 || (n & mh) !== 0 && (n & cc) !== 0,
+    (n) => (n & gh) !== 0 || (n & fh) !== 0 && (n & rc) !== 0,
     s
   );
 }
-function ol(e, t, i, s) {
-  return gh(
+function nl(e, t, i, s) {
+  return _h(
     e,
     t,
     i,
-    (n) => (n & cc) !== 0,
+    (n) => (n & rc) !== 0,
     s
   );
 }
@@ -8658,14 +8715,14 @@ const vi = (e) => String(e).padStart(2, "0"), wt = (e) => `${e.getFullYear()}-${
 }, Di = (e, t) => {
   const i = bs(e);
   return i.setDate(i.getDate() + t), wt(i);
-}, Sd = (e) => `${wt(e)} ${vi(e.getHours())}:${vi(e.getMinutes())}:${vi(e.getSeconds())}`, kd = (e) => {
+}, wd = (e) => `${wt(e)} ${vi(e.getHours())}:${vi(e.getMinutes())}:${vi(e.getSeconds())}`, $d = (e) => {
   if (!e) return (/* @__PURE__ */ new Date()).toISOString();
   const t = e.includes("T") ? e : e.replace(" ", "T"), i = new Date(t);
   return Number.isNaN(i.getTime()) ? (/* @__PURE__ */ new Date()).toISOString() : i.toISOString();
 };
 let fe = class extends B {
   constructor() {
-    super(...arguments), this._viewYear = (/* @__PURE__ */ new Date()).getFullYear(), this._viewMonth = (/* @__PURE__ */ new Date()).getMonth(), this._weekAnchor = wt(/* @__PURE__ */ new Date()), this._compactExpanded = !1, this._rangeStart = wt(/* @__PURE__ */ new Date()), this._rangeEnd = wt(/* @__PURE__ */ new Date()), this._pickingEnd = !1, this._groupByCalendar = !0, this._expandedCalendars = {}, this._eventsByDate = {}, this._loading = !1, this._popupOpen = !1, this._isClosing = !1, this._draft = null, this._saving = !1, this._confirmDelete = !1, this._popupError = "", this._detailOpen = !1, this._detailMounted = !1, this._detailEvent = null, this._detailConfirmDelete = !1, this._fetchedWindowKey = "", this._fetchPromise = null, this._swipe = new lc(this);
+    super(...arguments), this._viewYear = (/* @__PURE__ */ new Date()).getFullYear(), this._viewMonth = (/* @__PURE__ */ new Date()).getMonth(), this._weekAnchor = wt(/* @__PURE__ */ new Date()), this._compactExpanded = !1, this._rangeStart = wt(/* @__PURE__ */ new Date()), this._rangeEnd = wt(/* @__PURE__ */ new Date()), this._pickingEnd = !1, this._groupByCalendar = !0, this._expandedCalendars = {}, this._eventsByDate = {}, this._loading = !1, this._popupOpen = !1, this._isClosing = !1, this._draft = null, this._saving = !1, this._confirmDelete = !1, this._popupError = "", this._detailOpen = !1, this._detailMounted = !1, this._detailEvent = null, this._detailConfirmDelete = !1, this._fetchedWindowKey = "", this._fetchPromise = null, this._swipe = new ac(this);
   }
   static async getConfigElement() {
     return await Promise.resolve().then(() => G0), document.createElement("m3e-calendar-card-editor");
@@ -8726,10 +8783,10 @@ let fe = class extends B {
       return {
         entityId: i,
         name: String(n?.attributes?.friendly_name || i.replace(/^calendar\./, "")),
-        color: $d[s % $d.length],
-        canCreate: (o & mh) !== 0,
-        canUpdate: (o & fh) !== 0,
-        canDelete: (o & cc) !== 0
+        color: xd[s % xd.length],
+        canCreate: (o & fh) !== 0,
+        canUpdate: (o & gh) !== 0,
+        canDelete: (o & rc) !== 0
       };
     });
   }
@@ -8919,7 +8976,7 @@ let fe = class extends B {
       i = `${e.startDateKey} 09:00:00`, s = `${e.endDateKey} 10:00:00`;
     else {
       const n = new Date(e.startRaw), o = e.endRaw ? new Date(e.endRaw) : new Date(n.getTime() + 36e5);
-      i = Sd(n), s = Sd(o);
+      i = wd(n), s = wd(o);
     }
     this._draft = {
       mode: "edit",
@@ -8954,7 +9011,7 @@ let fe = class extends B {
     }, this._popupError = "", this._confirmDelete = !1, await this._showDialog(e);
   }
   async _showDialog(e) {
-    this._popupOpen = !0, this._isClosing = !1, await this.updateComplete, this._dialogEl && this._surfaceEl && ni(this._dialogEl, this._surfaceEl, {
+    this._popupOpen = !0, this._isClosing = !1, await this.updateComplete, this._dialogEl && this._surfaceEl && oi(this._dialogEl, this._surfaceEl, {
       originRect: e,
       onRequestClose: () => this._closePopup(),
       onForceReset: () => {
@@ -8963,7 +9020,7 @@ let fe = class extends B {
     });
   }
   _closePopup() {
-    !this._dialogEl || this._isClosing || (this._isClosing = !0, this._confirmDelete = !1, oi(this._dialogEl, this._surfaceEl ?? null, () => {
+    !this._dialogEl || this._isClosing || (this._isClosing = !0, this._confirmDelete = !1, ai(this._dialogEl, this._surfaceEl ?? null, () => {
       this._popupOpen = !1, this._isClosing = !1, this._draft = null;
     }));
   }
@@ -8977,7 +9034,7 @@ let fe = class extends B {
     }
     this._saving = !0, this._popupError = "";
     try {
-      const i = this._draft.allDay ? this._draft.startDate : kd(this._draft.startDatetime), s = this._draft.allDay ? Di(this._draft.endDate >= this._draft.startDate ? this._draft.endDate : this._draft.startDate, 1) : kd(this._draft.endDatetime), n = {
+      const i = this._draft.allDay ? this._draft.startDate : $d(this._draft.startDatetime), s = this._draft.allDay ? Di(this._draft.endDate >= this._draft.startDate ? this._draft.endDate : this._draft.startDate, 1) : $d(this._draft.endDatetime), n = {
         summary: t,
         dtstart: i,
         dtend: s
@@ -9382,7 +9439,7 @@ let fe = class extends B {
     `;
   }
   _renderSwipeRow(e, t, i, s) {
-    const n = this._isIt, o = `${e.dateKey}::${e.key}`, a = this._config, r = nl(this.hass, e, e.entityId, a), l = ol(this.hass, e, e.entityId, a), c = r || l, d = c && this._swipe.openKey === o, h = r && l ? tg : c ? ig : 0, m = e.startDateKey !== e.endDateKey ? e.allDay ? `${this._formatShortDate(e.startDateKey)} – ${this._formatShortDate(e.endDateKey)}` : `${this._formatShortDate(e.startDateKey)} ${e.timeLabel} – ${this._formatShortDate(e.endDateKey)} ${e.endTimeLabel}` : s ? `${this._formatShortDate(e.dateKey)} • ${e.timeLabel}` : e.timeLabel;
+    const n = this._isIt, o = `${e.dateKey}::${e.key}`, a = this._config, r = sl(this.hass, e, e.entityId, a), l = nl(this.hass, e, e.entityId, a), c = r || l, d = c && this._swipe.openKey === o, h = r && l ? tg : c ? ig : 0, m = e.startDateKey !== e.endDateKey ? e.allDay ? `${this._formatShortDate(e.startDateKey)} – ${this._formatShortDate(e.endDateKey)}` : `${this._formatShortDate(e.startDateKey)} ${e.timeLabel} – ${this._formatShortDate(e.endDateKey)} ${e.endTimeLabel}` : s ? `${this._formatShortDate(e.dateKey)} • ${e.timeLabel}` : e.timeLabel;
     return p`
       <li
         class="swipe-li ${i} ${d ? "is-swiped" : ""} ${c ? "" : "is-no-swipe"}"
@@ -9461,7 +9518,7 @@ let fe = class extends B {
   }
   _renderPopup(e) {
     if (!this._popupOpen || !this._draft) return g;
-    const t = this._isIt, i = this._draft, s = e.filter((m) => m.canCreate), n = this._config, o = i.mode === "create" || nl(this.hass, i, i.entityId, n), a = i.mode === "edit" && ol(this.hass, i, i.entityId, n), r = i.allDay ? i.startDate : i.startDatetime.slice(0, 10) || i.startDate, l = i.allDay ? i.endDate : i.endDatetime.slice(0, 10) || i.endDate, c = (i.startDatetime.slice(11, 16) || "09:00").slice(0, 5), d = (i.endDatetime.slice(11, 16) || "10:00").slice(0, 5), h = (m, f) => {
+    const t = this._isIt, i = this._draft, s = e.filter((m) => m.canCreate), n = this._config, o = i.mode === "create" || sl(this.hass, i, i.entityId, n), a = i.mode === "edit" && nl(this.hass, i, i.entityId, n), r = i.allDay ? i.startDate : i.startDatetime.slice(0, 10) || i.startDate, l = i.allDay ? i.endDate : i.endDatetime.slice(0, 10) || i.endDate, c = (i.startDatetime.slice(11, 16) || "09:00").slice(0, 5), d = (i.endDatetime.slice(11, 16) || "10:00").slice(0, 5), h = (m, f) => {
       if (!o || !f || !this._draft) return;
       const _ = this._draft;
       if (m === "start") {
@@ -9507,7 +9564,7 @@ let fe = class extends B {
       >
         <div
           class="m3e-dialog-surface cal-dialog-surface"
-          @touchmove=${(m) => si(m, this._dialogEl)}
+          @touchmove=${(m) => ni(m, this._dialogEl)}
         >
           <m3e-popup-header
             .hass=${this.hass}
@@ -9693,7 +9750,7 @@ let fe = class extends B {
   }
   _renderDetailPopup(e) {
     if (!this._detailMounted || !this._detailEvent) return g;
-    const t = this._isIt, i = this._detailEvent, s = e.get(i.entityId), n = s?.name || i.entityId.replace(/^calendar\./, ""), o = s?.color || "var(--md-sys-color-primary, #B5C4FF)", a = this._config, r = nl(this.hass, i, i.entityId, a), l = ol(this.hass, i, i.entityId, a), c = this._formatEventDetailSchedule(i), d = !!i.location.trim(), h = !!i.description.trim(), u = !!(i.rrule || i.recurrenceId), m = [
+    const t = this._isIt, i = this._detailEvent, s = e.get(i.entityId), n = s?.name || i.entityId.replace(/^calendar\./, ""), o = s?.color || "var(--md-sys-color-primary, #B5C4FF)", a = this._config, r = sl(this.hass, i, i.entityId, a), l = nl(this.hass, i, i.entityId, a), c = this._formatEventDetailSchedule(i), d = !!i.location.trim(), h = !!i.description.trim(), u = !!(i.rrule || i.recurrenceId), m = [
       ...r ? [
         {
           id: "edit",
@@ -9816,8 +9873,8 @@ let fe = class extends B {
 };
 fe.styles = [
   Y,
-  ji,
-  Fr,
+  Ui,
+  Nr,
   F`ha-card.m3e-card{background:var(--ha-card-background,var(--md-sys-color-surface,#131317));color:var(--md-sys-color-on-surface,#e4e2e7);border-radius:var(--m3e-corner-xl,28px);padding:20px;display:flex;flex-direction:column;gap:16px;box-shadow:var(--ha-card-box-shadow,none);border:var(--ha-card-border-width,0px) solid var(--ha-card-border-color,transparent)}.cal-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}.cal-range-col{display:flex;flex-direction:column;min-width:0}.cal-eyebrow{font-size:12px;font-weight:500;line-height:16px;color:var(--md-sys-color-on-surface-variant,#c5c6d1)}.cal-range-title{margin:0;font-size:26px;font-weight:500;line-height:34px;font-variant-numeric:tabular-nums;color:var(--md-sys-color-on-surface,#e4e2e7)}.cal-nav{display:flex;align-items:center;gap:4px;flex-shrink:0}.cal-month-label{font-size:14px;font-weight:500;padding:0 4px;color:var(--md-sys-color-on-surface,#e4e2e7);white-space:nowrap}.nav-icon-btn{appearance:none;border:none;width:38px;height:38px;border-radius:9999px;background:transparent;color:var(--md-sys-color-on-surface-variant,#c5c6d1);display:grid;place-items:center;cursor:pointer;transition:transform var(--m3e-spring-spatial-fast,350ms cubic-bezier(0.34,1.45,0.64,1)),background-color 150ms cubic-bezier(0.2,0,0,1)}.nav-icon-btn:hover{background:color-mix(in srgb,currentColor 10%,transparent);color:var(--md-sys-color-on-surface,#e4e2e7)}.nav-icon-btn:active{transform:scale(0.9)}.add-fab-btn{position:relative;overflow:hidden;user-select:none;appearance:none;width:68px;height:48px;border:0;padding:0;margin-left:2px;border-radius:24px;background:var(--md-sys-color-primary-container,#4c5c92);color:var(--md-sys-color-on-primary-container,#ced7ff);display:grid;place-items:center;flex-shrink:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform var(--m3e-spring-spatial-fast),border-radius 160ms cubic-bezier(0.2,0,0,1),background-color var(--m3e-spring-effects-default),color var(--m3e-spring-effects-default)}.add-fab-btn:hover{background:color-mix( in srgb,var(--md-sys-color-on-primary-container,#ced7ff) 8%,var(--md-sys-color-primary-container,#4c5c92) )}.add-fab-btn.is-pressed,.add-fab-btn:active{transform:scale(0.92);border-radius:16px}.add-fab-btn ha-icon{position:relative;z-index:1;--mdc-icon-size:26px;pointer-events:none}.cal-grid-wrap{display:flex;flex-direction:column;gap:4px}.cal-weekdays{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}.cal-weekday{font-size:12px;font-weight:500;padding:4px 0;color:var(--md-sys-color-on-surface-variant,#c5c6d1)}.cal-days-grid{display:grid;grid-template-columns:repeat(7,1fr);row-gap:4px}.day-spacer{height:40px}.day-cell{position:relative;display:flex;align-items:center;justify-content:center;height:40px}.range-band{position:absolute;top:0;bottom:0;background:var(--md-sys-color-secondary-container,#40465c)}.band-start{left:50%;right:0}.band-end{left:0;right:50%}.band-mid{left:0;right:0}.band-round-l{border-top-left-radius:9999px;border-bottom-left-radius:9999px}.band-round-r{border-top-right-radius:9999px;border-bottom-right-radius:9999px}.day-btn{appearance:none;border:none;position:relative;z-index:1;width:40px;height:40px;border-radius:9999px;background:transparent;color:var(--md-sys-color-on-surface,#e4e2e7);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:14px;font-weight:500;font-variant-numeric:tabular-nums;cursor:pointer;transition:transform var(--m3e-spring-spatial-fast,350ms cubic-bezier(0.34,1.45,0.64,1)),background-color 150ms cubic-bezier(0.2,0,0,1)}.day-btn:hover{background:var(--md-sys-color-surface-container-high,#292a2e)}.day-btn:active{transform:scale(0.9)}.day-btn.today{border:1.5px solid var(--md-sys-color-primary,#b5c4ff);color:var(--md-sys-color-primary,#b5c4ff)}.day-btn.in-range{color:var(--md-sys-color-on-secondary-container,#afb4ce)}.day-btn.selected,.day-btn.selected:hover{background:var(--md-sys-color-primary,#b5c4ff);color:var(--md-sys-color-on-primary,#1c2d60)}.day-dots{position:absolute;bottom:4px;display:flex;align-items:center;gap:2px}.day-dot{width:4px;height:4px;border-radius:9999px}.events-section{display:flex;flex-direction:column;gap:12px}.mode-bar{display:flex;align-items:center;justify-content:space-between;gap:12px}.events-count{font-size:14px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--md-sys-color-on-surface-variant,#c5c6d1)}.cal-mode-seg{flex:1;max-width:250px}.cal-mode-seg .m3e-seg-option{font-size:13px}.events-list-container{display:flex;flex-direction:column;gap:10px}.cal-group{display:flex;flex-direction:column}.cal-group-header{appearance:none;border:none;width:100%;min-height:54px;padding:8px 16px;background:var(--md-sys-color-surface-container-high,#292a2e);color:var(--md-sys-color-on-surface,#e4e2e7);display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;transition:border-radius 320ms cubic-bezier(0.2,0,0,1),background-color 180ms cubic-bezier(0.2,0,0,1)}.cal-group-header:hover{background:var(--md-sys-color-surface-container-highest,#343438)}.cal-group-header.expanded{border-radius:20px 20px 4px 4px}.cal-group-header.collapsed{border-radius:20px}.cal-group-title-wrap{display:flex;align-items:center;gap:10px;min-width:0}.cal-dot{width:10px;height:10px;border-radius:9999px;flex-shrink:0}.cal-group-name{font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cal-group-count{font-size:12px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--md-sys-color-on-surface-variant,#c5c6d1)}.cal-group-chevron-pill{width:32px;height:32px;border-radius:9999px;background:var(--md-sys-color-surface-container,#1f1f23);display:grid;place-items:center;flex-shrink:0}.cal-chevron{--mdc-icon-size:20px;transition:transform var(--m3e-spring-spatial-fast,350ms cubic-bezier(0.34,1.45,0.64,1))}.cal-chevron.rotated{transform:rotate(180deg)}.cal-group-collapse{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows 340ms cubic-bezier(0.2,0,0,1),opacity 240ms cubic-bezier(0.2,0,0,1),margin-top 340ms cubic-bezier(0.2,0,0,1)}.cal-group-collapse.expanded{grid-template-rows:1fr;opacity:1;margin-top:2px}.cal-group-collapse-inner{overflow:hidden;width:calc(100% + 40px);max-width:none;margin-inline:-20px;padding-inline:0;box-sizing:border-box}.cal-events-ul{list-style:none;width:calc(100% + 40px);max-width:none;margin:0 -20px;padding:0;box-sizing:border-box;display:flex;flex-direction:column;gap:2px}.cal-group-collapse-inner .cal-events-ul{width:100%;margin:0}.swipe-li{position:relative;overflow:hidden;margin-inline:0;width:100%;padding-inline:20px;box-sizing:border-box;user-select:none;--swipe-progress:0}.swipe-actions{position:absolute;top:0;bottom:0;right:20px;display:flex;align-items:center;gap:6px;padding-left:8px}.swipe-action-btn{appearance:none;border:none;width:48px;height:48px;border-radius:9999px;display:grid;place-items:center;cursor:pointer;opacity:var(--swipe-progress,0);transform:scale(calc(0.65 + 0.35 * var(--swipe-progress,0)));transition:transform var(--m3e-spring-spatial-fast,350ms cubic-bezier(0.34,1.45,0.64,1)),opacity 180ms cubic-bezier(0.2,0,0,1)}.swipe-action-btn.edit{background:var(--md-sys-color-secondary-container,#40465c);color:var(--md-sys-color-on-secondary-container,#afb4ce)}.swipe-action-btn.delete{background:var(--md-sys-color-error-container,#93000a);color:var(--md-sys-color-on-error-container,#ffdad6)}.event-row{position:relative;z-index:1;min-height:64px;padding:12px 16px;background:var(--md-sys-color-surface-container-high,#292a2e);display:flex;align-items:center;gap:12px;touch-action:pan-y;cursor:grab;transition:transform 350ms cubic-bezier(0.34,1.45,0.64,1),background-color 180ms cubic-bezier(0.2,0,0,1)}.event-row:hover{background:var(--md-sys-color-surface-container-highest,#343438)}.event-row:active{cursor:grabbing}.event-row.is-readonly,.event-row.is-readonly:active{cursor:pointer}.radius-single{border-radius:20px}.radius-top{border-radius:20px 20px 4px 4px}.radius-mid{border-radius:4px}.radius-bottom{border-radius:4px 4px 20px 20px}.event-icon{--mdc-icon-size:20px;color:var(--md-sys-color-on-surface-variant,#c5c6d1);flex-shrink:0}.event-content{display:flex;flex-direction:column;min-width:0;flex:1;gap:4px}.event-title{font-size:14.5px;font-weight:600;line-height:18px;letter-spacing:0.1px;color:var(--md-sys-color-on-surface,#e4e2e7);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.event-time{font-size:12px;font-weight:500;line-height:16px;letter-spacing:0.2px;color:var(--md-sys-color-on-surface-variant,#c5c6d1);font-variant-numeric:tabular-nums}.empty-state{min-height:56px;padding:12px 16px;border-radius:20px;background:var(--md-sys-color-surface-container-low,#1b1b1f);color:var(--md-sys-color-on-surface-variant,#c5c6d1);display:flex;align-items:center;gap:12px;font-size:14px}.cal-dialog-surface{padding:20px 20px 24px;display:flex;flex-direction:column;gap:16px}.popup-header{display:flex;align-items:center;justify-content:space-between;gap:8px}.popup-header-left{display:flex;align-items:center;gap:4px;min-width:0}.popup-close-btn{margin-left:-8px}.popup-title{margin:0;font-size:20px;font-weight:500;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.popup-save-btn{appearance:none;border:none;min-height:40px;padding:0 18px;border-radius:9999px;background:var(--md-sys-color-primary-container,#4c5c92);color:var(--md-sys-color-on-primary-container,#ced7ff);font-size:14px;font-weight:500;cursor:pointer;transition:transform var(--m3e-spring-spatial-fast,350ms cubic-bezier(0.34,1.45,0.64,1))}.popup-save-btn:active:not(:disabled){transform:scale(0.95)}.cal-pills-row{display:flex;flex-wrap:wrap;gap:8px}.cal-select-pill{appearance:none;border:none;min-height:36px;padding:0 12px;border-radius:12px;background:var(--md-sys-color-surface-container-high,#292a2e);color:var(--md-sys-color-on-surface-variant,#c5c6d1);font-size:12.5px;font-weight:500;display:flex;align-items:center;gap:6px;cursor:pointer}.cal-select-pill.active{border-radius:9999px;background:var(--md-sys-color-secondary-container,#40465c);color:var(--md-sys-color-on-secondary-container,#afb4ce)}.m3-filled-field{background:var(--md-sys-color-surface-container-highest,#343438);border-radius:4px 4px 0 0;border-bottom:1px solid var(--md-sys-color-on-surface-variant,#c5c6d1);padding:8px 16px 6px;min-height:56px;display:flex;flex-direction:column;justify-content:center}.m3-filled-field.with-icon{flex-direction:row;align-items:center;gap:12px}.m3-filled-field:focus-within{border-bottom:2px solid var(--md-sys-color-primary,#b5c4ff)}.m3-field-col{flex:1;display:flex;flex-direction:column;min-width:0}.m3-field-label{font-size:12px;font-weight:500;color:var(--md-sys-color-on-surface-variant,#c5c6d1)}.m3-filled-field:focus-within .m3-field-label{color:var(--md-sys-color-primary,#b5c4ff)}.m3-filled-field input{width:100%;background:transparent;border:0;outline:none;padding:2px 0 0;font-size:16px;font-weight:500;color:var(--md-sys-color-on-surface,#e4e2e7);font-family:inherit}.datetime-segmented{display:flex;flex-direction:column;gap:2px}.allday-row{min-height:56px;padding:8px 16px;border-radius:20px 20px 4px 4px;background:var(--md-sys-color-surface-container-high,#292a2e);display:flex;align-items:center;justify-content:space-between;gap:12px}.allday-label-wrap{display:flex;align-items:center;gap:12px;font-size:14.5px;font-weight:600}.native-datetime-box{padding:12px 16px;border-radius:4px 4px 20px 20px;background:var(--md-sys-color-surface-container-high,#292a2e)}.cal-dt-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.cal-time-grid{padding-top:10px}.cal-dt-field{display:flex;flex-direction:column;gap:4px;min-width:0}.cal-dt-label{font-size:11.5px;font-weight:500;color:var(--md-sys-color-on-surface-variant,#c5c6d1);padding-left:2px}.cal-dt-input{width:100%;min-height:44px;padding:8px 12px;box-sizing:border-box;border-radius:14px;border:1px solid var(--md-sys-color-outline-variant,#44474e);background:var(--md-sys-color-surface-container-highest,#343438);color:var(--md-sys-color-on-surface,#e4e2e7);font-family:inherit;font-size:14px;font-weight:500;font-variant-numeric:tabular-nums;outline:none;transition:border-color 160ms cubic-bezier(0.2,0,0,1),background-color 160ms cubic-bezier(0.2,0,0,1)}.cal-dt-input:focus{border-color:var(--md-sys-color-primary,#b5c4ff)}.popup-error{font-size:13px;color:var(--md-sys-color-error,#ffb4ab);padding:4px 4px 0}.popup-footer{padding-top:4px}.popup-delete-btn{appearance:none;border:none;width:100%;min-height:48px;padding:0 16px;border-radius:9999px;background:var(--md-sys-color-error-container,#93000a);color:var(--md-sys-color-on-error-container,#ffdad6);font-size:14px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;transition:transform var(--m3e-spring-spatial-fast,350ms cubic-bezier(0.34,1.45,0.64,1))}.popup-delete-btn:active:not(:disabled){transform:scale(0.96)}ha-card.m3e-card.is-picker-hidden{gap:10px}.mode-bar-actions{display:inline-flex;align-items:center;gap:8px;flex-shrink:0}.cal-compact-wrap{display:flex;flex-direction:column;gap:8px}.cal-compact-header{display:flex;align-items:center;justify-content:space-between;gap:8px}.cal-compact-title-wrap{display:inline-flex;align-items:center;gap:8px;min-width:0}.cal-compact-month{font-size:16px;font-weight:500;color:var(--md-sys-color-on-surface,#e4e2e7);white-space:nowrap}.compact-today-chip{appearance:none;border:1px solid var(--md-sys-color-outline-variant,#44474e);background:var(--md-sys-color-surface-container-high,#282a2f);color:var(--md-sys-color-primary,#b5c4ff);height:26px;padding:0 10px;border-radius:9999px;font-size:12px;font-weight:500;cursor:pointer}.nav-icon-btn.is-compact{width:34px;height:34px}.add-fab-btn.is-compact{width:34px;height:34px}.compact-expand-btn ha-icon{transition:transform 220ms cubic-bezier(0.2,0,0,1)}.compact-expand-btn.is-expanded ha-icon{transform:rotate(180deg)}.cal-week-strip{display:grid;grid-template-columns:repeat(7,1fr);gap:2px 0}.compact-day-col{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}.compact-day-col .day-cell{width:100%}.event-detail-body{display:flex;flex-direction:column;gap:4px;padding-bottom:8px}.event-detail-hero{display:flex;align-items:flex-start;gap:16px;padding:4px 0 14px}.event-detail-dot{width:16px;height:16px;border-radius:5px;flex-shrink:0;margin:6px 4px 0}.event-detail-hero-col{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}.event-detail-title{margin:0;font-size:22px;font-weight:500;line-height:28px;color:var(--md-sys-color-on-surface,#e4e2e7);overflow-wrap:anywhere}.event-detail-cal-name{font-size:13px;font-weight:500;line-height:18px;color:var(--md-sys-color-on-surface-variant,#c5c6d1)}.event-detail-row{display:flex;align-items:flex-start;gap:16px;padding:10px 0;color:var(--md-sys-color-on-surface,#e4e2e7)}.event-detail-icon{width:24px;height:24px;flex-shrink:0;display:grid;place-items:center;color:var(--md-sys-color-on-surface-variant,#c5c6d1);--mdc-icon-size:20px}.event-detail-col{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}.event-detail-primary{font-size:15px;font-weight:500;line-height:22px;color:var(--md-sys-color-on-surface,#e4e2e7)}.event-detail-secondary{font-size:13.5px;line-height:20px;color:var(--md-sys-color-on-surface-variant,#c5c6d1)}.event-detail-text{font-size:14.5px;line-height:22px;overflow-wrap:anywhere}.event-detail-desc{font-size:14.5px;line-height:22px;white-space:pre-wrap;overflow-wrap:anywhere}.event-detail-confirm-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;padding:10px 14px;border-radius:16px;background:var(--md-sys-color-error-container,#93000a);color:var(--md-sys-color-on-error-container,#ffdad6);font-size:13px;font-weight:500}.event-detail-cancel-del{appearance:none;border:none;padding:6px 12px;border-radius:9999px;background:color-mix(in srgb,currentColor 14%,transparent);color:inherit;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}`
 ];
 ve([
@@ -9904,10 +9961,10 @@ const sg = /* @__PURE__ */ new Set([
   "sound",
   "vibration",
   "opening"
-]), Cd = /(person|vehicle|car|pet|animal|motion|package|visitor|doorbell|cry|face|human|detect)/i;
-let al = null;
-function _h() {
-  return typeof customElements > "u" ? Promise.resolve(!1) : customElements.get("ha-camera-stream") ? Promise.resolve(!0) : (al || (al = (async () => {
+]), Sd = /(person|vehicle|car|pet|animal|motion|package|visitor|doorbell|cry|face|human|detect)/i;
+let ol = null;
+function bh() {
+  return typeof customElements > "u" ? Promise.resolve(!1) : customElements.get("ha-camera-stream") ? Promise.resolve(!0) : (ol || (ol = (async () => {
     try {
       const e = window.loadCardHelpers;
       return typeof e == "function" && (await e()).createCardElement({
@@ -9921,16 +9978,16 @@ function _h() {
     } catch {
       return !!customElements.get("ha-camera-stream");
     }
-  })()), al);
+  })()), ol);
 }
-const Md = /* @__PURE__ */ new WeakMap();
-function bh(e, t, i) {
+const kd = /* @__PURE__ */ new WeakMap();
+function vh(e, t, i) {
   if (Array.isArray(i) && i.length > 0)
     return Array.from(new Set(i.filter((c) => typeof c == "string" && c.trim())));
   if (!e?.states || !t) return [];
   const s = e.entities, n = s ?? e.states;
-  let o = Md.get(n);
-  o || (o = /* @__PURE__ */ new Map(), Md.set(n, o));
+  let o = kd.get(n);
+  o || (o = /* @__PURE__ */ new Map(), kd.set(n, o));
   const a = o.get(t);
   if (a) return a;
   const r = s?.[t]?.device_id ?? null, l = [];
@@ -9940,11 +9997,11 @@ function bh(e, t, i) {
       const h = e.states[c];
       if (!h) continue;
       const u = String(h.attributes?.device_class ?? "").toLowerCase(), m = String(h.attributes?.friendly_name ?? "");
-      (sg.has(u) || Cd.test(c) || Cd.test(m)) && l.push(c);
+      (sg.has(u) || Sd.test(c) || Sd.test(m)) && l.push(c);
     }
   return l.sort(), o.set(t, l), l;
 }
-function Ed(e) {
+function Cd(e) {
   switch (e) {
     case "primary":
       return "var(--md-sys-color-primary)";
@@ -9985,12 +10042,12 @@ function ag(e, t, i, s) {
     kind: "muted",
     tone: "muted"
   } : {
-    label: ur(e, t, i),
+    label: hr(e, t, i),
     kind: "state",
     tone: "secondary"
   };
 }
-function Td(e) {
+function Md(e) {
   if (typeof e.lu == "number" && Number.isFinite(e.lu)) return e.lu * 1e3;
   const t = e.last_changed || e.last_updated;
   if (!t) return null;
@@ -10029,7 +10086,7 @@ async function rg(e, t, i, s, n = "it") {
   for (const S of i) {
     const k = u.get(S) ?? [], $ = e.states[S], C = String($?.attributes?.friendly_name || S.replace(/^binary_sensor\./, "")), M = ng(S, $), P = og(S, $, n), I = [];
     for (const T of k) {
-      const R = Td(T);
+      const R = Md(T);
       if (R === null) continue;
       const V = String(T.state ?? T.s ?? "").toLowerCase(), L = Math.max(c, Math.min(d, R));
       I.length > 0 && I[I.length - 1].state === V || I.push({ state: V, ts: L });
@@ -10050,7 +10107,7 @@ async function rg(e, t, i, s, n = "it") {
         isUnavailable: !1,
         kind: "detection",
         tone: M,
-        color: Ed(M)
+        color: Cd(M)
       });
     }
   }
@@ -10058,7 +10115,7 @@ async function rg(e, t, i, s, n = "it") {
     v?.attributes?.friendly_name || t.replace(/^camera\./, "")
   ), y = [];
   for (const S of _) {
-    const k = Td(S);
+    const k = Md(S);
     if (k === null) continue;
     const $ = String(S.state ?? S.s ?? ""), C = Math.max(c, Math.min(d, k));
     y.length > 0 && y[y.length - 1].state === $ || y.push({ state: $, ts: C });
@@ -10078,7 +10135,7 @@ async function rg(e, t, i, s, n = "it") {
       isUnavailable: Bn(k.state),
       kind: C.kind,
       tone: C.tone,
-      color: Ed(C.tone)
+      color: Cd(C.tone)
     });
   }
   return m.sort((S, k) => k.startMs !== S.startMs ? k.startMs - S.startMs : S.kind === "detection" && k.kind !== "detection" ? -1 : k.kind === "detection" && S.kind !== "detection" ? 1 : 0), m;
@@ -10091,14 +10148,14 @@ function Xa(e) {
   const t = String(e.state ?? "").trim().toLowerCase();
   return t === "unavailable" || t === "unknown" || t === "off" || t === "";
 }
-function Fl(e, t = 0) {
+function Rl(e, t = 0) {
   const i = String(e?.attributes?.entity_picture ?? "").trim();
   if (!i) return "";
   if (!t) return i;
   const s = i.includes("?") ? "&" : "?";
   return `${i}${s}_m3e_cb=${t}`;
 }
-function Bl(e, t) {
+function Nl(e, t) {
   if (!e) return "";
   const i = e.last_updated || e.last_changed;
   if (!i) return "";
@@ -10124,7 +10181,7 @@ function Ja(e) {
   const t = e.getFullYear(), i = String(e.getMonth() + 1).padStart(2, "0"), s = String(e.getDate()).padStart(2, "0");
   return `${t}-${i}-${s}`;
 }
-function rl(e, t) {
+function al(e, t) {
   const [i, s, n] = e.split("-").map(Number), o = new Date(i || 2026, (s || 1) - 1, n || 1);
   return o.setDate(o.getDate() + t), Ja(o);
 }
@@ -10142,7 +10199,7 @@ let ks = class extends B {
     ));
   }
   _formatLabel(e) {
-    const t = Ja(/* @__PURE__ */ new Date()), i = rl(t, -1), s = this.locale === "it";
+    const t = Ja(/* @__PURE__ */ new Date()), i = al(t, -1), s = this.locale === "it";
     if (e === t) return s ? "Oggi" : "Today";
     if (e === i) return s ? "Ieri" : "Yesterday";
     const [n, o, a] = e.split("-").map(Number), r = new Date(n || 2026, (o || 1) - 1, a || 1);
@@ -10174,7 +10231,7 @@ let ks = class extends B {
           aria-label=${e ? "Giorno precedente" : "Previous day"}
           ?disabled=${this.disabled}
           @pointerdown=${z}
-          @click=${() => this._emit(rl(this.value, -1))}
+          @click=${() => this._emit(al(this.value, -1))}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path fill="currentColor" d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z" />
@@ -10208,7 +10265,7 @@ let ks = class extends B {
           aria-label=${e ? "Giorno successivo" : "Next day"}
           ?disabled=${t}
           @pointerdown=${z}
-          @click=${() => this._emit(rl(this.value, 1))}
+          @click=${() => this._emit(al(this.value, 1))}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path fill="currentColor" d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" />
@@ -10245,10 +10302,10 @@ var pg = Object.defineProperty, hg = Object.getOwnPropertyDescriptor, Ie = (e, t
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && pg(t, i, n), n;
 };
-const Pd = (e) => String(e).padStart(2, "0"), ll = (e) => `${e.getFullYear()}-${Pd(e.getMonth() + 1)}-${Pd(e.getDate())}`;
+const Ed = (e) => String(e).padStart(2, "0"), rl = (e) => `${e.getFullYear()}-${Ed(e.getMonth() + 1)}-${Ed(e.getDate())}`;
 let we = class extends B {
   constructor() {
-    super(...arguments), this.open = !1, this.entityId = "", this.titleOverride = "", this.showTimeline = !0, this.showDeviceSelectors = !1, this.showDeviceEntities = !1, this.streamState = "auto", this._selectedDateKey = ll(/* @__PURE__ */ new Date()), this._segments = [], this._loadingTimeline = !1, this._detectionsOnly = !1, this._compactDensity = !1, this._selectedSegId = null, this._internalStreamPhase = "loading", this._muted = !0, this._cacheBust = 0, this._isFullscreen = !1, this._streamEl = null, this._loadToken = 0, this._streamTimer = null, this._onFullscreenChange = () => {
+    super(...arguments), this.open = !1, this.entityId = "", this.titleOverride = "", this.showTimeline = !0, this.showDeviceSelectors = !1, this.showDeviceEntities = !1, this.streamState = "auto", this._selectedDateKey = rl(/* @__PURE__ */ new Date()), this._segments = [], this._loadingTimeline = !1, this._detectionsOnly = !1, this._compactDensity = !1, this._selectedSegId = null, this._internalStreamPhase = "loading", this._muted = !0, this._cacheBust = 0, this._isFullscreen = !1, this._streamEl = null, this._loadToken = 0, this._streamTimer = null, this._onFullscreenChange = () => {
       const e = document.fullscreenElement, t = !!(e && (e === this._viewportEl || e === this));
       this._isFullscreen = t, this._streamEl && (this._streamEl.fitMode = t ? "contain" : "cover");
     };
@@ -10272,7 +10329,7 @@ let we = class extends B {
     return this.streamState !== "auto" ? this.streamState : Xa(this._entity) ? "unavailable" : this._internalStreamPhase;
   }
   updated(e) {
-    super.updated(e), e.has("open") && this.open ? (this._selectedDateKey = ll(/* @__PURE__ */ new Date()), this._selectedSegId = null, this._initStream(), this.showTimeline && this._loadTimeline()) : this.open && (e.has("entityId") || e.has("_selectedDateKey")) && this.showTimeline && this._loadTimeline(), this.open && (e.has("hass") || e.has("_muted") || e.has("streamState")) && this._syncStreamElement();
+    super.updated(e), e.has("open") && this.open ? (this._selectedDateKey = rl(/* @__PURE__ */ new Date()), this._selectedSegId = null, this._initStream(), this.showTimeline && this._loadTimeline()) : this.open && (e.has("entityId") || e.has("_selectedDateKey")) && this.showTimeline && this._loadTimeline(), this.open && (e.has("hass") || e.has("_muted") || e.has("streamState")) && this._syncStreamElement();
   }
   async _initStream() {
     if (this._clearStreamTimer(), Xa(this._entity)) {
@@ -10280,14 +10337,14 @@ let we = class extends B {
       return;
     }
     this._internalStreamPhase = "loading";
-    const e = await _h();
+    const e = await bh();
     if (await this.updateComplete, !!this.open)
       if (e)
         this._mountStreamElement(), this._streamTimer = window.setTimeout(() => {
           this._streamTimer = null, Xa(this._entity) || (this._internalStreamPhase = "live");
         }, 280);
       else {
-        const t = Fl(this._entity, this._cacheBust);
+        const t = Rl(this._entity, this._cacheBust);
         this._internalStreamPhase = t ? "live" : "unavailable";
       }
   }
@@ -10308,7 +10365,7 @@ let we = class extends B {
     if (!this.hass || !this.entityId) return;
     const e = ++this._loadToken;
     this._loadingTimeline = !0;
-    const [t, i, s] = this._selectedDateKey.split("-").map(Number), n = new Date(t, (i || 1) - 1, s || 1), o = bh(this.hass, this.entityId, this.eventEntities);
+    const [t, i, s] = this._selectedDateKey.split("-").map(Number), n = new Date(t, (i || 1) - 1, s || 1), o = vh(this.hass, this.entityId, this.eventEntities);
     try {
       const a = await rg(
         this.hass,
@@ -10352,7 +10409,7 @@ let we = class extends B {
     return i.slice(0, 8);
   }
   render() {
-    const e = this._locale === "it", t = this.hass?.language || (e ? "it-IT" : "en-US"), i = this._entity, s = this.titleOverride || String(i?.attributes?.friendly_name || this.entityId.replace(/^camera\./, "")), n = this._effectiveStreamPhase, o = Bl(i, this._locale), a = n === "live" ? "Live" : n === "loading" ? e ? "Connessione…" : "Connecting…" : o || (e ? "Non disponibile" : "Unavailable"), r = Fl(i, this._cacheBust), l = lg(this._segments, this._detectionsOnly), c = this._getRelatedDeviceEntities(), d = this.showTimeline || this.showDeviceSelectors || c.length > 0, h = ll(/* @__PURE__ */ new Date());
+    const e = this._locale === "it", t = this.hass?.language || (e ? "it-IT" : "en-US"), i = this._entity, s = this.titleOverride || String(i?.attributes?.friendly_name || this.entityId.replace(/^camera\./, "")), n = this._effectiveStreamPhase, o = Nl(i, this._locale), a = n === "live" ? "Live" : n === "loading" ? e ? "Connessione…" : "Connecting…" : o || (e ? "Non disponibile" : "Unavailable"), r = Rl(i, this._cacheBust), l = lg(this._segments, this._detectionsOnly), c = this._getRelatedDeviceEntities(), d = this.showTimeline || this.showDeviceSelectors || c.length > 0, h = rl(/* @__PURE__ */ new Date());
     return p`
       <m3e-dialog
         class="camera-popup-dialog"
@@ -10553,7 +10610,7 @@ let we = class extends B {
                                     </span>
 
                                     <span class="cam-tl-dur">
-                                      ${mr(u.durationMs)}
+                                      ${ur(u.durationMs)}
                                     </span>
                                   </button>
                                 `;
@@ -10666,7 +10723,7 @@ var ug = Object.defineProperty, mg = Object.getOwnPropertyDescriptor, Ls = (e, t
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && ug(t, i, n), n;
 };
-let Bi = class extends B {
+let Hi = class extends B {
   constructor() {
     super(...arguments), this._popupMounted = !1, this._popupOpen = !1, this._liveReady = !1, this._cacheBust = 0, this._streamEl = null, this._refreshTimer = null;
   }
@@ -10734,7 +10791,7 @@ let Bi = class extends B {
       this._liveReady = !1;
       return;
     }
-    !await _h() || !this.isConnected || (await this.updateComplete, this._mountStreamElement(), this._liveReady = !0);
+    !await bh() || !this.isConnected || (await this.updateComplete, this._mountStreamElement(), this._liveReady = !0);
   }
   _mountStreamElement() {
     const e = this._streamSlotEl;
@@ -10757,13 +10814,13 @@ let Bi = class extends B {
     if (e) return i ? "Non disponibile" : "Unavailable";
     if (t) return i ? "Streaming attivo" : "Live streaming";
     if (this.hass && this._config?.entity) {
-      const n = bh(
+      const n = vh(
         this.hass,
         this._config.entity,
         this._config.event_entities
       ).find((o) => this.hass?.states?.[o]?.state === "on");
       if (n) {
-        const o = this.hass.states[n], a = String(o?.attributes?.friendly_name || n.replace(/^binary_sensor\./, "")), r = Bl(o, this._locale);
+        const o = this.hass.states[n], a = String(o?.attributes?.friendly_name || n.replace(/^binary_sensor\./, "")), r = Nl(o, this._locale);
         return i ? `Ultimo evento: ${a}${r ? ` • ${r}` : ""}` : `Last event: ${a}${r ? ` • ${r}` : ""}`;
       }
     }
@@ -10771,7 +10828,7 @@ let Bi = class extends B {
   }
   render() {
     if (!this._config) return g;
-    const e = this._locale === "it", t = this._entity, i = this._config.name || String(t?.attributes?.friendly_name || this._config.entity.replace(/^camera\./, "")), s = Xa(t), n = !s && (this._config.camera_view === "live" || String(t?.state ?? "").toLowerCase() === "streaming"), o = Fl(t, this._cacheBust), a = Bl(t, this._locale), r = this._resolveSubtitle(s, n), l = this._config.aspect_ratio ?? "4/3";
+    const e = this._locale === "it", t = this._entity, i = this._config.name || String(t?.attributes?.friendly_name || this._config.entity.replace(/^camera\./, "")), s = Xa(t), n = !s && (this._config.camera_view === "live" || String(t?.state ?? "").toLowerCase() === "streaming"), o = Rl(t, this._cacheBust), a = Nl(t, this._locale), r = this._resolveSubtitle(s, n), l = this._config.aspect_ratio ?? "4/3";
     return p`
       <ha-card
         class="m3e-camera-card ${s ? "is-unavailable" : ""} ${n ? "is-live" : "is-stale"}"
@@ -10860,42 +10917,42 @@ let Bi = class extends B {
     `;
   }
 };
-Bi.styles = [
+Hi.styles = [
   Y,
   F`:host{display:block;width:100%}ha-card.m3e-camera-card{position:relative;background:var(--md-sys-color-surface-container-low,#1d1b20);color:var(--md-sys-color-on-surface,#e6e0e9);border-radius:var(--md-sys-shape-corner-extra-large,28px);overflow:hidden;isolation:isolate;contain:layout paint;cursor:pointer;border:var(--ha-card-border-width,0px) solid var(--ha-card-border-color,transparent);box-shadow:var(--ha-card-box-shadow,none)}.media-stage{position:relative;width:100%;min-height:180px;background:var(--md-sys-color-surface-container-lowest,#0e0e11);overflow:hidden}.media-img,.card-stream-slot,.card-ha-stream{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}.card-stream-slot{opacity:0;transition:opacity 220ms ease}.card-stream-slot.is-ready{opacity:1}.media-unavail,.media-placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--md-sys-color-on-surface-variant,#cac4d0);font-size:13px;--mdc-icon-size:32px}.scrim-top{position:absolute;inset:0 0 auto 0;height:76px;pointer-events:none;z-index:2;background:linear-gradient( to bottom,color-mix(in srgb,var(--md-sys-color-scrim,#000000) 58%,transparent) 0%,transparent 100% )}.scrim-bottom{position:absolute;inset:auto 0 0 0;height:112px;pointer-events:none;z-index:2;background:linear-gradient( to top,color-mix(in srgb,var(--md-sys-color-scrim,#000000) 76%,transparent) 0%,transparent 100% )}.status-pill{position:absolute;top:14px;left:14px;z-index:3;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:9999px;background:color-mix(in srgb,var(--md-sys-color-scrim,#000000) 58%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#ffffff;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;--mdc-icon-size:14px}.status-pill.is-error{background:var(--md-sys-color-error-container,#93000a);color:var(--md-sys-color-on-error-container,#ffdad6)}.live-dot{width:7px;height:7px;border-radius:9999px;background:var(--md-sys-color-primary,#a8c7fa);animation:cam-card-pulse 1.5s ease-in-out infinite}.stale-spinner{color:var(--md-sys-color-primary,#a8c7fa);animation:cam-card-spin 1.1s linear infinite}.bottom-overlay{position:absolute;left:16px;right:16px;bottom:14px;z-index:3;display:flex;align-items:flex-end;justify-content:space-between;gap:12px}.title-col{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto}.cam-title{font-size:18px;font-weight:600;line-height:24px;color:#ffffff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cam-subtitle{font-size:13px;line-height:18px;color:rgba(255,255,255,0.84);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.expand-btn{appearance:none;border:0;flex-shrink:0;width:48px;height:48px;border-radius:9999px;background:var(--md-sys-color-surface-container-high,#2b2930);color:var(--md-sys-color-on-surface,#e6e0e9);display:grid;place-items:center;cursor:pointer;--mdc-icon-size:22px}@keyframes cam-card-pulse{0%,100%{opacity:1}50%{opacity:0.35}}@keyframes cam-card-spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.live-dot,.stale-spinner{animation:none}}`
 ];
 Ls([
   w({ attribute: !1 })
-], Bi.prototype, "hass", 2);
+], Hi.prototype, "hass", 2);
 Ls([
   b()
-], Bi.prototype, "_config", 2);
+], Hi.prototype, "_config", 2);
 Ls([
   b()
-], Bi.prototype, "_popupMounted", 2);
+], Hi.prototype, "_popupMounted", 2);
 Ls([
   b()
-], Bi.prototype, "_popupOpen", 2);
+], Hi.prototype, "_popupOpen", 2);
 Ls([
   b()
-], Bi.prototype, "_liveReady", 2);
+], Hi.prototype, "_liveReady", 2);
 Ls([
   b()
-], Bi.prototype, "_cacheBust", 2);
+], Hi.prototype, "_cacheBust", 2);
 Ls([
   U(".card-stream-slot")
-], Bi.prototype, "_streamSlotEl", 2);
-Bi = Ls([
+], Hi.prototype, "_streamSlotEl", 2);
+Hi = Ls([
   H("m3e-camera-card")
-], Bi);
+], Hi);
 /**
  * @license
  * Copyright 2018 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const vh = "important", fg = " !" + vh, Oe = Ir(class extends Ar {
+const yh = "important", fg = " !" + yh, Oe = Pr(class extends Ir {
   constructor(e) {
-    if (super(e), e.type !== Pr.ATTRIBUTE || e.name !== "style" || e.strings?.length > 2) throw Error("The `styleMap` directive must be used in the `style` attribute and must be the only part in the attribute.");
+    if (super(e), e.type !== Tr.ATTRIBUTE || e.name !== "style" || e.strings?.length > 2) throw Error("The `styleMap` directive must be used in the `style` attribute and must be the only part in the attribute.");
   }
   render(e) {
     return Object.keys(e).reduce((t, i) => {
@@ -10912,7 +10969,7 @@ const vh = "important", fg = " !" + vh, Oe = Ir(class extends Ar {
       if (n != null) {
         this.ft.add(s);
         const o = typeof n == "string" && n.endsWith(fg);
-        s.includes("-") || o ? i.setProperty(s, o ? n.slice(0, -11) : n, o ? vh : "") : i[s] = n;
+        s.includes("-") || o ? i.setProperty(s, o ? n.slice(0, -11) : n, o ? yh : "") : i[s] = n;
       }
     }
     return Xi;
@@ -10923,7 +10980,7 @@ var gg = Object.defineProperty, _g = Object.getOwnPropertyDescriptor, Ti = (e, t
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && gg(t, i, n), n;
 };
-const Id = {
+const Td = {
   blue: "#4285F4",
   amber: "#F9AB00",
   coral: "#E8715A",
@@ -10932,7 +10989,7 @@ const Id = {
   teal: "#12B5CB",
   pink: "#F538A0",
   grey: "#80868B"
-}, Ad = [
+}, Pd = [
   "var(--md-sys-color-primary, #4285f4)",
   "#34A853",
   "#F9AB00",
@@ -10941,7 +10998,7 @@ const Id = {
   "#E8715A",
   "#F538A0"
 ];
-function cl(e) {
+function ll(e) {
   if (e == null || e === "") return null;
   const t = Number(String(e).replace(",", ".").trim());
   return Number.isFinite(t) && t >= 0 ? t : null;
@@ -10951,7 +11008,7 @@ function Oi(e, t, i = !1) {
   return t ? t === "%" || t === "°C" || t === "°F" ? `${s}${t}` : `${s} ${t}` : s;
 }
 function bg(e, t) {
-  return e && Id[e] ? Id[e] : e && (e.startsWith("#") || e.startsWith("rgb") || e.startsWith("var(")) ? e : Ad[t % Ad.length];
+  return e && Td[e] ? Td[e] : e && (e.startsWith("#") || e.startsWith("rgb") || e.startsWith("var(")) ? e : Pd[t % Pd.length];
 }
 let Wt = class extends B {
   constructor() {
@@ -10961,7 +11018,7 @@ let Wt = class extends B {
     return await Promise.resolve().then(() => tx), document.createElement("m3e-distribution-card-editor");
   }
   static getStubConfig(e) {
-    const t = e ? Object.keys(e.states).filter((i) => i.startsWith("sensor.") && cl(e.states[i]?.state) !== null).slice(0, 3) : [];
+    const t = e ? Object.keys(e.states).filter((i) => i.startsWith("sensor.") && ll(e.states[i]?.state) !== null).slice(0, 3) : [];
     return {
       type: "custom:m3e-distribution-card",
       title: "Storage & Resources",
@@ -11025,7 +11082,7 @@ let Wt = class extends B {
     let i = this._config?.unit?.trim() || "", s = !1;
     const n = [];
     t.forEach((k, $) => {
-      const C = this.hass?.states[k.entity], M = cl(C?.state) ?? 0, P = String(C?.attributes.unit_of_measurement ?? "").trim(), I = String(C?.attributes.device_class ?? "").toLowerCase();
+      const C = this.hass?.states[k.entity], M = ll(C?.state) ?? 0, P = String(C?.attributes.unit_of_measurement ?? "").trim(), I = String(C?.attributes.device_class ?? "").toLowerCase();
       (I === "energy" || I === "power") && (s = !0), !i && P && (i = P);
       const T = k.name?.trim() || String(C?.attributes.friendly_name || k.entity), R = /^(k?wh|mwh|w|kw|mw)$/i.test(P || i), V = k.icon?.trim() || String(
         C?.attributes.icon || (k.is_free ? "mdi:check-circle-outline" : s || R ? "mdi:flash" : "mdi:circle-slice-8")
@@ -11077,7 +11134,7 @@ let Wt = class extends B {
     });
     const l = r.filter((k) => !k.isFree).reduce((k, $) => k + $.value, 0), c = r.filter((k) => k.isFree).reduce((k, $) => k + $.value, 0);
     let d = 0;
-    this._config?.total_entity && this.hass?.states[this._config.total_entity] ? d = cl(this.hass.states[this._config.total_entity]?.state) ?? 0 : typeof this._config?.total == "number" && this._config.total > 0 && (d = this._config.total);
+    this._config?.total_entity && this.hass?.states[this._config.total_entity] ? d = ll(this.hass.states[this._config.total_entity]?.state) ?? 0 : typeof this._config?.total == "number" && this._config.total > 0 && (d = this._config.total);
     const h = l + c;
     d <= 0 ? d = h : d < l && (d = h > d ? h : l);
     const u = Math.max(0, d - l - c), m = this._config?.show_free_segment !== !1 && c === 0 && u > 1e-4, f = r.filter((k) => !k.isFree);
@@ -11125,7 +11182,7 @@ let Wt = class extends B {
         if (t) return;
         this._popupOpen = !1;
       }
-      this._popupOpen = !0, this._isClosing = !1, await this.updateComplete, this._dialogEl && ni(this._dialogEl, this._surfaceEl ?? null, {
+      this._popupOpen = !0, this._isClosing = !1, await this.updateComplete, this._dialogEl && oi(this._dialogEl, this._surfaceEl ?? null, {
         originRect: this._cardEl?.getBoundingClientRect() ?? null,
         onRequestClose: () => this._closePopup(),
         onForceReset: () => {
@@ -11135,12 +11192,12 @@ let Wt = class extends B {
     }
   }
   _closePopup() {
-    !this._dialogEl || this._isClosing || (this._isClosing = !0, oi(this._dialogEl, this._surfaceEl ?? null, () => {
+    !this._dialogEl || this._isClosing || (this._isClosing = !0, ai(this._dialogEl, this._surfaceEl ?? null, () => {
       this._popupOpen = !1, this._isClosing = !1, this._activeSegKey = null;
     }));
   }
   _dispatchMoreInfo(e) {
-    ac(
+    nc(
       this._dialogEl,
       this._surfaceEl ?? null,
       () => {
@@ -11251,7 +11308,7 @@ let Wt = class extends B {
         @cancel=${(a) => {
       a.preventDefault(), this._closePopup();
     }}
-        @touchmove=${(a) => si(a, this._dialogEl)}
+        @touchmove=${(a) => ni(a, this._dialogEl)}
       >
         ${this._popupOpen ? p`
               <div class="m3e-dialog-surface dist-sheet">
@@ -11480,7 +11537,7 @@ let Wt = class extends B {
 };
 Wt.styles = [
   Y,
-  ji,
+  Ui,
   F`.dist-card{min-height:92px;padding:14px 16px;display:flex;flex-direction:column;gap:12px;cursor:pointer;outline:none}.dist-card:focus-visible,.icon-btn:focus-visible,.seg-row:focus-visible{outline:2px solid var(--md-sys-color-primary);outline-offset:2px}.state-layer{position:absolute;inset:0;pointer-events:none;background:currentColor;opacity:0;transition:opacity var(--m3e-spring-effects-fast)}.dist-card:hover>.state-layer{opacity:0.08}.dist-card.is-pressed>.state-layer{opacity:0.12}.dist-header{position:relative;z-index:1;display:flex;align-items:center;gap:12px}.dist-avatar{flex:0 0 44px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--md-sys-color-secondary-container);color:var(--md-sys-color-on-secondary-container)}.dist-avatar.is-warn{background:var(--md-sys-color-error-container);color:var(--md-sys-color-on-error-container)}.dist-avatar ha-icon{--mdc-icon-size:22px}.dist-title-col{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}.dist-title{font-size:15.5px;font-weight:600;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dist-sub{font-size:12.5px;font-weight:500;color:var(--md-sys-color-on-surface-variant);font-variant-numeric:tabular-nums}.dist-pct-pill{flex:0 0 auto;height:30px;padding:0 12px;border-radius:9999px;background:var(--md-sys-color-primary-container);color:var(--md-sys-color-on-primary-container);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;display:inline-flex;align-items:center}.dist-pct-pill.is-warn{background:var(--md-sys-color-error-container);color:var(--md-sys-color-on-error-container)}.dist-chev{--mdc-icon-size:20px;color:var(--md-sys-color-on-surface-variant);flex-shrink:0}.seg-bar{position:relative;z-index:1;width:100%;height:14px;display:flex;gap:3px}.seg-bar.large{height:18px;gap:4px}.seg-slice{height:100%;min-width:4px;border-radius:3px;transition:width var(--m3e-spring-spatial-default)}.seg-slice:first-child{border-top-left-radius:8px;border-bottom-left-radius:8px}.seg-slice:last-child{border-top-right-radius:8px;border-bottom-right-radius:8px}.seg-slice.is-free{background:var(--md-sys-color-surface-container-highest)}.dist-legend{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:6px 14px}.legend-item{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--md-sys-color-on-surface-variant);font-variant-numeric:tabular-nums}.legend-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}.legend-name{font-weight:500;color:var(--md-sys-color-on-surface)}.legend-item.is-free .legend-name{color:var(--md-sys-color-on-surface-variant)}.dialog-header{display:flex;align-items:flex-start;gap:12px}.icon-btn{flex:0 0 44px;width:44px;height:44px;border:0;padding:0;border-radius:9999px;background:transparent;color:var(--md-sys-color-on-surface);display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color 150ms cubic-bezier(0.2,0,0,1)}.icon-btn:hover{background:color-mix(in srgb,currentColor 8%,transparent)}.dialog-title-wrap{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}.dialog-title{font-size:20px;font-weight:500;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dialog-sub{font-size:12px;font-weight:500;color:var(--md-sys-color-on-surface-variant);opacity:0.85}.hero-card{padding:16px;border-radius:24px;background:var(--md-sys-color-surface-container-high);display:flex;flex-direction:column;gap:12px}.hero-card.is-warn{background:var(--md-sys-color-error-container);color:var(--md-sys-color-on-error-container)}.hero-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.hero-nums{display:flex;align-items:baseline;gap:6px;font-variant-numeric:tabular-nums}.hero-used{font-size:26px;font-weight:600}.hero-total{font-size:14px;opacity:0.78}.hero-pct{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}.seg-list{display:flex;flex-direction:column;gap:2px}.seg-row{appearance:none;border:0;width:100%;text-align:left;font:inherit;padding:13px 16px;border-radius:4px;background:var(--md-sys-color-surface-container-high);color:var(--md-sys-color-on-surface);display:flex;flex-direction:column;gap:8px;transition:background-color var(--m3e-spring-effects-fast)}.seg-row.is-clickable{cursor:pointer}.seg-row.is-clickable:hover{background:var(--md-sys-color-surface-container-highest)}.seg-row:first-child{border-top-left-radius:20px;border-top-right-radius:20px}.seg-row:last-child{border-bottom-left-radius:20px;border-bottom-right-radius:20px}.seg-row-main{display:flex;align-items:center;gap:10px}.seg-row-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}.seg-row-main ha-icon{--mdc-icon-size:18px;color:var(--md-sys-color-on-surface-variant);flex-shrink:0}.seg-row-name{flex:1 1 auto;min-width:0;font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.seg-row-right{display:flex;align-items:center;gap:8px;flex-shrink:0;font-variant-numeric:tabular-nums}.seg-row-val{font-size:14px;font-weight:600}.seg-row-pct{font-size:12px;color:var(--md-sys-color-on-surface-variant)}.seg-members{display:flex;flex-wrap:wrap;gap:6px;padding-left:20px}.member-pill{padding:4px 10px;border-radius:9999px;background:var(--md-sys-color-surface);font-size:12px;display:inline-flex;align-items:center;gap:6px;cursor:pointer}.donut-stage{position:relative;width:180px;height:180px;align-self:center;display:grid;place-items:center;margin:4px 0}.donut-svg{width:180px;height:180px;transform:rotate(-90deg)}.donut-center{position:absolute;inset:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2px;pointer-events:none}.donut-total{font-size:22px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}.donut-sub{font-size:11.5px;color:var(--md-sys-color-on-surface-variant)}.donut-pct{font-size:12.5px;font-weight:600;color:var(--md-sys-color-primary);font-variant-numeric:tabular-nums}.breakdown-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.breakdown-title{font-size:13.5px;font-weight:600;color:var(--md-sys-color-on-surface-variant)}.sort-pill-btn{appearance:none;height:32px;padding:0 12px;border-radius:9999px;border:1px solid var(--md-sys-color-outline);background:transparent;color:var(--md-sys-color-on-surface);font:inherit;font-size:12.5px;font-weight:500;display:inline-flex;align-items:center;gap:6px;cursor:pointer}.sort-pill-btn ha-icon{--mdc-icon-size:16px}.energy-row{gap:10px}.energy-row-top{display:flex;align-items:center;gap:12px}.energy-icon-circle{flex:0 0 40px;width:40px;height:40px;border-radius:50%;display:grid;place-items:center}.energy-icon-circle ha-icon{--mdc-icon-size:20px}.energy-row-meta{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}.energy-row-name{font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.energy-row-pct{font-size:12px;color:var(--md-sys-color-on-surface-variant);font-variant-numeric:tabular-nums}.energy-row-val{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;flex-shrink:0}.energy-track{width:100%;height:4px;border-radius:9999px;background:var(--md-sys-color-surface-container-highest);overflow:hidden}.energy-fill{height:100%;border-radius:9999px;transition:width var(--m3e-spring-spatial-default)}`
 ];
 Ti([
@@ -11516,10 +11573,10 @@ Ti([
 Wt = Ti([
   H("m3e-distribution-card")
 ], Wt);
-const yh = { top: 14, right: 56, bottom: 38, left: 14 }, dl = { top: 28, right: 28, bottom: 28, left: 28 };
-let pl = null;
-function xh() {
-  return typeof customElements > "u" ? Promise.resolve(!1) : customElements.get("ha-map") ? Promise.resolve(!0) : (pl || (pl = (async () => {
+const xh = { top: 14, right: 56, bottom: 38, left: 14 }, cl = { top: 28, right: 28, bottom: 28, left: 28 };
+let dl = null;
+function wh() {
+  return typeof customElements > "u" ? Promise.resolve(!1) : customElements.get("ha-map") ? Promise.resolve(!0) : (dl || (dl = (async () => {
     try {
       const e = window.loadCardHelpers;
       return typeof e == "function" && (await e()).createCardElement({ type: "map", entities: [] }), await Promise.race([
@@ -11529,7 +11586,7 @@ function xh() {
     } catch {
       return !!customElements.get("ha-map");
     }
-  })()), pl);
+  })()), dl);
 }
 function vg(e, t) {
   if (!e) return;
@@ -11547,7 +11604,7 @@ function vg(e, t) {
       }
     `) : s && s.remove();
 }
-function yg(e, t, i, s, n = yh, o) {
+function yg(e, t, i, s, n = xh, o) {
   if (!e || !Number.isFinite(t) || !Number.isFinite(i)) return;
   const a = Math.max(5, Math.min(19, Math.round(s || 15)));
   if (typeof e.fitMap == "function")
@@ -11576,14 +11633,14 @@ function xg(e, t = "#6750A4") {
   }
   return t;
 }
-const zd = /* @__PURE__ */ new WeakMap(), Dd = /* @__PURE__ */ new WeakMap();
-function wh(e) {
+const Id = /* @__PURE__ */ new WeakMap(), Ad = /* @__PURE__ */ new WeakMap();
+function $h(e) {
   const t = e?.entities;
   return t && typeof t == "object" ? t : null;
 }
-function Od(e) {
+function zd(e) {
   if (!e?.states) return [];
-  const t = wh(e), i = t ?? e.states, s = zd.get(i);
+  const t = $h(e), i = t ?? e.states, s = Id.get(i);
   if (s) return s;
   const n = /* @__PURE__ */ new Set();
   if (t)
@@ -11595,13 +11652,13 @@ function Od(e) {
     (c === "FMM" || c === "TRACKER" || "last_seen_local" in l) && n.add(a);
   }
   const o = Array.from(n).sort();
-  return zd.set(i, o), o;
+  return Id.set(i, o), o;
 }
-function Ld(e, t) {
+function Dd(e, t) {
   if (!e?.states || !t) return {};
-  const i = wh(e), s = i ?? e.states;
-  let n = Dd.get(s);
-  n || (n = /* @__PURE__ */ new Map(), Dd.set(s, n));
+  const i = $h(e), s = i ?? e.states;
+  let n = Ad.get(s);
+  n || (n = /* @__PURE__ */ new Map(), Ad.set(s, n));
   const o = n.get(t);
   if (o) return o;
   const a = {}, r = i?.[t]?.device_id ?? null, l = (h) => {
@@ -11707,7 +11764,7 @@ function Cg(e, t, i) {
     isLow: a <= 20
   };
 }
-function Rd(e, t, i, s) {
+function Od(e, t, i, s) {
   const o = (c) => c * Math.PI / 180, a = o(i - e), r = o(s - t), l = Math.sin(a / 2) ** 2 + Math.cos(o(e)) * Math.cos(o(i)) * Math.sin(r / 2) ** 2;
   return 2 * 6371e3 * Math.atan2(Math.sqrt(l), Math.sqrt(1 - l));
 }
@@ -11736,7 +11793,7 @@ function Eg(e) {
       t.push({ latitude: l.lat, longitude: l.lon });
       continue;
     }
-    const c = t[t.length - 1], d = Rd(c.latitude, c.longitude, l.lat, l.lon), h = r === e.length - 1;
+    const c = t[t.length - 1], d = Od(c.latitude, c.longitude, l.lat, l.lon), h = r === e.length - 1;
     (d >= 15 || h && d >= 2) && t.push({ latitude: l.lat, longitude: l.lon });
   }
   const i = [];
@@ -11757,7 +11814,7 @@ function Eg(e) {
       };
       continue;
     }
-    const c = !!(a.zone && l.zone && a.zone === l.zone), d = Rd(a.lat, a.lon, l.lat, l.lon);
+    const c = !!(a.zone && l.zone && a.zone === l.zone), d = Od(a.lat, a.lon, l.lat, l.lon);
     c || d <= 120 ? (s += l.lat, n += l.lon, o += 1, a.lat = s / o, a.lon = n / o, a.endTime = l.ts, a.durationMs = Math.max(0, a.endTime - a.startTime), a.pointCount = o, !a.zone && l.zone && (a.zone = l.zone)) : (i.push(a), s = l.lat, n = l.lon, o = 1, a = {
       id: `stop-${i.length}`,
       lat: l.lat,
@@ -11772,15 +11829,15 @@ function Eg(e) {
   }
   return a && i.push(a), { trailPoints: t, stops: i, rawCount: e.length };
 }
-const hl = /* @__PURE__ */ new Map(), Nd = "m3e_find_geo_v1:";
+const pl = /* @__PURE__ */ new Map(), Ld = "m3e_find_geo_v1:";
 async function Tg(e, t) {
   if (!Number.isFinite(e) || !Number.isFinite(t)) return null;
-  const i = `${e.toFixed(4)},${t.toFixed(4)}`, s = hl.get(i);
+  const i = `${e.toFixed(4)},${t.toFixed(4)}`, s = pl.get(i);
   if (s) return s;
   try {
-    const n = typeof sessionStorage < "u" ? sessionStorage.getItem(Nd + i) : null;
+    const n = typeof sessionStorage < "u" ? sessionStorage.getItem(Ld + i) : null;
     if (n)
-      return hl.set(i, n), n;
+      return pl.set(i, n), n;
   } catch {
   }
   try {
@@ -11795,9 +11852,9 @@ async function Tg(e, t) {
       l = [c, d].filter(Boolean).join(", ");
     }
     if (!l && a.display_name && (l = a.display_name.split(",").slice(0, 2).join(",").trim()), !l) return null;
-    hl.set(i, l);
+    pl.set(i, l);
     try {
-      sessionStorage?.setItem(Nd + i, l);
+      sessionStorage?.setItem(Ld + i, l);
     } catch {
     }
     return l;
@@ -12107,19 +12164,19 @@ const Ig = [
     }
   }
 };
-function _r(e) {
+function gr(e) {
   return typeof e == "string" && e in ws;
 }
-function $h(e, t, i) {
+function Sh(e, t, i) {
   if (Array.isArray(i) && i.length > 1 && i.every((c) => c.startsWith("light.")))
     return "light_group";
   if (!t) return null;
   const s = t.split(".")[0], o = e?.states?.[t]?.attributes ?? {}, a = String(o.device_class ?? "").toLowerCase(), r = t.toLowerCase(), l = String(o.unit_of_measurement ?? "").toLowerCase();
   return s === "light" ? Array.isArray(o.entity_id) && o.entity_id.length > 1 ? "light_group" : "lightbulb" : s === "cover" ? "blinds" : s === "media_player" ? "speaker" : s === "plant" ? "soil_moisture" : s === "timer" ? "timer" : s === "climate" ? String(o.hvac_action ?? "").toLowerCase() === "heating" ? "flame" : "thermometer" : a === "temperature" ? "thermometer" : a === "humidity" ? "water_drop" : a === "battery" ? "battery" : a === "illuminance" ? "sun" : a === "moisture" ? "soil_moisture" : a === "power" || a === "energy" || a === "current" ? "bolt" : a === "signal_strength" ? "wifi" : a === "duration" ? "timer" : r.includes("wifi") || r.includes("rssi") ? "wifi" : r.includes("moisture") || r.includes("suolo") ? "soil_moisture" : l === "°c" || l === "°f" || l === "k" ? "thermometer" : l === "lx" || l === "lux" ? "sun" : l === "w" || l === "kw" || l === "kwh" ? "bolt" : l === "dbm" ? "wifi" : null;
 }
-const Fd = 1800 * 1e3, Ag = 50, Sh = 30, kh = 7;
+const Rd = 1800 * 1e3, Ag = 50, kh = 30, Ch = 7;
 function jn(e) {
-  return typeof e != "number" || !Number.isFinite(e) ? kh : Math.min(Sh, Math.max(1, Math.round(e)));
+  return typeof e != "number" || !Number.isFinite(e) ? Ch : Math.min(kh, Math.max(1, Math.round(e)));
 }
 function zg(e, t, i) {
   const s = Math.min(e, t), n = Math.max(e, t);
@@ -12136,7 +12193,7 @@ class Dg {
   }
   getCachedMinMax(t, i) {
     const s = jn(i), n = this._cache.get(this._key(t, s));
-    return n ? Date.now() - n.at > Fd ? (this._cache.delete(this._key(t, s)), null) : n.range : null;
+    return n ? Date.now() - n.at > Rd ? (this._cache.delete(this._key(t, s)), null) : n.range : null;
   }
   /**
    * Request long-term Min–Max statistics for an entity using ONLY
@@ -12146,7 +12203,7 @@ class Dg {
   requestMinMax(t, i, s) {
     if (!t?.callWS || !i) return Promise.resolve(null);
     const n = jn(s), o = this._key(i, n), a = this._cache.get(o);
-    if (a && Date.now() - a.at <= Fd)
+    if (a && Date.now() - a.at <= Rd)
       return Promise.resolve(a.range);
     const r = this._inflight.get(o);
     if (r) return r;
@@ -12202,14 +12259,14 @@ class Dg {
     this._cache.clear();
   }
 }
-const Bd = new Dg();
-var Og = Object.defineProperty, Lg = Object.getOwnPropertyDescriptor, Ui = (e, t, i, s) => {
+const Nd = new Dg();
+var Og = Object.defineProperty, Lg = Object.getOwnPropertyDescriptor, Vi = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? Lg(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && Og(t, i, n), n;
 };
 let Rg = 0;
-function Hd(e) {
+function Fd(e) {
   if (typeof e == "number" && Number.isFinite(e)) return e;
   if (typeof e != "string") return null;
   const t = e.trim().split(":").map(Number);
@@ -12218,7 +12275,7 @@ function Hd(e) {
 function jt(e) {
   return Number.isFinite(e) ? Math.max(0, Math.min(1, e)) : 0;
 }
-let ai = class extends B {
+let ri = class extends B {
   constructor() {
     super(...arguments), this.size = 24, this._statsRange = null, this._clipId = `m3e-di-clip-${++Rg}`, this._lastStatsSig = "";
   }
@@ -12226,10 +12283,10 @@ let ai = class extends B {
     super.updated(e), (e.has("hass") || e.has("entityId") || e.has("config")) && this._syncHistoryStats(), this._syncHostDataAttrs();
   }
   _resolveIconId() {
-    if (this.icon && _r(this.icon)) return this.icon;
+    if (this.icon && gr(this.icon)) return this.icon;
     if (!this.config?.enabled) return null;
     const e = this.config.icon;
-    return e && e !== "auto" ? _r(e) ? e : null : $h(this.hass, this.entityId, this.entityIds);
+    return e && e !== "auto" ? gr(e) ? e : null : Sh(this.hass, this.entityId, this.entityIds);
   }
   _syncHistoryStats() {
     if (!this.config?.enabled || !this.config.auto_history || !this.entityId || !this.hass) {
@@ -12239,13 +12296,13 @@ let ai = class extends B {
     const e = jn(this.config.history_days), t = `${this.entityId}::${e}`;
     if (t === this._lastStatsSig) return;
     this._lastStatsSig = t;
-    const i = Bd.getCachedMinMax(this.entityId, e);
+    const i = Nd.getCachedMinMax(this.entityId, e);
     if (i) {
       this._statsRange = i;
       return;
     }
     const s = this.entityId;
-    Bd.requestMinMax(this.hass, s, e).then((n) => {
+    Nd.requestMinMax(this.hass, s, e).then((n) => {
       this.entityId === s && this.config?.auto_history && (this._statsRange = n);
     });
   }
@@ -12298,7 +12355,7 @@ let ai = class extends B {
     }
     if (n === "timer") {
       if (s === "idle" || s === "off") return 0;
-      const h = Hd(o.duration), u = Hd(o.remaining);
+      const h = Fd(o.duration), u = Fd(o.remaining);
       return h && h > 0 && u !== null ? jt(u / h) : s === "active" ? 1 : 0;
     }
     if (n === "climate") {
@@ -12467,43 +12524,43 @@ let ai = class extends B {
     `;
   }
 };
-ai.styles = F`:host{display:inline-flex;align-items:center;justify-content:center;width:var(--mdc-icon-size,24px);height:var(--mdc-icon-size,24px);line-height:0;color:inherit;flex-shrink:0}.fallback-icon{display:inline-flex;align-items:center;justify-content:center;width:100%;height:100%;color:inherit}.dyn-svg{display:block;width:100%;height:100%;overflow:visible}.base-layer{opacity:1}.clip-rect,.bar-fill,.stem-bar,.step-layer{transition:y 320ms cubic-bezier(0.2,0,0,1),y2 320ms cubic-bezier(0.2,0,0,1),height 320ms cubic-bezier(0.2,0,0,1),opacity 320ms cubic-bezier(0.2,0,0,1)}@media (prefers-reduced-motion:reduce){.clip-rect,.bar-fill,.stem-bar,.step-layer{transition:none}}`;
-Ui([
+ri.styles = F`:host{display:inline-flex;align-items:center;justify-content:center;width:var(--mdc-icon-size,24px);height:var(--mdc-icon-size,24px);line-height:0;color:inherit;flex-shrink:0}.fallback-icon{display:inline-flex;align-items:center;justify-content:center;width:100%;height:100%;color:inherit}.dyn-svg{display:block;width:100%;height:100%;overflow:visible}.base-layer{opacity:1}.clip-rect,.bar-fill,.stem-bar,.step-layer{transition:y 320ms cubic-bezier(0.2,0,0,1),y2 320ms cubic-bezier(0.2,0,0,1),height 320ms cubic-bezier(0.2,0,0,1),opacity 320ms cubic-bezier(0.2,0,0,1)}@media (prefers-reduced-motion:reduce){.clip-rect,.bar-fill,.stem-bar,.step-layer{transition:none}}`;
+Vi([
   w({ attribute: !1 })
-], ai.prototype, "hass", 2);
-Ui([
+], ri.prototype, "hass", 2);
+Vi([
   w({ type: String, attribute: "entity-id" })
-], ai.prototype, "entityId", 2);
-Ui([
+], ri.prototype, "entityId", 2);
+Vi([
   w({ attribute: !1 })
-], ai.prototype, "entityIds", 2);
-Ui([
+], ri.prototype, "entityIds", 2);
+Vi([
   w({ attribute: !1 })
-], ai.prototype, "config", 2);
-Ui([
+], ri.prototype, "config", 2);
+Vi([
   w({ type: String })
-], ai.prototype, "icon", 2);
-Ui([
+], ri.prototype, "icon", 2);
+Vi([
   w({ type: Number })
-], ai.prototype, "level", 2);
-Ui([
+], ri.prototype, "level", 2);
+Vi([
   w({ type: String, attribute: "fallback-icon" })
-], ai.prototype, "fallbackIcon", 2);
-Ui([
+], ri.prototype, "fallbackIcon", 2);
+Vi([
   w({ type: Number })
-], ai.prototype, "size", 2);
-Ui([
+], ri.prototype, "size", 2);
+Vi([
   b()
-], ai.prototype, "_statsRange", 2);
-ai = Ui([
+], ri.prototype, "_statsRange", 2);
+ri = Vi([
   H("m3e-dynamic-icon")
-], ai);
+], ri);
 var Ng = Object.defineProperty, Fg = Object.getOwnPropertyDescriptor, Et = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? Fg(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && Ng(t, i, n), n;
 };
-const br = (e) => String(e).padStart(2, "0"), Hs = (e) => `${e.getFullYear()}-${br(e.getMonth() + 1)}-${br(e.getDate())}`;
+const _r = (e) => String(e).padStart(2, "0"), Hs = (e) => `${e.getFullYear()}-${_r(e.getMonth() + 1)}-${_r(e.getDate())}`;
 let ct = class extends B {
   constructor() {
     super(...arguments), this.open = !1, this.entityId = "", this.deviceName = "", this._selectedDateKey = Hs(/* @__PURE__ */ new Date()), this._loading = !1, this._error = "", this._stops = [], this._trailPoints = [], this._selectedStopIdx = null, this._mapReady = !1, this._mapEl = null, this._loadToken = 0, this._loadedKey = "";
@@ -12518,7 +12575,7 @@ let ct = class extends B {
     super.updated(e), e.has("open") && this.open ? (this._selectedDateKey = Hs(/* @__PURE__ */ new Date()), this._selectedStopIdx = null, this._initMapAndLoad()) : this.open && (e.has("entityId") || e.has("_selectedDateKey")) && this._loadDayHistory(), e.has("hass") && this._mapEl && this.hass && (this._mapEl.hass = this.hass, this._mapEl.darkMode = !!this.hass.themes?.darkMode);
   }
   async _initMapAndLoad() {
-    const e = await xh();
+    const e = await wh();
     this._mapReady = e, await this.updateComplete, this._mountMapElement(), await this._loadDayHistory();
   }
   _mountMapElement() {
@@ -12605,7 +12662,7 @@ let ct = class extends B {
           [r.latitude - 1e-3, r.longitude - 1e-3],
           [r.latitude + 1e-3, r.longitude + 1e-3]
         ],
-        { padding: dl, maxZoom: 16 }
+        { padding: cl, maxZoom: 16 }
       ) : e.leafletMap?.setView && e.leafletMap.setView([r.latitude, r.longitude], 16, { animate: !1 });
       return;
     }
@@ -12616,7 +12673,7 @@ let ct = class extends B {
       [i, n],
       [s, o]
     ];
-    typeof e.fitBounds == "function" ? e.fitBounds(a, { padding: dl, maxZoom: 16 }) : e.leafletMap?.fitBounds && e.leafletMap.fitBounds(a, { padding: [28, 28], maxZoom: 16 });
+    typeof e.fitBounds == "function" ? e.fitBounds(a, { padding: cl, maxZoom: 16 }) : e.leafletMap?.fitBounds && e.leafletMap.fitBounds(a, { padding: [28, 28], maxZoom: 16 });
   }
   _selectStop(e, t = !1) {
     if (e < 0 || e >= this._stops.length) return;
@@ -12627,7 +12684,7 @@ let ct = class extends B {
         [i.lat - 8e-4, i.lon - 8e-4],
         [i.lat + 8e-4, i.lon + 8e-4]
       ],
-      { padding: dl, maxZoom: 17 }
+      { padding: cl, maxZoom: 17 }
     ) : s.leafletMap?.setView && s.leafletMap.setView([i.lat, i.lon], 17, { animate: !0 })), t && this._timelineEl) {
       const n = this._timelineEl.querySelector(`[data-stop-index="${e}"]`);
       if (n) {
@@ -12658,7 +12715,7 @@ let ct = class extends B {
   }
   _formatTime(e) {
     const t = new Date(e);
-    return `${br(t.getHours())}:${br(t.getMinutes())}`;
+    return `${_r(t.getHours())}:${_r(t.getMinutes())}`;
   }
   _requestClose() {
     this.dispatchEvent(new CustomEvent("m3e-close", { bubbles: !0, composed: !0 }));
@@ -12866,7 +12923,7 @@ let Ci = class extends B {
     return await Promise.resolve().then(() => nx), document.createElement("m3e-find-card-editor");
   }
   static getStubConfig(e) {
-    const t = Od(e);
+    const t = zd(e);
     return {
       type: "custom:m3e-find-card",
       mode: "auto",
@@ -12903,7 +12960,7 @@ let Ci = class extends B {
     };
   }
   connectedCallback() {
-    super.connectedCallback(), xh().then(() => {
+    super.connectedCallback(), wh().then(() => {
       this._syncMapElement();
     });
   }
@@ -12934,7 +12991,7 @@ let Ci = class extends B {
         const s = typeof i == "string" ? i : i?.entity;
         s && !t.includes(s) && t.push(s);
       }
-    return t.length > 0 ? t : Od(this.hass);
+    return t.length > 0 ? t : zd(this.hass);
   }
   _resolveEffectiveMode() {
     const e = this._config?.mode ?? "auto";
@@ -12952,7 +13009,7 @@ let Ci = class extends B {
     if (!this.hass || !this._config) return "";
     const e = this._getResolvedEntities(), t = this.hass.themes?.darkMode ? "1" : "0", i = this.hass.language ?? "", s = [t, i, String(this._selectedIdx), e.join(",")];
     for (const n of e) {
-      const o = this.hass.states[n], a = Ld(this.hass, n);
+      const o = this.hass.states[n], a = Dd(this.hass, n);
       s.push(
         n,
         o?.state ?? "",
@@ -12985,7 +13042,7 @@ let Ci = class extends B {
       this._lastMapSig = l;
       const c = this._mapEl, d = () => {
         !this.isConnected || this._mapEl !== c || !this.hass || (c.hass = this.hass, c.darkMode = !!this.hass.themes?.darkMode, c.zoom = s, c.entities = [{ entity: t, focus: !0 }], Sg(i) && requestAnimationFrame(() => {
-          yg(c, a, r, s, yh);
+          yg(c, a, r, s, xh);
         }));
       };
       d();
@@ -13077,7 +13134,7 @@ let Ci = class extends B {
           </div>
         </ha-card>
       `;
-    const i = this._resolveEffectiveMode(), s = Math.max(0, Math.min(this._selectedIdx, t.length - 1)), n = t[s], o = this.hass?.states?.[n], a = Ld(this.hass, n), r = String(
+    const i = this._resolveEffectiveMode(), s = Math.max(0, Math.min(this._selectedIdx, t.length - 1)), n = t[s], o = this.hass?.states?.[n], a = Dd(this.hass, n), r = String(
       o?.attributes?.friendly_name || n.replace(/^device_tracker\./, "")
     ), l = kg(o, this._locale), c = !!(this._config.show_ring !== !1 && a.ringSwitch && this.hass?.states?.[a.ringSwitch]), d = !!(c && this.hass?.states?.[a.ringSwitch]?.state === "on"), h = this._config.show_history !== !1, u = i === "carousel" ? 210 : 200, m = Math.max(140, Math.min(500, Number(this._config.map_height ?? u))), f = !!this._config.interactive_map;
     return p`
@@ -13299,7 +13356,7 @@ const $s = {
   icon: "",
   label: ""
 };
-function Hl(e, t, i) {
+function Fl(e, t, i) {
   if (!e || !t) return;
   const s = e.states?.[t];
   if (s)
@@ -13310,11 +13367,11 @@ function Qa(e) {
   const t = String(e).trim().toLowerCase();
   return t === "" || t === "unavailable" || t === "unknown" || t === "none";
 }
-function jd(e, t, i) {
+function Bd(e, t, i) {
   if (!t) return !0;
   const s = t.operator ?? "always";
   if (s === "always") return !0;
-  const n = t.entity?.trim() || i, o = Hl(e, n, t.attribute);
+  const n = t.entity?.trim() || i, o = Fl(e, n, t.attribute);
   if (s === "not_empty")
     return !Qa(o);
   if (s === "above" || s === "below") {
@@ -13367,7 +13424,7 @@ function Ug(e, t, i, s) {
     label: a
   };
 }
-function Ud(e, t) {
+function Hd(e, t) {
   if (Qa(e)) return "";
   let i;
   if (typeof t.max_count == "number" && Number.isFinite(t.max_count) && t.max_count > 0) {
@@ -13378,7 +13435,7 @@ function Ud(e, t) {
   const s = t.prefix ?? "", n = t.suffix ?? "";
   return `${s}${i}${n}`;
 }
-function Ch(e) {
+function Mh(e) {
   const {
     hass: t,
     config: i,
@@ -13417,12 +13474,12 @@ function Ch(e) {
   const d = i.entity?.trim() || s;
   if (Array.isArray(i.rules) && i.rules.length > 0) {
     for (const m of i.rules)
-      if (jd(t, m.condition, d)) {
+      if (Bd(t, m.condition, d)) {
         const f = m.variant ?? (i.mode === "dot" ? "dot" : m.icon ? "icon" : "text"), _ = m.tone ?? c;
         let v = m.text ?? "";
         if (f === "text" && !v) {
-          const x = Hl(t, d, i.attribute);
-          v = Ud(x, i);
+          const x = Fl(t, d, i.attribute);
+          v = Hd(x, i);
         }
         return {
           visible: f === "dot" || (f === "icon" ? !!m.icon : v.length > 0),
@@ -13437,7 +13494,7 @@ function Ch(e) {
       }
     return { ...$s, placement: r };
   }
-  if (!jd(t, i.condition, d))
+  if (!Bd(t, i.condition, d))
     return { ...$s, placement: r };
   if (i.mode === "dot")
     return {
@@ -13450,7 +13507,7 @@ function Ch(e) {
       icon: "",
       label: ""
     };
-  const h = Hl(t, d, i.attribute), u = Ud(h, i);
+  const h = Fl(t, d, i.attribute), u = Hd(h, i);
   return u ? {
     visible: !0,
     variant: "text",
@@ -13462,7 +13519,7 @@ function Ch(e) {
     label: u
   } : { ...$s, placement: r };
 }
-function Mh(e) {
+function Eh(e) {
   if (!e || e.mode === "none") return [];
   const t = /* @__PURE__ */ new Set();
   if (e.entity?.trim() && t.add(e.entity.trim()), e.condition?.entity?.trim() && t.add(e.condition.entity.trim()), Array.isArray(e.rules))
@@ -13470,7 +13527,7 @@ function Mh(e) {
       i.condition?.entity?.trim() && t.add(i.condition.entity.trim());
   return Array.from(t);
 }
-class dc {
+class lc {
   constructor(t) {
     this._entries = /* @__PURE__ */ new Map(), this._disconnected = !1, this._host = t, t.addController(this);
   }
@@ -13607,7 +13664,7 @@ Pi([
 qt = Pi([
   H("m3e-badge")
 ], qt);
-function Eh(e = 400) {
+function Th(e = 400) {
   if (typeof window > "u") return () => {
   };
   let t = !1, i = null, s = null;
@@ -13651,7 +13708,7 @@ class qg {
       onPointerDown: (f) => {
         f.pointerType === "mouse" && f.button !== 0 || (n = f.pointerId, o = f.clientX, a = f.clientY, r = !1, l = !1, u(), t.onHold && (d = window.setTimeout(() => {
           d !== null && this._timers.delete(d), d = null, l = !0, c = !0, m();
-          const _ = Eh();
+          const _ = Th();
           this._windowCleanups.add(_), W("medium");
           try {
             window.getSelection?.()?.removeAllRanges();
@@ -13687,7 +13744,7 @@ function er(e, t = !1, i = !1) {
   const s = i ? e / 100 : e;
   return { icon: "speaker", level: Jn(s), muted: !1 };
 }
-function Th(e, t, i = !1, s = !0) {
+function Ph(e, t, i = !1, s = !0) {
   const n = i ? "light_group" : "lightbulb";
   if (!e) return { icon: n, level: 0 };
   if (t == null || !Number.isFinite(t))
@@ -13766,18 +13823,18 @@ function Qg(e, t) {
   return !e || !t ? "" : `m3e-alert-active m3e-alert-tone-${t.tone === "tertiary" || t.tone === "primary" || t.tone === "secondary" ? t.tone : "error"}${t.pulse ? " m3e-alert-pulse" : ""}`;
 }
 let Ba = null, Ha = null;
-function vr(e, t = 4e3) {
+function br(e, t = 4e3) {
   return typeof customElements > "u" ? Promise.resolve(!1) : customElements.get(e) ? Promise.resolve(!0) : Promise.race([
     customElements.whenDefined(e).then(() => !0),
     new Promise((i) => window.setTimeout(() => i(!!customElements.get(e)), t))
   ]);
 }
-async function Ph() {
+async function Ih() {
   if (typeof customElements > "u") return !1;
   if (customElements.get("hui-card-features")) return !0;
   Ba || (Ba = (async () => {
     try {
-      return window.loadCardHelpers && await (await window.loadCardHelpers()).createCardElement({ type: "tile", entity: "" }), await vr("hui-tile-card", 3e3), await vr("hui-card-features", 3e3);
+      return window.loadCardHelpers && await (await window.loadCardHelpers()).createCardElement({ type: "tile", entity: "" }), await br("hui-tile-card", 3e3), await br("hui-card-features", 3e3);
     } catch {
       return !!customElements.get("hui-card-features");
     }
@@ -13785,15 +13842,15 @@ async function Ph() {
   const e = await Ba;
   return e || (Ba = null), e;
 }
-async function Ih() {
+async function Ah() {
   if (typeof customElements > "u") return !1;
   if (customElements.get("hui-card-features-editor") && customElements.get("hui-sub-element-editor"))
     return !0;
   Ha || (Ha = (async () => {
     try {
-      window.loadCardHelpers && await (await window.loadCardHelpers()).createCardElement({ type: "tile", entity: "" }), await vr("hui-tile-card", 3500);
+      window.loadCardHelpers && await (await window.loadCardHelpers()).createCardElement({ type: "tile", entity: "" }), await br("hui-tile-card", 3500);
       const t = customElements.get("hui-tile-card");
-      return t?.getConfigElement && await t.getConfigElement(), await vr("hui-card-features-editor", 4e3);
+      return t?.getConfigElement && await t.getConfigElement(), await br("hui-card-features-editor", 4e3);
     } catch {
       return !!customElements.get("hui-card-features-editor");
     }
@@ -13801,7 +13858,7 @@ async function Ih() {
   const e = await Ha;
   return e || (Ha = null), e;
 }
-function Zi(e) {
+function Gi(e) {
   e.stopPropagation();
 }
 const js = /* @__PURE__ */ new Map();
@@ -13813,7 +13870,7 @@ function e_(e, t, i) {
   let l = 0;
   return s === e ? l = ((t - i) / a + (t < i ? 6 : 0)) / 6 : s === t ? l = ((i - e) / a + 2) / 6 : l = ((e - t) / a + 4) / 6, [l * 360, r * 100, o * 100];
 }
-async function pc(e) {
+async function cc(e) {
   return e ? js.has(e) ? js.get(e) ?? null : new Promise((t) => {
     const i = new Image();
     i.crossOrigin = "anonymous", i.decoding = "async", i.onload = () => {
@@ -13933,7 +13990,7 @@ function p_(e, t) {
     path: `/config/integrations/integration/${encodeURIComponent(s)}`
   };
 }
-const Ah = {
+const zh = {
   name: "popup_type",
   selector: {
     select: {
@@ -13979,14 +14036,14 @@ function u_(e, t) {
   const i = t.split(".")[0]?.toLowerCase() ?? "";
   return h_.has(i);
 }
-function jl(e) {
+function Bl(e) {
   return e === "pill" || e === "expressive" || e === "compact" ? e : "default";
 }
 const m_ = [
   { value: "toggle_power", label: "Accendi / Spegni entità", icon: "mdi:power" },
   { value: "history", label: "Cronologia", icon: "mdi:history" }
 ];
-function yr(e, t, i) {
+function vr(e, t, i) {
   const s = i ?? "auto";
   if (s !== "auto") return s;
   const n = t ?? "";
@@ -14027,7 +14084,7 @@ function yr(e, t, i) {
   }
   return n.startsWith("sensor.") || n.startsWith("binary_sensor.") || n.startsWith("switch.") || n.startsWith("input_boolean.") || n.startsWith("light.") || n.startsWith("fan.") ? "sensor" : "none";
 }
-const Vd = /* @__PURE__ */ new Set(["temperature", "humidity", "moisture"]), f_ = /* @__PURE__ */ new Set([
+const jd = /* @__PURE__ */ new Set(["temperature", "humidity", "moisture"]), f_ = /* @__PURE__ */ new Set([
   "binary_sensor",
   "switch",
   "input_boolean",
@@ -14042,9 +14099,9 @@ const Vd = /* @__PURE__ */ new Set(["temperature", "humidity", "moisture"]), f_ 
   "select",
   "input_select"
 ]);
-function zh(e, t, i, s) {
-  const n = t ?? "", o = n.split(".")[0]?.toLowerCase() ?? "", a = n ? e?.states?.[n] : void 0, r = String(a?.attributes?.device_class ?? "").toLowerCase(), l = yr(e, n, i), c = e?.entities, d = n && c ? c[n]?.device_id ?? null : null;
-  let h = !1, u = !1, m = Vd.has(r) || o === "plant" || o === "climate" || l === "plant", f = r === "battery" || typeof a?.attributes?.battery_level == "number" || typeof a?.attributes?.battery == "number";
+function Dh(e, t, i, s) {
+  const n = t ?? "", o = n.split(".")[0]?.toLowerCase() ?? "", a = n ? e?.states?.[n] : void 0, r = String(a?.attributes?.device_class ?? "").toLowerCase(), l = vr(e, n, i), c = e?.entities, d = n && c ? c[n]?.device_id ?? null : null;
+  let h = !1, u = !1, m = jd.has(r) || o === "plant" || o === "climate" || l === "plant", f = r === "battery" || typeof a?.attributes?.battery_level == "number" || typeof a?.attributes?.battery == "number";
   if (d && c)
     for (const [y, S] of Object.entries(c)) {
       if (y === n || S?.device_id !== d || S?.disabled_by || S?.hidden_by) continue;
@@ -14052,7 +14109,7 @@ function zh(e, t, i, s) {
       if (!k) continue;
       h = !0;
       const $ = y.split(".")[0]?.toLowerCase() ?? "", C = String(k.attributes?.device_class ?? "").toLowerCase();
-      ($ === "select" || $ === "number" || $ === "switch" && S?.entity_category === "config") && (u = !0), Vd.has(C) && (m = !0), (C === "battery" || typeof k.attributes?.battery_level == "number") && (f = !0);
+      ($ === "select" || $ === "number" || $ === "switch" && S?.entity_category === "config") && (u = !0), jd.has(C) && (m = !0), (C === "battery" || typeof k.attributes?.battery_level == "number") && (f = !0);
     }
   const _ = o === "sensor" && (!!a?.attributes?.unit_of_measurement || !!a?.attributes?.state_class || a?.state !== void 0 && a.state !== "" && Number.isFinite(Number(a.state))), v = f_.has(o) || o === "sensor" && !_ && !!a, x = [];
   return (u || s?.show_device_selectors || s?.auto_device_selectors) && x.push("show_device_selectors"), (h || s?.show_device_entities) && x.push("show_device_entities"), (m || s?.show_env_charts) && x.push("show_env_charts"), (f || s?.show_battery_chart) && x.push("show_battery_chart"), (v || s?.show_history_bar) && x.push("show_history_bar"), x;
@@ -14066,7 +14123,7 @@ function g_(e) {
     show_history_bar: !!e?.show_history_bar
   };
 }
-function Dh(e) {
+function Oh(e) {
   return {
     name: "progress_style",
     selector: {
@@ -14080,7 +14137,7 @@ function Dh(e) {
     }
   };
 }
-function Oh(e) {
+function Lh(e) {
   const t = String(e.hass?.language ?? "it").toLowerCase().startsWith("it");
   return p`
     <ha-form
@@ -14105,8 +14162,8 @@ function Oh(e) {
     ></m3e-popup-header-editor>
   `;
 }
-function Lh(e) {
-  const t = zh(
+function Rh(e) {
+  const t = Dh(
     e.hass,
     e.entityId,
     e.popupType,
@@ -14131,7 +14188,7 @@ function b_(e, t) {
   const i = String(e ?? "").split(".")[0];
   return t === "input_number" ? !0 : __.has(i);
 }
-function Rh(e) {
+function Nh(e) {
   if (!b_(e.entityId, e.popupType)) return g;
   const t = String(e.hass?.language ?? "it").toLowerCase().startsWith("it"), i = String(e.entityId ?? "").split(".")[0], s = i === "number" || i === "input_number", n = [
     {
@@ -14870,7 +14927,7 @@ let _t = class extends B {
 };
 _t.styles = [
   Y,
-  zr,
+  Ar,
   F`:host{display:block;--m3e-spring-bouncy:480ms linear( 0,0.24 7%,0.78 17%,1.12 28%,1.16 34%,1.07 46%,0.98 59%,0.99 72%,1.01 84%,1 )}.custom-root{display:flex;flex-direction:column;gap:16px;width:100%}.start-stop-wrap{display:flex;justify-content:center;padding-top:4px}.start-stop-btn{width:224px;height:224px;border:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;user-select:none;-webkit-tap-highlight-color:transparent;border-radius:112px;background:var(--md-sys-color-secondary-container,#40465c);color:var(--md-sys-color-on-secondary-container,#dbe1ff);transition:border-radius var(--m3e-spring-bouncy),transform var(--m3e-spring-spatial-fast),background-color var(--m3e-spring-effects-default),color var(--m3e-spring-effects-default)}.start-stop-btn[data-running='false']{border-radius:28px;background:var(--md-sys-color-primary-container,#4c5c92);color:var(--md-sys-color-on-primary-container,#ced7ff)}.start-stop-btn:active{transform:scale(0.95)}.start-stop-btn ha-icon{--mdc-icon-size:28px}.start-stop-label{font-size:16px;font-weight:600;line-height:24px;letter-spacing:0.15px}.volume-wrap{display:flex;flex-direction:column;align-items:center;gap:12px}.volume-track{position:relative;width:112px;height:224px;border-radius:9999px;background:var(--md-sys-color-surface-container-low,#1b1b1f);overflow:hidden;touch-action:none;user-select:none;cursor:ns-resize}.volume-fill{position:absolute;inset:0;transform-origin:bottom center;will-change:transform;background:var(--md-sys-color-surface-container-highest,#343438);transition:transform 150ms cubic-bezier(0.2,0,0,1)}.volume-fill[data-dragging='true']{transition:none}.volume-overlay{position:relative;z-index:1;height:100%;padding:0 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;pointer-events:none;text-align:center}.volume-overlay ha-icon{--mdc-icon-size:22px}.volume-name{font-size:12px;font-weight:500;color:var(--md-sys-color-on-surface-variant,#c5c6d1);max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.volume-pct{font-size:16px;font-weight:600;line-height:24px;font-variant-numeric:tabular-nums}.volume-rocker{width:112px;height:224px}.rocker-btn{flex:1 1 0;border:0;--m3e-connected-outer-radius:56px;background:var(--md-sys-color-surface-container-high,#282930);color:var(--md-sys-color-on-surface,#e3e2e6);display:grid;place-items:center;cursor:pointer}.rocker-btn ha-icon{--mdc-icon-size:24px}.mute-btn{min-height:48px;padding:0 20px;border:none;border-radius:9999px;background:var(--md-sys-color-surface-container-high,#292a2e);color:var(--md-sys-color-on-surface,#e4e2e7);font-family:inherit;font-size:14px;font-weight:500;display:inline-flex;align-items:center;gap:8px;cursor:pointer;transition:transform var(--m3e-spring-spatial-fast),background-color var(--m3e-spring-effects-fast),color var(--m3e-spring-effects-fast)}.mute-btn ha-icon{--mdc-icon-size:18px}.mute-btn[aria-pressed='true']{background:var(--md-sys-color-primary-container,#4c5c92);color:var(--md-sys-color-on-primary-container,#ced7ff)}.mute-btn:active{transform:scale(0.95)}.state-text{margin:0;padding:4px 0;text-align:center;font-size:20px;font-weight:500;line-height:24px;color:var(--md-sys-color-on-surface,#e4e2e7)}.segmented-power{width:100%;--m3e-gh-seg-height:54px}.media-stack{display:flex;flex-direction:column;gap:12px}.player-row{display:flex;align-items:center;justify-content:space-between;padding:0 8px}.player-icon-btn{width:48px;height:48px;border:none;--m3e-icon-btn-pressed-radius:14px;background:transparent;color:var(--md-sys-color-on-surface-variant,#c5c6d1);display:flex;align-items:center;justify-content:center;cursor:pointer}.player-icon-btn:hover{background:color-mix(in srgb,currentColor 8%,transparent)}.player-circle-btn{width:56px;height:56px;border:none;--m3e-icon-btn-pressed-radius:16px;background:var(--md-sys-color-surface-container-high,#292a2e);color:var(--md-sys-color-on-surface,#e4e2e7);display:flex;align-items:center;justify-content:center;cursor:pointer}.player-circle-btn[aria-pressed='true']{background:var(--md-sys-color-primary-container,#4c5c92);color:var(--md-sys-color-on-primary-container,#ced7ff)}`
 ];
 Bt([
@@ -15408,7 +15465,7 @@ function T_(e, t, i) {
     if (o.some((c) => l.includes(c))) return a;
   }
 }
-function Nh(e, t, i, s, n, o) {
+function Fh(e, t, i, s, n, o) {
   const a = o?.trim() || void 0, r = (a?.startsWith("remote.") ? a : void 0) || $i(e, t, "remote"), l = (a?.startsWith("media_player.") ? a : void 0) || $i(e, t, "media_player"), c = l ? e.states[l] : void 0, d = s?.[i]?.trim();
   if (d) {
     if (d.startsWith("button.") || d.startsWith("input_button.")) {
@@ -15492,10 +15549,10 @@ function Nh(e, t, i, s, n, o) {
     n?.trim() && (_.device = n.trim()), e.callService("remote", "send_command", _);
   }
 }
-function Wd(e, t, i, s, n, o) {
+function Ud(e, t, i, s, n, o) {
   const a = i.action_type || (i.command?.trim() ? "remote_command" : i.entity?.trim() ? "entity" : i.value?.trim() && !i.player_action ? "source" : "player");
   if (a === "player" && i.player_action) {
-    Nh(
+    Fh(
       e,
       t,
       i.player_action,
@@ -15562,7 +15619,7 @@ function Wd(e, t, i, s, n, o) {
     e.callService(l, "toggle", { entity_id: r });
   }
 }
-function qd(e, t, i, s) {
+function Vd(e, t, i, s) {
   const n = i.action_type || (i.command?.trim() ? "remote_command" : i.entity?.trim() ? "entity" : i.value?.trim() && !i.player_action ? "source" : "player");
   if (n === "source" && i.value?.trim()) {
     const l = s?.trim() || i.entity?.trim() || $i(e, t, "media_player"), c = l ? e.states[l] : void 0, d = String(c?.attributes.source ?? "").trim().toLowerCase();
@@ -15674,7 +15731,7 @@ function I_(e, t, i) {
   }
   return { title: a, current: String(n.state ?? ""), request: null, entityId: s };
 }
-const Fh = F`.custom-controls-stack{display:flex;flex-direction:column;gap:10px}.custom-btn-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.custom-btn-grid.is-single{grid-template-columns:1fr}.custom-remote-btn{height:52px;padding:0 16px;border:0;border-radius:20px;background:var(--md-sys-color-surface-container-high,#282930);color:var(--md-sys-color-on-surface,#e3e2e6);font:inherit;font-size:14px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;overflow:hidden;transition:transform var(--m3e-spring-spatial-fast,200ms cubic-bezier(0.2,0,0,1)),border-radius var(--m3e-spring-bouncy,420ms cubic-bezier(0.34,1.4,0.64,1)),background-color var(--m3e-spring-effects-fast,160ms ease),color var(--m3e-spring-effects-fast,160ms ease);-webkit-tap-highlight-color:transparent}.custom-remote-btn.is-active{border-radius:var(--m3e-corner-full,9999px);background:var(--md-sys-color-primary-container,#364067);color:var(--md-sys-color-on-primary-container,#dce2ff);font-weight:600}.custom-remote-btn:hover:not(.is-active){background:color-mix( in srgb,var(--md-sys-color-on-surface,#e3e2e6) 7%,var(--md-sys-color-surface-container-high,#282930) )}.custom-remote-btn:active{transform:scale(0.96)}.custom-remote-btn ha-icon{--mdc-icon-size:20px;flex:0 0 auto;display:inline-flex}.custom-remote-btn-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.custom-selector-card{height:54px;width:100%;padding:0 18px;border:0;border-radius:20px;background:var(--md-sys-color-surface-container-high,#282930);color:var(--md-sys-color-on-surface,#e3e2e6);font:inherit;font-size:14.5px;font-weight:500;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;transition:transform var(--m3e-spring-spatial-fast,200ms cubic-bezier(0.2,0,0,1)),border-radius var(--m3e-spring-bouncy,420ms cubic-bezier(0.34,1.4,0.64,1)),background-color var(--m3e-spring-effects-fast,160ms ease);-webkit-tap-highlight-color:transparent}.custom-selector-card:hover{background:color-mix( in srgb,var(--md-sys-color-on-surface,#e3e2e6) 7%,var(--md-sys-color-surface-container-high,#282930) )}.custom-selector-card:active{transform:scale(0.97);border-radius:16px}.custom-selector-left{min-width:0;display:flex;align-items:center;gap:10px}.custom-selector-left ha-icon{--mdc-icon-size:20px;flex:0 0 auto;color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.custom-selector-text{min-width:0;display:flex;flex-direction:column;align-items:flex-start;line-height:1.2}.custom-selector-title{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.custom-selector-val{font-size:12px;color:var(--md-sys-color-on-surface-variant,#c4c6d0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.custom-selector-chevron{flex:0 0 20px;width:20px;height:20px;display:grid;place-items:center;color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.custom-selector-chevron svg{width:20px;height:20px}.custom-seg-gh{--m3e-gh-seg-height:52px}.custom-seg-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}`;
+const Bh = F`.custom-controls-stack{display:flex;flex-direction:column;gap:10px}.custom-btn-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.custom-btn-grid.is-single{grid-template-columns:1fr}.custom-remote-btn{height:52px;padding:0 16px;border:0;border-radius:20px;background:var(--md-sys-color-surface-container-high,#282930);color:var(--md-sys-color-on-surface,#e3e2e6);font:inherit;font-size:14px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;overflow:hidden;transition:transform var(--m3e-spring-spatial-fast,200ms cubic-bezier(0.2,0,0,1)),border-radius var(--m3e-spring-bouncy,420ms cubic-bezier(0.34,1.4,0.64,1)),background-color var(--m3e-spring-effects-fast,160ms ease),color var(--m3e-spring-effects-fast,160ms ease);-webkit-tap-highlight-color:transparent}.custom-remote-btn.is-active{border-radius:var(--m3e-corner-full,9999px);background:var(--md-sys-color-primary-container,#364067);color:var(--md-sys-color-on-primary-container,#dce2ff);font-weight:600}.custom-remote-btn:hover:not(.is-active){background:color-mix( in srgb,var(--md-sys-color-on-surface,#e3e2e6) 7%,var(--md-sys-color-surface-container-high,#282930) )}.custom-remote-btn:active{transform:scale(0.96)}.custom-remote-btn ha-icon{--mdc-icon-size:20px;flex:0 0 auto;display:inline-flex}.custom-remote-btn-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.custom-selector-card{height:54px;width:100%;padding:0 18px;border:0;border-radius:20px;background:var(--md-sys-color-surface-container-high,#282930);color:var(--md-sys-color-on-surface,#e3e2e6);font:inherit;font-size:14.5px;font-weight:500;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;transition:transform var(--m3e-spring-spatial-fast,200ms cubic-bezier(0.2,0,0,1)),border-radius var(--m3e-spring-bouncy,420ms cubic-bezier(0.34,1.4,0.64,1)),background-color var(--m3e-spring-effects-fast,160ms ease);-webkit-tap-highlight-color:transparent}.custom-selector-card:hover{background:color-mix( in srgb,var(--md-sys-color-on-surface,#e3e2e6) 7%,var(--md-sys-color-surface-container-high,#282930) )}.custom-selector-card:active{transform:scale(0.97);border-radius:16px}.custom-selector-left{min-width:0;display:flex;align-items:center;gap:10px}.custom-selector-left ha-icon{--mdc-icon-size:20px;flex:0 0 auto;color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.custom-selector-text{min-width:0;display:flex;flex-direction:column;align-items:flex-start;line-height:1.2}.custom-selector-title{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.custom-selector-val{font-size:12px;color:var(--md-sys-color-on-surface-variant,#c4c6d0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.custom-selector-chevron{flex:0 0 20px;width:20px;height:20px;display:grid;place-items:center;color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.custom-selector-chevron svg{width:20px;height:20px}.custom-seg-gh{--m3e-gh-seg-height:52px}.custom-seg-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}`;
 function A_(e, t, i, s, n, o, a, r) {
   if (!e || !i || i.length === 0) return g;
   const l = [];
@@ -15694,14 +15751,14 @@ function A_(e, t, i, s, n, o, a, r) {
       return p`
             <div class="custom-btn-grid ${c.items.length === 1 ? "is-single" : ""}">
               ${c.items.map((m) => {
-        const f = qd(e, t, m, m.state_entity), _ = m.label?.trim() || m.command || m.player_action || m.value || "Button";
+        const f = Vd(e, t, m, m.state_entity), _ = m.label?.trim() || m.command || m.player_action || m.value || "Button";
         return p`
                   <button
                     type="button"
                     class="custom-remote-btn ${f ? "is-active" : ""}"
                     aria-pressed=${String(f)}
                     @click=${() => {
-          W("light"), Wd(
+          W("light"), Ud(
             e,
             t,
             m,
@@ -15742,7 +15799,7 @@ function A_(e, t, i, s, n, o, a, r) {
     const d = (c.item.segments ?? []).slice(0, 4);
     if (d.length === 0) return g;
     const h = d.findIndex(
-      (m) => qd(e, t, m, c.item.state_entity)
+      (m) => Vd(e, t, m, c.item.state_entity)
     ), u = h >= 0;
     return p`
           <div class="m3e-gh-segmented custom-seg-gh" role="group">
@@ -15755,7 +15812,7 @@ function A_(e, t, i, s, n, o, a, r) {
                   aria-pressed=${String(_)}
                   @pointerdown=${Ji}
                   @click=${(x) => {
-        W("light"), u || Ll(x.currentTarget, 650), Wd(
+        W("light"), u || Dl(x.currentTarget, 650), Ud(
           e,
           t,
           m,
@@ -15776,7 +15833,7 @@ function A_(e, t, i, s, n, o, a, r) {
     </div>
   `;
 }
-const Kd = [
+const Wd = [
   [/spotify/i, "spotify"],
   [/music\s*assistant|mass/i, "music_assistant"],
   [/alexa/i, "alexa_media"],
@@ -15812,19 +15869,19 @@ function D_(e, t) {
   if (!t) return null;
   const i = e?.entities?.[t.entity_id]?.platform?.trim().toLowerCase() || "", s = z_[i] || i, n = String(t.attributes.app_name ?? "").trim(), o = String(t.attributes.source ?? "").trim(), a = String(t.attributes.icon ?? "").trim();
   if (n) {
-    for (const [r, l] of Kd)
+    for (const [r, l] of Wd)
       if (r.test(n)) return l;
   }
   if (s)
     return s;
   for (const r of [o, a, t.entity_id])
     if (r) {
-      for (const [l, c] of Kd)
+      for (const [l, c] of Wd)
         if (l.test(r)) return c;
     }
   return null;
 }
-function hc(e, t) {
+function dc(e, t) {
   const i = D_(e, t);
   if (i) {
     const s = `https://brands.home-assistant.io/_/${encodeURIComponent(i)}/icon.png`;
@@ -16650,7 +16707,7 @@ var B_ = Object.defineProperty, H_ = Object.getOwnPropertyDescriptor, De = (e, t
   return s && n && B_(t, i, n), n;
 };
 const j_ = 4, U_ = 128, V_ = 256;
-function Zd(e) {
+function qd(e) {
   if (!Number.isFinite(e) || e < 0) return "0:00";
   const t = Math.floor(e), i = Math.floor(t / 3600), s = Math.floor(t % 3600 / 60), n = t % 60, o = n < 10 ? `0${n}` : String(n);
   if (i > 0) {
@@ -16718,7 +16775,7 @@ let $e = class extends B {
       const n = String(
         t.attributes.entity_picture_local || t.attributes.entity_picture || ""
       ).trim();
-      n !== this._lastArtworkUrl && (this._lastArtworkUrl = n, n ? pc(n).then((o) => {
+      n !== this._lastArtworkUrl && (this._lastArtworkUrl = n, n ? cc(n).then((o) => {
         this._lastArtworkUrl === n && (this._palette = o);
       }) : this._palette = null);
     } else
@@ -16827,7 +16884,7 @@ let $e = class extends B {
     }, 6e3)), this._call("select_source", { source: e });
   }
   _renderAppBadge(e) {
-    return hc(this.hass, e);
+    return dc(this.hass, e);
   }
   render() {
     const e = this._entity, t = String(e?.state ?? "off").toLowerCase(), i = t === "playing", s = !!e?.attributes.is_volume_muted, n = e?.attributes.friendly_name || this.entityId || "Media", o = String(e?.attributes.media_title ?? "").trim(), a = String(e?.attributes.media_artist ?? "").trim() || String(e?.attributes.media_album_name ?? "").trim(), r = i ? "In riproduzione" : t.charAt(0).toUpperCase() + t.slice(1), l = o || n, c = a || r, d = (t === "playing" || t === "paused") && !!o, h = String(
@@ -17071,8 +17128,8 @@ let $e = class extends B {
                   ></m3e-linear-progress>
 
                   <div class="time-row">
-                    <span>${Zd(m)}</span>
-                    <span>${Zd(u)}</span>
+                    <span>${qd(m)}</span>
+                    <span>${qd(u)}</span>
                   </div>
                 </div>
 
@@ -17353,12 +17410,12 @@ const W_ = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
   "morph_toggle",
   "switch"
 ]);
-var Z_ = Object.defineProperty, G_ = Object.getOwnPropertyDescriptor, Vi = (e, t, i, s) => {
+var Z_ = Object.defineProperty, G_ = Object.getOwnPropertyDescriptor, Wi = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? G_(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && Z_(t, i, n), n;
 };
-const Gd = [
+const Kd = [
   { value: "icon_transparent", labelIt: "Icona trasparente", labelEn: "Transparent icon" },
   { value: "power_circle", labelIt: "Cerchio Power (On/Off)", labelEn: "Power circle (On/Off)" },
   { value: "morph_toggle", labelIt: "Toggle morphing", labelEn: "Morphing toggle" },
@@ -17367,7 +17424,7 @@ const Gd = [
   { value: "outlined_circle", labelIt: "Cerchio con bordo", labelEn: "Outlined circle" },
   { value: "pill_text", labelIt: "Pillola testo", labelEn: "Text pill" },
   { value: "extended_pill", labelIt: "Pillola icona + testo", labelEn: "Extended pill" }
-], Yd = [
+], Zd = [
   { value: "toggle", labelIt: "Attiva/Disattiva (toggle)", labelEn: "Toggle" },
   { value: "m3e-history", labelIt: "Cronologia M3E", labelEn: "M3E History" },
   { value: "m3e-device-selectors", labelIt: "Selettori Dispositivo M3E", labelEn: "M3E Device Selectors" },
@@ -17382,7 +17439,7 @@ const Gd = [
   { value: "card-action", labelIt: "Azione interna card", labelEn: "Card action" },
   { value: "none", labelIt: "Nessuna", labelEn: "None" }
 ];
-let ri = class extends B {
+let li = class extends B {
   constructor() {
     super(...arguments), this.fullscreen = !1, this.hideDefaultPower = !1, this.defaultActions = [], this.cardActionOptions = [], this._expandedIdx = null, this._onHeaderFormChanged = (e) => {
       e.stopPropagation();
@@ -17457,7 +17514,7 @@ let ri = class extends B {
     return String(this.hass?.language ?? "").toLowerCase().startsWith("it");
   }
   get _effectiveDefaultActions() {
-    return ph(this.hass, this.entityId, this.defaultActions, {
+    return hh(this.hass, this.entityId, this.defaultActions, {
       hidePower: this.hideDefaultPower
     });
   }
@@ -17620,7 +17677,7 @@ let ri = class extends B {
         selector: {
           select: {
             mode: "dropdown",
-            options: Gd.map((a) => ({
+            options: Kd.map((a) => ({
               value: a.value,
               label: t ? a.labelIt : a.labelEn
             }))
@@ -17672,7 +17729,7 @@ let ri = class extends B {
       selector: {
         select: {
           mode: "dropdown",
-          options: Yd.map((a) => ({
+          options: Zd.map((a) => ({
             value: a.value,
             label: t ? a.labelIt : a.labelEn
           }))
@@ -17683,7 +17740,7 @@ let ri = class extends B {
       selector: {
         select: {
           mode: "dropdown",
-          options: Yd.map((a) => ({
+          options: Zd.map((a) => ({
             value: a.value,
             label: t ? a.labelIt : a.labelEn
           }))
@@ -17837,7 +17894,7 @@ let ri = class extends B {
               </p>` : p`
                 <div class="actions-list">
                   ${s.map((l, c) => {
-      const d = this._actionToFormRow(l), h = Gd.find((m) => m.value === l.shape)?.[e ? "labelIt" : "labelEn"] ?? l.shape, u = l.label || h;
+      const d = this._actionToFormRow(l), h = Kd.find((m) => m.value === l.shape)?.[e ? "labelIt" : "labelEn"] ?? l.shape, u = l.label || h;
       return p`
                       <ha-expansion-panel
                         outlined
@@ -17894,37 +17951,37 @@ let ri = class extends B {
     `;
   }
 };
-ri.styles = F`:host{display:block}.panel-body{padding:12px 16px 16px;display:flex;flex-direction:column;gap:14px}.actions-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding-top:4px;border-top:1px solid var(--divider-color,rgba(255,255,255,0.12))}.section-label{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;color:var(--secondary-text-color)}.default-badge{display:inline-flex;align-items:center;padding:1px 7px;border-radius:9999px;font-size:11px;font-weight:500;background:rgba(var(--rgb-primary-color,138,180,248),0.14);color:var(--primary-color,#8ab4f8)}.actions-toolbar{display:flex;align-items:center;gap:4px}.actions-list{display:flex;flex-direction:column;gap:8px}.action-body{padding:8px 16px 16px}.row-controls{display:flex;align-items:center}.hint{margin:0;font-size:12px;line-height:16px;color:var(--secondary-text-color)}`;
-Vi([
+li.styles = F`:host{display:block}.panel-body{padding:12px 16px 16px;display:flex;flex-direction:column;gap:14px}.actions-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding-top:4px;border-top:1px solid var(--divider-color,rgba(255,255,255,0.12))}.section-label{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;color:var(--secondary-text-color)}.default-badge{display:inline-flex;align-items:center;padding:1px 7px;border-radius:9999px;font-size:11px;font-weight:500;background:rgba(var(--rgb-primary-color,138,180,248),0.14);color:var(--primary-color,#8ab4f8)}.actions-toolbar{display:flex;align-items:center;gap:4px}.actions-list{display:flex;flex-direction:column;gap:8px}.action-body{padding:8px 16px 16px}.row-controls{display:flex;align-items:center}.hint{margin:0;font-size:12px;line-height:16px;color:var(--secondary-text-color)}`;
+Wi([
   w({ attribute: !1 })
-], ri.prototype, "hass", 2);
-Vi([
+], li.prototype, "hass", 2);
+Wi([
   w({ attribute: !1 })
-], ri.prototype, "value", 2);
-Vi([
+], li.prototype, "value", 2);
+Wi([
   w({ attribute: !1 })
-], ri.prototype, "config", 1);
-Vi([
+], li.prototype, "config", 1);
+Wi([
   w({ type: Boolean })
-], ri.prototype, "fullscreen", 2);
-Vi([
+], li.prototype, "fullscreen", 2);
+Wi([
   w({ type: Boolean })
-], ri.prototype, "hideDefaultPower", 2);
-Vi([
+], li.prototype, "hideDefaultPower", 2);
+Wi([
   w({ type: String })
-], ri.prototype, "entityId", 2);
-Vi([
+], li.prototype, "entityId", 2);
+Wi([
   w({ attribute: !1 })
-], ri.prototype, "defaultActions", 2);
-Vi([
+], li.prototype, "defaultActions", 2);
+Wi([
   w({ attribute: !1 })
-], ri.prototype, "cardActionOptions", 2);
-Vi([
+], li.prototype, "cardActionOptions", 2);
+Wi([
   b()
-], ri.prototype, "_expandedIdx", 2);
-ri = Vi([
+], li.prototype, "_expandedIdx", 2);
+li = Wi([
   H("m3e-popup-header-editor")
-], ri);
+], li);
 var Y_ = Object.defineProperty, X_ = Object.getOwnPropertyDescriptor, Sa = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? X_(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
@@ -17952,7 +18009,7 @@ let an = class extends B {
         ...t,
         enabled: i.enabled !== void 0 ? !!i.enabled : !!t.enabled
       };
-      if (i.icon !== void 0 && (s.icon = i.icon === "auto" || _r(i.icon) ? i.icon : "auto"), i.auto_history !== void 0 && (s.auto_history = !!i.auto_history), i.history_days !== void 0 && (s.history_days = jn(Number(i.history_days))), "min" in i) {
+      if (i.icon !== void 0 && (s.icon = i.icon === "auto" || gr(i.icon) ? i.icon : "auto"), i.auto_history !== void 0 && (s.auto_history = !!i.auto_history), i.history_days !== void 0 && (s.history_days = jn(Number(i.history_days))), "min" in i) {
         const n = i.min === "" || i.min === null || i.min === void 0 ? void 0 : Number(i.min);
         s.min = n !== void 0 && Number.isFinite(n) ? n : void 0;
       }
@@ -17977,7 +18034,7 @@ let an = class extends B {
     );
   }
   render() {
-    const e = this._isIt, t = this.value ?? {}, i = !!t.enabled, s = $h(this.hass, this.entityId, this.entityIds), n = t.icon && t.icon !== "auto" && _r(t.icon) ? t.icon : "auto", o = n === "auto" ? s : n, a = o ? ws[o] : null, r = !!t.auto_history, l = jn(t.history_days), c = s ? e ? ws[s].labelIt : ws[s].labelEn : e ? "nessuna" : "none", d = [
+    const e = this._isIt, t = this.value ?? {}, i = !!t.enabled, s = Sh(this.hass, this.entityId, this.entityIds), n = t.icon && t.icon !== "auto" && gr(t.icon) ? t.icon : "auto", o = n === "auto" ? s : n, a = o ? ws[o] : null, r = !!t.auto_history, l = jn(t.history_days), c = s ? e ? ws[s].labelIt : ws[s].labelEn : e ? "nessuna" : "none", d = [
       {
         value: "auto",
         label: e ? `Automatica (${c})` : `Auto (${c})`
@@ -18006,7 +18063,7 @@ let an = class extends B {
       ]
     }), u.push({ name: "auto_history", selector: { boolean: {} } }), r && u.push({
       name: "history_days",
-      selector: { number: { min: 1, max: Sh, step: 1, mode: "slider" } }
+      selector: { number: { min: 1, max: kh, step: 1, mode: "slider" } }
     }));
     const m = {
       enabled: i,
@@ -18014,7 +18071,7 @@ let an = class extends B {
       min: t.min ?? "",
       max: t.max ?? "",
       auto_history: r,
-      history_days: l ?? kh
+      history_days: l ?? Ch
     }, f = i ? a ? e ? a.labelIt : a.labelEn : "Auto" : e ? "Disattivata" : "Off";
     return p`
       <ha-expansion-panel outlined .expanded=${i}>
@@ -18118,7 +18175,7 @@ let rn = class extends B {
   get _effectiveOptions() {
     if (!Array.isArray(this.options) || this.options.length === 0) return [];
     if (!this.entityId || !this.hass) return this.options;
-    const e = new Set(zh(this.hass, this.entityId, void 0, this.value));
+    const e = new Set(Dh(this.hass, this.entityId, void 0, this.value));
     return this.options.filter((t) => t === "show_timeline" || e.has(t));
   }
   get _isIt() {
@@ -18171,7 +18228,7 @@ Ca([
 rn = Ca([
   H("m3e-optional-settings-editor")
 ], rn);
-var eb = Object.defineProperty, Xd = (e, t, i, s) => {
+var eb = Object.defineProperty, Gd = (e, t, i, s) => {
   for (var n = void 0, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = a(t, i, n) || n);
   return n && eb(t, i, n), n;
@@ -18250,19 +18307,19 @@ function Ma(e, t, i) {
       this.styles = F`.editor-stack{display:flex;flex-direction:column;gap:12px}`;
     }
   }
-  Xd([
+  Gd([
     w({ attribute: !1 })
-  ], s.prototype, "hass"), Xd([
+  ], s.prototype, "hass"), Gd([
     b()
   ], s.prototype, "_config"), customElements.define(e, s);
 }
-var ib = Object.defineProperty, sb = Object.getOwnPropertyDescriptor, ui = (e, t, i, s) => {
+var ib = Object.defineProperty, sb = Object.getOwnPropertyDescriptor, mi = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? sb(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && ib(t, i, n), n;
 };
 const nb = 2, ob = 16, ab = 32;
-function Jd(e) {
+function Yd(e) {
   if (!Number.isFinite(e) || e < 0) return "0:00";
   const t = Math.floor(e), i = Math.floor(t / 3600), s = Math.floor(t % 3600 / 60), n = t % 60, o = n < 10 ? `0${n}` : String(n);
   if (i > 0) {
@@ -18411,7 +18468,7 @@ let $t = class extends B {
     const t = e?.state === "playing", i = typeof e?.attributes.media_duration == "number" && e.attributes.media_duration > 0;
     t && i && !this._scrubbing ? this._startTicker() : this._stopTicker();
     const s = this._artworkUrl;
-    s !== this._lastArtworkUrl && (this._lastArtworkUrl = s, s && this._config?.dynamic_color !== !1 ? pc(s).then((n) => {
+    s !== this._lastArtworkUrl && (this._lastArtworkUrl = s, s && this._config?.dynamic_color !== !1 ? cc(s).then((n) => {
       this._lastArtworkUrl === s && (this._palette = n);
     }) : this._palette = null);
   }
@@ -18487,7 +18544,7 @@ let $t = class extends B {
   }
   /* Scrubbing handled natively by <m3e-linear-progress> */
   _renderAppBadge(e) {
-    return hc(this.hass, e);
+    return dc(this.hass, e);
   }
   render() {
     if (!this._config) return g;
@@ -18578,7 +18635,7 @@ let $t = class extends B {
             <div class="mp-progress-wrap" @click=${(k) => k.stopPropagation()}>
               ${this._scrubbing && u > 0 ? p`
                     <span class="scrub-badge" style="left: ${h}%;">
-                      ${Jd(y)} / ${Jd(u)}
+                      ${Yd(y)} / ${Yd(u)}
                     </span>
                   ` : g}
               <m3e-linear-progress
@@ -18633,40 +18690,40 @@ $t.styles = [
   Y,
   F`:host{display:block;width:100%;--m3e-spring-bouncy:520ms linear( 0,0.168 7%,0.618 18%,0.962 31%,1.072 43%,1.038 56%,0.992 71%,1.005 86%,1 )}.media-player-card{--mp-scrim:#181920;--mp-accent:var(--md-sys-color-primary-container,#e4e0de);--mp-on-accent:var(--md-sys-color-on-primary-container,#1b1b1f);--mp-fg:#ffffff;--mp-fg-muted:rgba(255,255,255,0.84);--mp-track-active:var(--mp-accent,#ffffff);--mp-track-inactive:rgba(255,255,255,0.28);position:relative;min-height:196px;border-radius:28px;--ha-card-border-radius:28px;overflow:hidden;cursor:pointer;outline:none;background:var(--mp-scrim);color:var(--mp-fg);transition:background-color 420ms cubic-bezier(0.2,0,0,1),transform var(--m3e-spring-spatial-fast)}.media-player-card.no-artwork{--mp-fg:var(--md-sys-color-on-surface,#1b1b1f);--mp-fg-muted:var(--md-sys-color-on-surface-variant,#444746);--mp-track-active:var(--md-sys-color-primary,#4285f4);--mp-track-inactive:color-mix( in srgb,var(--md-sys-color-on-surface,#1b1b1f) 18%,transparent );background:var( --ha-card-background,var(--md-sys-color-surface-container-low,#f3f3fa) )}.media-player-card.no-artwork.is-unavailable{--mp-fg:color-mix(in srgb,var(--md-sys-color-on-surface,#1b1b1f) 62%,transparent);--mp-fg-muted:color-mix( in srgb,var(--md-sys-color-on-surface,#1b1b1f) 48%,transparent );--mp-track-active:color-mix( in srgb,var(--md-sys-color-on-surface,#1b1b1f) 28%,transparent );--mp-track-inactive:color-mix( in srgb,var(--md-sys-color-on-surface,#1b1b1f) 14%,transparent )}.media-player-card:focus-visible{outline:2px solid var(--md-sys-color-primary,#bac3ff);outline-offset:2px}.bg-artwork{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;pointer-events:none;animation:m3e-fade-in 380ms cubic-bezier(0.2,0,0,1)}.bg-scrim{position:absolute;inset:0;pointer-events:none;background:radial-gradient( ellipse 78% 72% at 50% 42%,color-mix(in srgb,var(--mp-scrim) 22%,transparent) 0%,color-mix(in srgb,var(--mp-scrim) 78%,transparent) 100% ),linear-gradient( 180deg,color-mix(in srgb,var(--mp-scrim) 46%,transparent) 0%,color-mix(in srgb,var(--mp-scrim) 28%,transparent) 44%,color-mix(in srgb,var(--mp-scrim) 88%,transparent) 100% );transition:background 450ms cubic-bezier(0.2,0,0,1)}.media-player-card.no-artwork .bg-scrim{background:linear-gradient( 135deg,color-mix(in srgb,var(--md-sys-color-primary-container,transparent) 26%,transparent) 0%,transparent 100% )}.media-player-card.no-artwork.is-unavailable .bg-scrim{display:none}.card-content{position:relative;z-index:1;min-height:196px;padding:16px 20px 18px;display:flex;flex-direction:column;justify-content:space-between;gap:16px}.top-row{display:flex;align-items:center;justify-content:flex-end;gap:12px}.app-badge{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;overflow:hidden}.app-badge .brand-icon-img{width:26px;height:26px;object-fit:contain;display:block;border-radius:6px}.app-badge .brand-fallback-svg{width:17px;height:17px}.app-badge svg{width:26px;height:26px;display:block}.app-badge.is-tonal{background:color-mix(in srgb,var(--mp-accent) 92%,transparent);color:var(--mp-on-accent)}.app-badge.is-tonal svg{width:17px;height:17px}.device-chip{border:0;font:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:6px;max-width:68%;padding:5px 12px;border-radius:9999px;background:color-mix(in srgb,var(--mp-scrim) 72%,rgba(0,0,0,0.38));color:rgba(255,255,255,0.94);font-size:12.5px;font-weight:500;line-height:16px;transition:transform var(--m3e-spring-spatial-fast)}.media-player-card.no-artwork .device-chip{background:color-mix( in srgb,var(--md-sys-color-on-surface,#1b1b1f) 10%,transparent );color:var(--mp-fg)}.device-chip:active{transform:scale(0.95)}.device-chip svg{width:14px;height:14px;flex-shrink:0}.device-chip .app-badge{width:18px;height:18px}.device-chip .app-badge .brand-icon-img,.device-chip .app-badge svg{width:18px;height:18px}.device-chip .app-badge.is-tonal svg{width:12px;height:12px}.device-chip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mid-row{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:6px}.track-meta{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px}.track-title{font-size:21px;font-weight:600;line-height:1.2;letter-spacing:-0.02em;color:var(--mp-fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.track-artist{font-size:14.5px;font-weight:400;line-height:1.28;color:var(--mp-fg-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.play-fab{flex:0 0 58px;width:58px;height:58px;border:0;border-radius:50%;background:var(--mp-accent);color:var(--mp-on-accent);display:grid;place-items:center;cursor:pointer;padding:0;transition:border-radius var(--m3e-spring-bouncy),background-color 360ms cubic-bezier(0.2,0,0,1),color 360ms cubic-bezier(0.2,0,0,1),transform var(--m3e-spring-spatial-fast);-webkit-tap-highlight-color:transparent}.play-fab.is-playing{border-radius:18px}.play-fab:active:not(:disabled){transform:scale(0.9)}.play-fab:disabled{opacity:0.45;cursor:not-allowed}.media-player-card.no-artwork.is-unavailable .play-fab:disabled{opacity:1;background:color-mix(in srgb,var(--md-sys-color-on-surface,#1b1b1f) 12%,transparent);color:color-mix(in srgb,var(--md-sys-color-on-surface,#1b1b1f) 38%,transparent)}.play-fab svg{width:26px;height:26px}.bottom-row{display:flex;align-items:center;gap:10px}.transport-btn{flex:0 0 38px;width:38px;height:38px;border:0;border-radius:50%;background:transparent;color:var(--mp-fg);display:grid;place-items:center;cursor:pointer;padding:0;transition:transform var(--m3e-spring-spatial-fast),background-color var(--m3e-spring-effects-fast);-webkit-tap-highlight-color:transparent}.transport-btn:hover:not(:disabled){background:color-mix(in srgb,var(--mp-fg) 12%,transparent)}.transport-btn.is-prev:active:not(:disabled){transform:translateX(-3px) scale(0.92)}.transport-btn.is-next:active:not(:disabled){transform:translateX(3px) scale(0.92)}.transport-btn:disabled{opacity:0.35;cursor:not-allowed}.transport-btn svg{width:24px;height:24px}.mp-progress-wrap{position:relative;flex:1 1 auto;min-width:0;display:flex;align-items:center}.mp-progress{--m3e-linear-progress-color:var(--mp-track-active,#ffffff);--m3e-linear-progress-track:var(--mp-track-inactive,rgba(255,255,255,0.28))}.wavy-slider{position:relative;flex:1 1 auto;height:32px;display:flex;align-items:center;touch-action:none;user-select:none}.wavy-slider.is-seekable{cursor:pointer}.wavy-active-wrap{position:absolute;left:0;top:50%;transform:translateY(-50%);height:14px;min-width:0;overflow:hidden;pointer-events:none}.wavy-svg-scroller{position:absolute;inset:0;opacity:0;transform:scaleY(0.15);transition:opacity 240ms cubic-bezier(0.2,0,0,1),transform 380ms var(--m3e-spring-spatial-default)}.wavy-slider.is-wavy .wavy-svg-scroller{opacity:1;transform:scaleY(1)}.wavy-svg{width:calc(100% + 28px);height:14px;display:block;will-change:transform;animation:m3e-wave-flow 1.4s linear infinite}.wavy-slider.is-flat .wavy-svg{animation-play-state:paused}.wavy-path{fill:none;stroke:var(--mp-track-active);stroke-width:3.2;stroke-linecap:round;transition:stroke 360ms cubic-bezier(0.2,0,0,1)}@keyframes m3e-wave-flow{from{transform:translateX(0px)}to{transform:translateX(-28px)}}.flat-active-line{position:absolute;left:0;right:0;top:50%;height:4px;border-radius:9999px;transform:translateY(-50%);background:var(--mp-track-active);opacity:1;transition:opacity 200ms cubic-bezier(0.2,0,0,1),background-color 360ms cubic-bezier(0.2,0,0,1)}.wavy-slider.is-wavy .flat-active-line{opacity:0}.wavy-thumb{position:absolute;top:50%;width:4px;height:18px;border-radius:9999px;transform:translate(-50%,-50%);background:var(--mp-track-active);pointer-events:none;transition:height var(--m3e-spring-spatial-fast),width var(--m3e-spring-spatial-fast),background-color 360ms cubic-bezier(0.2,0,0,1)}.wavy-slider.is-scrubbing .wavy-thumb{width:5px;height:24px}.wavy-inactive-line{position:absolute;right:0;top:50%;height:4px;border-radius:9999px;transform:translateY(-50%);background:var(--mp-track-inactive);pointer-events:none}.scrub-badge{position:absolute;bottom:100%;margin-bottom:6px;transform:translateX(-50%);padding:4px 10px;border-radius:9999px;background:var(--mp-accent,#ffffff);color:var(--mp-on-accent,#1b1b1f);font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}`
 ];
-ui([
+mi([
   w({ attribute: !1 })
 ], $t.prototype, "hass", 2);
-ui([
+mi([
   b()
 ], $t.prototype, "_config", 2);
-ui([
+mi([
   b()
 ], $t.prototype, "_palette", 2);
-ui([
+mi([
   b()
 ], $t.prototype, "_nowTick", 2);
-ui([
+mi([
   b()
 ], $t.prototype, "_scrubbing", 2);
-ui([
+mi([
   b()
 ], $t.prototype, "_scrubPct", 2);
-ui([
+mi([
   b()
 ], $t.prototype, "_activeEntityId", 2);
-ui([
+mi([
   b()
 ], $t.prototype, "_pressed", 2);
-ui([
+mi([
   U(".media-player-card")
 ], $t.prototype, "_cardEl", 2);
-ui([
+mi([
   U("m3e-media-popup")
 ], $t.prototype, "_popupEl", 2);
-ui([
+mi([
   w({ attribute: !1 })
 ], $t.prototype, "config", 1);
-$t = ui([
+$t = mi([
   H("m3e-media-player-card")
 ], $t);
 var rb = Object.defineProperty, lb = Object.getOwnPropertyDescriptor, Zt = (e, t, i, s) => {
@@ -18674,11 +18731,11 @@ var rb = Object.defineProperty, lb = Object.getOwnPropertyDescriptor, Zt = (e, t
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && rb(t, i, n), n;
 };
-const Qd = p`
+const Xd = p`
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <path fill="currentColor" d="M7.41 15.41 12 10.83l4.59 4.58L18 14l-6-6-6 6 1.41 1.41Z" />
   </svg>
-`, ep = p`
+`, Jd = p`
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <path fill="currentColor" d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41Z" />
   </svg>
@@ -18852,7 +18909,7 @@ let vt = class extends B {
       return this._config.status_entity && this.hass.states[this._config.status_entity] ? this.hass.states[this._config.status_entity] : this._mediaEntity ?? this._entity;
   }
   _triggerKey(e) {
-    !this.hass || !this._config || (W("light"), Nh(
+    !this.hass || !this._config || (W("light"), Fh(
       this.hass,
       this._config.entity,
       e,
@@ -18987,7 +19044,7 @@ let vt = class extends B {
                             aria-label="Up"
                             @click=${() => this._triggerKey("dpad_up")}
                           >
-                            ${Qd}
+                            ${Xd}
                           </button>
                           <button
                             type="button"
@@ -19019,7 +19076,7 @@ let vt = class extends B {
                             aria-label="Down"
                             @click=${() => this._triggerKey("dpad_down")}
                           >
-                            ${ep}
+                            ${Jd}
                           </button>
                         </div>
                       ` : p`
@@ -19300,7 +19357,7 @@ let vt = class extends B {
                   aria-label="Channel down"
                   @click=${() => this._triggerKey("ch_down")}
                 >
-                  ${ep}
+                  ${Jd}
                 </button>
                 <span class="channel-label">CH</span>
                 <button
@@ -19309,7 +19366,7 @@ let vt = class extends B {
                   aria-label="Channel up"
                   @click=${() => this._triggerKey("ch_up")}
                 >
-                  ${Qd}
+                  ${Xd}
                 </button>
               </div>
             ` : g}
@@ -19345,7 +19402,7 @@ let vt = class extends B {
                         aria-pressed=${String(Z && ee)}
                         @pointerdown=${Ji}
                         @click=${(E) => {
-        Z || Ll(E.currentTarget, 650), this._runToggleAction(O, !0);
+        Z || Dl(E.currentTarget, 650), this._runToggleAction(O, !0);
       }}
                       >
                         <span>${O.on_label || ne(this.hass, "on")}</span>
@@ -19356,7 +19413,7 @@ let vt = class extends B {
                         aria-pressed=${String(Z && !ee)}
                         @pointerdown=${Ji}
                         @click=${(E) => {
-        Z || Ll(E.currentTarget, 650), this._runToggleAction(O, !1);
+        Z || Dl(E.currentTarget, 650), this._runToggleAction(O, !1);
       }}
                       >
                         <span>${O.off_label || ne(this.hass, "off")}</span>
@@ -19523,8 +19580,8 @@ let vt = class extends B {
 };
 vt.styles = [
   Y,
-  zr,
-  Fh,
+  Ar,
+  Bh,
   F`:host{display:block}ha-card.remote-card{display:flex;flex-direction:column;gap:14px;padding:16px;overflow:hidden;transform:none !important}ha-card.remote-card.is-transparent{--ha-card-background:transparent;--ha-card-box-shadow:none;--ha-card-border-width:0px;--ha-card-border-color:transparent;background:transparent !important;box-shadow:none !important;border:0 !important;padding:4px 0}.remote-header{display:flex;align-items:center;justify-content:space-between;gap:10px}.header-id{flex:1 1 auto;min-width:0;border:0;padding:0;background:transparent;color:inherit;font:inherit;text-align:left;display:flex;align-items:center;gap:12px;cursor:pointer}.header-icon{flex:0 0 46px;width:46px;height:46px;border-radius:50%;overflow:hidden;background:var(--md-sys-color-surface-container-high,#282930);color:var(--md-sys-color-on-surface-variant,#c4c6d0);display:grid;place-items:center;transition:background-color var(--m3e-spring-effects-default),color var(--m3e-spring-effects-default)}.header-avatar{width:100%;height:100%;object-fit:cover;display:block}.header-icon.is-on{background:var(--md-sys-color-primary-container,#364067);color:var(--md-sys-color-on-primary-container,#dce2ff)}.header-icon svg,.header-icon ha-icon,.header-icon ha-state-icon{width:24px;height:24px;--mdc-icon-size:24px}.header-meta{min-width:0;display:flex;flex-direction:column;gap:2px}.header-title{font-size:16px;font-weight:600;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.header-sub{font-size:13px;color:var(--md-sys-color-on-surface-variant,#c4c6d0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.header-actions{flex:0 0 auto;display:flex;align-items:center;gap:8px}.power-btn{width:68px;height:48px;border:0;padding:0;border-radius:24px;background:var(--md-sys-color-surface-container-highest,#33353b);color:var(--md-sys-color-on-surface,#e3e2e6);display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform var(--m3e-spring-spatial-fast),border-radius 160ms cubic-bezier(0.2,0,0,1),background-color var(--m3e-spring-effects-default),color var(--m3e-spring-effects-default)}.power-btn.is-on{background:var(--md-sys-color-primary-container,#364067);color:var(--md-sys-color-on-primary-container,#dce2ff);border-radius:24px}.power-btn:hover:not(.is-on){background:color-mix( in srgb,var(--md-sys-color-on-surface,#e3e2e6) 8%,var(--md-sys-color-surface-container-highest,#33353b) )}.power-btn:active{transform:scale(0.92);border-radius:16px}.power-btn svg{width:26px;height:26px}.selector-strip{display:flex;align-items:center;gap:8px;width:100%}.source-chip{flex:1 1 0;min-width:0;height:40px;padding:0 12px 0 14px;border:0;border-radius:20px;background:var(--md-sys-color-surface-container-high,#282930);color:var(--md-sys-color-on-surface,#e3e2e6);font:inherit;font-size:13.5px;font-weight:500;display:inline-flex;align-items:center;gap:8px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform var(--m3e-spring-spatial-fast),border-radius 160ms cubic-bezier(0.2,0,0,1),background-color var(--m3e-spring-effects-fast)}.source-chip:only-child{flex:0 1 auto;max-width:100%}.source-chip:hover{background:color-mix( in srgb,var(--md-sys-color-on-surface,#e3e2e6) 8%,var(--md-sys-color-surface-container-high,#282930) )}.source-chip:active{transform:scale(0.96);border-radius:12px}.source-chip-icon{width:18px;height:18px;flex:0 0 18px;color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.source-chip-label{flex:1 1 auto;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.source-chip-chevron{display:inline-flex;width:18px;height:18px;flex:0 0 18px;color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.source-chip-chevron svg{width:18px;height:18px}.extra-btn-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}.extra-btn-grid>:only-child{grid-column:1 / -1}.extra-btn{height:44px;padding:0 14px;border:0;border-radius:22px;background:var(--md-sys-color-surface-container-high,#282930);color:var(--md-sys-color-on-surface,#e3e2e6);font:inherit;font-size:13.5px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform var(--m3e-spring-spatial-fast),background-color var(--m3e-spring-effects-fast)}.extra-btn:active{transform:scale(0.96)}.extra-btn ha-icon{--mdc-icon-size:18px;color:var(--md-sys-color-on-surface-variant,#c4c6d0);flex-shrink:0}.toggles-stack{display:flex;flex-direction:column;gap:8px;width:100%}.toggle-split-gh{--m3e-gh-seg-height:48px}.hero-grid{display:grid;grid-template-columns:minmax(0,1fr) 68px;gap:12px;align-items:stretch}.hero-grid.is-single{grid-template-columns:1fr}.hero-grid.is-volume-only{display:flex;justify-content:center;padding:4px 0}.hero-grid.is-volume-only .volume-rocker{width:112px;height:224px}.hero-grid.is-volume-only .vol-btn{--m3e-connected-outer-radius:56px}.remote-touchpad{position:relative;width:100%;height:204px;min-height:204px;border-radius:26px;background:var(--md-sys-color-surface-container-high,#282930);display:grid;place-items:center;touch-action:none;user-select:none;cursor:grab;overflow:hidden;transition:background-color var(--m3e-spring-effects-fast);-webkit-tap-highlight-color:transparent}.remote-touchpad.is-dragging{cursor:grabbing;background:color-mix( in srgb,var(--md-sys-color-on-surface,#e3e2e6) 5%,var(--md-sys-color-surface-container-high,#282930) )}.touchpad-dot{width:40px;height:40px;border-radius:50%;background:var(--md-sys-color-on-surface,#e3e2e6);pointer-events:none;will-change:transform;transition:transform 160ms cubic-bezier(0.2,0,0,1),width var(--m3e-spring-spatial-fast),height var(--m3e-spring-spatial-fast)}.touchpad-dot.is-dragging{transition:width var(--m3e-spring-spatial-fast),height var(--m3e-spring-spatial-fast)}.touchpad-dot.is-pulsing{width:32px;height:32px}.dpad-surface{height:204px;border-radius:26px;background:var(--md-sys-color-surface-container-high,#282930);display:grid;grid-template-columns:1fr 56px 1fr;grid-template-rows:1fr 56px 1fr;place-items:center;padding:8px}.dpad-btn{width:100%;height:100%;border:0;border-radius:18px;background:transparent;color:var(--md-sys-color-on-surface,#e3e2e6);display:grid;place-items:center;cursor:pointer;transition:background-color var(--m3e-spring-effects-fast),transform var(--m3e-spring-spatial-fast)}.dpad-btn:hover{background:color-mix(in srgb,currentColor 8%,transparent)}.dpad-btn:active{transform:scale(0.92)}.dpad-btn svg{width:26px;height:26px}.dpad-btn.is-up{grid-column:2;grid-row:1}.dpad-btn.is-left{grid-column:1;grid-row:2}.dpad-btn.is-right{grid-column:3;grid-row:2}.dpad-btn.is-down{grid-column:2;grid-row:3}.dpad-center{grid-column:2;grid-row:2;width:54px;height:54px;border:0;border-radius:50%;background:var(--md-sys-color-primary-container,#364067);color:var(--md-sys-color-on-primary-container,#dce2ff);font:inherit;font-size:13px;font-weight:700;cursor:pointer;transition:transform var(--m3e-spring-spatial-fast),border-radius 160ms cubic-bezier(0.2,0,0,1)}.dpad-center:active{transform:scale(0.9);border-radius:16px}.volume-rocker{height:204px;background:transparent;display:flex;flex-direction:column;padding:0}.vol-btn{flex:1 1 0;border:0;--m3e-connected-outer-radius:34px;background:var(--md-sys-color-surface-container-high,#282930);color:var(--md-sys-color-on-surface,#e3e2e6);display:grid;place-items:center;cursor:pointer}.vol-btn::before{content:'';position:absolute;inset:0;background:currentColor;opacity:0;pointer-events:none;transition:opacity var(--m3e-spring-effects-fast)}.vol-btn:hover::before{opacity:0.08}.vol-btn.is-muted{background:var(--md-sys-color-primary-container,#364067);color:var(--md-sys-color-on-primary-container,#dce2ff)}.vol-btn svg{position:relative;z-index:1;width:22px;height:22px}.essential-row{width:100%}.essential-btn{flex:1 1 0;height:54px;border:0;padding:0;background:var(--md-sys-color-surface-container-high,#282930);color:var(--md-sys-color-on-surface,#e3e2e6);display:grid;place-items:center;cursor:pointer}.essential-btn::before{content:'';position:absolute;inset:0;background:currentColor;opacity:0;pointer-events:none;transition:opacity var(--m3e-spring-effects-fast)}.essential-btn:hover::before{opacity:0.08}.essential-btn.is-home{flex:1.25 1 0;background:var(--md-sys-color-secondary-container,#3b4858);color:var(--md-sys-color-on-secondary-container,#d7e3f7)}.essential-btn.is-assist{background:var(--md-sys-color-tertiary-container,#573e5c);color:var(--md-sys-color-on-tertiary-container,#fad8fd)}.essential-btn svg{position:relative;z-index:1;width:22px;height:22px}.essential-btn.is-home svg{width:24px;height:24px}.transport-row{width:100%}.transport-icon,.transport-circle{flex:1 1 0;height:48px;border:0;padding:0;background:var(--md-sys-color-surface-container-high,#282930);color:var(--md-sys-color-on-surface,#e3e2e6);cursor:pointer;display:grid;place-items:center}.transport-icon::before,.transport-circle::before{content:'';position:absolute;inset:0;background:currentColor;opacity:0;pointer-events:none;transition:opacity var(--m3e-spring-effects-fast)}.transport-icon:hover::before,.transport-circle:hover::before{opacity:0.08}.transport-icon{color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.transport-circle.is-active{background:var(--md-sys-color-primary-container,#364067);color:var(--md-sys-color-on-primary-container,#dce2ff)}.transport-icon svg,.transport-circle svg{position:relative;z-index:1;width:22px;height:22px}.channel-pill{height:50px;border-radius:var(--m3e-corner-full);background:var(--md-sys-color-surface-container-high,#282930);display:flex;align-items:center;justify-content:space-between;padding:0 8px}.channel-btn{width:42px;height:42px;border:0;border-radius:50%;background:transparent;color:var(--md-sys-color-on-surface,#e3e2e6);display:grid;place-items:center;cursor:pointer;transition:background-color var(--m3e-spring-effects-fast),transform var(--m3e-spring-spatial-fast)}.channel-btn:hover{background:color-mix(in srgb,currentColor 8%,transparent)}.channel-btn:active{transform:scale(0.9)}.channel-btn svg{width:22px;height:22px}.channel-label{font-size:14px;font-weight:600;letter-spacing:0.04em}dialog.source-dialog{--m3e-dialog-max-width:400px;--m3e-dialog-mobile-max-height:100dvh}.source-dialog-surface{padding:16px;gap:12px;overflow:hidden}.source-dialog-surface m3e-option-selector{flex:1 1 auto;min-height:0}@media (max-width:600px){.source-dialog-surface{padding:18px 16px calc(22px + env(safe-area-inset-bottom,0px))}dialog.source-dialog.is-fullscreen-sheet .source-dialog-surface{padding-top:calc(18px + var(--m3e-safe-top))}}.source-dialog-header{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600}.dialog-close-btn{width:36px;height:36px;border:0;border-radius:50%;background:transparent;color:inherit;display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color 150ms cubic-bezier(0.2,0,0,1)}.dialog-close-btn:hover{background:color-mix(in srgb,currentColor 8%,transparent)}.dialog-close-btn svg{width:22px;height:22px}.source-list{display:flex;flex-direction:column;gap:8px;overflow-y:auto}.source-option{min-height:48px;padding:0 18px;border:0;border-radius:16px;background:var(--md-sys-color-surface-container-high,#282930);color:inherit;font:inherit;font-size:14.5px;font-weight:500;display:flex;align-items:center;justify-content:space-between;cursor:pointer;transition:transform var(--m3e-spring-spatial-fast),border-radius 160ms cubic-bezier(0.2,0,0,1),background-color var(--m3e-spring-effects-fast)}.source-option:active{transform:scale(0.98)}.source-option.is-selected{border-radius:var(--m3e-corner-full);background:var(--md-sys-color-primary-container,#364067);color:var(--md-sys-color-on-primary-container,#dce2ff);font-weight:600}.check-mark{font-weight:700}.popup-nav-row{display:flex;align-items:center;justify-content:center;gap:18px;width:100%;padding-block:4px}.popup-circle-btn{flex:0 0 64px;width:64px;height:64px;border:0;padding:0;border-radius:50%;background:var(--md-sys-color-surface-container-high,#282930);color:var(--md-sys-color-on-surface,#e3e2e6);display:grid;place-items:center;cursor:pointer;position:relative;overflow:hidden;user-select:none;-webkit-tap-highlight-color:transparent;transition:background-color 200ms cubic-bezier(0.2,0,0,1)}.popup-circle-btn ha-icon{--mdc-icon-size:24px}.popup-circle-btn svg{width:24px;height:24px}.popup-circle-btn.is-home{flex:0 0 88px;width:88px;height:88px}.popup-circle-btn.is-home ha-icon{--mdc-icon-size:28px}.popup-circle-btn.is-assist{background:var(--md-sys-color-inverse-surface,#f2f0f4);color:var(--md-sys-color-inverse-on-surface,#1b1b1f)}.popup-circle-btn.is-muted{background:var(--md-sys-color-secondary-container,#384359);color:var(--md-sys-color-on-secondary-container,#dce2f9)}.popup-vol-row{display:flex;align-items:center;gap:16px;width:100%}.popup-vol-rocker{flex:1 1 auto;min-width:0;height:64px;border-radius:9999px;overflow:hidden;display:grid;grid-template-columns:1fr 1fr;background:var(--md-sys-color-surface-container-high,#282930)}.popup-vol-half{border:0;padding:0;margin:0;height:100%;background:transparent;color:var(--md-sys-color-on-surface,#e3e2e6);display:grid;place-items:center;cursor:pointer;position:relative;overflow:hidden;user-select:none;-webkit-tap-highlight-color:transparent}.popup-vol-half ha-icon{--mdc-icon-size:24px}.popup-vol-half.is-down{border-radius:9999px 0 0 9999px;border-right:1px solid var(--md-sys-color-outline-variant,#44464f)}.popup-vol-half.is-up{border-radius:0 9999px 9999px 0}`
 ];
 Zt([
@@ -19586,7 +19643,7 @@ function Un(e, t, i) {
   const s = Math.max(1, i - t);
   return Math.max(2, Math.min(98, (e - t) / s * 100));
 }
-function Ul(e) {
+function Hl(e) {
   return {
     leaf: "mdi:leaf",
     moisture: "mdi:water-percent",
@@ -19599,12 +19656,12 @@ function Ul(e) {
     battery: "mdi:battery"
   }[e] || "mdi:leaf";
 }
-function Vl(e) {
+function jl(e) {
   const t = e.entity?.trim();
   return t || e.moisture_entity?.trim() || e.illuminance_entity?.trim() || e.temperature_entity?.trim() || e.humidity_entity?.trim() || e.conductivity_entity?.trim() || e.dli_entity?.trim() || e.vpd_entity?.trim() || e.battery_entity?.trim() || "";
 }
-function xr(e, t) {
-  const i = J(e) === "it", s = Vl(t), n = s ? e?.states[s] : void 0, o = new Set(s ? [s] : []), a = s.startsWith("plant."), r = a ? e?.entities?.[s]?.device_id ?? null : null, l = [];
+function yr(e, t) {
+  const i = J(e) === "it", s = jl(t), n = s ? e?.states[s] : void 0, o = new Set(s ? [s] : []), a = s.startsWith("plant."), r = a ? e?.entities?.[s]?.device_id ?? null : null, l = [];
   if (r && e?.entities) {
     for (const [E, K] of Object.entries(e.entities))
       if (K.device_id === r && E !== s) {
@@ -19716,8 +19773,8 @@ function xr(e, t) {
     let ae, ue, ke, me = null, Ye = null, zi = E.absMin, ot = E.absMax, At = !1, Xe;
     if (a) {
       ae = y("min", E.threshKeys), ue = y("max", E.threshKeys), ae && ue && ae.entity_id === ue.entity_id && (ue = void 0), ke = S(E.threshKeys), me = Le(ae?.state) ?? Le(u[`min_${E.key}`]) ?? Le(u[`min_${E.nativeKey}`]), Ye = Le(ue?.state) ?? Le(u[`max_${E.key}`]) ?? Le(u[`max_${E.nativeKey}`]), zi = Le(ae?.attributes.min) ?? E.absMin, ot = Le(ue?.attributes.max) ?? E.absMax;
-      const gi = !ke || ke.state === "on", Qt = String(u[`${E.key}_status`] ?? "").toLowerCase();
-      Qt === "low" ? (At = !0, Xe = "low") : Qt === "high" ? (At = !0, Xe = "high") : gi && G !== null && (me !== null && G < me ? (At = !0, Xe = "low") : Ye !== null && G > Ye && (At = !0, Xe = "high")), At && G !== null && (E.key === "moisture" ? C.push(
+      const _i = !ke || ke.state === "on", Qt = String(u[`${E.key}_status`] ?? "").toLowerCase();
+      Qt === "low" ? (At = !0, Xe = "low") : Qt === "high" ? (At = !0, Xe = "high") : _i && G !== null && (me !== null && G < me ? (At = !0, Xe = "low") : Ye !== null && G > Ye && (At = !0, Xe = "high")), At && G !== null && (E.key === "moisture" ? C.push(
         Xe === "low" ? `${i ? "Terreno secco" : "Dry soil"} · ${yi(G, Q)}` : `${i ? "Troppo umido" : "Overwatered"} · ${yi(G, Q)}`
       ) : C.push(
         `${E.label} ${Xe === "low" ? i ? "bassa" : "low" : i ? "alta" : "high"} · ${yi(G, Q)}`
@@ -19846,17 +19903,17 @@ let He = class extends B {
       if (n) return;
       this._open = !1;
     }
-    const i = xr(this.hass, this.plantConfig);
+    const i = yr(this.hass, this.plantConfig);
     if (i.isOffline) return;
     const s = i.metrics.find((n) => n.isProblem);
-    this._selectedMetricKey = t ?? s?.key ?? i.metrics[0]?.key ?? "moisture", this._subSheetKey = null, this._subSheetClosing = !1, this._open = !0, this._isClosing = !1, await this.updateComplete, this._dialogEl && ni(this._dialogEl, this._surfaceEl ?? null, {
+    this._selectedMetricKey = t ?? s?.key ?? i.metrics[0]?.key ?? "moisture", this._subSheetKey = null, this._subSheetClosing = !1, this._open = !0, this._isClosing = !1, await this.updateComplete, this._dialogEl && oi(this._dialogEl, this._surfaceEl ?? null, {
       originRect: e ?? null,
       onRequestClose: () => this.close(),
       onForceReset: () => this._resetState()
     });
   }
   close() {
-    !this._dialogEl || this._isClosing || (this._isClosing = !0, wi(this._subSheetToken), this._subSheetToken = null, oi(this._dialogEl, this._surfaceEl ?? null, () => {
+    !this._dialogEl || this._isClosing || (this._isClosing = !0, wi(this._subSheetToken), this._subSheetToken = null, ai(this._dialogEl, this._surfaceEl ?? null, () => {
       this._resetState();
     }));
   }
@@ -19869,7 +19926,7 @@ let He = class extends B {
     this._open = !1, this._isClosing = !1, this._subSheetKey = null, this._subSheetClosing = !1, this._dragMinVal = null, this._dragMaxVal = null, this._pendingMin = null, this._pendingMax = null;
   }
   _openSubSheet(e) {
-    this._subSheetTimer !== null && (window.clearTimeout(this._subSheetTimer), this._subSheetTimer = null), this._subSheetClosing = !1, this._dragMinVal = null, this._dragMaxVal = null, this._pendingMin = null, this._pendingMax = null, this._subSheetKey || (wi(this._subSheetToken), this._subSheetToken = Or(() => this._closeSubSheet(!0))), this._subSheetKey = e;
+    this._subSheetTimer !== null && (window.clearTimeout(this._subSheetTimer), this._subSheetTimer = null), this._subSheetClosing = !1, this._dragMinVal = null, this._dragMaxVal = null, this._pendingMin = null, this._pendingMax = null, this._subSheetKey || (wi(this._subSheetToken), this._subSheetToken = Dr(() => this._closeSubSheet(!0))), this._subSheetKey = e;
   }
   _closeSubSheet(e = !1) {
     !this._subSheetKey || this._subSheetClosing || (e || fa(this._subSheetToken), this._subSheetToken = null, this._subSheetClosing = !0, this._subSheetTimer = window.setTimeout(() => {
@@ -19877,7 +19934,7 @@ let He = class extends B {
     }, 280));
   }
   _openMoreInfo(e) {
-    e && ac(
+    e && nc(
       this._dialogEl,
       this._surfaceEl ?? null,
       () => {
@@ -20000,7 +20057,7 @@ let He = class extends B {
   }
   render() {
     if (!this._open || !this.plantConfig) return g;
-    const e = J(this.hass) === "it", t = xr(this.hass, this.plantConfig), i = t.backend === "generic", s = t.primaryEntityId ? this.hass?.states[t.primaryEntityId] : void 0, n = this.titleText || String(s?.attributes.friendly_name || t.primaryEntityId || (e ? "Pianta" : "Plant")), o = es(s?.last_changed), a = [t.species, o].filter(Boolean), r = t.metrics.find((u) => u.key === this._selectedMetricKey) ?? t.metrics[0], l = this._subSheetKey ? t.metrics.find((u) => u.key === this._subSheetKey) : void 0, c = t.backend === "olen" ? "Olen Plant Monitor" : t.backend === "native" ? "Home Assistant Plant" : e ? "Sensori dedicati" : "Dedicated sensors", d = !!this.plantConfig?.show_env_charts, h = !!(this.showHistory && d && r?.historyKind);
+    const e = J(this.hass) === "it", t = yr(this.hass, this.plantConfig), i = t.backend === "generic", s = t.primaryEntityId ? this.hass?.states[t.primaryEntityId] : void 0, n = this.titleText || String(s?.attributes.friendly_name || t.primaryEntityId || (e ? "Pianta" : "Plant")), o = es(s?.last_changed), a = [t.species, o].filter(Boolean), r = t.metrics.find((u) => u.key === this._selectedMetricKey) ?? t.metrics[0], l = this._subSheetKey ? t.metrics.find((u) => u.key === this._subSheetKey) : void 0, c = t.backend === "olen" ? "Olen Plant Monitor" : t.backend === "native" ? "Home Assistant Plant" : e ? "Sensori dedicati" : "Dedicated sensors", d = !!this.plantConfig?.show_env_charts, h = !!(this.showHistory && d && r?.historyKind);
     return p`
       <dialog
         class="m3e-dialog ${this.fullscreen ? "is-fullscreen" : ""} ${h ? "is-wide-2pane" : ""} ${l ? "has-side-pane" : ""}"
@@ -20010,7 +20067,7 @@ let He = class extends B {
         @cancel=${(u) => {
       u.preventDefault(), this._subSheetKey ? this._closeSubSheet() : this.close();
     }}
-        @touchmove=${(u) => si(u, this._dialogEl)}
+        @touchmove=${(u) => ni(u, this._dialogEl)}
       >
         <div class="m3e-dialog-surface plant-sheet">
           <m3e-popup-header
@@ -20067,7 +20124,7 @@ let He = class extends B {
                       >
                         <div class="range-row-head">
                           <span class="range-row-left">
-                            <ha-icon .icon=${Ul(u.key)}></ha-icon>
+                            <ha-icon .icon=${Hl(u.key)}></ha-icon>
                             <span class="range-row-label">${u.label}</span>
                           </span>
                           <span class="range-row-right">
@@ -20116,7 +20173,7 @@ let He = class extends B {
                           @click=${() => this._openMoreInfo(f.entity.entity_id)}
                         >
                           <span class="extra-pill-kicker">
-                            <ha-icon .icon=${Ul(f.key)}></ha-icon>
+                            <ha-icon .icon=${Hl(f.key)}></ha-icon>
                             <span>${f.label}</span>
                           </span>
                           <span class="extra-pill-val">${f.valueText}</span>
@@ -20262,7 +20319,7 @@ let He = class extends B {
 };
 He.styles = [
   Y,
-  ji,
+  Ui,
   F`:host{display:contents}.dialog-header{display:flex;align-items:center;gap:12px}.icon-btn{flex:0 0 44px;width:44px;height:44px;border:0;padding:0;border-radius:9999px;background:transparent;color:var(--md-sys-color-on-surface);display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color 150ms cubic-bezier(0.2,0,0,1)}.icon-btn:hover{background:color-mix(in srgb,currentColor 8%,transparent)}.icon-btn:focus-visible,.range-row:focus-visible,.tune-mini-btn:focus-visible,.extra-pill:focus-visible,.m3e-switch:focus-visible,.sheet-handle-zone:focus-visible{outline:2px solid var(--md-sys-color-primary);outline-offset:2px}.dialog-title-wrap{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}.dialog-title{font-size:20px;font-weight:500;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dialog-sub{font-size:12px;font-weight:500;color:var(--md-sys-color-on-surface-variant);opacity:0.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.plant-banner{display:flex;align-items:center;gap:14px;padding:14px;border-radius:24px;background:var(--md-sys-color-primary-container);color:var(--md-sys-color-on-primary-container)}.plant-banner.is-problem{background:var(--md-sys-color-error-container);color:var(--md-sys-color-on-error-container)}.banner-photo{flex:0 0 54px;width:54px;height:54px;border-radius:16px;overflow:hidden;background:color-mix(in srgb,currentColor 12%,transparent);display:grid;place-items:center}.banner-photo img{width:100%;height:100%;object-fit:cover;display:block}.banner-photo ha-icon{--mdc-icon-size:26px}.banner-text{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}.banner-state{font-size:16px;font-weight:600;line-height:21px}.banner-detail{font-size:13px;line-height:18px;opacity:0.88;font-variant-numeric:tabular-nums}.banner-badge{flex:0 0 32px;width:32px;height:32px;border-radius:50%;background:color-mix(in srgb,currentColor 14%,transparent);display:grid;place-items:center}.banner-badge ha-icon{--mdc-icon-size:18px}.seg-list{display:flex;flex-direction:column;gap:2px}.range-row{width:100%;padding:13px 16px;border-radius:4px;background:var(--md-sys-color-surface-container-high);color:var(--md-sys-color-on-surface);display:flex;flex-direction:column;gap:9px;cursor:pointer;transition:background-color var(--m3e-spring-effects-fast),transform var(--m3e-spring-spatial-fast)}.range-row:first-child{border-top-left-radius:20px;border-top-right-radius:20px}.range-row:last-child{border-bottom-left-radius:20px;border-bottom-right-radius:20px}.range-row:hover{background:var(--md-sys-color-surface-container-highest)}.range-row.is-selected{background:color-mix( in srgb,var(--md-sys-color-primary-container) 48%,var(--md-sys-color-surface-container-high) )}.range-row.is-problem{background:color-mix( in srgb,var(--md-sys-color-error-container) 52%,var(--md-sys-color-surface-container-high) )}.range-row-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.range-row-left{display:flex;align-items:center;gap:10px;min-width:0}.range-row-left ha-icon{--mdc-icon-size:20px;color:var(--md-sys-color-on-surface-variant);flex-shrink:0}.range-row.is-problem .range-row-left ha-icon{color:var(--md-sys-color-error)}.range-row-label{font-size:14px;font-weight:500}.range-row-right{display:flex;align-items:center;gap:8px;flex-shrink:0;font-variant-numeric:tabular-nums}.range-bounds{font-size:12px;color:var(--md-sys-color-on-surface-variant)}.range-val{font-size:15px;font-weight:600}.range-row.is-problem .range-val{color:var(--md-sys-color-error)}.tune-mini-btn{width:30px;height:30px;border:0;border-radius:9999px;background:transparent;color:var(--md-sys-color-on-surface-variant);display:grid;place-items:center;cursor:pointer;padding:0;transition:background-color var(--m3e-spring-effects-fast),transform var(--m3e-spring-spatial-fast),color var(--m3e-spring-effects-fast)}.tune-mini-btn:hover{background:color-mix(in srgb,currentColor 10%,transparent);color:var(--md-sys-color-primary)}.tune-mini-btn:active{transform:scale(0.9)}.tune-mini-btn ha-icon{--mdc-icon-size:17px}.range-track{position:relative;width:100%;height:6px;border-radius:9999px;background:var(--md-sys-color-surface-container-highest)}.range-zone{position:absolute;top:0;bottom:0;border-radius:9999px;background:color-mix(in srgb,var(--md-sys-color-primary) 34%,transparent)}.range-marker{position:absolute;top:50%;width:12px;height:12px;border-radius:50%;transform:translate(-50%,-50%);background:var(--md-sys-color-primary);border:2px solid var(--md-sys-color-surface);transition:left var(--m3e-spring-spatial-fast)}.range-row.is-problem .range-marker{background:var(--md-sys-color-error)}.extra-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}.extra-pill{border:0;text-align:left;font:inherit;padding:12px 14px;border-radius:18px;background:var(--md-sys-color-surface-container-high);color:var(--md-sys-color-on-surface);display:flex;flex-direction:column;gap:3px;cursor:pointer;transition:background-color var(--m3e-spring-effects-fast),transform var(--m3e-spring-spatial-fast)}.extra-pill:hover{background:var(--md-sys-color-surface-container-highest)}.extra-pill:active{transform:scale(0.97)}.extra-pill.is-problem .extra-pill-val{color:var(--md-sys-color-error)}.extra-pill-kicker{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--md-sys-color-on-surface-variant)}.extra-pill-kicker ha-icon{--mdc-icon-size:14px}.extra-pill-val{font-size:14.5px;font-weight:600;font-variant-numeric:tabular-nums}.c-footer{text-align:center;font-size:12px;color:var(--md-sys-color-on-surface-variant);opacity:0.82}.sub-sheet-backdrop{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,0.48);display:flex;align-items:flex-end;justify-content:center;animation:m3e-fade-in 180ms cubic-bezier(0.2,0,0,1)}.sub-sheet-backdrop.is-closing{pointer-events:none;animation:m3e-sub-fade-out 260ms cubic-bezier(0.2,0,0,1) forwards}.sub-sheet{width:100%;max-width:440px;max-height:85dvh;background:var(--md-sys-color-surface-container);color:var(--md-sys-color-on-surface);border-radius:28px 28px 0 0;padding:10px 20px calc(24px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:18px;animation:m3e-sheet-up 260ms cubic-bezier(0.05,0.7,0.1,1)}.sub-sheet.is-closing{animation:m3e-sub-down 280ms cubic-bezier(0.2,0,0,1) forwards}@keyframes m3e-sub-fade-out{from{opacity:1}to{opacity:0}}@keyframes m3e-sub-down{from{transform:translateY(0);opacity:1}to{transform:translateY(100%);opacity:0}}.sheet-handle-zone{display:flex;justify-content:center;padding:4px 0 6px;cursor:grab;touch-action:none}.sheet-handle-zone:active{cursor:grabbing}.sheet-handle{width:36px;height:4px;border-radius:9999px;background:color-mix(in srgb,var(--md-sys-color-on-surface-variant) 42%,transparent)}.sub-header{display:flex;align-items:center;gap:10px}.sub-title{font-size:19px;font-weight:500}.slider-block{display:flex;flex-direction:column;gap:6px}.slider-label-row{display:flex;justify-content:space-between;align-items:baseline;font-size:13.5px;color:var(--md-sys-color-on-surface-variant)}.slider-label-row.is-range-header{margin-bottom:36px}.slider-label-row strong{font-size:16px;color:var(--md-sys-color-on-surface);font-variant-numeric:tabular-nums}.range-chips-row{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px}.range-chip{font-size:11px;font-weight:500;font-variant-numeric:tabular-nums;padding:3px 8px;border-radius:9999px;background:var(--md-sys-color-surface-container-high);color:var(--md-sys-color-on-surface-variant)}.range-chip.is-current{background:var(--md-sys-color-secondary-container);color:var(--md-sys-color-on-secondary-container)}.switch-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-radius:20px;background:var(--md-sys-color-surface-container-high)}.switch-text{display:flex;flex-direction:column;gap:2px}.switch-title{font-size:14px;font-weight:500}.switch-sub{font-size:12px;color:var(--md-sys-color-on-surface-variant)}`
 ];
 tt([
@@ -20371,7 +20428,7 @@ const Mn = [
     labelEn: "Custom"
   }
 ];
-function tp(e) {
+function Qd(e) {
   const t = String(e ?? "").trim().toLowerCase();
   return t ? t.startsWith("armed_") ? t : `armed_${t}` : "";
 }
@@ -20462,7 +20519,7 @@ let _e = class extends B {
   }
   _getReadyModeSet(e) {
     const t = this._wsReadyModes !== null ? this._wsReadyModes : Array.isArray(e?.attributes?.ready_to_arm_modes) ? e.attributes.ready_to_arm_modes : null;
-    return Array.isArray(t) ? new Set(t.map((i) => tp(String(i))).filter(Boolean)) : null;
+    return Array.isArray(t) ? new Set(t.map((i) => Qd(String(i))).filter(Boolean)) : null;
   }
   _getOpenSensors(e) {
     const t = e?.attributes?.open_sensors, i = [];
@@ -20826,7 +20883,7 @@ let _e = class extends B {
     `;
   }
   render() {
-    const e = this._isIt, t = this._entity, i = this._resolvedEntityId, s = this._isAlarmoEntity(t), n = String(t?.state ?? "disarmed").toLowerCase(), o = Number(t?.attributes?.delay ?? 0), a = String(t?.attributes?.friendly_name || i || (e ? "Allarme" : "Alarm")), r = String(t?.attributes?.changed_by ?? "").trim(), l = t?.last_changed ? es(t.last_changed) : "", d = [r, l].filter(Boolean).join(" • "), { icon: h, roleClass: u, headline: m } = this._getStateVisuals(t), f = s ? this._getOpenSensors(t) : [], _ = s ? this._getBypassedSensors(t) : [], v = f.length > 0 || _.length > 0, x = this._getSupportedModes(t), y = s ? this._getReadyModeSet(t) : null, S = s && y !== null && x.some((D) => !y.has(D.mode)), k = s && (f.length > 0 || S), $ = s && n === "disarmed", C = tp(String(t?.attributes?.next_state ?? "")), M = o > 0 ? o : this._wsCountdownDelay, P = (n === "arming" || n === "pending") && M > 0, I = P && this._countdownEndMs > 0 ? Math.max(0, this._countdownEndMs - Date.now()) : this._countdownSec * 1e3, T = P && M > 0 ? Math.max(0, Math.min(1, I / (M * 1e3))) : 0, R = 128, V = 9, L = this._allAreaIds, A = String(t?.attributes?.friendly_name || i), N = this._subSheetKind === "area" ? e ? "Seleziona area" : "Select area" : this._pendingAction === "disarm" ? e ? `Disattiva ${a}` : `Disarm ${a}` : e ? "Attiva" : "Arm";
+    const e = this._isIt, t = this._entity, i = this._resolvedEntityId, s = this._isAlarmoEntity(t), n = String(t?.state ?? "disarmed").toLowerCase(), o = Number(t?.attributes?.delay ?? 0), a = String(t?.attributes?.friendly_name || i || (e ? "Allarme" : "Alarm")), r = String(t?.attributes?.changed_by ?? "").trim(), l = t?.last_changed ? es(t.last_changed) : "", d = [r, l].filter(Boolean).join(" • "), { icon: h, roleClass: u, headline: m } = this._getStateVisuals(t), f = s ? this._getOpenSensors(t) : [], _ = s ? this._getBypassedSensors(t) : [], v = f.length > 0 || _.length > 0, x = this._getSupportedModes(t), y = s ? this._getReadyModeSet(t) : null, S = s && y !== null && x.some((D) => !y.has(D.mode)), k = s && (f.length > 0 || S), $ = s && n === "disarmed", C = Qd(String(t?.attributes?.next_state ?? "")), M = o > 0 ? o : this._wsCountdownDelay, P = (n === "arming" || n === "pending") && M > 0, I = P && this._countdownEndMs > 0 ? Math.max(0, this._countdownEndMs - Date.now()) : this._countdownSec * 1e3, T = P && M > 0 ? Math.max(0, Math.min(1, I / (M * 1e3))) : 0, R = 128, V = 9, L = this._allAreaIds, A = String(t?.attributes?.friendly_name || i), N = this._subSheetKind === "area" ? e ? "Seleziona area" : "Select area" : this._pendingAction === "disarm" ? e ? `Disattiva ${a}` : `Disarm ${a}` : e ? "Attiva" : "Arm";
     return p`
       <m3e-dialog
         .open=${this._open}
@@ -21118,7 +21175,7 @@ Se([
 _e = Se([
   H("m3e-alarmo-popup")
 ], _e);
-var gb = Object.defineProperty, _b = Object.getOwnPropertyDescriptor, Br = (e, t, i, s) => {
+var gb = Object.defineProperty, _b = Object.getOwnPropertyDescriptor, Fr = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? _b(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && gb(t, i, n), n;
@@ -21141,16 +21198,16 @@ function yb(e) {
   const t = e.split(".")[0]?.toLowerCase() ?? "";
   return vb.has(t);
 }
-function Bh(e) {
+function Hh(e) {
   if (!e) return !1;
   const t = e.split(".")[0]?.toLowerCase() ?? "";
   return bb.has(t);
 }
-function wr(e, t) {
+function xr(e, t) {
   const i = e?.mode ?? "never";
   return i === "always" ? !0 : i === "turn_off" ? t : i === "turn_on" ? !t : !1;
 }
-function uc(e, t, i, s, n) {
+function pc(e, t, i, s, n) {
   const o = n?.split(".")[0]?.toLowerCase() ?? "";
   let a, r = i ? "destructive" : "default";
   return o === "scene" ? (a = e ? `Attivare ${t}?` : `Activate ${t}?`, r = "default") : o === "script" ? (a = e ? `Avviare ${t}?` : `Run ${t}?`, r = "default") : o === "button" ? (a = e ? `Premere ${t}?` : `Press ${t}?`, r = "default") : a = i ? e ? `Spegnere ${t}?` : `Turn off ${t}?` : e ? `Accendere ${t}?` : `Turn on ${t}?`, {
@@ -21251,19 +21308,19 @@ let Qn = class extends B {
 };
 Qn.styles = [
   ka,
-  Fr,
+  Nr,
   F`.confirm-editor-wrap{display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--divider-color,rgba(255,255,255,0.08));padding-top:6px;margin-top:4px}.confirm-switch-input{width:20px;height:20px;accent-color:var(--primary-color,var(--md-sys-color-primary,#a8c7fa));cursor:pointer}.confirm-sub-fields{display:flex;flex-direction:column;gap:10px;padding:4px 0 6px}.confirm-field{display:flex;flex-direction:column;gap:4px}.confirm-sub-label{font-size:12px;font-weight:500;color:var(--secondary-text-color,var(--md-sys-color-on-surface-variant,#c4c6d0))}.confirm-select,.confirm-text-input{width:100%;min-height:40px;padding:8px 12px;box-sizing:border-box;border-radius:10px;border:1px solid var(--divider-color,var(--md-sys-color-outline-variant,#44474e));background:var(--secondary-background-color,var(--md-sys-color-surface-container-high,#29292f));color:var(--primary-text-color,var(--md-sys-color-on-surface,#e3e2e6));font:inherit;font-size:13.5px;outline:none}.confirm-select:focus,.confirm-text-input:focus{border-color:var(--primary-color,var(--md-sys-color-primary,#a8c7fa))}`
 ];
-Br([
+Fr([
   w({ attribute: !1 })
 ], Qn.prototype, "hass", 2);
-Br([
+Fr([
   w({ type: String })
 ], Qn.prototype, "entityId", 2);
-Br([
+Fr([
   w({ attribute: !1 })
 ], Qn.prototype, "value", 2);
-Qn = Br([
+Qn = Fr([
   H("m3e-confirm-action-editor")
 ], Qn);
 var xb = Object.defineProperty, wb = Object.getOwnPropertyDescriptor, it = (e, t, i, s) => {
@@ -21313,7 +21370,7 @@ const $b = /* @__PURE__ */ new Set([
   "ok",
   "discharging",
   "disarmed"
-]), ip = /* @__PURE__ */ new Set(["unavailable", "unknown", ""]);
+]), ep = /* @__PURE__ */ new Set(["unavailable", "unknown", ""]);
 function kb(e) {
   if (typeof e.lu == "number" && Number.isFinite(e.lu))
     return e.lu > 1e12 ? e.lu : e.lu * 1e3;
@@ -21334,7 +21391,7 @@ function Us(e) {
   const t = new Date(e), i = String(t.getHours()).padStart(2, "0"), s = String(t.getMinutes()).padStart(2, "0");
   return `${i}:${s}`;
 }
-function ul(e, t) {
+function hl(e, t) {
   return new Intl.DateTimeFormat(t ? "it-IT" : "en-US", {
     day: "numeric",
     month: "short"
@@ -21401,7 +21458,7 @@ let je = class extends B {
   }
   _classifyState(e, t) {
     const i = e.toLowerCase();
-    if (ip.has(i))
+    if (ep.has(i))
       return { kind: "unavailable", variantIndex: 0 };
     if (this.activeStates && this.activeStates.length > 0)
       return { kind: this.activeStates.some((o) => o.trim().toLowerCase() === i) ? "active" : "inactive", variantIndex: 0 };
@@ -21481,7 +21538,7 @@ let je = class extends B {
   }
   _formatStateLabel(e) {
     const t = e.toLowerCase(), i = this._isIt;
-    if (ip.has(t)) return i ? "Non disponibile" : "Unavailable";
+    if (ep.has(t)) return i ? "Non disponibile" : "Unavailable";
     if (this.hass && typeof this.hass.formatEntityState == "function" && this.entityId) {
       const s = this.hass.states[this.entityId];
       if (s) {
@@ -21531,11 +21588,11 @@ let je = class extends B {
       return t === 24 ? e ? "Oggi" : "Today" : e ? `Ultime ${Ua(t, !0)}` : `Last ${Ua(t, !1)}`;
     if (t === 24 && this._offset === -1)
       return e ? "Ieri" : "Yesterday";
-    const i = ul(this._windowStart, e), s = ul(this._windowEnd, e);
+    const i = hl(this._windowStart, e), s = hl(this._windowEnd, e);
     return i === s ? `${i} · ${Us(this._windowStart)}–${Us(this._windowEnd)}` : `${i} – ${s}`;
   }
   _buildTimeTicks() {
-    const e = this._isIt, t = this._windowEnd - this._windowStart, i = t > 26 * 3600 * 1e3, s = (o) => i ? ul(o, e) : Us(o), n = this._offset === 0 ? e ? "Ora" : "Now" : s(this._windowEnd);
+    const e = this._isIt, t = this._windowEnd - this._windowStart, i = t > 26 * 3600 * 1e3, s = (o) => i ? hl(o, e) : Us(o), n = this._offset === 0 ? e ? "Ora" : "Now" : s(this._windowEnd);
     return this.compact ? [s(this._windowStart), n] : [s(this._windowStart), s(this._windowStart + t * 0.5), n];
   }
   render() {
@@ -21725,7 +21782,7 @@ function Dn(e, t, i, s) {
   const n = s * Math.PI / 180;
   return { x: e + i * Math.cos(n), y: t + i * Math.sin(n) };
 }
-function sp(e, t, i, s, n) {
+function tp(e, t, i, s, n) {
   const o = Dn(e, t, i, s), a = Dn(e, t, i, n), r = n - s <= 180 ? "0" : "1";
   return `M ${o.x.toFixed(2)} ${o.y.toFixed(2)} A ${i} ${i} 0 ${r} 1 ${a.x.toFixed(2)} ${a.y.toFixed(2)}`;
 }
@@ -21836,7 +21893,7 @@ let St = class extends B {
     }));
   }
   render() {
-    const e = this._mode, t = e === "off", i = this._target, s = this._current, n = Math.floor(i), o = Math.abs(i - n - 0.5) < 0.05, a = this._tempToDeg(i), r = s !== null ? this._tempToDeg(s) : null, l = 140, c = 140, d = 114, h = sp(l, c, d, En, En + Vs), u = !t && a > En + 0.5 ? sp(l, c, d, En, a) : "", m = Dn(l, c, d, a), f = Dn(l, c, d - 22, a), _ = r !== null ? Dn(l, c, d, r) : null, v = r !== null ? Dn(l, c, d - 22, r) : null, x = this.hvacAction === "heating" ? "heat" : this.hvacAction === "cooling" ? "cool" : e, y = x === "heat" || x === "heating" ? "mode-heat" : x === "cool" || x === "cooling" ? "mode-cool" : x === "auto" || x === "heat_cool" ? "mode-auto" : x === "dry" ? "mode-dry" : x === "fan_only" || x === "fan" ? "mode-fan" : "mode-off", S = y === "mode-heat" ? X`<path d="M-4 4.5c1.1-1.6 1.1-3.2 0-4.8s-1.1-3.2 0-4.8M0 4.5c1.1-1.6 1.1-3.2 0-4.8s-1.1-3.2 0-4.8M4 4.5c1.1-1.6 1.1-3.2 0-4.8s-1.1-3.2 0-4.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none" />` : y === "mode-cool" ? X`<path d="M0-5.5v11M-5.5 0h11M-3.8-3.8l7.6 7.6M3.8-3.8l-7.6 7.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none" />` : y === "mode-dry" ? X`<path d="M0-5.5c2.2 2.8 4 5 4 7.2a4 4 0 1 1-8 0c0-2.2 1.8-4.4 4-7.2Z" stroke="currentColor" stroke-width="1.5" fill="none" />` : y === "mode-fan" ? X`<circle cx="0" cy="0" r="1.4" fill="currentColor" /><path d="M0-5.2c1.8 0 2.5 1.8 1.2 3.2M5.2 0c0 1.8-1.8 2.5-3.2 1.2M0 5.2c-1.8 0-2.5-1.8-1.2-3.2M-5.2 0c0-1.8 1.8-2.5 3.2-1.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" fill="none" />` : X`<circle cx="0" cy="0" r="5" stroke="currentColor" stroke-width="1.3" fill="none" /><text x="0" y="2.8" text-anchor="middle" font-size="7" font-weight="700" fill="currentColor">A</text>`;
+    const e = this._mode, t = e === "off", i = this._target, s = this._current, n = Math.floor(i), o = Math.abs(i - n - 0.5) < 0.05, a = this._tempToDeg(i), r = s !== null ? this._tempToDeg(s) : null, l = 140, c = 140, d = 114, h = tp(l, c, d, En, En + Vs), u = !t && a > En + 0.5 ? tp(l, c, d, En, a) : "", m = Dn(l, c, d, a), f = Dn(l, c, d - 22, a), _ = r !== null ? Dn(l, c, d, r) : null, v = r !== null ? Dn(l, c, d - 22, r) : null, x = this.hvacAction === "heating" ? "heat" : this.hvacAction === "cooling" ? "cool" : e, y = x === "heat" || x === "heating" ? "mode-heat" : x === "cool" || x === "cooling" ? "mode-cool" : x === "auto" || x === "heat_cool" ? "mode-auto" : x === "dry" ? "mode-dry" : x === "fan_only" || x === "fan" ? "mode-fan" : "mode-off", S = y === "mode-heat" ? X`<path d="M-4 4.5c1.1-1.6 1.1-3.2 0-4.8s-1.1-3.2 0-4.8M0 4.5c1.1-1.6 1.1-3.2 0-4.8s-1.1-3.2 0-4.8M4 4.5c1.1-1.6 1.1-3.2 0-4.8s-1.1-3.2 0-4.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none" />` : y === "mode-cool" ? X`<path d="M0-5.5v11M-5.5 0h11M-3.8-3.8l7.6 7.6M3.8-3.8l-7.6 7.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none" />` : y === "mode-dry" ? X`<path d="M0-5.5c2.2 2.8 4 5 4 7.2a4 4 0 1 1-8 0c0-2.2 1.8-4.4 4-7.2Z" stroke="currentColor" stroke-width="1.5" fill="none" />` : y === "mode-fan" ? X`<circle cx="0" cy="0" r="1.4" fill="currentColor" /><path d="M0-5.2c1.8 0 2.5 1.8 1.2 3.2M5.2 0c0 1.8-1.8 2.5-3.2 1.2M0 5.2c-1.8 0-2.5-1.8-1.2-3.2M-5.2 0c0-1.8 1.8-2.5 3.2-1.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" fill="none" />` : X`<circle cx="0" cy="0" r="5" stroke="currentColor" stroke-width="1.3" fill="none" /><text x="0" y="2.8" text-anchor="middle" font-size="7" font-weight="700" fill="currentColor">A</text>`;
     return p`
       <div class="climate-hero ${y} ${this._dragging ? "is-dragging" : ""} ${this.compact ? "is-compact" : ""}">
         <div
@@ -21965,7 +22022,7 @@ var Tb = Object.defineProperty, Pb = Object.getOwnPropertyDescriptor, Yt = (e, t
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && Tb(t, i, n), n;
 };
-function Wl(e, t) {
+function Ul(e, t) {
   if (!Array.isArray(e) || e.length === 0) return;
   const i = t.trim().toLowerCase();
   return e.find((n) => n.option?.trim().toLowerCase() === i)?.icon?.trim() || void 0;
@@ -22181,7 +22238,7 @@ Yt([
 ba = Yt([
   H("m3e-selector-feature-editor")
 ], ba);
-let li = class extends B {
+let ci = class extends B {
   constructor() {
     super(...arguments), this._popupOpen = !1, this._pendingValue = "";
   }
@@ -22210,7 +22267,7 @@ let li = class extends B {
         this._popupOpen = !1;
         return;
       }
-      ni(this._dialogEl, this._surfaceEl, {
+      oi(this._dialogEl, this._surfaceEl, {
         originRect: this._pillEl?.getBoundingClientRect() ?? null,
         onRequestClose: () => this._closePopup(),
         onForceReset: () => {
@@ -22220,7 +22277,7 @@ let li = class extends B {
     }
   }
   _closePopup() {
-    oi(this._dialogEl, this._surfaceEl, () => {
+    ai(this._dialogEl, this._surfaceEl, () => {
       this._popupOpen = !1, this._pendingValue = "";
     });
   }
@@ -22243,7 +22300,7 @@ let li = class extends B {
     if (!e) return g;
     const t = this.hass.states[e] ?? this.stateObj, i = Ib(t);
     if (!i || i.options.length === 0) return g;
-    const s = J(this.hass) === "it", n = i.current || i.options[0] || "", o = Wl(this._config.option_icons, n) || this._config.icon?.trim(), a = this._config.name?.trim() || String(t?.attributes.friendly_name || (s ? "Seleziona" : "Select"));
+    const s = J(this.hass) === "it", n = i.current || i.options[0] || "", o = Ul(this._config.option_icons, n) || this._config.icon?.trim(), a = this._config.name?.trim() || String(t?.attributes.friendly_name || (s ? "Seleziona" : "Select"));
     return p`
       <div class="feature-shell">
         <button
@@ -22278,7 +22335,7 @@ let li = class extends B {
         @cancel=${(r) => {
       r.preventDefault(), this._closePopup();
     }}
-        @touchmove=${(r) => si(r, this._dialogEl)}
+        @touchmove=${(r) => ni(r, this._dialogEl)}
       >
         ${this._popupOpen ? p`
               <div class="m3e-dialog-surface selector-dialog-surface">
@@ -22288,7 +22345,7 @@ let li = class extends B {
                   .sheetTitle=${a}
                   .caseInsensitive=${!1}
                   .options=${i.options.map((r) => {
-      const l = Wl(this._config?.option_icons, r);
+      const l = Ul(this._config?.option_icons, r);
       return {
         value: r,
         label: r,
@@ -22306,52 +22363,52 @@ let li = class extends B {
     `;
   }
 };
-li.styles = [
+ci.styles = [
   Y,
-  ji,
+  Ui,
   F`:host{display:block;width:100%}.feature-shell{display:flex;align-items:center;min-height:var(--feature-height,44px);padding:2px 0;box-sizing:border-box}.selector-pill{width:100%;height:44px;padding:0 14px;border:0;border-radius:9999px;background:var(--md-sys-color-surface-container-high,#282930);color:var(--md-sys-color-on-surface,#e3e2e6);font:inherit;font-size:14px;font-weight:500;display:flex;align-items:center;gap:10px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform var(--m3e-spring-spatial-fast),background-color var(--m3e-spring-effects-fast)}.selector-pill:hover{background:color-mix( in srgb,var(--md-sys-color-on-surface,#e3e2e6) 8%,var(--md-sys-color-surface-container-high,#282930) )}.selector-pill:active{transform:scale(0.98)}.pill-icon{width:20px;height:20px;display:grid;place-items:center;color:var(--md-sys-color-primary,#a8c7fa);flex-shrink:0}.pill-icon ha-icon,.pill-icon ha-state-icon{--mdc-icon-size:20px;width:20px;height:20px}.pill-label{flex:1 1 auto;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pill-prefix{color:var(--md-sys-color-on-surface-variant,#c4c6d0);font-weight:400}.pill-chev{width:20px;height:20px;color:var(--md-sys-color-on-surface-variant,#c4c6d0);flex-shrink:0}.selector-dialog-surface{max-height:85dvh;overflow:hidden;padding:14px 18px calc(22px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column}.selector-dialog-surface m3e-option-selector{flex:1 1 auto;min-height:0;max-height:100%}`
 ];
 Yt([
   w({ attribute: !1 })
-], li.prototype, "hass", 2);
+], ci.prototype, "hass", 2);
 Yt([
   w({ attribute: !1 })
-], li.prototype, "context", 2);
+], ci.prototype, "context", 2);
 Yt([
   w({ attribute: !1 })
-], li.prototype, "stateObj", 2);
+], ci.prototype, "stateObj", 2);
 Yt([
   b()
-], li.prototype, "_config", 2);
+], ci.prototype, "_config", 2);
 Yt([
   b()
-], li.prototype, "_popupOpen", 2);
+], ci.prototype, "_popupOpen", 2);
 Yt([
   b()
-], li.prototype, "_pendingValue", 2);
+], ci.prototype, "_pendingValue", 2);
 Yt([
   U("dialog.selector-dialog")
-], li.prototype, "_dialogEl", 2);
+], ci.prototype, "_dialogEl", 2);
 Yt([
   U(".selector-dialog-surface")
-], li.prototype, "_surfaceEl", 2);
+], ci.prototype, "_surfaceEl", 2);
 Yt([
   U(".selector-pill")
-], li.prototype, "_pillEl", 2);
-li = Yt([
+], ci.prototype, "_pillEl", 2);
+ci = Yt([
   H("m3e-selector-feature")
-], li);
+], ci);
 var Ab = Object.defineProperty, zb = Object.getOwnPropertyDescriptor, se = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? zb(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && Ab(t, i, n), n;
 };
-const vs = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/, Hh = /^(\d{2}):(\d{2})(?::(\d{2}))?$/;
+const vs = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/, jh = /^(\d{2}):(\d{2})(?::(\d{2}))?$/;
 function ti(e, t) {
   if (t === "raw") return e;
   const i = e.trim();
   let s = null;
-  const n = Hh.exec(i);
+  const n = jh.exec(i);
   if (n) {
     const m = Number(n[1]), f = Number(n[2]), _ = Number(n[3] ?? "0");
     if (m >= 0 && m <= 23 && f >= 0 && f <= 59) {
@@ -22376,7 +22433,7 @@ function ti(e, t) {
   let u;
   return c > 0 ? u = d > 0 ? `${c}g ${d}h` : `${c}g` : d > 0 ? u = h > 0 ? `${d}h ${h}m` : `${d}h` : u = `${h}m`, r ? `Tra ${u}` : `${u} fa`;
 }
-const Db = /* @__PURE__ */ new Set(["moisture", "temperature", "humidity", "illuminance"]), np = /\b(cpu|gpu|soc|processor|core|board|motherboard|disk|ssd|nvme|hdd|chipset|internal|system|router|device|battery)\b|temp[_-]?cpu|cpu[_-]?temp/i, Ob = /* @__PURE__ */ new Set([
+const Db = /* @__PURE__ */ new Set(["moisture", "temperature", "humidity", "illuminance"]), ip = /\b(cpu|gpu|soc|processor|core|board|motherboard|disk|ssd|nvme|hdd|chipset|internal|system|router|device|battery)\b|temp[_-]?cpu|cpu[_-]?temp/i, Ob = /* @__PURE__ */ new Set([
   "on",
   "home",
   "detected",
@@ -22393,8 +22450,8 @@ const Db = /* @__PURE__ */ new Set(["moisture", "temperature", "humidity", "illu
   "cooling",
   "running",
   "true"
-]), ml = p`<svg viewBox="0 0 24 24" class="m3-chevron" aria-hidden="true"><path fill="currentColor" d="M7.41 8.59a1 1 0 0 1 1.41 0L12 11.77l3.18-3.18a1 1 0 1 1 1.41 1.41l-3.88 3.88a1 1 0 0 1-1.42 0L7.41 10a1 1 0 0 1 0-1.41Z"/></svg>`;
-function jh(e, t, i, s, n = 12, o = 144) {
+]), ul = p`<svg viewBox="0 0 24 24" class="m3-chevron" aria-hidden="true"><path fill="currentColor" d="M7.41 8.59a1 1 0 0 1 1.41 0L12 11.77l3.18-3.18a1 1 0 1 1 1.41 1.41l-3.88 3.88a1 1 0 0 1-1.42 0L7.41 10a1 1 0 0 1 0-1.41Z"/></svg>`;
+function Uh(e, t, i, s, n = 12, o = 144) {
   let a = "";
   for (let r = 0; r < o; r++) {
     const l = r / o * Math.PI * 2, c = i + s * Math.cos(n * l), d = e + c * Math.cos(l), h = t + c * Math.sin(l);
@@ -22402,10 +22459,10 @@ function jh(e, t, i, s, n = 12, o = 144) {
   }
   return `${a}Z`;
 }
-const op = jh(68, 68, 60, 4.5, 12, 144), Lb = jh(34, 34, 30.5, 2.8, 12, 144);
+const sp = Uh(68, 68, 60, 4.5, 12, 144), Lb = Uh(34, 34, 30.5, 2.8, 12, 144);
 let ie = class extends B {
   constructor() {
-    super(...arguments), this.popupOnly = !1, this.embeddedPopup = !1, this._pressed = !1, this._dtHour = 7, this._dtMinute = 30, this._dtDate = "", this._dtMode = "h", this._dtSaving = !1, this._updateBackup = !1, this._updateReleaseNotes = null, this._updateNotesLoading = !1, this._tsCalWeekOffset = 0, this._popupOpen = !1, this._confirmToggleOpen = !1, this._popupRendered = !1, this._activeSheet = null, this._activeSheetClosing = !1, this._pendingClimateOpt = null, this._pendingSelectorOpt = null, this._remoteSelectorSheet = null, this._remoteSheetClosing = !1, this._activeSheetCloseTimer = null, this._remoteSheetCloseTimer = null, this._pendingClimateTimer = null, this._pendingSelectorTimer = null, this._activeSheetToken = null, this._remoteSheetToken = null, this._volDragging = !1, this._volPct = null, this._mediaRemoteEntityId = null, this._mediaRemoteClosing = !1, this._pendingNavPath = null, this._volPendingTimer = null, this._volBaseline = void 0, this._numDragging = !1, this._numVal = null, this._numPendingTimer = null, this._numBaseline = void 0, this._lastAnimatedNumVal = null, this._pendingNumAnimDir = null, this._armedContainerAction = null, this._busyContainerAction = null, this._copiedImage = !1, this._armedContainerTimer = null, this._busyContainerTimer = null, this._copiedImageTimer = null, this._featuresLoaded = !1, this._artPalette = null, this._lastArtUrl = "", this._cameraPopupMounted = !1, this._cameraPopupOpen = !1, this._prevStates = {}, this._pending = new yt(this), this._subtitleTpl = new dc(this), this._longPressTimer = null, this._longPressTriggered = !1, this._relativeTimer = null, this._relativeTick = 0, this._inspectedSocketId = null, this._socketPaneClosing = !1, this._socketPaneToken = null, this._socketGestures = new qg(this), this._onTilePointerDown = (e) => {
+    super(...arguments), this.popupOnly = !1, this.embeddedPopup = !1, this._pressed = !1, this._dtHour = 7, this._dtMinute = 30, this._dtDate = "", this._dtMode = "h", this._dtSaving = !1, this._updateBackup = !1, this._updateReleaseNotes = null, this._updateNotesLoading = !1, this._tsCalWeekOffset = 0, this._popupOpen = !1, this._confirmToggleOpen = !1, this._popupRendered = !1, this._activeSheet = null, this._activeSheetClosing = !1, this._pendingClimateOpt = null, this._pendingSelectorOpt = null, this._remoteSelectorSheet = null, this._remoteSheetClosing = !1, this._activeSheetCloseTimer = null, this._remoteSheetCloseTimer = null, this._pendingClimateTimer = null, this._pendingSelectorTimer = null, this._activeSheetToken = null, this._remoteSheetToken = null, this._volDragging = !1, this._volPct = null, this._mediaRemoteEntityId = null, this._mediaRemoteClosing = !1, this._pendingNavPath = null, this._volPendingTimer = null, this._volBaseline = void 0, this._numDragging = !1, this._numVal = null, this._numPendingTimer = null, this._numBaseline = void 0, this._lastAnimatedNumVal = null, this._pendingNumAnimDir = null, this._armedContainerAction = null, this._busyContainerAction = null, this._copiedImage = !1, this._armedContainerTimer = null, this._busyContainerTimer = null, this._copiedImageTimer = null, this._featuresLoaded = !1, this._artPalette = null, this._lastArtUrl = "", this._cameraPopupMounted = !1, this._cameraPopupOpen = !1, this._prevStates = {}, this._pending = new yt(this), this._subtitleTpl = new lc(this), this._longPressTimer = null, this._longPressTriggered = !1, this._relativeTimer = null, this._relativeTick = 0, this._inspectedSocketId = null, this._socketPaneClosing = !1, this._socketPaneToken = null, this._socketGestures = new qg(this), this._onTilePointerDown = (e) => {
       e.button === 0 && (this._pressed = !0, this._longPressTriggered = !1, this._clearLongPress(), this._longPressTimer = window.setTimeout(() => {
         this._longPressTriggered = !0, this._pressed = !1, this._handleHoldAction();
       }, 420));
@@ -22429,7 +22486,7 @@ let ie = class extends B {
           return;
         }
         if (e === "toggle" && this.hass && this._config && this._resolvedPopupType !== "lock") {
-          if (wr(this._config.confirm_toggle, this._isActive)) {
+          if (xr(this._config.confirm_toggle, this._isActive)) {
             this._confirmToggleOpen = !0;
             return;
           }
@@ -22489,7 +22546,7 @@ let ie = class extends B {
     super.connectedCallback(), this._syncRelativeTimer(), this._ensureFeatures();
   }
   _ensureFeatures() {
-    (this._config?.features?.length ?? 0) > 0 && !this._featuresLoaded && Ph().then((e) => {
+    (this._config?.features?.length ?? 0) > 0 && !this._featuresLoaded && Ih().then((e) => {
       e && (this._featuresLoaded = !0);
     });
   }
@@ -22635,7 +22692,7 @@ let ie = class extends B {
             if (!o) continue;
           } else if (!n)
             continue;
-          l === "temperature" && (np.test(r.entity_id) || np.test(String(r.attributes.friendly_name ?? ""))) || (e.push(r), t.add(r.entity_id));
+          l === "temperature" && (ip.test(r.entity_id) || ip.test(String(r.attributes.friendly_name ?? ""))) || (e.push(r), t.add(r.entity_id));
         }
       }
     }
@@ -23609,7 +23666,7 @@ let ie = class extends B {
     const t = this._getSiblingSensors(), i = An(this._entity, this._resolvedPopupType), s = !!this._toggleablePowerEntity, n = zn(this._entity), o = this._getSensorAdaptiveMode(), a = !i && !s && !n && this._shouldUseCompactSensorHero(this._entity), r = n && this._entity ? (typeof this.hass?.formatEntityState == "function" ? this.hass.formatEntityState(this._entity) : this._defaultRingStateLabel) || this._defaultRingStateLabel : "", l = String(this._entity?.state ?? "").trim(), c = vs.test(l) ? new Date(l) : null, d = !!(c && !Number.isNaN(c.getTime())), h = this._entity?.attributes.device_class ? String(this._entity.attributes.device_class).replace(/^./, (f) => f.toUpperCase()) : "Status", u = !(a && d) && this._canRenderHistoryContent(), m = (f) => t.length > 0 ? p`
             <div class="modular-stack ${f ? "is-long-list" : ""}">
               ${t.map((_) => {
-      const v = this._cleanSiblingLabel(_), x = String(_.state ?? ""), y = x.trim(), S = x === "unavailable" || x === "unknown" ? "Offline" : vs.test(y) ? In(_) ? ia(y, this.hass) ?? ti(x, "auto") : String(_.attributes.device_class ?? "").toLowerCase() === "timestamp" ? Qs(y, this.hass) ?? ti(x, "auto") : ti(x, "auto") : Hh.test(y) ? ti(x, "auto") : `${x}${_.attributes.unit_of_measurement ?? ""}`;
+      const v = this._cleanSiblingLabel(_), x = String(_.state ?? ""), y = x.trim(), S = x === "unavailable" || x === "unknown" ? "Offline" : vs.test(y) ? In(_) ? ia(y, this.hass) ?? ti(x, "auto") : String(_.attributes.device_class ?? "").toLowerCase() === "timestamp" ? Qs(y, this.hass) ?? ti(x, "auto") : ti(x, "auto") : jh.test(y) ? ti(x, "auto") : `${x}${_.attributes.unit_of_measurement ?? ""}`;
       return p`
                   <button
                     type="button"
@@ -23925,7 +23982,7 @@ let ie = class extends B {
                     <span class="mode-pill-title">Preset</span>
                     <span class="mode-pill-val">${_(r)}</span>
                   </span>
-                  <span class="trait-chevron">${ml}</span>
+                  <span class="trait-chevron">${ul}</span>
                 </button>
               ` : g}
         </div>
@@ -23951,7 +24008,7 @@ let ie = class extends B {
                             <span class="mode-pill-val">${_(l)}</span>
                           </span>
                         </span>
-                        <span class="trait-chevron">${ml}</span>
+                        <span class="trait-chevron">${ul}</span>
                       </button>
                     ` : g}
 
@@ -23965,7 +24022,7 @@ let ie = class extends B {
                           <span class="mode-pill-title">Swing</span>
                           <span class="mode-pill-val">${_(c)}</span>
                         </span>
-                        <span class="trait-chevron">${ml}</span>
+                        <span class="trait-chevron">${ul}</span>
                       </button>
                     ` : g}
               </div>
@@ -24508,9 +24565,9 @@ let ie = class extends B {
     ).trim(), y = String(t.update?.attributes.latest_version ?? "").trim(), S = !!x && x.toLowerCase() !== "unknown" && x.toLowerCase() !== "unavailable", k = !!(t.allOom?.some((te) => te.state === "on") || t.oom?.state === "on"), $ = (te, ft, ei = 1) => {
       if ((te?.length ?? 0) > 1) {
         let Oa = 0, Fo = 0;
-        for (const du of te) {
-          const Rc = this._formatContainerNumber(du.state, 3);
-          Rc !== null && (Oa += Rc, Fo++);
+        for (const pu of te) {
+          const Oc = this._formatContainerNumber(pu.state, 3);
+          Oc !== null && (Oa += Oc, Fo++);
         }
         return Fo > 0 ? Number(Oa.toFixed(ei)) : null;
       }
@@ -24529,7 +24586,7 @@ let ie = class extends B {
     R === null && I !== null && T !== null && T > 0 && (R = Number((I / T * 100).toFixed(1)));
     const V = R !== null ? Math.max(0, Math.min(100, R)) : 0, L = String(
       t.memUsed?.attributes.unit_of_measurement ?? t.memLimit?.attributes.unit_of_measurement ?? "MB"
-    ).trim(), A = (L.toUpperCase() === "MB" || L.toUpperCase() === "MIB") && ((T ?? 0) >= 1024 || (I ?? 0) >= 1024), N = (te) => A ? (te / 1024).toFixed(1) : te.toFixed(te >= 100 ? 0 : 1), D = A ? "GB" : L, O = I !== null && T !== null ? `${N(I)} / ${N(T)} ${D}` : I !== null ? `${N(I)} ${D}` : "", q = (te, ft, ei = !1) => c || !ft || !a && !r && te === 0 ? "muted" : ei || te >= 85 ? "error" : te >= 60 ? "warn" : "normal", Z = q(P, M !== null), ee = q(V, R !== null || I !== null, k), E = Math.PI * 40, K = (te) => (E * (1 - te / 100)).toFixed(2), G = (te) => !!(te && te.state !== "unavailable" && (te.entity_id.startsWith("button.") || te.state !== "unknown")), ae = !a && !r && G(t.powerSwitch), ue = c || (ae ? !1 : !G(t.btnRestart)), ke = r || !G(t.btnPause) && G(t.btnResume), me = ke ? t.btnResume ?? t.btnPause : t.btnPause ?? t.btnResume, Ye = c || !G(me), zi = c || !G(t.btnRecreate), ot = G(t.btnKill) ? t.btnKill : t.powerSwitch, At = c || !ot || (ot.entity_id.startsWith("switch.") ? ot.state !== "on" : !G(ot)), Xe = String(t.image?.state ?? "").trim(), gi = $(t.allRestartCount, t.restartCount, 0), Qt = gi !== null ? gi : Number(t.restartCount?.state ?? NaN), Lo = Number.isFinite(Qt) && Qt > 0, Ro = Number.isFinite(Qt) ? String(Qt) : String(t.restartCount?.state ?? "0"), kn = String(t.dockerEvent?.state ?? "").trim(), Aa = !!t.dockerEvent && kn !== "" && kn.toLowerCase() !== "unknown" && kn.toLowerCase() !== "unavailable", za = new Set(
+    ).trim(), A = (L.toUpperCase() === "MB" || L.toUpperCase() === "MIB") && ((T ?? 0) >= 1024 || (I ?? 0) >= 1024), N = (te) => A ? (te / 1024).toFixed(1) : te.toFixed(te >= 100 ? 0 : 1), D = A ? "GB" : L, O = I !== null && T !== null ? `${N(I)} / ${N(T)} ${D}` : I !== null ? `${N(I)} ${D}` : "", q = (te, ft, ei = !1) => c || !ft || !a && !r && te === 0 ? "muted" : ei || te >= 85 ? "error" : te >= 60 ? "warn" : "normal", Z = q(P, M !== null), ee = q(V, R !== null || I !== null, k), E = Math.PI * 40, K = (te) => (E * (1 - te / 100)).toFixed(2), G = (te) => !!(te && te.state !== "unavailable" && (te.entity_id.startsWith("button.") || te.state !== "unknown")), ae = !a && !r && G(t.powerSwitch), ue = c || (ae ? !1 : !G(t.btnRestart)), ke = r || !G(t.btnPause) && G(t.btnResume), me = ke ? t.btnResume ?? t.btnPause : t.btnPause ?? t.btnResume, Ye = c || !G(me), zi = c || !G(t.btnRecreate), ot = G(t.btnKill) ? t.btnKill : t.powerSwitch, At = c || !ot || (ot.entity_id.startsWith("switch.") ? ot.state !== "on" : !G(ot)), Xe = String(t.image?.state ?? "").trim(), _i = $(t.allRestartCount, t.restartCount, 0), Qt = _i !== null ? _i : Number(t.restartCount?.state ?? NaN), Lo = Number.isFinite(Qt) && Qt > 0, Ro = Number.isFinite(Qt) ? String(Qt) : String(t.restartCount?.state ?? "0"), kn = String(t.dockerEvent?.state ?? "").trim(), Aa = !!t.dockerEvent && kn !== "" && kn.toLowerCase() !== "unknown" && kn.toLowerCase() !== "unavailable", za = new Set(
       [
         t.powerSwitch?.entity_id,
         t.status?.entity_id,
@@ -24588,7 +24645,7 @@ let ie = class extends B {
             <svg class="c-radar-outer-svg" viewBox="0 0 136 136" aria-hidden="true">
               <path
                 class="c-radar-outer-path"
-                d=${op}
+                d=${sp}
                 fill="none"
                 stroke-width="2.5"
               />
@@ -24597,7 +24654,7 @@ let ie = class extends B {
             <svg class="c-radar-wave-svg" viewBox="0 0 136 136" aria-hidden="true">
               <path
                 class="c-radar-wave-path"
-                d=${op}
+                d=${sp}
                 fill="none"
                 stroke-width="2.5"
               />
@@ -24890,7 +24947,7 @@ let ie = class extends B {
         ariaLabel="Seleziona opzione"
         .caseInsensitive=${!1}
         .options=${i.map((n) => {
-      const o = Wl(this._config?.option_icons, n);
+      const o = Ul(this._config?.option_icons, n);
       return {
         value: n,
         label: n,
@@ -24919,7 +24976,7 @@ let ie = class extends B {
       (this._activeSheet === "mode" ? String(s?.state ?? "") : this._activeSheet === "preset" ? String(s?.attributes.preset_mode ?? "") : this._activeSheet === "fan" ? String(s?.attributes.fan_mode ?? "") : String(s?.attributes.swing_mode ?? "")).toLowerCase() === this._pendingClimateOpt.toLowerCase() && (this._clearPendingClimateOpt(), window.setTimeout(() => this._closeActiveSheet(), 120));
     }
     const t = this._entityPictureUrl;
-    t !== this._lastArtUrl && (this._lastArtUrl = t, t ? pc(t).then((s) => {
+    t !== this._lastArtUrl && (this._lastArtUrl = t, t ? cc(t).then((s) => {
       this._lastArtUrl === t && (this._artPalette = s);
     }) : this._artPalette = null), !this._volDragging && this._volPct !== null && this._mediaEntity && this._mediaEntity.attributes.volume_level !== this._volBaseline && (this._volPendingTimer !== null && (window.clearTimeout(this._volPendingTimer), this._volPendingTimer = null), this._volPct = null), !this._numDragging && this._numVal !== null && this._entity && this._entity.state !== this._numBaseline && (this._numPendingTimer !== null && (window.clearTimeout(this._numPendingTimer), this._numPendingTimer = null), this._numVal = null);
     const i = this._resolvedPopupType;
@@ -24960,7 +25017,7 @@ let ie = class extends B {
      ========================================================================= */
   render() {
     if (!this._config) return g;
-    const e = this._entity, t = Ee(this.hass, e, this._config.name, this._config.entity), i = this._isActive, s = this._config.icon?.trim() || void 0, n = i ? this._config.icon_active?.trim() || s : this._config.icon_inactive?.trim() || this._config.icon_active?.trim() || s, o = this._resolvedPopupType, a = this._config.tap_action === "navigate" || this._config.tap_action === "more-info" || this._config.tap_action !== "toggle" && this._config.tap_action !== "none" && this._config.popup_type !== "none", r = `style-${jl(this._config.card_style)}`, l = this._popupOpen || this._popupRendered ? es(this._statusEntity?.last_changed) : null, c = this._config.features ?? [], d = c.length > 0, h = this._config.features_position ?? "bottom", u = !!this._config.hide_state, m = !!this._config.subtitle_template?.trim(), f = m ? this._subtitleTpl.getResult("subtitle") : null, _ = u ? null : _n(this.hass, e, this._config.state_content, this._stateLabel), v = u ? "" : m ? f ?? "" : _ ?? this._stateLabel, x = this._entityPictureUrl, y = !!x, S = this.hass?.themes?.darkMode !== !1, k = y && this._artPalette ? `--art-bg: ${S ? this._artPalette.containerDark : this._artPalette.containerLight}; --art-fg: ${S ? this._artPalette.onContainerDark : this._artPalette.onContainerLight};` : "", $ = Jg(this.hass, this._config.entity, this._config.alert), C = Qg($, this._config.alert), M = a && this._config.show_chevron !== !1, P = p`
+    const e = this._entity, t = Ee(this.hass, e, this._config.name, this._config.entity), i = this._isActive, s = this._config.icon?.trim() || void 0, n = i ? this._config.icon_active?.trim() || s : this._config.icon_inactive?.trim() || this._config.icon_active?.trim() || s, o = this._resolvedPopupType, a = this._config.tap_action === "navigate" || this._config.tap_action === "more-info" || this._config.tap_action !== "toggle" && this._config.tap_action !== "none" && this._config.popup_type !== "none", r = `style-${Bl(this._config.card_style)}`, l = this._popupOpen || this._popupRendered ? es(this._statusEntity?.last_changed) : null, c = this._config.features ?? [], d = c.length > 0, h = this._config.features_position ?? "bottom", u = !!this._config.hide_state, m = !!this._config.subtitle_template?.trim(), f = m ? this._subtitleTpl.getResult("subtitle") : null, _ = u ? null : _n(this.hass, e, this._config.state_content, this._stateLabel), v = u ? "" : m ? f ?? "" : _ ?? this._stateLabel, x = this._entityPictureUrl, y = !!x, S = this.hass?.themes?.darkMode !== !1, k = y && this._artPalette ? `--art-bg: ${S ? this._artPalette.containerDark : this._artPalette.containerLight}; --art-fg: ${S ? this._artPalette.onContainerDark : this._artPalette.onContainerLight};` : "", $ = Jg(this.hass, this._config.entity, this._config.alert), C = Qg($, this._config.alert), M = a && this._config.show_chevron !== !1, P = p`
       ${o === "power_strip" ? this._renderPowerStripPopup() : o === "container" ? this._renderContainerPopup(n) : o === "counter" ? this._renderCounterPopup() : o === "input_number" ? this._renderInputNumberPopup() : o === "input_datetime" ? this._renderInputDatetimePopup() : o === "selector" ? this._renderSelectorPopup() : o === "lock" ? p`
                         <m3e-lock-popup
                           .hass=${this.hass}
@@ -25069,10 +25126,10 @@ let ie = class extends B {
               ${d ? p`
                     <div
                       class="features-wrap"
-                      @click=${Zi}
-                      @pointerdown=${Zi}
-                      @pointerup=${Zi}
-                      @contextmenu=${Zi}
+                      @click=${Gi}
+                      @pointerdown=${Gi}
+                      @pointerup=${Gi}
+                      @contextmenu=${Gi}
                     >
                       <hui-card-features
                         .hass=${this.hass}
@@ -25237,7 +25294,7 @@ let ie = class extends B {
           ` : g}
 
       ${this._config?.confirm_toggle && this._config.confirm_toggle.mode !== "never" ? (() => {
-      const T = J(this.hass) === "it", R = uc(
+      const T = J(this.hass) === "it", R = pc(
         T,
         t,
         i,
@@ -25269,8 +25326,8 @@ let ie = class extends B {
 };
 ie.styles = [
   Y,
-  Xp,
-  Fh,
+  Gp,
+  Bh,
   F`.embedded-media-player{display:block;width:100%;height:auto;margin-bottom:14px}.status-tile.has-features.features-bottom{display:flex;flex-direction:column}.status-tile.has-features.features-bottom .tile-inner{height:auto;min-height:68px}.status-tile.has-features.features-inline{display:flex;align-items:center}.status-tile.has-features.features-inline .tile-inner{flex:1 1 50%;min-width:0}.features-wrap{position:relative;z-index:2;--feature-border-radius:18px;--feature-color:var(--md-sys-color-primary,#4c5c92)}.status-tile.features-bottom .features-wrap{padding:0 12px 12px}.status-tile.features-inline .features-wrap{flex:1 1 50%;min-width:0;padding:8px 12px 8px 0}ha-card.status-tile.has-entity-picture,ha-card.status-tile.has-entity-picture.is-active,ha-card.status-tile.has-entity-picture.is-inactive{background:var( --art-bg,var(--md-sys-color-primary-container,var(--ha-card-background,#24252d)) );color:var(--art-fg,var(--md-sys-color-on-primary-container,#e3e2e6))}ha-card.status-tile.has-entity-picture .tile-title{color:var(--art-fg,var(--md-sys-color-on-primary-container,#e3e2e6));text-shadow:0 1px 10px color-mix( in srgb,var(--art-bg,var(--md-sys-color-primary-container,#24252d)) 72%,transparent )}ha-card.status-tile.has-entity-picture .tile-subtitle,ha-card.status-tile.has-entity-picture .tile-chevron{color:color-mix( in srgb,var(--art-fg,var(--md-sys-color-on-primary-container,#e3e2e6)) 88%,transparent );text-shadow:0 1px 8px color-mix( in srgb,var(--art-bg,var(--md-sys-color-primary-container,#24252d)) 68%,transparent )}ha-card.status-tile.has-entity-picture .tile-inner{padding-inline-start:16px}.entity-picture-backdrop{position:absolute;inset-block:0;inset-inline-start:0;height:100%;width:164px;max-width:72%;pointer-events:none;overflow:hidden;z-index:0;-webkit-mask-image:linear-gradient( to right,rgba(0,0,0,1) 0%,rgba(0,0,0,0.94) 28%,rgba(0,0,0,0.74) 48%,rgba(0,0,0,0.44) 66%,rgba(0,0,0,0.18) 82%,rgba(0,0,0,0.05) 92%,rgba(0,0,0,0) 100% );mask-image:linear-gradient( to right,rgba(0,0,0,1) 0%,rgba(0,0,0,0.94) 28%,rgba(0,0,0,0.74) 48%,rgba(0,0,0,0.44) 66%,rgba(0,0,0,0.18) 82%,rgba(0,0,0,0.05) 92%,rgba(0,0,0,0) 100% )}.entity-picture-backdrop::after{content:'';position:absolute;inset:0;background:linear-gradient( to right,color-mix( in srgb,var(--art-bg,var(--md-sys-color-primary-container,#24252d)) 46%,transparent ) 0%,color-mix( in srgb,var(--art-bg,var(--md-sys-color-primary-container,#24252d)) 30%,transparent ) 58%,transparent 100% );pointer-events:none}.status-tile.has-features.features-bottom .entity-picture-backdrop{height:106px;bottom:auto;-webkit-mask-image:linear-gradient( to right,rgba(0,0,0,1) 0%,rgba(0,0,0,0.94) 28%,rgba(0,0,0,0.74) 48%,rgba(0,0,0,0.44) 66%,rgba(0,0,0,0.18) 82%,rgba(0,0,0,0.05) 92%,rgba(0,0,0,0) 100% ),linear-gradient( to bottom,rgba(0,0,0,1) 0%,rgba(0,0,0,0.94) 36%,rgba(0,0,0,0.7) 56%,rgba(0,0,0,0.36) 74%,rgba(0,0,0,0.12) 88%,rgba(0,0,0,0) 100% ),radial-gradient( ellipse 108% 108% at 0% 0%,rgba(0,0,0,1) 0%,rgba(0,0,0,0.96) 44%,rgba(0,0,0,0.62) 68%,rgba(0,0,0,0.22) 86%,rgba(0,0,0,0) 100% );-webkit-mask-composite:source-in,source-in;mask-image:linear-gradient( to right,rgba(0,0,0,1) 0%,rgba(0,0,0,0.94) 28%,rgba(0,0,0,0.74) 48%,rgba(0,0,0,0.44) 66%,rgba(0,0,0,0.18) 82%,rgba(0,0,0,0.05) 92%,rgba(0,0,0,0) 100% ),linear-gradient( to bottom,rgba(0,0,0,1) 0%,rgba(0,0,0,0.94) 36%,rgba(0,0,0,0.7) 56%,rgba(0,0,0,0.36) 74%,rgba(0,0,0,0.12) 88%,rgba(0,0,0,0) 100% ),radial-gradient( ellipse 108% 108% at 0% 0%,rgba(0,0,0,1) 0%,rgba(0,0,0,0.96) 44%,rgba(0,0,0,0.62) 68%,rgba(0,0,0,0.22) 86%,rgba(0,0,0,0) 100% );mask-composite:intersect}.entity-picture-img{width:100%;height:100%;object-fit:cover;object-position:center;display:block}.status-tile{height:100%;min-height:84px;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;outline:none;transition:border-radius var(--m3e-spring-bouncy),transform var(--m3e-spring-spatial-fast),background-color var(--m3e-spring-effects-default),border-color var(--m3e-spring-effects-default)}.status-tile.is-active{background:var(--md-sys-color-primary-container,#364067);color:var(--md-sys-color-on-primary-container,#dce2ff)}.status-tile.is-pressed{transform:scale(0.965)}.status-tile:focus-visible{outline:2px solid var(--md-sys-color-primary,#4c5c92);outline-offset:2px}.state-layer{position:absolute;inset:0;pointer-events:none;background:currentColor;opacity:0;transition:opacity var(--m3e-spring-effects-fast)}.status-tile:hover .state-layer{opacity:0.06}.status-tile.is-pressed .state-layer{opacity:0.11}.tile-inner{position:relative;z-index:1;height:100%;min-height:84px;padding:12px 12px 12px 14px;display:flex;align-items:center;gap:10px}.tile-icon{flex:0 0 auto;width:24px;height:24px;display:grid;place-items:center;color:var(--md-sys-color-on-surface-variant,#c4c6d0);transition:color var(--m3e-spring-effects-default)}.status-tile.is-active .tile-icon{color:var(--md-sys-color-on-primary-container,#dce2ff)}.tile-icon ha-icon,.tile-icon m3e-dynamic-icon,.tile-icon svg{width:24px;height:24px;--mdc-icon-size:24px}.tile-meta{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}.tile-title{font-size:14.5px;font-weight:600;line-height:18px;color:var(--md-sys-color-on-surface,#e3e2e6);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}.tile-subtitle{font-size:13px;font-weight:500;line-height:17px;font-variant-numeric:tabular-nums;color:var(--md-sys-color-on-surface-variant,#c4c6d0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.status-tile.is-active .tile-title,.status-tile.is-active .tile-subtitle,.status-tile.is-active .tile-chevron{color:var(--md-sys-color-on-primary-container,#dce2ff)}.status-tile.m3e-alert-active .tile-title,.status-tile.m3e-alert-active .tile-subtitle,.status-tile.m3e-alert-active .tile-icon,.status-tile.m3e-alert-active .tile-chevron{color:var(--m3e-alert-fg)}.tile-chevron{flex:0 0 auto;width:18px;height:18px;margin-inline-start:-8px;display:grid;place-items:center;color:var(--md-sys-color-on-surface-variant,#c4c6d0);opacity:0.78}.tile-chevron svg{width:18px;height:18px}dialog.status-dialog{margin:auto;padding:0;border:0;border-radius:0;background:transparent;overflow:visible;max-width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 24px);width:100%;color:var(--md-sys-color-on-surface,#e3e2e6)}dialog.status-dialog::backdrop{background:color-mix(in srgb,var(--md-sys-color-scrim,#000000) 58%,transparent)}.dialog-surface{position:relative;isolation:isolate;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;max-height:calc(100dvh - 24px);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:var(--md-sys-color-surface,#131316);color:var(--md-sys-color-on-surface,#e3e2e6);border-radius:32px;clip-path:inset(0 round 32px);--m3e-header-bleed-x:20px;--m3e-header-bleed-top:var(--m3e-close-inset);padding:var(--m3e-close-inset) 20px 24px;display:flex;flex-direction:column;gap:18px;box-shadow:0 24px 48px rgba(0,0,0,0.36)}@media (max-width:600px){dialog.status-dialog{position:fixed;inset:auto 0 0 0;margin:auto 0 0 0;max-width:100vw;max-height:100dvh;border-radius:0;overflow:visible}.dialog-surface{border-radius:28px 28px 0 0;clip-path:inset(0 round 28px 28px 0 0);max-height:100dvh;box-shadow:none;--m3e-header-bleed-x:16px;--m3e-header-bleed-top:var(--m3e-close-inset);padding:var(--m3e-close-inset) 16px calc(24px + env(safe-area-inset-bottom,0px))}dialog.status-dialog.is-fullscreen-sheet .dialog-surface{border-radius:0;clip-path:none;--m3e-header-bleed-top:calc(var(--m3e-close-inset) + var(--m3e-safe-top));padding-top:var(--m3e-header-bleed-top)}}dialog.status-dialog:not([open]){display:none !important}dialog.status-dialog[open].is-fullscreen{position:fixed;inset:0;margin:0;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0}dialog.status-dialog.is-fullscreen .dialog-surface{width:100%;height:100%;max-height:100dvh;border-radius:0;clip-path:none;box-shadow:none;--m3e-header-bleed-top:calc(var(--m3e-close-inset) + var(--m3e-safe-top));padding-top:var(--m3e-header-bleed-top)}.m3e-adaptive-panes,.m3e-pane{display:contents}.status-dialog-primary{display:flex;flex-direction:column;gap:20px;width:100%;min-width:0}@media (min-width:768px){dialog.status-dialog.is-side-sheet:not(.is-fullscreen){position:fixed;inset:0 0 0 auto;margin:0 0 0 auto;width:min(var(--m3e-side-sheet-width,420px),100vw);max-width:min(var(--m3e-side-sheet-width,420px),100vw);height:100dvh;max-height:100dvh}dialog.status-dialog.is-side-sheet:not(.is-fullscreen) .dialog-surface{height:100%;max-height:100dvh;border-radius:28px 0 0 28px;clip-path:inset(0 round 28px 0 0 28px)}dialog.status-dialog .sheet-handle-zone,dialog.status-dialog .sheet-handle,dialog.status-dialog .m3e-sheet-handle-zone,dialog.status-dialog .m3e-sheet-handle{display:none !important}dialog.status-dialog.is-wide-selector:not(.is-fullscreen),dialog.status-dialog.is-wide-grid:not(.is-fullscreen){width:min(680px,calc(100vw - 32px));max-width:min(680px,calc(100vw - 32px))}.extras-grid-container{container-type:inline-size;width:100%;min-width:0}@container (min-width:540px){.modular-stack.is-long-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}.status-dialog-primary.is-status-2pane .m3e-adaptive-panes{display:grid;grid-template-columns:var(--m3e-pane-cols,minmax(280px,0.9fr) minmax(0,1.1fr));gap:var(--m3e-pane-gap,28px);align-items:start}.status-dialog-primary.is-status-2pane .m3e-pane{display:flex;flex-direction:column;gap:16px;min-width:0}dialog.status-dialog.is-wide-2pane:not(.is-fullscreen){width:min(var(--m3e-dialog-wide-width,840px),calc(100vw - 24px));max-width:min(var(--m3e-dialog-wide-width,840px),calc(100vw - 24px))}dialog.status-dialog.is-wide-2pane .m3e-adaptive-panes{display:grid;grid-template-columns:var(--m3e-pane-cols,minmax(280px,0.9fr) minmax(0,1.1fr));gap:var(--m3e-pane-gap,28px);align-items:start}dialog.status-dialog.is-wide-2pane .m3e-pane{display:flex;flex-direction:column;gap:16px;min-width:0}dialog.status-dialog.is-fullscreen .dialog-surface>*{width:100%;max-width:var(--m3e-fullscreen-content-max-width,880px);margin-inline:auto;box-sizing:border-box}dialog.status-dialog:not(.is-fullscreen){transition:width 360ms cubic-bezier(0.2,0,0,1),max-width 360ms cubic-bezier(0.2,0,0,1)}dialog.status-dialog[open].has-side-pane{display:flex;flex-direction:row;align-items:stretch;background:var(--md-sys-color-surface,#131316);border-radius:32px;overflow:hidden;box-shadow:0 24px 48px rgba(0,0,0,0.36)}dialog.status-dialog[open].has-side-pane:not(.is-fullscreen):not(.is-side-sheet):not(.is-wide-2pane){width:min(800px,92vw);max-width:min(800px,92vw)}dialog.status-dialog[open].is-wide-2pane.has-side-pane:not(.is-fullscreen){width:min(860px,94vw);max-width:min(860px,94vw)}dialog.status-dialog[open].is-wide-2pane.has-side-pane .m3e-adaptive-panes{grid-template-columns:1fr}dialog.status-dialog[open].is-side-sheet.has-side-pane:not(.is-fullscreen){width:min(760px,94vw);max-width:min(760px,94vw);border-radius:28px 0 0 28px}dialog.status-dialog[open].is-fullscreen.has-side-pane{border-radius:0;box-shadow:none}dialog.status-dialog[open].has-side-pane .dialog-surface{flex:1 1 auto;min-width:0;border-radius:0;clip-path:none;box-shadow:none;max-height:100%}dialog.status-dialog[open].has-side-pane .m3e-side-pane-backdrop{display:contents;animation:none}dialog.status-dialog[open].has-side-pane:not(.is-fullscreen){max-height:min(86dvh,740px)}dialog.status-dialog[open].has-side-pane .m3e-side-pane{position:static;width:360px;flex:0 0 360px;max-width:360px;min-height:0;max-height:100%;height:auto;margin:0;padding:20px 24px 24px 20px;border-radius:0;clip-path:none;box-shadow:none;background:var(--md-sys-color-surface,#131316);box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;animation:m3eStatusSidePaneOpen 360ms cubic-bezier(0.05,0.7,0.1,1) both}dialog.status-dialog[open].has-side-pane .m3e-side-pane>*{min-width:316px;animation:m3eStatusSidePaneContentIn 280ms cubic-bezier(0.2,0,0,1) both}dialog.status-dialog[open].has-side-pane .m3e-side-pane>m3e-option-selector{flex:1 1 0;min-height:240px;overflow-y:auto;touch-action:pan-y}dialog.status-dialog[open].has-side-pane .m3e-side-pane.is-closing{animation:m3eStatusSidePaneClose 240ms cubic-bezier(0.3,0,0.8,0.15) forwards}dialog.status-dialog[open].has-side-pane .m3e-side-pane.is-closing>*{animation:m3eStatusSidePaneContentOut 180ms cubic-bezier(0.3,0,0.8,0.15) forwards}dialog.status-dialog[open].has-side-pane:has(.m3e-side-pane.is-closing):not(.is-fullscreen):not(.is-side-sheet):not(.is-wide-2pane){width:min(440px,calc(100vw - 32px));max-width:min(440px,calc(100vw - 32px));transition-duration:240ms;transition-timing-function:cubic-bezier(0.3,0,0.8,0.15)}dialog.status-dialog[open].is-wide-2pane.has-side-pane:has(.m3e-side-pane.is-closing):not(.is-fullscreen){width:min(840px,calc(100vw - 32px));max-width:min(840px,calc(100vw - 32px));transition-duration:240ms;transition-timing-function:cubic-bezier(0.3,0,0.8,0.15)}dialog.status-dialog[open].is-side-sheet.has-side-pane:has(.m3e-side-pane.is-closing):not(.is-fullscreen){width:min(420px,100vw);max-width:min(420px,100vw);transition-duration:240ms;transition-timing-function:cubic-bezier(0.3,0,0.8,0.15)}dialog.status-dialog.is-closing .m3e-side-pane,dialog.status-dialog.is-closing .m3e-side-pane>*{animation:none}dialog.status-dialog[open].has-side-pane .m3e-side-pane .sheet-handle-zone{display:none}}.climate-swap-pane{display:none}.climate-swap-pane.is-active-swap{display:flex;flex-direction:column;min-width:0;animation:m3eClimateSwapIn 200ms cubic-bezier(0.2,0,0,1)}@media (min-width:840px){dialog.status-dialog.is-auto-2pane:not(.is-fullscreen){width:min(860px,calc(100vw - 32px));max-width:min(860px,calc(100vw - 32px))}dialog.status-dialog.is-auto-2pane .auto-2pane-grid{grid-template-columns:minmax(0,1.05fr) minmax(280px,0.95fr);gap:28px;align-items:start}dialog.status-dialog.is-auto-2pane .is-extras-pane{max-height:min(560px,76dvh);overflow-y:auto}}@keyframes m3eStatusSidePaneOpen{from{width:0;flex-basis:0;max-width:0;padding-left:0;padding-right:0;opacity:0}to{width:360px;flex-basis:360px;max-width:360px;padding-left:20px;padding-right:24px;opacity:1}}@keyframes m3eStatusSidePaneClose{from{width:360px;flex-basis:360px;max-width:360px;padding-left:20px;padding-right:24px;opacity:1}to{width:0;flex-basis:0;max-width:0;padding-left:0;padding-right:0;opacity:0}}@keyframes m3eStatusSidePaneContentIn{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:translateX(0)}}@keyframes m3eStatusSidePaneContentOut{from{opacity:1;transform:translateX(0)}to{opacity:0;transform:translateX(12px)}}.socket-pane-header{display:flex;align-items:center;gap:10px}.socket-pane-icon-btn{width:40px;height:40px;border:0;border-radius:50%;background:transparent;color:var(--md-sys-color-on-surface,#e3e2e6);display:grid;place-items:center;cursor:pointer;flex-shrink:0;transition:background-color 150ms cubic-bezier(0.2,0,0,1)}.socket-pane-icon-btn:hover{background:color-mix(in srgb,currentColor 10%,transparent)}.socket-pane-icon-btn ha-icon{--mdc-icon-size:22px}.socket-pane-icon-btn .icon-desktop{display:none}@media (min-width:768px){.socket-pane-icon-btn .icon-mobile{display:none}.socket-pane-icon-btn .icon-desktop{display:block}}.socket-pane-titles{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}.socket-pane-title{font-size:18px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.socket-pane-sub{font-size:12px;color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.socket-pane-body{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding-top:12px}.socket-sensors-list{width:100%}.socket-sensor-item{width:100%;border:0;font:inherit;color:var(--md-sys-color-on-surface,#e3e2e6);cursor:pointer;text-align:left}.sheet-handle-zone{display:flex;align-items:center;justify-content:center;width:100%;padding:2px 0 8px;margin-top:-6px;cursor:grab;touch-action:none;flex-shrink:0;-webkit-tap-highlight-color:transparent}.sheet-handle-zone:active{cursor:grabbing}.sheet-handle{width:36px;height:4px;border-radius:9999px;background:color-mix(in srgb,var(--md-sys-color-on-surface-variant,#c4c6d0) 42%,transparent)}.dialog-header{display:flex;align-items:center;gap:12px}.dialog-title-wrap{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}.dialog-title{font-size:20px;font-weight:500;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dialog-last-changed{font-size:12px;font-weight:500;color:var(--md-sys-color-on-surface-variant,#c4c6d0);opacity:0.85}.icon-btn{flex:0 0 auto;width:44px;height:44px;border:0;border-radius:var(--m3e-corner-full);display:grid;place-items:center;cursor:pointer;background:transparent;color:var(--md-sys-color-on-surface,#e3e2e6);font-size:20px}.icon-btn:hover{background:color-mix(in srgb,currentColor 8%,transparent)}.icon-btn svg{width:22px;height:22px}.m3-header-switch{position:relative;flex:0 0 52px;width:52px;height:32px;padding:0;border-radius:9999px;border:2px solid var(--md-sys-color-outline,#8e9099);background:var(--md-sys-color-surface-container-highest,#2f313a);cursor:pointer;display:flex;align-items:center;transition:background-color var(--m3e-spring-effects-fast),border-color var(--m3e-spring-effects-fast),transform var(--m3e-spring-spatial-fast);-webkit-tap-highlight-color:transparent}.m3-header-switch.is-on{background:var(--md-sys-color-primary,#bac3ff);border-color:var(--md-sys-color-primary,#bac3ff)}.m3-header-switch:active{transform:scale(0.95)}.m3-header-switch-thumb{width:16px;height:16px;border-radius:50%;background:var(--md-sys-color-outline,#8e9099);transform:translateX(6px);transition:transform var(--m3e-spring-bouncy),width var(--m3e-spring-spatial-fast),height var(--m3e-spring-spatial-fast),background-color var(--m3e-spring-effects-fast)}.m3-header-switch.is-on .m3-header-switch-thumb{width:24px;height:24px;background:var(--md-sys-color-on-primary,#1f2a56);transform:translateX(22px)}.modular-stack{display:flex;flex-direction:column;gap:10px}.mini-svg{width:20px;height:20px;flex:0 0 auto}.mini-ha-icon{--mdc-icon-size:20px;width:20px;height:20px;line-height:0;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}.toggle-hero-wrap{display:flex;justify-content:center;align-items:center;padding:12px 0;width:100%}.ms-hero-state{width:100%;box-sizing:border-box;text-align:left;padding-inline:4px;margin:8px 0 20px 0;font-family:var(--m3e-font-display,inherit);font-size:clamp(28px,7vw,36px);line-height:1.15;font-weight:500;letter-spacing:-0.25px;color:var(--md-sys-color-on-surface,#e3e2e6);overflow-wrap:break-word;word-break:normal}.sensor-hero{display:flex;justify-content:center;padding:12px 0}.sensor-ring{--m3e-ring-size:clamp(190px,52vw,236px);border-width:22px}.sensor-ring-icon svg,.sensor-ring-icon ha-icon,.sensor-ring-icon m3e-dynamic-icon{width:28px;height:28px;--mdc-icon-size:28px}.sensor-stat-card{display:flex;align-items:center;gap:16px;padding:8px 4px;border-radius:0;background:transparent;color:var(--md-sys-color-on-surface,#e3e2e6)}.sensor-stat-card.is-active{background:transparent;color:var(--md-sys-color-on-surface,#e3e2e6)}.ts-cal-wrap{display:flex;flex-direction:column;gap:12px;padding:4px 0 8px}.ts-cal-header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 4px 0 8px}.ts-cal-month{font-size:15px;font-weight:500;color:var(--md-sys-color-on-surface,#e3e2e6)}.ts-cal-nav{display:flex;align-items:center;gap:6px}.ts-cal-nav-btn{width:34px;height:34px;border-radius:50%;border:0;padding:0;background:var(--md-sys-color-surface-container-high,#24252d);color:var(--md-sys-color-on-surface,#e3e2e6);display:grid;place-items:center;cursor:pointer;transition:transform var(--m3e-spring-effects-fast)}.ts-cal-nav-btn:active{transform:scale(0.92)}.ts-cal-nav-btn svg{width:18px;height:18px}.ts-cal-weekdays,.ts-cal-days{display:grid;grid-template-columns:repeat(7,1fr);place-items:center;row-gap:4px}.ts-cal-wd{width:38px;height:32px;display:grid;place-items:center;font-size:13px;font-weight:500;color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.ts-cal-cell{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:400;font-variant-numeric:tabular-nums;color:var(--md-sys-color-on-surface,#e3e2e6);box-sizing:border-box}.ts-cal-cell.is-outside{color:var(--md-sys-color-on-surface-variant,#c4c6d0);opacity:0.38}.ts-cal-cell.is-today{border:1.5px solid var(--md-sys-color-primary,#b2c5ff);color:var(--md-sys-color-primary,#b2c5ff);font-weight:600;opacity:1}.ts-cal-cell.is-selected{background:var(--md-sys-color-primary,#b2c5ff);color:var(--md-sys-color-on-primary,#172b5e);font-weight:600;border:0;opacity:1}.ts-cal-time-block{display:flex;flex-direction:column;align-items:center;gap:2px;padding-top:8px}.ts-cal-time{font-size:32px;font-weight:500;line-height:1.15;letter-spacing:-0.02em;font-variant-numeric:tabular-nums;color:var(--md-sys-color-on-surface,#e3e2e6)}.ts-cal-caption{font-size:13px;color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.sensor-stat-icon{width:48px;height:48px;flex:0 0 48px;border-radius:16px;display:flex;align-items:center;justify-content:center;background:var(--md-sys-color-surface-container-highest,#2f3038);color:var(--md-sys-color-primary,#b2c5ff)}.sensor-stat-card.is-active .sensor-stat-icon{background:var(--md-sys-color-primary,#b2c5ff);color:var(--md-sys-color-on-primary,#172b5e)}.sensor-stat-icon svg,.sensor-stat-icon ha-icon,.sensor-stat-icon m3e-dynamic-icon{width:24px;height:24px;--mdc-icon-size:24px}.sensor-stat-body{display:flex;flex-direction:column;gap:4px;min-width:0}.sensor-stat-value{font-size:28px;font-weight:500;line-height:1.15;letter-spacing:-0.02em;font-variant-numeric:tabular-nums}.sensor-stat-sub{font-size:13px;color:var(--md-sys-color-on-surface-variant,#c4c6d0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sensor-stat-card.is-active .sensor-stat-sub{color:inherit;opacity:0.85}.update-clean-state{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;padding:20px 8px 16px}.update-tick-icon{width:44px;height:44px;color:var(--md-sys-color-primary,#b2c5ff);margin-bottom:4px}.update-tick-icon svg{width:100%;height:100%}.update-clean-title{font-size:20px;font-weight:500;line-height:1.25;color:var(--md-sys-color-on-surface,#e3e2e6)}.update-clean-version{font-size:14px;font-variant-numeric:tabular-nums;color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.update-avail-block{display:flex;flex-direction:column;gap:14px;padding:4px 0}.update-delta-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.update-avail-title{font-size:17px;font-weight:500;color:var(--md-sys-color-on-surface,#e3e2e6)}.update-version-chip{padding:4px 12px;border-radius:999px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;background:var(--md-sys-color-primary-container,#364067);color:var(--md-sys-color-on-primary-container,#dbe1ff)}.update-progress-wrap{display:flex;align-items:center;gap:10px}.update-progress-track{flex:1;height:8px;border-radius:999px;overflow:hidden;background:var(--md-sys-color-surface-container-highest,#2f3038)}.update-progress-pct{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.update-progress-fill{height:100%;border-radius:999px;background:var(--md-sys-color-primary,#b2c5ff);transition:width 260ms cubic-bezier(0.2,0,0,1)}.update-progress-fill.is-indeterminate{width:40%;animation:m3e-update-indeterminate 1.4s ease-in-out infinite}@keyframes m3e-update-indeterminate{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}.update-changelog{display:flex;flex-direction:column;gap:8px;max-height:min(260px,38dvh);overflow-y:auto;padding-right:4px}.update-cl-label{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.update-cl-loading{font-size:13px;color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.update-cl-body{display:flex;flex-direction:column;gap:6px}.update-cl-heading{margin:4px 0 0;font-size:14px;font-weight:600;color:var(--md-sys-color-on-surface,#e3e2e6)}.update-cl-item{display:flex;align-items:flex-start;gap:8px;font-size:13.5px;line-height:1.45;color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.update-cl-bullet{flex-shrink:0;color:var(--md-sys-color-primary,#b2c5ff)}.update-cl-para{margin:0;font-size:13.5px;line-height:1.45;color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.update-notes-link{align-self:flex-start;font-size:13px;font-weight:500;color:var(--md-sys-color-primary,#b2c5ff);text-decoration:none;margin-top:2px}.update-backup-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0}.update-backup-label{font-size:14px;color:var(--md-sys-color-on-surface,#e3e2e6)}.update-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px}.update-btn{min-height:56px;height:56px;padding:0 20px;border:0;border-radius:28px;font:inherit;font-size:15px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:transform var(--m3e-spring-effects-fast),filter var(--m3e-spring-effects-fast),opacity var(--m3e-spring-effects-fast)}.update-btn:active:not(:disabled){transform:scale(0.97)}.update-btn:disabled{opacity:0.45;cursor:not-allowed}.update-btn-later{background:var(--md-sys-color-surface-container-high,#24252d);color:var(--md-sys-color-on-surface,#e3e2e6)}.update-btn-install{background:var(--md-sys-color-primary,#b2c5ff);color:var(--md-sys-color-on-primary,#172b5e)}.info-pill{width:100%;border:0;font:inherit;text-align:left;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 20px;border-radius:24px;background:var(--md-sys-color-surface-container-high,#24252d);color:var(--md-sys-color-on-surface,#e3e2e6);font-size:15px;transition:background-color var(--m3e-spring-effects-fast),transform var(--m3e-spring-spatial-fast)}.info-pill.is-clickable{cursor:pointer;-webkit-tap-highlight-color:transparent}.info-pill.is-clickable:hover{background:var(--md-sys-color-surface-container-highest,#2f313a)}.info-pill.is-clickable:active{transform:scale(0.98)}.info-pill-left{display:flex;align-items:center;gap:12px;min-width:0;line-height:20px;color:var(--md-sys-color-on-surface,#e3e2e6)}.info-pill-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.info-pill-right{display:inline-flex;align-items:center;gap:6px;flex-shrink:0}.info-pill-val{font-weight:600;font-variant-numeric:tabular-nums}.info-pill-chevron{width:18px;height:18px;color:var(--md-sys-color-on-surface-variant,#c4c6d0);opacity:0.7;flex-shrink:0}.mode-pill{width:100%;border:0;padding:16px 20px;border-radius:var(--m3e-corner-full);display:flex;align-items:center;gap:14px;text-align:left;cursor:pointer;font:inherit;background:var(--md-sys-color-surface-container-high,#282930);color:var(--md-sys-color-on-surface,#e3e2e6);transition:background-color var(--m3e-spring-effects-default),transform var(--m3e-spring-spatial-fast)}.mode-pill:active{transform:scale(0.98)}.mode-pill.mode-heat{background:#5b3e31;color:#ffdbcd}.mode-pill.mode-cool{background:#29475e;color:#cde5ff}.mode-pill.mode-auto,.mode-pill.mode-fan{background:var(--md-sys-color-secondary-container,#384359);color:var(--md-sys-color-on-secondary-container,#dce2f9)}.mode-pill.mode-dry{background:var(--md-sys-color-tertiary-container,#573e5c);color:var(--md-sys-color-on-tertiary-container,#fbd7fc)}.mode-pill-icon svg{width:22px;height:22px;display:block}.mode-pill-text{display:flex;flex-direction:column}.mode-pill-title{font-size:14px;font-weight:600}.mode-pill-val{font-size:13px;opacity:0.85}.climate-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.mode-pill.compact-trait{border-radius:var(--m3e-corner-full)}.trait-card{width:100%;border:0;padding:16px 18px;border-radius:20px;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;cursor:pointer;font:inherit;background:var(--md-sys-color-surface-container-high,#282930);color:var(--md-sys-color-on-surface,#e3e2e6);transition:background-color var(--m3e-spring-effects-default),transform var(--m3e-spring-spatial-fast)}.trait-card:active{transform:scale(0.98)}.trait-left{display:flex;align-items:center;gap:12px}.trait-chevron{display:grid;place-items:center;opacity:0.78}.m3-chevron{width:22px;height:22px;display:block}.telemetry-card{background:var(--md-sys-color-surface-container-high,#22232a);border-radius:24px;padding:14px 20px;display:flex;flex-direction:column;gap:12px}.telemetry-row{display:flex;justify-content:space-between;font-size:14px;font-variant-numeric:tabular-nums}.mode-sheet-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.48);display:flex;align-items:flex-end;justify-content:center;z-index:40;animation:m3e-fade-in 180ms cubic-bezier(0.2,0,0,1)}.mode-sheet-backdrop.is-closing{pointer-events:none;animation:m3e-fade-out 280ms cubic-bezier(0.2,0,0,1) forwards}.mode-sheet{width:100%;max-width:440px;max-height:85dvh;isolation:isolate;background:var(--md-sys-color-surface-container,#1e1f26);border-radius:28px 28px 0 0;clip-path:inset(0 round 28px 28px 0 0);padding:14px 18px calc(22px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;overflow:hidden;touch-action:pan-y;animation:m3e-sheet-up 260ms cubic-bezier(0.05,0.7,0.1,1)}.mode-sheet.is-closing{animation:m3e-sheet-down 320ms cubic-bezier(0.2,0,0,1) forwards}@media (max-width:600px){.mode-sheet{max-width:100%}}.mode-sheet m3e-option-selector{min-height:0;max-height:100%;flex:1 1 auto}@keyframes m3e-fade-out{from{opacity:1}to{opacity:0}}@keyframes m3e-sheet-down{from{transform:translate3d(0,0,0);opacity:1}to{transform:translate3d(0,100%,0);opacity:0}}.mode-sheet-header{flex:0 0 auto;display:flex;align-items:center;gap:8px;font-size:18px;font-weight:500}.mode-sheet-list{flex:1 1 auto;overflow-y:auto;overscroll-behavior:auto;max-height:52vh;padding-bottom:6px;display:flex;flex-direction:column;gap:10px}.mode-option{width:100%;border:0;padding:16px 20px;border-radius:20px;display:flex;align-items:center;justify-content:space-between;font:inherit;font-size:15px;font-weight:500;cursor:pointer;background:var(--md-sys-color-surface-container-high,#282930);color:var(--md-sys-color-on-surface,#e3e2e6);transition:border-radius var(--m3e-spring-spatial-fast)}.mode-option.selected{border-radius:var(--m3e-corner-full)}.mode-option.selected.mode-heat{background:#5e3d2e;color:#ffdbcc}.mode-option.selected.mode-cool{background:#2f455c;color:#d2e4ff}.mode-option.selected.mode-off{background:var(--md-sys-color-primary-container,#364067);color:var(--md-sys-color-on-primary-container,#dce2ff)}.remote-touchpad{position:relative;flex:0 0 auto;width:100%;height:216px;min-height:216px;border-radius:28px;background:var(--md-sys-color-surface-container-high,#282930);display:grid;place-items:center;touch-action:none;user-select:none;cursor:grab;overflow:hidden;transition:background-color var(--m3e-spring-effects-fast);-webkit-tap-highlight-color:transparent}.remote-touchpad.is-dragging{cursor:grabbing;background:color-mix( in srgb,var(--md-sys-color-on-surface,#e3e2e6) 5%,var(--md-sys-color-surface-container-high,#282930) )}.touchpad-dot{width:40px;height:40px;border-radius:50%;background:var(--md-sys-color-on-surface,#e3e2e6);pointer-events:none;will-change:transform;transition:transform var(--m3e-spring-bouncy),width var(--m3e-spring-spatial-fast),height var(--m3e-spring-spatial-fast)}.touchpad-dot.is-dragging{transition:width var(--m3e-spring-spatial-fast),height var(--m3e-spring-spatial-fast)}.touchpad-dot.is-pulsing{width:32px;height:32px}.remote-essential-row{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;padding:2px 12px}.essential-btn{width:56px;height:56px;border:0;padding:0;border-radius:50%;background:var(--md-sys-color-surface-container-high,#282930);color:var(--md-sys-color-on-surface,#e3e2e6);display:grid;place-items:center;cursor:pointer;transition:transform var(--m3e-spring-spatial-fast),border-radius var(--m3e-spring-bouncy),background-color var(--m3e-spring-effects-fast);-webkit-tap-highlight-color:transparent}.essential-btn.is-home{width:68px;height:68px}.essential-btn.is-assist{background:var(--md-sys-color-on-surface,#e3e2e6);color:var(--md-sys-color-surface,#141418)}.essential-btn:hover{filter:brightness(1.06)}.essential-btn:active{transform:scale(0.92);border-radius:18px}.essential-btn svg{width:24px;height:24px}.essential-btn.is-home svg{width:26px;height:26px}.remote-hero{display:flex;justify-content:center;padding:4px 0}.rocker-pill{width:124px;height:176px;border-radius:var(--m3e-corner-full);background:var(--md-sys-color-surface-container-high,#282930);display:flex;flex-direction:column;overflow:hidden}.rocker-half{flex:1;border:0;background:transparent;color:var(--md-sys-color-on-surface,#e3e2e6);display:grid;place-items:center;cursor:pointer}.rocker-half:hover{background:color-mix(in srgb,currentColor 7%,transparent)}.rocker-half svg{width:24px;height:24px}.rocker-divider{height:1px;background:var(--md-sys-color-outline-variant,#44464f)}.split-pill{position:relative;height:56px;border-radius:var(--m3e-corner-full);background:var(--md-sys-color-surface-container-high,#282930);display:flex;overflow:hidden}.split-pill.has-state{padding:4px}.split-indicator{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:var(--m3e-corner-full);background:var(--md-sys-color-primary-container,#364067);transition:transform var(--m3e-spring-spatial-fast);pointer-events:none;z-index:0}.split-indicator.is-right{transform:translateX(100%)}.split-half{position:relative;z-index:1;flex:1;border:0;border-radius:var(--m3e-corner-full);background:transparent;color:var(--md-sys-color-on-surface,#e3e2e6);font:inherit;font-size:14.5px;font-weight:500;cursor:pointer;transition:color var(--m3e-spring-effects-fast),background-color var(--m3e-spring-effects-fast),transform var(--m3e-spring-spatial-fast)}.split-half.is-selected{color:var(--md-sys-color-on-primary-container,#dce2ff);font-weight:600}.split-half:hover:not(.is-selected){background:color-mix(in srgb,currentColor 7%,transparent)}.split-half:active{transform:scale(0.96)}.split-vdivider{width:1px;margin:12px 0;background:var(--md-sys-color-outline-variant,#44464f)}.transport-row{display:flex;align-items:center;justify-content:space-evenly;gap:10px;padding:6px 0}.transport-icon,.transport-circle{border:0;padding:0;cursor:pointer;color:var(--md-sys-color-on-surface,#e3e2e6);display:grid;place-items:center;transition:transform var(--m3e-spring-spatial-fast),border-radius var(--m3e-spring-bouncy),background-color var(--m3e-spring-effects-default),color var(--m3e-spring-effects-default);-webkit-tap-highlight-color:transparent}.transport-icon{width:48px;height:48px;border-radius:50%;background:transparent}.transport-icon:hover{background:color-mix(in srgb,currentColor 10%,transparent)}.transport-icon.is-prev:active{transform:translateX(-3px) scale(0.92)}.transport-icon.is-next:active{transform:translateX(3px) scale(0.92)}.transport-icon svg{width:24px;height:24px}.transport-circle{width:58px;height:58px;border-radius:50%;background:var(--md-sys-color-surface-container-high,#282930)}.transport-circle.is-active{border-radius:18px;background:var(--md-sys-color-primary-container,#364067);color:var(--md-sys-color-on-primary-container,#dce2ff)}.transport-circle:active{transform:scale(0.91)}.transport-circle svg{width:26px;height:26px}.channel-pill{height:56px;border-radius:var(--m3e-corner-full);background:var(--md-sys-color-surface-container-high,#282930);display:flex;align-items:center;justify-content:space-between;padding:0 12px}.channel-btn{width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:var(--md-sys-color-on-surface,#e3e2e6);font-size:20px;cursor:pointer}.channel-label{font-size:14px;font-weight:600;letter-spacing:0.04em}.volume-pill{position:relative;height:64px;border-radius:var(--m3e-corner-full);overflow:hidden;cursor:ew-resize;user-select:none;touch-action:pan-y;background:color-mix( in srgb,var(--md-sys-color-primary-container,#364067) 48%,var(--md-sys-color-surface-container-high,#24252d) )}.volume-pill-fill{position:absolute;inset-block:0;inset-inline-start:0;width:var(--vol-pct,40%);background:var(--md-sys-color-primary-container,#364067);transition:width var(--m3e-spring-spatial-default)}.volume-pill.is-dragging .volume-pill-fill{transition:none}.volume-pill-content{position:relative;z-index:1;height:100%;padding:0 22px;display:flex;align-items:center;gap:14px;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--md-sys-color-on-primary-container,#dce2ff);pointer-events:none}.primary-action-pill{height:60px;border:0;border-radius:var(--m3e-corner-full);padding:0 22px;background:var(--md-sys-color-primary-container,#364067);color:var(--md-sys-color-on-primary-container,#dce2ff);font:inherit;font-size:15px;font-weight:500;text-align:left;cursor:pointer}.remote-selector-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.remote-selector-grid>:only-child{grid-column:1 / -1}.gh-media-card-btn,.gh-media-pill-btn{position:relative;overflow:hidden;appearance:none;border:0;width:100%;min-height:64px;padding:0 20px;display:flex;align-items:center;justify-content:flex-start;gap:16px;font:inherit;font-size:15px;font-weight:500;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform var(--m3e-spring-spatial-fast),background-color var(--m3e-spring-effects-fast)}.gh-media-card-btn{border-radius:20px;background:var(--md-sys-color-surface-container-high,#282930);color:var(--md-sys-color-on-surface,#e3e2e6)}.gh-media-pill-btn{border-radius:9999px;background:var(--md-sys-color-secondary-container,#40465c);color:var(--md-sys-color-on-secondary-container,#dbe1ff)}.gh-media-card-btn ha-icon,.gh-media-pill-btn ha-icon{--mdc-icon-size:24px;width:24px;height:24px;flex-shrink:0;position:relative;z-index:1}.gh-media-card-btn>span:not(.m3e-ripple),.gh-media-pill-btn>span:not(.m3e-ripple){position:relative;z-index:1;flex:1;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gh-media-card-btn:active,.gh-media-pill-btn:active{transform:scale(0.98)}.selector-list{display:flex;flex-direction:column;gap:10px;max-height:58dvh;overflow-y:auto;padding:2px 0}.selector-row{width:100%;min-height:70px;padding:15px 22px;border:0;border-radius:22px;background:var(--md-sys-color-surface-container-high,#ededf0);color:var(--md-sys-color-on-surface,#1b1b1f);font:inherit;cursor:pointer;display:flex;align-items:center;gap:18px;text-align:left;transition:border-radius var(--m3e-spring-bouncy),background-color var(--m3e-spring-effects-default),color var(--m3e-spring-effects-default),transform var(--m3e-spring-spatial-fast)}.selector-row.is-selected{border-radius:var(--m3e-corner-full);background:var(--md-sys-color-primary-container,#dfe2ed);color:var(--md-sys-color-on-primary-container,#2b3248)}.selector-row:active{transform:scale(0.98)}.selector-row-icon{flex:0 0 24px;width:24px;height:24px;display:grid;place-items:center}.selector-row-icon svg{width:24px;height:24px}.selector-row-label{flex:1 1 auto;font-size:16px;font-weight:500}.selector-row.is-selected .selector-row-label{font-weight:600}.m3-radio{flex:0 0 22px;width:22px;height:22px;border-radius:50%;border:2px solid var(--md-sys-color-on-surface-variant,#44464f);display:grid;place-items:center;transition:border-color var(--m3e-spring-effects-fast)}.m3-radio.checked{border-color:var(--md-sys-color-on-primary-container,#2b3248)}.m3-radio-dot{width:11px;height:11px;border-radius:50%;background:var(--md-sys-color-on-primary-container,#2b3248);transform:scale(0);transition:transform var(--m3e-spring-spatial-fast)}.m3-radio.checked .m3-radio-dot{transform:scale(1)}.selector-empty{padding:20px 16px;border-radius:20px;background:var(--md-sys-color-surface-container-high,#282930);color:var(--md-sys-color-on-surface-variant,#c4c6d0);font-size:14px;line-height:1.45;text-align:center}.power-strip-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.ps-tile{min-height:76px;padding:14px 16px;border:0;border-radius:22px;background:var(--md-sys-color-surface-container-high,#24252d);color:var(--md-sys-color-on-surface,#e3e2e6);font:inherit;text-align:left;cursor:pointer;display:flex;align-items:center;gap:12px;min-width:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;transition:border-radius var(--m3e-spring-bouncy),background-color var(--m3e-spring-effects-default),color var(--m3e-spring-effects-default),transform var(--m3e-spring-spatial-fast)}.ps-tile.is-on{border-radius:28px;background:var(--md-sys-color-primary-container,#364067);color:var(--md-sys-color-on-primary-container,#dce2ff)}.ps-tile:active:not(:disabled){transform:scale(0.96)}.ps-tile.is-unavailable{opacity:0.5;cursor:not-allowed}.ps-tile-icon{flex:0 0 24px;width:24px;height:24px;display:grid;place-items:center}.ps-tile-icon svg{width:24px;height:24px}.ps-tile-meta{min-width:0;display:flex;flex-direction:column;gap:2px}.ps-tile-title{font-size:14.5px;font-weight:600;line-height:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ps-tile-sub{font-size:12.5px;font-weight:500;line-height:16px;opacity:0.78}.m3e-dialog-header.is-container-header{margin-inline:calc(var(--m3e-close-inset) - var(--m3e-header-bleed-x,20px));padding-bottom:0;margin-bottom:-4px;min-height:var(--m3e-close-size)}.container-popup{display:flex;flex-direction:column;align-items:stretch;gap:22px;padding-bottom:4px}.c-hero{display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px}.c-radar-stage{position:relative;width:136px;height:136px;border:0;padding:0;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform var(--m3e-spring-spatial-fast)}.c-radar-stage:active{transform:scale(0.96)}.c-radar-outer-svg,.c-radar-wave-svg{position:absolute;inset:0;width:136px;height:136px;pointer-events:none;transform-origin:center center}.c-radar-outer-path{stroke:var(--md-sys-color-outline-variant,#44474f);transition:stroke 0.4s cubic-bezier(0.2,0,0,1)}.c-radar-stage.is-running .c-radar-outer-path{stroke:color-mix(in srgb,var(--md-sys-color-primary,#b1c5ff) 28%,transparent)}.c-radar-stage.is-error .c-radar-outer-path{stroke:color-mix(in srgb,var(--md-sys-color-error,#ffb4ab) 38%,transparent)}.c-radar-wave-svg{opacity:0}.c-radar-wave-path{stroke:color-mix(in srgb,var(--md-sys-color-primary,#b1c5ff) 42%,transparent)}.c-radar-stage.is-running .c-radar-wave-svg{animation:m3e-cookie-pulse 3.2s cubic-bezier(0.2,0,0,1) infinite}.c-radar-core-wrap{position:relative;width:68px;height:68px;display:flex;align-items:center;justify-content:center;transform-origin:center center;transition:transform 0.4s cubic-bezier(0.2,0,0,1)}.c-radar-stage.is-running .c-radar-core-wrap{transform:scale(1)}.c-radar-stage.is-stopped .c-radar-core-wrap,.c-radar-stage.is-paused .c-radar-core-wrap{transform:scale(0.65)}.c-radar-stage.is-error .c-radar-core-wrap{transform:scale(0.88)}.c-radar-core-svg{position:absolute;inset:0;width:68px;height:68px;transform-origin:center center;animation:m3e-cookie-spin 18s linear infinite;animation-play-state:paused}.c-radar-stage.is-running .c-radar-core-svg{animation-play-state:running}.c-radar-core-path{fill:var(--md-sys-color-surface-container-highest,#34353e);transition:fill 0.4s cubic-bezier(0.2,0,0,1)}.c-radar-stage.is-running .c-radar-core-path{fill:var(--md-sys-color-primary,#b1c5ff)}.c-radar-stage.is-error .c-radar-core-path{fill:var(--md-sys-color-error-container,#93000a)}.c-radar-icon{position:relative;z-index:1;width:30px;height:30px;display:flex;align-items:center;justify-content:center;pointer-events:none;--mdc-icon-size:30px;color:var(--md-sys-color-outline,#8e9099);transition:color 0.4s cubic-bezier(0.2,0,0,1)}.c-radar-icon svg,.c-radar-icon ha-icon,.c-radar-icon ha-state-icon{width:30px;height:30px}.c-radar-stage.is-running .c-radar-icon{color:var(--md-sys-color-on-primary,#00285d)}.c-radar-stage.is-error .c-radar-icon{color:var(--md-sys-color-on-error-container,#ffdad6)}.c-hero-text{display:flex;flex-direction:column;align-items:center;gap:4px}.c-hero-title{margin:0;font-size:22px;line-height:28px;font-weight:500;letter-spacing:-0.01em;color:var(--md-sys-color-on-surface,#e3e2e9)}.c-hero-subtitle{margin:0;font-size:14px;line-height:20px;font-weight:400;color:var(--md-sys-color-on-surface-variant,#c4c6d0)}@keyframes m3e-cookie-spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}@keyframes m3e-cookie-pulse{0%{transform:scale(0.5);opacity:0}25%{opacity:0.55}100%{transform:scale(1.04);opacity:0}}.c-rings-row{display:flex;align-items:flex-start;justify-content:center;gap:32px;flex-wrap:nowrap;padding:4px 0 2px}.c-ring-widget{border:0;padding:0;background:transparent;font:inherit;color:var(--md-sys-color-on-surface,#e3e2e9);display:flex;flex-direction:column;align-items:center;text-align:center;min-width:96px;cursor:pointer;-webkit-tap-highlight-color:transparent;--c-ring-color:var(--success-color,#4CAF50);transition:transform var(--m3e-spring-spatial-fast)}.c-ring-widget:active{transform:scale(0.95)}.c-ring-widget.is-normal{--c-ring-color:var(--success-color,#4CAF50)}.c-ring-widget.is-warn{--c-ring-color:var(--warning-color,#FF9800)}.c-ring-widget.is-error{--c-ring-color:var(--error-color,var(--md-sys-color-error,#F44336))}.c-ring-widget.is-muted{--c-ring-color:var(--md-sys-color-surface-container-highest,#34353e)}.c-semi-wrap{position:relative;width:100px;height:60px;display:flex;align-items:flex-end;justify-content:center}.c-semi-svg{position:absolute;inset:0;width:100px;height:60px;overflow:visible}.c-ring-track{stroke:var(--md-sys-color-surface-container-highest,#34353e)}.c-ring-arc{stroke:var(--c-ring-color);transition:stroke 0.35s ease,stroke-dashoffset 0.4s cubic-bezier(0.2,0,0,1),opacity 0.2s ease}.c-ring-arc.is-empty{opacity:0}.c-semi-icon{position:relative;width:26px;height:26px;margin-bottom:6px;color:var(--md-sys-color-on-surface,#e3e2e9)}.c-ring-widget.is-error .c-duo-plate{fill:var(--md-sys-color-error-container,#93000a);stroke:var(--md-sys-color-error,#ffb4ab)}.c-ring-widget.is-error .c-duo-core{fill:var(--md-sys-color-error,#ffb4ab)}.c-ring-widget.is-muted .c-duo-plate{fill:var(--md-sys-color-surface-container-highest,#34353e);stroke:var(--md-sys-color-outline,#8e9099)}.c-ring-widget.is-muted .c-duo-core{fill:var(--md-sys-color-outline,#8e9099)}.c-ring-label{margin-top:10px;font-size:14px;font-weight:600;line-height:18px;font-variant-numeric:tabular-nums;color:var(--md-sys-color-on-surface,#e3e2e9)}.c-ring-sublabel{margin-top:2px;font-size:12px;font-weight:400;line-height:16px;font-variant-numeric:tabular-nums;color:var(--md-sys-color-on-surface-variant,#c4c6d0);white-space:nowrap}.c-action-dock{display:flex;align-items:flex-start;justify-content:center;gap:16px;flex-wrap:nowrap;padding:2px 0}.c-act-item{border:0;padding:0;background:transparent;font:inherit;color:var(--md-sys-color-on-surface,#e3e2e9);display:flex;flex-direction:column;align-items:center;gap:8px;flex:0 0 auto;cursor:pointer;-webkit-tap-highlight-color:transparent}.c-act-pill{width:64px;height:52px;border-radius:26px;display:flex;align-items:center;justify-content:center;transition:border-radius var(--m3e-spring-bouncy),transform var(--m3e-spring-spatial-fast),background-color var(--m3e-spring-effects-default),color var(--m3e-spring-effects-default)}.c-act-pill svg{width:22px;height:22px}.c-act-pill.is-primary{background:var(--md-sys-color-primary-container,#2e4379);color:var(--md-sys-color-on-primary-container,#dae2ff)}.c-act-pill.is-secondary{background:var(--md-sys-color-secondary-container,#3e4659);color:var(--md-sys-color-on-secondary-container,#dce2f9)}.c-act-pill.is-tertiary{background:var(--md-sys-color-tertiary-container,#5a3d58);color:var(--md-sys-color-on-tertiary-container,#ffd7f7)}.c-act-pill.is-danger{background:var(--md-sys-color-error-container,#93000a);color:var(--md-sys-color-on-error-container,#ffdad6)}.c-act-item.is-armed .c-act-pill.is-tertiary{border-radius:18px;background:var(--md-sys-color-tertiary,#e2bbdb);color:var(--md-sys-color-on-tertiary,#422741)}.c-act-item.is-armed .c-act-pill.is-danger{border-radius:18px;background:var(--md-sys-color-error,#ffb4ab);color:var(--md-sys-color-on-error,#690005)}.c-act-item:active:not(:disabled) .c-act-pill,.c-act-item.is-busy .c-act-pill{border-radius:16px;transform:scale(0.95)}.c-act-item:disabled{opacity:0.38;cursor:not-allowed}.c-act-label{font-size:12px;font-weight:500;line-height:16px;color:var(--md-sys-color-on-surface,#e3e2e9);text-align:center;white-space:nowrap}.c-act-item.is-armed .c-act-label{font-weight:600;color:var(--md-sys-color-error,#ffb4ab)}.c-act-item.is-armed:has(.c-act-pill.is-tertiary) .c-act-label{color:var(--md-sys-color-tertiary,#e2bbdb)}@media (max-width:360px){.c-action-dock{gap:10px}.c-act-pill{width:58px;height:48px}}.c-assist-wrap{display:flex;justify-content:center}.c-assist-chip{height:32px;padding:0 12px;border-radius:8px;background:transparent;border:1px solid var(--md-sys-color-outline-variant,#44474f);color:var(--md-sys-color-on-surface,#e3e2e9);font:inherit;font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:6px;max-width:100%;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform var(--m3e-spring-spatial-fast),background-color 140ms ease}.c-assist-chip svg{width:16px;height:16px;flex-shrink:0;color:var(--md-sys-color-primary,#b1c5ff)}.c-assist-chip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.c-assist-chip:hover{background:color-mix(in srgb,currentColor 6%,transparent)}.c-assist-chip:active{transform:scale(0.96)}.c-assist-chip.is-update-available{background:var(--md-sys-color-tertiary-container,#5a3d58);border-color:transparent;color:var(--md-sys-color-on-tertiary-container,#ffd7f7);font-weight:600}.c-assist-chip.is-update-available svg{color:inherit}.c-assist-chip.is-update-available:hover{background:var(--md-sys-color-tertiary-container,#5a3d58);filter:brightness(1.06)}.c-footer{margin-top:-2px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;font-size:12px;line-height:17px;color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.c-footer-img-btn{border:0;padding:2px 8px;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:12px;display:inline-flex;align-items:center;justify-content:center;gap:5px;max-width:100%;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:color 160ms ease,background-color 140ms ease}.c-footer-img-btn:hover{background:color-mix(in srgb,currentColor 6%,transparent)}.c-footer-img-btn svg{width:13px;height:13px;flex-shrink:0;opacity:0.78}.c-footer-img-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.c-footer-img-btn.is-copied{color:var(--md-sys-color-primary,#b1c5ff);font-weight:500}.c-footer-meta{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px 6px;font-variant-numeric:tabular-nums}.c-footer-dot{opacity:0.55}.c-footer-seg.is-error-txt{color:var(--md-sys-color-error,#ffb4ab);font-weight:600}.c-footer-extra-btn{border:0;padding:0;background:transparent;color:inherit;font:inherit;font-size:12px;cursor:pointer;text-decoration:underline dotted color-mix(in srgb,currentColor 45%,transparent);text-underline-offset:2px}@media (prefers-reduced-motion:reduce){.c-radar-stage.is-running .c-radar-core-svg,.c-radar-stage.is-running .c-radar-wave-svg{animation:none}}.counter-popup-body{display:flex;flex-direction:column;align-items:center;gap:24px;padding:16px 4px 10px}.counter-hero{display:flex;flex-direction:column;align-items:center;gap:4px}.counter-hero-value{font-size:56px;line-height:62px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--md-sys-color-on-surface,#e3e2e9)}.counter-hero-meta{font-size:13px;line-height:18px;color:var(--md-sys-color-on-surface-variant,#c4c6d0);font-variant-numeric:tabular-nums}.counter-btn-group{width:100%}.counter-seg-btn{flex:1 1 0;min-width:0;height:52px;--m3e-connected-outer-radius:26px;padding:0 12px;border:0;font:inherit;font-size:14px;font-weight:500;letter-spacing:0.1px;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}.counter-seg-btn::before{content:'';position:absolute;inset:0;background:currentColor;opacity:0;pointer-events:none;transition:opacity var(--m3e-spring-effects-fast,150ms cubic-bezier(0.2,0,0,1))}.counter-seg-btn:hover:not(:disabled)::before{opacity:0.08}.counter-seg-btn svg{width:20px;height:20px;flex-shrink:0}.counter-seg-btn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.counter-seg-btn.is-primary{background:var(--md-sys-color-primary-container,#2e4379);color:var(--md-sys-color-on-primary-container,#dae2ff)}.counter-seg-btn.is-secondary{background:var(--md-sys-color-secondary-container,#3e4659);color:var(--md-sys-color-on-secondary-container,#dce2f9)}.counter-seg-btn.is-neutral{background:var(--md-sys-color-surface-container-highest,#33353b);color:var(--md-sys-color-on-surface,#e2e2e9)}.counter-seg-btn:disabled{opacity:0.38;cursor:default}.num-popup-body{display:flex;flex-direction:column;gap:18px;padding:16px 4px 10px}.num-hero{display:flex;flex-direction:column;align-items:center;gap:4px}.num-hero-value{font-size:46px;line-height:52px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--md-sys-color-on-surface,#e3e2e9)}.num-hero-unit{font-size:22px;font-weight:500;margin-left:3px;color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.num-hero-range{font-size:13px;color:var(--md-sys-color-on-surface-variant,#c4c6d0);font-variant-numeric:tabular-nums}.num-bounds{display:flex;justify-content:space-between;font-size:12px;font-variant-numeric:tabular-nums;color:var(--md-sys-color-on-surface-variant,#c4c6d0);margin-top:-8px}.timeline-popup-wrap{width:100%;padding-top:4px}.dt-popup-body{display:flex;flex-direction:column;align-items:center;gap:18px;width:100%;padding-top:4px}.dt-date-group{display:flex;flex-direction:column;gap:6px;width:100%}.dt-date-label{font-size:12px;font-weight:600;letter-spacing:0.02em;color:var(--md-sys-color-on-surface-variant,#c4c6d0);padding-left:4px}.dt-date-input{width:100%;min-height:56px;padding:8px 16px;border:0;border-bottom:1px solid var(--md-sys-color-on-surface-variant,#c4c6d0);border-radius:4px 4px 0 0;background:var(--md-sys-color-surface-container-highest,#36343b);color:var(--md-sys-color-on-surface,#e6e1e5);caret-color:var(--md-sys-color-primary,#a8c7fa);font:inherit;font-size:16px;font-weight:500;font-variant-numeric:tabular-nums;box-sizing:border-box;outline:none;color-scheme:dark}.dt-date-input:focus-visible{border-bottom:2px solid var(--md-sys-color-primary,#a8c7fa);padding-bottom:7px}.dt-save-btn{appearance:none;border:0;width:100%;height:52px;border-radius:26px;background:var(--md-sys-color-primary,#a8c7fa);color:var(--md-sys-color-on-primary,#062e6f);font:inherit;font-size:15px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform 180ms cubic-bezier(0.2,0,0,1),border-radius 220ms cubic-bezier(0.2,0,0,1),opacity 160ms ease}.dt-save-btn:hover:not(:disabled){filter:brightness(1.06)}.dt-save-btn:active:not(:disabled){transform:scale(0.97);border-radius:14px}.dt-save-btn:disabled{opacity:0.6;cursor:default}.dt-save-icon{width:20px;height:20px}`
 ];
 se([
@@ -25438,7 +25495,7 @@ const Bb = /* @__PURE__ */ new Set([
 ]);
 let Ms = class extends B {
   constructor() {
-    super(...arguments), this._isMouseDragging = !1, this._dragMoved = !1, this._dragStartX = 0, this._dragScrollLeft = 0, this._scrollFade = new Ds(this), this._badgeTemplates = new dc(this);
+    super(...arguments), this._isMouseDragging = !1, this._dragMoved = !1, this._dragStartX = 0, this._dragScrollLeft = 0, this._scrollFade = new Ds(this), this._badgeTemplates = new lc(this);
   }
   updated() {
     this._scrollFade.attach(this._stripEl), this._syncBadgeTemplates();
@@ -25503,7 +25560,7 @@ let Ms = class extends B {
         if (i.entity) {
           if (t.states[i.entity] !== this.hass.states[i.entity])
             return !0;
-          for (const s of Mh(i.badge))
+          for (const s of Eh(i.badge))
             if (t.states[s] !== this.hass.states[s]) return !0;
         }
       return t.themes?.darkMode !== this.hass.themes?.darkMode;
@@ -25630,7 +25687,7 @@ let Ms = class extends B {
         @mouseleave=${this._onMouseUpOrLeave}
       >
         ${e.length === 0 ? p`<div class="empty-hint">Aggiungi entità dalla configurazione della card</div>` : e.map((n, o) => {
-      const a = n.entity ? this.hass?.states[n.entity] : void 0, r = !a || a.state === "unavailable" || a.state === "unknown", l = !r && Bb.has(String(a.state ?? "").toLowerCase()), c = this._getPrimaryValue(n, a), d = this._getSecondaryLabel(n, a), h = (n.tap_action ?? "more-info") !== "none" && !!n.entity, u = n.badge ? Ch({
+      const a = n.entity ? this.hass?.states[n.entity] : void 0, r = !a || a.state === "unavailable" || a.state === "unknown", l = !r && Bb.has(String(a.state ?? "").toLowerCase()), c = this._getPrimaryValue(n, a), d = this._getSecondaryLabel(n, a), h = (n.tap_action ?? "more-info") !== "none" && !!n.entity, u = n.badge ? Mh({
         hass: this.hass,
         config: n.badge,
         defaultEntityId: n.entity,
@@ -25720,13 +25777,13 @@ const Hb = /* @__PURE__ */ new Set([
   "second",
   "seconds"
 ]);
-function mc(e) {
+function hc(e) {
   if (e == null) return !0;
   const t = String(e).trim().toLowerCase();
   return t === "" || t === "unavailable" || t === "unknown" || t === "none";
 }
 function Ri(e, t = "", i = !1) {
-  if (mc(e)) return null;
+  if (hc(e)) return null;
   const s = String(e).trim(), n = s.match(/^(?:(\d+(?:[.,]\d+)?)\s*h(?:ours?|rs?)?)?\s*(?:(\d+(?:[.,]\d+)?)\s*m(?:in(?:s|utes?)?)?)?$/i);
   if (n && (n[1] || n[2])) {
     const l = n[1] ? Number(n[1].replace(",", ".")) : 0, c = n[2] ? Number(n[2].replace(",", ".")) : 0;
@@ -25744,7 +25801,7 @@ function Ri(e, t = "", i = !1) {
   const r = t.trim().toLowerCase();
   return r === "h" || r === "hr" || r === "hrs" || r === "hour" || r === "hours" ? a * 60 : r === "s" || r === "sec" || r === "secs" || r === "second" || r === "seconds" ? a / 60 : a;
 }
-function Uh(e, t = "auto", i) {
+function Vh(e, t = "auto", i) {
   if (t === "duration_hm") return !0;
   if (t === "number" || t === "percent") return !1;
   if (String(e?.attributes?.device_class ?? "").toLowerCase() === "duration") return !0;
@@ -25773,8 +25830,8 @@ function Ub(e, t) {
   const i = t.trim().toLowerCase();
   return i === "h" || i === "hr" || i === "hrs" || i === "hour" || i === "hours" ? Number((e / 60).toFixed(2)) : Math.round(i === "s" || i === "sec" || i === "secs" || i === "second" || i === "seconds" ? e * 60 : e);
 }
-function Vh(e, t, i, s) {
-  const n = J(e), o = t.entity ? e?.states?.[t.entity] : void 0, a = t.value_format ?? "auto", r = t.unit ?? String(o?.attributes?.unit_of_measurement ?? "").trim(), l = Uh(o, a, t.unit), c = !o || mc(o.state), d = c ? null : Ri(o?.state, r, l), h = t.target_entity ? e?.states?.[t.target_entity] : void 0, u = t.target_max_entity ? e?.states?.[t.target_max_entity] : void 0, m = String(h?.attributes?.unit_of_measurement ?? r).trim(), f = h ? Ri(h.state, m, l) : null, _ = i ?? f ?? (typeof t.target_value == "number" && Number.isFinite(t.target_value) ? t.target_value : l ? 480 : 100), v = u ? Ri(
+function Wh(e, t, i, s) {
+  const n = J(e), o = t.entity ? e?.states?.[t.entity] : void 0, a = t.value_format ?? "auto", r = t.unit ?? String(o?.attributes?.unit_of_measurement ?? "").trim(), l = Vh(o, a, t.unit), c = !o || hc(o.state), d = c ? null : Ri(o?.state, r, l), h = t.target_entity ? e?.states?.[t.target_entity] : void 0, u = t.target_max_entity ? e?.states?.[t.target_max_entity] : void 0, m = String(h?.attributes?.unit_of_measurement ?? r).trim(), f = h ? Ri(h.state, m, l) : null, _ = i ?? f ?? (typeof t.target_value == "number" && Number.isFinite(t.target_value) ? t.target_value : l ? 480 : 100), v = u ? Ri(
     u.state,
     String(u.attributes?.unit_of_measurement ?? r),
     l
@@ -25815,7 +25872,7 @@ function Vb(e, t, i) {
   const s = Array.isArray(t.breakdown) ? t.breakdown : [];
   if (s.length === 0) return [];
   const n = J(e), o = t.entity ? e?.states?.[t.entity] : void 0, a = s.map((c) => {
-    const d = c.entity ? e?.states?.[c.entity] : o, h = c.attribute ? d?.attributes?.[c.attribute] : d?.state, u = String(d?.attributes?.unit_of_measurement ?? i.unit ?? "").trim(), m = i.isDuration || Uh(d, "auto"), f = Ri(h, u, m), _ = c.percentage_entity ? e?.states?.[c.percentage_entity] : d, v = c.percentage_attribute ? _?.attributes?.[c.percentage_attribute] : c.percentage_entity ? _?.state : void 0, x = v !== void 0 ? Ri(v, "%", !1) : null;
+    const d = c.entity ? e?.states?.[c.entity] : o, h = c.attribute ? d?.attributes?.[c.attribute] : d?.state, u = String(d?.attributes?.unit_of_measurement ?? i.unit ?? "").trim(), m = i.isDuration || Vh(d, "auto"), f = Ri(h, u, m), _ = c.percentage_entity ? e?.states?.[c.percentage_entity] : d, v = c.percentage_attribute ? _?.attributes?.[c.percentage_attribute] : c.percentage_entity ? _?.state : void 0, x = v !== void 0 ? Ri(v, "%", !1) : null;
     return { item: c, srcEnt: d, rawValue: f, explicitPct: x, u, isDur: m };
   }), r = a.reduce((c, d) => c + (d.rawValue !== null && d.rawValue > 0 ? d.rawValue : 0), 0), l = r > 0 ? r : i.current && i.current > 0 ? i.current : 0;
   return a.map(({ item: c, rawValue: d, explicitPct: h, u, isDur: m }) => {
@@ -25854,11 +25911,11 @@ function Vb(e, t, i) {
 function Wb(e, t) {
   if (t.subtitle_entity) {
     const i = e?.states?.[t.subtitle_entity], s = t.subtitle_attribute ? i?.attributes?.[t.subtitle_attribute] : i?.state;
-    if (!mc(s)) return String(s).trim();
+    if (!hc(s)) return String(s).trim();
   }
   return (t.subtitle ?? "").trim();
 }
-function Wh(e) {
+function qh(e) {
   return [
     {
       label: e ? "Sveglio" : "Awake",
@@ -26082,7 +26139,7 @@ let Mi = class extends B {
   }
   render() {
     if (!this.config) return g;
-    const e = this.config, t = J(this.hass) === "it", i = e.entity ? this.hass?.states?.[e.entity] : void 0, s = Vh(
+    const e = this.config, t = J(this.hass) === "it", i = e.entity ? this.hass?.states?.[e.entity] : void 0, s = Wh(
       this.hass,
       e,
       this._optimisticTarget,
@@ -26287,7 +26344,7 @@ let Es = class extends B {
       target_value: 480,
       unmet_tone: "tertiary",
       breakdown_title: t ? "Fasi del sonno" : "Sleep stages",
-      breakdown: Wh(t)
+      breakdown: qh(t)
     };
   }
   _openPopup(e) {
@@ -26314,7 +26371,7 @@ let Es = class extends B {
   }
   render() {
     if (!this._config) return g;
-    const e = this._config, t = J(this.hass) === "it", i = e.entity ? this.hass?.states?.[e.entity] : void 0, s = Vh(this.hass, e), n = e.name?.trim() || i?.attributes?.friendly_name || e.entity, o = e.met_label?.trim() || (t ? "Obiettivo raggiunto" : "Goal reached"), a = e.unmet_label?.trim() || (t ? "Obiettivo non raggiunto" : "Goal not reached"), r = s.isUnavailable ? t ? "Non disponibile" : "Unavailable" : s.isMet ? o : a, l = s.isUnavailable ? "is-unavailable" : s.isMet ? "is-met" : `is-unmet tone-${e.unmet_tone ?? "tertiary"}`, c = e.tap_action !== "none";
+    const e = this._config, t = J(this.hass) === "it", i = e.entity ? this.hass?.states?.[e.entity] : void 0, s = Wh(this.hass, e), n = e.name?.trim() || i?.attributes?.friendly_name || e.entity, o = e.met_label?.trim() || (t ? "Obiettivo raggiunto" : "Goal reached"), a = e.unmet_label?.trim() || (t ? "Obiettivo non raggiunto" : "Goal not reached"), r = s.isUnavailable ? t ? "Non disponibile" : "Unavailable" : s.isMet ? o : a, l = s.isUnavailable ? "is-unavailable" : s.isMet ? "is-met" : `is-unmet tone-${e.unmet_tone ?? "tertiary"}`, c = e.tap_action !== "none";
     return p`
       <ha-card
         class="goal-card ${l} ${c ? "is-clickable" : ""}"
@@ -26413,7 +26470,7 @@ function ev(e, t) {
   const a = t ? `${n} ${n === 1 ? "minuto" : "minuti"}` : `${n} ${n === 1 ? "minute" : "minutes"}`;
   return t ? `${o} e ${a}` : `${o} ${a}`;
 }
-function fc(e, t) {
+function uc(e, t) {
   const i = Math.abs(e), s = Number.isInteger(e) || i >= 100 ? 0 : i >= 10 ? 1 : 2, n = Ln(t) ? "it-IT" : void 0;
   return new Intl.NumberFormat(n, {
     minimumFractionDigits: 0,
@@ -26421,7 +26478,7 @@ function fc(e, t) {
   }).format(Number(e.toFixed(s)));
 }
 function Ko(e, t, i) {
-  const s = fc(e, i), n = t.trim();
+  const s = uc(e, i), n = t.trim();
   return n ? n === "%" ? `${s}%` : `${s} ${n}` : s;
 }
 function tv(e, t, i, s) {
@@ -26432,10 +26489,10 @@ function tv(e, t, i, s) {
     }
     return `${Math.round(e)}m`;
   }
-  const n = fc(e, s), o = i.trim();
+  const n = uc(e, s), o = i.trim();
   return o && o.length <= 3 ? o === "%" || o === "°C" || o === "°F" ? `${n}${o}` : `${n}${o}` : n;
 }
-function ap(e, t, i, s) {
+function np(e, t, i, s) {
   const n = (a) => a && a.charAt(0).toUpperCase() + a.slice(1);
   if (e.getFullYear() === t.getFullYear() && e.getMonth() === t.getMonth()) {
     const a = n(
@@ -26456,7 +26513,7 @@ function Wa(e, t, i) {
       const V = $.format(T).replace(/\.$/, "");
       k.push({ index: I, text: a(V.slice(0, 3)) });
     }
-    const C = y[0], M = S[6], P = t === 0 ? s ? "Ultimi 7 giorni" : "Last 7 days" : ap(x, v, n, s);
+    const C = y[0], M = S[6], P = t === 0 ? s ? "Ultimi 7 giorni" : "Last 7 days" : np(x, v, n, s);
     return { range: e, offset: t, start: C, end: M, bucketStarts: y, bucketEnds: S, periodLabel: P, xLabels: k };
   }
   const r = new Date(o.getFullYear(), o.getMonth(), o.getDate() + t * 30), l = new Date(r.getFullYear(), r.getMonth(), r.getDate() - 29), c = [], d = [];
@@ -26466,7 +26523,7 @@ function Wa(e, t, i) {
     ), d.push(
       new Date(l.getFullYear(), l.getMonth(), l.getDate() + v + 1).getTime()
     );
-  const h = c[0], u = d[29], m = t === 0 ? s ? "Ultimi 30 giorni" : "Last 30 days" : ap(l, r, n, s), _ = [0, 5, 10, 15, 20, 25, 29].map((v) => ({
+  const h = c[0], u = d[29], m = t === 0 ? s ? "Ultimi 30 giorni" : "Last 30 days" : np(l, r, n, s), _ = [0, 5, 10, 15, 20, 25, 29].map((v) => ({
     index: v,
     text: String(new Date(c[v]).getDate())
   }));
@@ -27224,7 +27281,7 @@ let et = class extends B {
           ${y ? p`
                 <div class="hero-row">
                   ${s ? p`<span class="hero-val">${qo(x)}</span>` : p`
-                        <span class="hero-val">${fc(x, this.hass)}</span>
+                        <span class="hero-val">${uc(x, this.hass)}</span>
                         ${n ? p`<span class="hero-lbl">${n}</span>` : g}
                       `}
                 </div>
@@ -27380,7 +27437,7 @@ var nv = Object.defineProperty, ov = Object.getOwnPropertyDescriptor, Ne = (e, t
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && nv(t, i, n), n;
 };
-const rp = [
+const op = [
   { nameIt: "Rosa intenso", nameEn: "Hot pink", hex: "#F45B9E", rgb: [244, 91, 158] },
   { nameIt: "Ambra calda", nameEn: "Warm amber", hex: "#FFB347", rgb: [255, 179, 71] },
   { nameIt: "Giallo sole", nameEn: "Sun yellow", hex: "#FFE066", rgb: [255, 224, 102] },
@@ -27409,14 +27466,14 @@ function lv([e, t, i]) {
   const d = a === 0 ? 0 : l / a * 100, h = a * 100;
   return [c, d, h];
 }
-function lp(e) {
+function ap(e) {
   const [t, i] = lv(e), s = t * Math.PI / 180, n = Math.min(100, Math.max(0, i)) / 100 * 45;
   return {
     x: 50 + n * Math.cos(s),
     y: 50 + n * Math.sin(s)
   };
 }
-function cp([e, t, i]) {
+function rp([e, t, i]) {
   return "#" + [e, t, i].map((s) => Math.max(0, Math.min(255, Math.round(s))).toString(16).padStart(2, "0")).join("").toUpperCase();
 }
 const cv = p`
@@ -27470,9 +27527,9 @@ let Te = class extends B {
         this.minKelvin,
         Math.min(this.maxKelvin, this.colorTempKelvin || 2700)
       );
-      const t = lp(this._draftRgb);
+      const t = ap(this._draftRgb);
       this._wheelX = t.x, this._wheelY = t.y;
-      const i = cp(this._draftRgb), s = rp.find((n) => n.hex === i);
+      const i = rp(this._draftRgb), s = op.find((n) => n.hex === i);
       this._selectedPresetHex = s ? s.hex : "", this._activeColorName = s ? this._isIt ? s.nameIt : s.nameEn : "";
       return;
     }
@@ -27520,7 +27577,7 @@ let Te = class extends B {
   }
   _selectColorPreset(e) {
     W("selection");
-    const t = lp(e.rgb);
+    const t = ap(e.rgb);
     this._wheelX = t.x, this._wheelY = t.y, this._draftRgb = [...e.rgb], this._selectedPresetHex = e.hex, this._activeColorName = this._isIt ? e.nameIt : e.nameEn;
   }
   _updateTemp(e) {
@@ -27535,7 +27592,7 @@ let Te = class extends B {
     W("selection"), this._draftKelvin = Math.max(this.minKelvin, Math.min(this.maxKelvin, e.kelvin));
   }
   render() {
-    const e = this._isIt, t = cp(this._draftRgb), i = Math.max(
+    const e = this._isIt, t = rp(this._draftRgb), i = Math.max(
       0.06,
       Math.min(
         0.94,
@@ -27629,7 +27686,7 @@ let Te = class extends B {
                 </div>
 
                 <div class="swatch-row" role="radiogroup">
-                  ${rp.map((r) => {
+                  ${op.map((r) => {
       const l = this._selectedPresetHex === r.hex || t.toUpperCase() === r.hex;
       return p`
                       <button
@@ -27757,7 +27814,7 @@ var uv = Object.defineProperty, mv = Object.getOwnPropertyDescriptor, ut = (e, t
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && uv(t, i, n), n;
 };
-const dp = 8, fv = 10, gv = 450, _v = [
+const lp = 8, fv = 10, gv = 450, _v = [
   { id: "warm-gold", label: "Candle", hex: "#FFE066", rgb: [255, 224, 102], kelvin: 2200 },
   { id: "warm-amber", label: "Warm", hex: "#FFE68A", rgb: [255, 230, 138], kelvin: 2700 },
   { id: "soft-white", label: "Soft White", hex: "#FFF0B8", rgb: [255, 240, 184], kelvin: 3200 },
@@ -27766,10 +27823,10 @@ const dp = 8, fv = 10, gv = 450, _v = [
   { id: "cool", label: "Cool", hex: "#E3F2FD", rgb: [227, 242, 253], kelvin: 6500 },
   { id: "coral", label: "Coral", hex: "#FFAB91", rgb: [255, 171, 145] },
   { id: "lavender", label: "Lavender", hex: "#CE93D8", rgb: [206, 147, 216] }
-], qh = "m3e-light-recent-colors:", bv = 6;
-function Kh(e) {
+], Kh = "m3e-light-recent-colors:", bv = 6;
+function Zh(e) {
   try {
-    const t = window.localStorage.getItem(`${qh}${e}`);
+    const t = window.localStorage.getItem(`${Kh}${e}`);
     if (!t) return [];
     const i = JSON.parse(t);
     return Array.isArray(i) ? i.filter(
@@ -27779,17 +27836,17 @@ function Kh(e) {
     return [];
   }
 }
-function pp(e, t) {
+function cp(e, t) {
   try {
-    const i = Kh(e).filter((n) => n.hex !== t.hex), s = [t, ...i].slice(0, bv);
-    window.localStorage.setItem(`${qh}${e}`, JSON.stringify(s));
+    const i = Zh(e).filter((n) => n.hex !== t.hex), s = [t, ...i].slice(0, bv);
+    window.localStorage.setItem(`${Kh}${e}`, JSON.stringify(s));
   } catch {
   }
 }
 function qa([e, t, i]) {
   return "#" + [e, t, i].map((s) => Math.max(0, Math.min(255, Math.round(s))).toString(16).padStart(2, "0")).join("");
 }
-function fl(e) {
+function ml(e) {
   const t = Math.max(2e3, Math.min(6500, e));
   return t <= 2400 ? [255, 224, 102] : t <= 2900 ? [255, 230, 138] : t <= 3600 ? [255, 240, 184] : t <= 4500 ? [255, 247, 224] : t <= 5600 ? [255, 255, 255] : [227, 242, 253];
 }
@@ -27806,19 +27863,19 @@ let Ue = class extends B {
       if (this._isUnavailable || e.button !== 0) return;
       const t = e.currentTarget;
       this._pointerId = e.pointerId, this._pointerStartX = e.clientX, this._pointerStartY = e.clientY, this._hasMoved = !1, this._longPressTriggered = !1, this._pressed = !0, t.setPointerCapture(e.pointerId), window.addEventListener("blur", this._onWindowBlur, { passive: !0 }), this._clearLongPress(), this._longPressTimer = window.setTimeout(() => {
-        !this._hasMoved && this._pointerId !== null && (this._longPressTriggered = !0, this._suppressNextClick = !0, Eh(), this._suppressClickTimer !== null && window.clearTimeout(this._suppressClickTimer), this._suppressClickTimer = window.setTimeout(() => {
+        !this._hasMoved && this._pointerId !== null && (this._longPressTriggered = !0, this._suppressNextClick = !0, Th(), this._suppressClickTimer !== null && window.clearTimeout(this._suppressClickTimer), this._suppressClickTimer = window.setTimeout(() => {
           this._suppressClickTimer = null, this._suppressNextClick = !1;
-        }, 400), W("medium"), this._resetTilePointer(t), hr(t), this.openPopup());
+        }, 400), W("medium"), this._resetTilePointer(t), pr(t), this.openPopup());
       }, gv);
     }, this._onWindowBlur = () => {
-      this._clearLongPress(), this._resetTilePointer(this._tileEl), hr(this._tileEl);
+      this._clearLongPress(), this._resetTilePointer(this._tileEl), pr(this._tileEl);
     }, this._onTilePointerMove = (e) => {
       if (this._pointerId !== e.pointerId) return;
       const t = e.clientX - this._pointerStartX, i = e.clientY - this._pointerStartY;
       if (this._longPressTimer !== null && Math.hypot(t, i) > fv && this._clearLongPress(), !this._supportsLevel) return;
       const s = Math.abs(t), n = Math.abs(i);
       if (!this._hasMoved) {
-        if (s < dp && n < dp) return;
+        if (s < lp && n < lp) return;
         if (this._clearLongPress(), n > s) {
           this._resetTilePointer(e.currentTarget);
           return;
@@ -28044,7 +28101,7 @@ let Ue = class extends B {
     if (!e) return !1;
     const t = this._domain;
     if (t === "light")
-      return Nr(e);
+      return Rr(e);
     if (t === "cover" || t === "valve")
       return typeof e.attributes.current_position == "number" || (Number(e.attributes.supported_features ?? 0) & 4) !== 0;
     if (t === "fan")
@@ -28104,7 +28161,7 @@ let Ue = class extends B {
   get _activeRgb() {
     if (!this._isLight || this._config?.use_light_color === !1) return null;
     const e = this._entity?.attributes;
-    return e ? Array.isArray(e.rgb_color) && e.rgb_color.length === 3 ? e.rgb_color : typeof e.color_temp_kelvin == "number" ? fl(e.color_temp_kelvin) : null : null;
+    return e ? Array.isArray(e.rgb_color) && e.rgb_color.length === 3 ? e.rgb_color : typeof e.color_temp_kelvin == "number" ? ml(e.color_temp_kelvin) : null : null;
   }
   get _supportsColorTemp() {
     if (!this._isLight) return !1;
@@ -28124,7 +28181,7 @@ let Ue = class extends B {
       i.has(l) || (i.add(l), t.push(r));
     };
     Array.isArray(this._config?.favorite_colors) && this._config.favorite_colors.forEach((r, l) => {
-      const c = r.rgb_color ?? (r.color_temp_kelvin ? fl(r.color_temp_kelvin) : null);
+      const c = r.rgb_color ?? (r.color_temp_kelvin ? ml(r.color_temp_kelvin) : null);
       if (!c) return;
       const d = qa(c);
       o({
@@ -28137,7 +28194,7 @@ let Ue = class extends B {
     });
     const a = this.hass?.entities?.[e]?.options?.light?.favorite_colors;
     if (Array.isArray(a) && a.forEach((r, l) => {
-      const c = r.rgb_color ?? (r.color_temp_kelvin ? fl(r.color_temp_kelvin) : null);
+      const c = r.rgb_color ?? (r.color_temp_kelvin ? ml(r.color_temp_kelvin) : null);
       if (!c) return;
       const d = qa(c);
       o({
@@ -28148,7 +28205,7 @@ let Ue = class extends B {
         kelvin: r.color_temp_kelvin
       });
     }), e)
-      for (const r of Kh(e))
+      for (const r of Zh(e))
         o(r);
     for (const r of _v)
       if (r.kelvin) {
@@ -28261,7 +28318,7 @@ let Ue = class extends B {
   }
   _selectPreset(e) {
     if (!this.hass || !this._config || this._isUnavailable) return;
-    pp(this._config.entity, e);
+    cp(this._config.entity, e);
     const t = {
       entity_id: this._config.entity
     };
@@ -28356,7 +28413,7 @@ let Ue = class extends B {
           />
         </svg>
       `;
-    const o = this._entity?.attributes?.entity_id, a = Array.isArray(o) && o.length > 0, r = Th(t, i, a, !0);
+    const o = this._entity?.attributes?.entity_id, a = Array.isArray(o) && o.length > 0, r = Ph(t, i, a, !0);
     return p`
       <m3e-dynamic-icon
         .icon=${r.icon}
@@ -28382,7 +28439,7 @@ let Ue = class extends B {
       const k = e?.state;
       k === "opening" ? h = s ? "Apertura…" : "Opening…" : k === "closing" ? h = s ? "Chiusura…" : "Closing…" : !a || l <= 0 ? h = s ? "Chiuso" : "Closed" : !r || l >= 100 ? h = s ? "Aperto" : "Open" : h = `${s ? "Aperto" : "Open"} · ${l}%`;
     } else o === "number" || o === "input_number" ? h = d : h = a ? r ? `On · ${d}` : "On" : "Off";
-    const u = !!this._config.hide_state, m = !u && !this._dragging ? _n(this.hass, e, this._config.state_content, h) : null, f = u && !this._dragging ? "" : m ?? h, _ = this._computeColorVars(), v = this._popupOpen && this._isLight ? hh(this.hass, this._config?.entity, this._config?.scenes) : null, x = this._popupOpen ? es(e?.last_changed) : null, y = `style-${this._config.card_style ?? "default"}`, S = !r && (n || o === "switch" || o === "input_boolean");
+    const u = !!this._config.hide_state, m = !u && !this._dragging ? _n(this.hass, e, this._config.state_content, h) : null, f = u && !this._dragging ? "" : m ?? h, _ = this._computeColorVars(), v = this._popupOpen && this._isLight ? uh(this.hass, this._config?.entity, this._config?.scenes) : null, x = this._popupOpen ? es(e?.last_changed) : null, y = `style-${this._config.card_style ?? "default"}`, S = !r && (n || o === "switch" || o === "input_boolean");
     return p`
       <ha-card
         class="tile-card ${y} ${a ? "is-on" : "is-off"} ${S ? "is-toggle-only" : ""} ${this._dragging ? "is-dragging" : ""} ${this._pressed ? "is-pressed" : ""} ${this._isUnavailable ? "is-unavailable" : ""}"
@@ -28615,7 +28672,7 @@ let Ue = class extends B {
                                 .selectedValue=${$}
                                 @m3e-select=${(T) => {
         const R = v.options.find((V) => V.id === T.detail.value);
-        R && this.hass && this._config && (this._activeSceneId = R.id, uh(this.hass, this._config.entity, R));
+        R && this.hass && this._config && (this._activeSceneId = R.id, mh(this.hass, this._config.entity, R));
       }}
                                 @m3e-close=${() => this._closeScenesSheet()}
                               ></m3e-option-selector>
@@ -28632,7 +28689,7 @@ let Ue = class extends B {
                                 @m3e-color-change=${(T) => {
         if (!this.hass || !this._config) return;
         const R = T.detail.rgb_color, V = qa(R);
-        pp(this._config.entity, {
+        cp(this._config.entity, {
           id: `custom-${V}`,
           label: V,
           hex: V,
@@ -28710,7 +28767,7 @@ ut([
 Ue = ut([
   H("m3e-light-card")
 ], Ue);
-let hp = class extends Ue {
+let dp = class extends Ue {
   static getStubConfig(e) {
     const t = ["light.", "cover.", "fan.", "valve.", "humidifier.", "number.", "input_number."];
     return {
@@ -28721,10 +28778,10 @@ let hp = class extends Ue {
     };
   }
 };
-hp = ut([
+dp = ut([
   H("m3e-slider-card")
-], hp);
-var yv = Object.defineProperty, xv = Object.getOwnPropertyDescriptor, Hr = (e, t, i, s) => {
+], dp);
+var yv = Object.defineProperty, xv = Object.getOwnPropertyDescriptor, Br = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? xv(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && yv(t, i, n), n;
@@ -28847,16 +28904,16 @@ eo.styles = [
   Y,
   F`.control-pill{height:100%;--m3e-gh-seg-height:64px;--m3e-gh-seg-bg:var(--ha-card-background,var(--md-sys-color-surface-container,#efefef));--m3e-gh-seg-active-bg:#fae08d;--m3e-gh-seg-active-fg:#5c4900;--m3e-gh-seg-active-border:#6f5900}.control-pill.is-dark:not(.use-theme){--m3e-gh-seg-active-bg:#4d411c;--m3e-gh-seg-active-fg:#ffe082;--m3e-gh-seg-active-border:#d9be6c}.control-pill.use-theme{--m3e-gh-seg-active-bg:var(--md-sys-color-primary-container,#dbe1ff);--m3e-gh-seg-active-fg:var(--md-sys-color-on-primary-container,#1c1b18);--m3e-gh-seg-active-border:var(--md-sys-color-on-primary-container,#1c1b18)}`
 ];
-Hr([
+Br([
   w({ attribute: !1 })
 ], eo.prototype, "hass", 2);
-Hr([
+Br([
   b()
 ], eo.prototype, "_config", 2);
-Hr([
+Br([
   b()
 ], eo.prototype, "_optimisticOn", 2);
-eo = Hr([
+eo = Br([
   H("m3e-light-control-card")
 ], eo);
 var wv = Object.defineProperty, $v = Object.getOwnPropertyDescriptor, st = (e, t, i, s) => {
@@ -28864,7 +28921,7 @@ var wv = Object.defineProperty, $v = Object.getOwnPropertyDescriptor, st = (e, t
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && wv(t, i, n), n;
 };
-const up = 8;
+const pp = 8;
 let Re = class extends B {
   constructor() {
     super(...arguments), this._expanded = !1, this._popupOpen = !1, this._dragging = !1, this._pressed = !1, this._dragPct = null, this._popupDragging = !1, this._popupDragPct = null, this._optimisticPct = null, this._inspectedChildId = null, this._childPaneClosing = !1, this._pickerTarget = null, this._pickerClosing = !1, this._activePickerOption = "", this._pointerId = null, this._pointerStartX = 0, this._pointerStartY = 0, this._hasMoved = !1, this._prevStates = {}, this._optimisticTimer = null, this._pending = new yt(this), this._onHeaderPointerDown = (e) => {
@@ -28875,7 +28932,7 @@ let Re = class extends B {
       if (this._pointerId !== e.pointerId) return;
       const t = Math.abs(e.clientX - this._pointerStartX), i = Math.abs(e.clientY - this._pointerStartY);
       if (!this._hasMoved) {
-        if (t < up && i < up) return;
+        if (t < pp && i < pp) return;
         if (i > t) {
           this._resetPointer(e.currentTarget);
           return;
@@ -29088,7 +29145,7 @@ let Re = class extends B {
     });
   }
   _openPopup() {
-    this._resetPointer(this._headerEl), hr(this._headerEl), this._popupOriginRect = this._headerEl?.getBoundingClientRect() ?? null, this._popupOpen = !0;
+    this._resetPointer(this._headerEl), pr(this._headerEl), this._popupOriginRect = this._headerEl?.getBoundingClientRect() ?? null, this._popupOpen = !0;
   }
   _closePopup() {
     this._resetChildPane(), this._popupOpen = !1;
@@ -29136,7 +29193,7 @@ let Re = class extends B {
           .selectedValue=${h}
           @m3e-select=${(m) => {
         const f = e.target.options.find((_) => _.id === m.detail.value);
-        f && this.hass && (this._activePickerOption = f.id, uh(this.hass, e.entityId, f));
+        f && this.hass && (this._activePickerOption = f.id, mh(this.hass, e.entityId, f));
       }}
           @m3e-close=${() => this._closePicker()}
         ></m3e-option-selector>
@@ -29199,7 +29256,7 @@ let Re = class extends B {
     if (!this._inspectedChildId || !this.hass) return g;
     const e = this.hass.states[this._inspectedChildId];
     if (!e) return g;
-    const t = e.state === "on", i = Ee(this.hass, e, void 0, e.entity_id), s = es(e.last_changed) || (t ? "On" : "Off"), n = e.attributes.rgb_color, o = Array.isArray(n) && n.length === 3 ? `rgb(${n[0]}, ${n[1]}, ${n[2]})` : "var(--m3e-group-accent, #ffe066)", a = this._pickerTarget?.source === "child", r = typeof window < "u" && window.matchMedia("(min-width: 768px)").matches, l = a && r, c = this._pickerTarget?.target.mode === "color", d = String(this.hass?.language ?? "it").toLowerCase().startsWith("it"), h = this._pickerTarget?.target.mode === "entity_effects" ? d ? "Effetti" : "Effects" : d ? "Scene" : "Scenes", u = Nr(e);
+    const t = e.state === "on", i = Ee(this.hass, e, void 0, e.entity_id), s = es(e.last_changed) || (t ? "On" : "Off"), n = e.attributes.rgb_color, o = Array.isArray(n) && n.length === 3 ? `rgb(${n[0]}, ${n[1]}, ${n[2]})` : "var(--m3e-group-accent, #ffe066)", a = this._pickerTarget?.source === "child", r = typeof window < "u" && window.matchMedia("(min-width: 768px)").matches, l = a && r, c = this._pickerTarget?.target.mode === "color", d = String(this.hass?.language ?? "it").toLowerCase().startsWith("it"), h = this._pickerTarget?.target.mode === "entity_effects" ? d ? "Effetti" : "Effects" : d ? "Scene" : "Scenes", u = Rr(e);
     return p`
       <m3e-sub-sheet
         slot="side-pane"
@@ -29310,7 +29367,7 @@ let Re = class extends B {
       if (o && customElements.get("ha-icon"))
         return p`<ha-icon .icon=${o}></ha-icon>`;
     }
-    const n = Th(i, t, !0, !0);
+    const n = Ph(i, t, !0, !0);
     return p`
       <m3e-dynamic-icon
         icon="light_group"
@@ -29560,24 +29617,24 @@ st([
 Re = st([
   H("m3e-light-group-card")
 ], Re);
-const gc = "mealie", mp = /* @__PURE__ */ new WeakMap(), tr = /* @__PURE__ */ new Map();
+const mc = "mealie", hp = /* @__PURE__ */ new WeakMap(), tr = /* @__PURE__ */ new Map();
 function Sv() {
   tr.clear();
 }
 async function kv(e, t) {
   if (t && t.trim()) return t.trim();
   if (!e) throw new Error("Home Assistant not available");
-  const i = mp.get(e);
+  const i = hp.get(e);
   if (i) return i;
   if (typeof e.callWS == "function") {
     const s = await e.callWS({
       type: "config_entries/get",
-      domain: gc
+      domain: mc
     });
     if (Array.isArray(s) && s.length > 0) {
       const n = (s.find((o) => o.state === "loaded") ?? s[0]).entry_id;
       if (n)
-        return mp.set(e, n), n;
+        return hp.set(e, n), n;
     }
   }
   throw new Error("Mealie integration not configured");
@@ -29585,7 +29642,7 @@ async function kv(e, t) {
 async function yn(e, t, i, s, n = !1) {
   const o = await kv(e, s), r = await e.callService.call(
     e,
-    gc,
+    mc,
     t,
     { config_entry_id: o, ...i },
     void 0,
@@ -29608,7 +29665,7 @@ async function Cv(e, t = {}) {
   );
   return Array.isArray(s?.recipes?.items) ? s.recipes.items : [];
 }
-async function fp(e, t, i, s = !1) {
+async function up(e, t, i, s = !1) {
   const n = `${i || "auto"}::${t}`;
   if (!s && tr.has(n))
     return tr.get(n);
@@ -29661,8 +29718,8 @@ async function Pv(e, t, i) {
     !1
   );
 }
-async function Zh(e, t, i) {
-  const s = t.recipe_id || t.id || t.slug, n = e.services?.[gc];
+async function Gh(e, t, i) {
+  const s = t.recipe_id || t.id || t.slug, n = e.services?.[mc];
   if (i.shoppingListId && s && n?.add_recipe_to_shopping_list) {
     await yn(
       e,
@@ -29680,7 +29737,7 @@ async function Zh(e, t, i) {
   if (i.shoppingListEntity) {
     const o = i.scale ?? 1, a = i.lang ?? "it", r = t.ingredients ?? [];
     for (const l of r) {
-      const c = $r(l, o, !0, a).trim();
+      const c = wr(l, o, !0, a).trim();
       c && await e.callService("todo", "add_item", {
         entity_id: i.shoppingListEntity,
         item: c
@@ -29688,7 +29745,7 @@ async function Zh(e, t, i) {
     }
   }
 }
-function Gh(e, t, i = "min") {
+function Yh(e, t, i = "min") {
   const s = e.image?.trim();
   if (s && (s.startsWith("http://") || s.startsWith("https://") || s.startsWith("/") || s.startsWith("data:")))
     return s;
@@ -29780,7 +29837,7 @@ const Ov = {
   "¾": 0.75,
   "⅞": 0.875
 };
-function gl(e, t = 1, i = "it") {
+function fl(e, t = 1, i = "it") {
   const s = e.trim();
   if (!s || !Number.isFinite(t) || t <= 0 || Math.abs(t - 1) < 1e-4)
     return s;
@@ -29817,19 +29874,19 @@ function gl(e, t = 1, i = "it") {
   }
   return s;
 }
-function $r(e, t = 1, i = !0, s = "it") {
+function wr(e, t = 1, i = !0, s = "it") {
   const n = typeof e.quantity == "number" && Number.isFinite(e.quantity) && e.quantity > 0, o = Dv(e.unit), a = e.food?.name?.trim() || "";
   if (!n) {
     const d = (e.display || e.note || e.original_text || "").trim();
     if (!a)
-      return gl(d, t, s);
+      return fl(d, t, s);
     const h = [o, a].filter(Boolean).join(" "), u = e.note?.trim();
-    return i && u && !h.toLowerCase().includes(u.toLowerCase()) ? gl(`${h} (${u})`, t, s) : gl(h || d, t, s);
+    return i && u && !h.toLowerCase().includes(u.toLowerCase()) ? fl(`${h} (${u})`, t, s) : fl(h || d, t, s);
   }
   const l = [sa(e.quantity * t, s), o, a].filter(Boolean).join(" "), c = e.note?.trim();
   return i && c && !l.toLowerCase().includes(c.toLowerCase()) ? `${l} (${c})` : l;
 }
-function gp(e) {
+function mp(e) {
   if (!e) return [];
   const t = /(\d+(?:[.,]\d+)?)(?:\s*[-–]\s*(\d+(?:[.,]\d+)?))?\s*(ore|ora|hours?|hrs?|h|minuti|minuto|minutes?|mins?|min|secondi|secondo|seconds?|secs?)\b/gi, i = [], s = /* @__PURE__ */ new Set();
   for (const n of e.matchAll(t)) {
@@ -29857,7 +29914,7 @@ function Rv() {
   } catch {
   }
 }
-var Nv = Object.defineProperty, Fv = Object.getOwnPropertyDescriptor, jr = (e, t, i, s) => {
+var Nv = Object.defineProperty, Fv = Object.getOwnPropertyDescriptor, Hr = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? Fv(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && Nv(t, i, n), n;
@@ -29902,16 +29959,16 @@ to.styles = [
   Y,
   F`:host{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}.cb-btn{appearance:none;border:0;background:transparent;padding:0;margin:0;width:var(--m3e-checkbox-hit,36px);height:var(--m3e-checkbox-hit,36px);border-radius:9999px;display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}.cb-btn:disabled{opacity:0.4;cursor:default;pointer-events:none}.cb-btn:focus-visible{outline:2px solid var(--md-sys-color-primary,#a8c7fa);outline-offset:2px}.cb-box{width:22px;height:22px;border-radius:6px;border:2px solid var(--md-sys-color-on-surface-variant,#c4c6d0);background:transparent;display:grid;place-items:center;box-sizing:border-box;transition:background-color 180ms cubic-bezier(0.2,0,0,1),border-color 180ms cubic-bezier(0.2,0,0,1),transform 260ms var(--m3e-spring-spatial-fast,cubic-bezier(0.34,1.45,0.64,1)),border-radius 220ms cubic-bezier(0.2,0,0,1)}.cb-btn.is-checked .cb-box{background:var(--md-sys-color-primary,#a8c7fa);border-color:var(--md-sys-color-primary,#a8c7fa);border-radius:8px;transform:scale(1.04)}.cb-tick{width:15px;height:15px;fill:none;stroke:var(--md-sys-color-on-primary,#062e6f);stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}.cb-tick path{stroke-dasharray:24;stroke-dashoffset:24;transition:stroke-dashoffset 220ms cubic-bezier(0.2,0,0,1) 40ms}.cb-btn.is-checked .cb-tick path{stroke-dashoffset:0}@media (prefers-reduced-motion:reduce){.cb-box,.cb-tick path{transition:none}}`
 ];
-jr([
+Hr([
   w({ type: Boolean, reflect: !0 })
 ], to.prototype, "checked", 2);
-jr([
+Hr([
   w({ type: Boolean, reflect: !0 })
 ], to.prototype, "disabled", 2);
-jr([
+Hr([
   w({ type: String })
 ], to.prototype, "label", 2);
-to = jr([
+to = Hr([
   H("m3e-checkbox")
 ], to);
 var Bv = Object.defineProperty, Hv = Object.getOwnPropertyDescriptor, Pt = (e, t, i, s) => {
@@ -29962,7 +30019,7 @@ let dt = class extends B {
       this._shoppingBusy = !0;
       try {
         const e = Wn(this.recipe), t = e > 0 ? this.servings / e : 1;
-        await Zh(this.hass, this.recipe, {
+        await Gh(this.hass, this.recipe, {
           configEntryId: this.config?.config_entry_id,
           shoppingListId: this.config?.default_shopping_list_id,
           shoppingListEntity: this.config?.shopping_list_entity,
@@ -29975,7 +30032,7 @@ let dt = class extends B {
     }
   }
   render() {
-    const e = this._locale === "it", t = this.hass?.language || (e ? "it-IT" : "en-US"), i = this.recipe, s = Wn(i), n = s > 0 ? this.servings / s : 1, o = i && !this._imgFailed && this.config?.show_images !== !1 ? Gh(i, this.config, "original") : null, a = (i?.original_url || i?.orgURL || "").trim(), r = Vn(i?.prep_time_seconds, i?.prep_time, !1), l = Vn(i?.perform_time_seconds, i?.perform_time, !1), c = Vn(i?.total_time_seconds, i?.total_time, !1), d = [
+    const e = this._locale === "it", t = this.hass?.language || (e ? "it-IT" : "en-US"), i = this.recipe, s = Wn(i), n = s > 0 ? this.servings / s : 1, o = i && !this._imgFailed && this.config?.show_images !== !1 ? Yh(i, this.config, "original") : null, a = (i?.original_url || i?.orgURL || "").trim(), r = Vn(i?.prep_time_seconds, i?.prep_time, !1), l = Vn(i?.perform_time_seconds, i?.perform_time, !1), c = Vn(i?.total_time_seconds, i?.total_time, !1), d = [
       ...r ? [{ label: e ? "Preparazione" : "Prep", value: r }] : [],
       ...l ? [{ label: e ? "Cottura" : "Cook", value: l }] : [],
       ...c ? [{ label: e ? "Totale" : "Total", value: c }] : []
@@ -30150,7 +30207,7 @@ let dt = class extends B {
 
                       <div class="seg-stack">
                         ${h.map((v, x) => {
-      const y = this.checkedIngredients.has(x), S = $r(v, n, !0, t);
+      const y = this.checkedIngredients.has(x), S = wr(v, n, !0, t);
       return p`
                             ${v.title ? p`<div class="ing-group-title">${v.title}</div>` : g}
                             <div
@@ -30267,7 +30324,7 @@ let dt = class extends B {
 };
 dt.styles = [
   Y,
-  Fr,
+  Nr,
   F`:host{display:contents}.recipe-primary-pane,.recipe-secondary-pane{display:flex;flex-direction:column;gap:14px;min-width:0}.recipe-loading{padding:28px 12px;text-align:center;color:var(--md-sys-color-on-surface-variant,#c4c6d0);font-size:14px}.recipe-hero{width:100%;height:192px;border-radius:24px;object-fit:cover;display:block}.recipe-meta-pills{display:flex;flex-wrap:wrap;gap:6px}.meta-pill{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 12px;border-radius:9999px;background:var(--md-sys-color-surface-container-high,#29292f);color:var(--md-sys-color-on-surface,#e3e2e6);font-size:12px;font-weight:500;font-variant-numeric:tabular-nums;text-decoration:none;--mdc-icon-size:15px}.meta-pill.is-link{color:var(--md-sys-color-primary,#a8c7fa)}.recipe-section{display:flex;flex-direction:column;gap:10px;padding-top:12px;border-top:1px solid var(--md-sys-color-outline-variant,#44474e)}.recipe-section:first-child{padding-top:0;border-top:0}.section-toggle{appearance:none;border:0;background:transparent;color:var(--md-sys-color-on-surface,#e3e2e6);padding:2px 0;font:inherit;font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:space-between;cursor:pointer;--mdc-icon-size:20px}.servings-stepper{display:flex;align-items:center;gap:2px;width:100%}.stepper-btn{appearance:none;border:0;width:42px;height:42px;background:var(--md-sys-color-secondary-container,#3a485b);color:var(--md-sys-color-on-secondary-container,#d7e3f7);display:grid;place-items:center;cursor:pointer;--mdc-icon-size:18px}.stepper-btn.is-left{border-radius:9999px 6px 6px 9999px}.stepper-btn.is-right{border-radius:6px 9999px 9999px 6px}.stepper-btn:disabled{opacity:0.38;cursor:default}.stepper-val{flex:1 1 auto;height:42px;display:flex;align-items:center;justify-content:center;border-radius:6px;background:var(--md-sys-color-secondary-container,#3a485b);color:var(--md-sys-color-on-secondary-container,#d7e3f7);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}.seg-stack{display:flex;flex-direction:column;gap:2px}.ing-group-title{font-size:12px;font-weight:600;color:var(--md-sys-color-primary,#a8c7fa);padding:8px 4px 4px}.seg-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;background:var(--md-sys-color-surface-container-high,#29292f);color:var(--md-sys-color-on-surface,#e3e2e6);border-radius:4px;font-size:14px}.seg-row.is-first{border-radius:20px 20px 4px 4px}.seg-row.is-last{border-radius:4px 4px 20px 20px}.seg-row.is-single{border-radius:20px}.seg-label{color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.seg-val{font-weight:600;font-variant-numeric:tabular-nums}.seg-row.is-checkable{appearance:none;border:0;width:100%;justify-content:flex-start;text-align:left;font:inherit;cursor:pointer}.seg-row.is-checkable.is-checked .ing-text{text-decoration:line-through;opacity:0.55}.seg-row.is-step{flex-direction:column;align-items:flex-start;gap:4px}.step-badge{font-size:12px;font-weight:700;color:var(--md-sys-color-primary,#a8c7fa)}.step-text{font-size:14px;line-height:21px;white-space:pre-wrap;overflow-wrap:anywhere}.shopping-btn{appearance:none;border:0;width:100%;min-height:44px;padding:0 16px;border-radius:9999px;background:var(--md-sys-color-secondary-container,#3a485b);color:var(--md-sys-color-on-secondary-container,#d7e3f7);font:inherit;font-size:14px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;--mdc-icon-size:18px}.recipe-footer{width:100%}.start-cooking-cta{appearance:none;border:0;width:100%;min-height:48px;padding:0 20px;border-radius:9999px;background:var(--md-sys-color-primary,#a8c7fa);color:var(--md-sys-color-on-primary,#062e6f);font:inherit;font-size:15px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;--mdc-icon-size:20px}`
 ];
 Pt([
@@ -30380,7 +30437,7 @@ let kt = class extends B {
     i !== this._stepIdx && (this._stepIdx = i, this._timerRunning || this._prefillStepTimer(i));
   }
   _prefillStepTimer(e) {
-    const t = this._steps[e], i = gp(t?.text);
+    const t = this._steps[e], i = mp(t?.text);
     i.length > 0 && this._timerRemainingSec === 0 && (this._timerInitialSec = i[0].seconds, this._timerRemainingSec = i[0].seconds, this._timerFinished = !1);
   }
   _setTimerSeconds(e) {
@@ -30432,7 +30489,7 @@ let kt = class extends B {
     this._stopTimerInterval(), this._releaseWakeLock(), this.dispatchEvent(new CustomEvent("m3e-closed", { bubbles: !0, composed: !0 }));
   }
   render() {
-    const e = this._locale === "it", t = this.hass?.language || (e ? "it-IT" : "en-US"), i = this.recipe, s = this._steps, n = Math.max(1, s.length), o = s[this._stepIdx], a = Math.round((this._stepIdx + 1) / n * 100), r = gp(o?.text), l = Wn(i), c = l > 0 ? this.servings / l : 1, d = this._ingredients, h = this.checkedIngredients.size, u = this._timerInitialSec > 0 ? Math.max(0, Math.min(1, this._timerRemainingSec / this._timerInitialSec)) : 0, m = this._stepIdx >= n - 1, f = new Set(o?.ingredient_references ?? []), _ = f.size > 0 ? d.map((v, x) => v.reference_id && f.has(v.reference_id) ? x : -1).filter((v) => v >= 0) : [];
+    const e = this._locale === "it", t = this.hass?.language || (e ? "it-IT" : "en-US"), i = this.recipe, s = this._steps, n = Math.max(1, s.length), o = s[this._stepIdx], a = Math.round((this._stepIdx + 1) / n * 100), r = mp(o?.text), l = Wn(i), c = l > 0 ? this.servings / l : 1, d = this._ingredients, h = this.checkedIngredients.size, u = this._timerInitialSec > 0 ? Math.max(0, Math.min(1, this._timerRemainingSec / this._timerInitialSec)) : 0, m = this._stepIdx >= n - 1, f = new Set(o?.ingredient_references ?? []), _ = f.size > 0 ? d.map((v, x) => v.reference_id && f.has(v.reference_id) ? x : -1).filter((v) => v >= 0) : [];
     return p`
       <m3e-dialog
         class="cooking-fullscreen-dialog"
@@ -30500,7 +30557,7 @@ let kt = class extends B {
                             class="cook-ing-chip ${y ? "is-checked" : ""}"
                             @click=${() => this._emitToggleIngredient(v)}
                           >
-                            ${$r(x, c, !0, t)}
+                            ${wr(x, c, !0, t)}
                           </button>
                         `;
     })}
@@ -30636,7 +30693,7 @@ let kt = class extends B {
                       <div class="m3e-collapsible-inner">
                         <div class="cook-ing-list">
                           ${d.map((v, x) => {
-      const y = this.checkedIngredients.has(x), S = $r(v, c, !0, t), k = d.length === 1 ? "is-single" : x === 0 ? "is-first" : x === d.length - 1 ? "is-last" : "is-mid";
+      const y = this.checkedIngredients.has(x), S = wr(v, c, !0, t), k = d.length === 1 ? "is-single" : x === 0 ? "is-first" : x === d.length - 1 ? "is-last" : "is-mid";
       return p`
                               ${v.title ? p`<div class="cook-ing-section">${v.title}</div>` : g}
                               <div
@@ -30692,7 +30749,7 @@ let kt = class extends B {
 };
 kt.styles = [
   Y,
-  Fr,
+  Nr,
   F`:host{display:contents}.cook-layout{display:flex;flex-direction:column;gap:20px;width:100%;max-width:1040px;margin:0 auto;padding-bottom:12px}.cook-main-col,.cook-side-col{display:flex;flex-direction:column;gap:14px;min-width:0}.cook-progress-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.cook-step-eyebrow{font-size:12px;font-weight:700;letter-spacing:0.08em;color:var(--md-sys-color-primary,#a8c7fa);font-variant-numeric:tabular-nums}.cook-step-section{font-size:13px;font-weight:500;color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.cook-progress-track{width:100%;height:8px;border-radius:9999px;background:var(--md-sys-color-surface-container-highest,#34343c);overflow:hidden}.cook-progress-fill{height:100%;border-radius:9999px;background:var(--md-sys-color-primary,#a8c7fa);transition:width 320ms cubic-bezier(0.2,0,0,1)}.cook-step-body{font-size:20px;line-height:30px;font-weight:400;color:var(--md-sys-color-on-surface,#e3e2e6);white-space:pre-wrap;overflow-wrap:anywhere}.cook-linked-ings{display:flex;flex-direction:column;gap:8px}.cook-sub-label{font-size:12px;font-weight:600;color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.cook-linked-chips{display:flex;flex-wrap:wrap;gap:6px}.cook-ing-chip{appearance:none;border:0;padding:6px 12px;border-radius:9999px;background:var(--md-sys-color-secondary-container,#3a485b);color:var(--md-sys-color-on-secondary-container,#d7e3f7);font:inherit;font-size:13px;cursor:pointer}.cook-ing-chip.is-checked{opacity:0.55;text-decoration:line-through}.cook-timer-section{display:flex;flex-direction:column;gap:12px;padding:16px 0 4px;border-top:1px solid var(--md-sys-color-outline-variant,#44474e);background:transparent;border-radius:0}.cook-timer-section.is-finished{padding:14px 16px;border-top-color:transparent;border-radius:18px;background:var(--md-sys-color-tertiary-container,#5a3d5a)}.cook-timer-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.cook-timer-title-wrap{display:inline-flex;align-items:center;gap:8px;color:var(--md-sys-color-primary,#a8c7fa)}.cook-timer-dyn{width:24px;height:24px;--mdc-icon-size:24px}.cook-timer-label{font-size:14px;font-weight:600;color:var(--md-sys-color-on-surface,#e3e2e6)}.cook-timer-display{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--md-sys-color-on-surface,#e3e2e6)}.cook-detected-row{display:flex;flex-wrap:wrap;gap:6px}.cook-detect-chip{appearance:none;border:1px solid var(--md-sys-color-outline-variant,#44474e);background:var(--md-sys-color-surface-container-high,#29292f);color:var(--md-sys-color-primary,#a8c7fa);height:30px;padding:0 12px;border-radius:9999px;font:inherit;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:5px;cursor:pointer;--mdc-icon-size:15px}.cook-timer-controls{display:flex;align-items:center;gap:2px;width:100%}.cook-conn-btn{appearance:none;border:0;min-height:44px;padding:0 12px;background:var(--md-sys-color-surface-container-high,#29292f);color:var(--md-sys-color-on-surface,#e3e2e6);font:inherit;font-size:13px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;border-radius:6px;--mdc-icon-size:18px}.cook-conn-btn.is-left{border-radius:9999px 6px 6px 9999px}.cook-conn-btn.is-right{border-radius:6px 9999px 9999px 6px}.cook-conn-btn.is-toggle{flex:1 1 auto;background:var(--md-sys-color-secondary-container,#3a485b);color:var(--md-sys-color-on-secondary-container,#d7e3f7)}.cook-conn-btn.is-toggle.is-running{background:var(--md-sys-color-primary,#a8c7fa);color:var(--md-sys-color-on-primary,#062e6f)}.cook-servings-group{display:flex;align-items:center;gap:2px;width:100%}.srv-btn{appearance:none;border:0;width:44px;height:44px;background:var(--md-sys-color-secondary-container,#3a485b);color:var(--md-sys-color-on-secondary-container,#d7e3f7);display:grid;place-items:center;cursor:pointer;--mdc-icon-size:20px}.srv-btn.is-left{border-radius:9999px 6px 6px 9999px}.srv-btn.is-right{border-radius:6px 9999px 9999px 6px}.srv-btn:disabled{opacity:0.4;cursor:default}.srv-value{flex:1 1 auto;height:44px;display:flex;align-items:center;justify-content:center;background:var(--md-sys-color-secondary-container,#3a485b);color:var(--md-sys-color-on-secondary-container,#d7e3f7);border-radius:6px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}.cook-checklist-wrap{display:flex;flex-direction:column;gap:8px}.cook-checklist-toggle{appearance:none;border:0;width:100%;min-height:44px;padding:0 14px;border-radius:16px;background:var(--md-sys-color-surface-container,#1f1f24);color:var(--md-sys-color-on-surface,#e3e2e6);font:inherit;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:space-between;cursor:pointer;--mdc-icon-size:20px}.cook-ing-list{display:flex;flex-direction:column;gap:2px}.cook-ing-section{font-size:12px;font-weight:600;color:var(--md-sys-color-primary,#a8c7fa);padding:8px 4px 4px}.cook-ing-row{appearance:none;border:0;width:100%;display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--md-sys-color-surface-container-high,#29292f);color:var(--md-sys-color-on-surface,#e3e2e6);font:inherit;font-size:14px;text-align:left;cursor:pointer;border-radius:4px}.cook-ing-row.is-first{border-radius:20px 20px 4px 4px}.cook-ing-row.is-last{border-radius:4px 4px 20px 20px}.cook-ing-row.is-single{border-radius:20px}.cook-ing-row.is-checked .cook-ing-text{text-decoration:line-through;opacity:0.55}.cook-checkbox{flex-shrink:0;width:20px;height:20px;border-radius:6px;border:2px solid var(--md-sys-color-outline,#8e9099);display:grid;place-items:center;--mdc-icon-size:14px}.cook-checkbox.is-checked{background:var(--md-sys-color-primary,#a8c7fa);border-color:var(--md-sys-color-primary,#a8c7fa);color:var(--md-sys-color-on-primary,#062e6f)}.cook-footer-nav{display:grid;grid-template-columns:1fr 1fr;gap:2px;width:100%;max-width:1040px;margin:0 auto}.cook-nav-btn{appearance:none;border:0;min-height:48px;padding:0 18px;font:inherit;font-size:14px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;--mdc-icon-size:18px}.cook-nav-btn.is-prev{border-radius:9999px 6px 6px 9999px;background:var(--md-sys-color-surface-container-high,#29292f);color:var(--md-sys-color-on-surface,#e3e2e6)}.cook-nav-btn.is-prev:disabled{opacity:0.38;cursor:default}.cook-nav-btn.is-next{border-radius:6px 9999px 9999px 6px;background:var(--md-sys-color-primary,#a8c7fa);color:var(--md-sys-color-on-primary,#062e6f)}@media (min-width:840px){.cook-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:28px;align-items:start}}@media (prefers-reduced-motion:reduce){.cook-progress-fill{transition:none}}`
 ];
 Xt([
@@ -30739,7 +30796,7 @@ var Vv = Object.defineProperty, Wv = Object.getOwnPropertyDescriptor, It = (e, t
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && Vv(t, i, n), n;
 };
-const _p = (e) => String(e).padStart(2, "0"), fs = (e) => `${e.getFullYear()}-${_p(e.getMonth() + 1)}-${_p(e.getDate())}`, _l = [
+const fp = (e) => String(e).padStart(2, "0"), fs = (e) => `${e.getFullYear()}-${fp(e.getMonth() + 1)}-${fp(e.getDate())}`, gl = [
   { value: "breakfast", it: "Colazione", en: "Breakfast", icon: "mdi:coffee-outline" },
   { value: "lunch", it: "Pranzo", en: "Lunch", icon: "mdi:white-balance-sunny" },
   { value: "dinner", it: "Cena", en: "Dinner", icon: "mdi:weather-night" },
@@ -30788,7 +30845,7 @@ let pt = class extends B {
         const o = n[0], a = o.entry_date || o.date;
         a && (this._date = a.slice(0, 10));
         const r = o.entry_type;
-        r && _l.some((l) => l.value === r) && (this._entryType = r);
+        r && gl.some((l) => l.value === r) && (this._entryType = r);
       }
     } catch {
       if (e !== this._loadToken) return;
@@ -30848,7 +30905,7 @@ let pt = class extends B {
     }
   }
   _formatMealType(e) {
-    const t = this._locale === "it", i = _l.find((s) => s.value === e);
+    const t = this._locale === "it", i = gl.find((s) => s.value === e);
     return i ? t ? i.it : i.en : e || "";
   }
   _requestClose() {
@@ -30965,7 +31022,7 @@ let pt = class extends B {
             </div>
 
             <div class="plan-meal-pills" role="radiogroup" aria-label=${e ? "Pasto" : "Meal"}>
-              ${_l.map(
+              ${gl.map(
       (a) => p`
                   <button
                     type="button"
@@ -31090,10 +31147,10 @@ var qv = Object.defineProperty, Kv = Object.getOwnPropertyDescriptor, ge = (e, t
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && qv(t, i, n), n;
 };
-const bp = -164;
+const gp = -164;
 let de = class extends B {
   constructor() {
-    super(...arguments), this._recipes = [], this._loading = !1, this._error = "", this._search = "", this._selectedCategory = "", this._visibleCount = 8, this._importOpen = !1, this._importUrl = "", this._importing = !1, this._importFeedback = "", this._importError = "", this._failedImgs = /* @__PURE__ */ new Set(), this._activeRecipe = null, this._loadingDetail = !1, this._recipeDialogMounted = !1, this._recipeDialogOpen = !1, this._cookingMounted = !1, this._cookingOpen = !1, this._servings = 1, this._checkedIngredients = /* @__PURE__ */ new Set(), this._planRecipe = null, this._planMounted = !1, this._planOpen = !1, this._swipeToast = "", this._swipe = new lc(this), this._fetchToken = 0, this._hasFetched = !1, this._scrollFade = new Ds(this);
+    super(...arguments), this._recipes = [], this._loading = !1, this._error = "", this._search = "", this._selectedCategory = "", this._visibleCount = 8, this._importOpen = !1, this._importUrl = "", this._importing = !1, this._importFeedback = "", this._importError = "", this._failedImgs = /* @__PURE__ */ new Set(), this._activeRecipe = null, this._loadingDetail = !1, this._recipeDialogMounted = !1, this._recipeDialogOpen = !1, this._cookingMounted = !1, this._cookingOpen = !1, this._servings = 1, this._checkedIngredients = /* @__PURE__ */ new Set(), this._planRecipe = null, this._planMounted = !1, this._planOpen = !1, this._swipeToast = "", this._swipe = new ac(this), this._fetchToken = 0, this._hasFetched = !1, this._scrollFade = new Ds(this);
   }
   static async getConfigElement() {
     return await Promise.resolve().then(() => Tx), document.createElement("m3e-mealie-card-editor");
@@ -31196,7 +31253,7 @@ let de = class extends B {
     if (this._activeRecipe = e, this._servings = Wn(e), this._checkedIngredients = /* @__PURE__ */ new Set(), t ? (this._cookingMounted = !0, this._cookingOpen = !0) : (this._recipeDialogMounted = !0, this._recipeDialogOpen = !0), (!Array.isArray(e.ingredients) || e.ingredients.length === 0 || !Array.isArray(e.instructions) || e.instructions.length === 0) && this.hass && (e.slug || e.recipe_id)) {
       this._loadingDetail = !0;
       try {
-        const s = await fp(
+        const s = await up(
           this.hass,
           e.slug || e.recipe_id,
           this._config?.config_entry_id
@@ -31240,12 +31297,12 @@ let de = class extends B {
     if (this._swipe.close(), !this.hass) return;
     const t = this._locale === "it";
     try {
-      const i = await fp(
+      const i = await up(
         this.hass,
         e.slug || e.recipe_id,
         this._config?.config_entry_id
       ) ?? e;
-      await Zh(this.hass, i, {
+      await Gh(this.hass, i, {
         configEntryId: this._config?.config_entry_id,
         shoppingListId: this._config?.default_shopping_list_id,
         shoppingListEntity: this._config?.shopping_list_entity,
@@ -31416,7 +31473,7 @@ let de = class extends B {
                   </div>` : p`
                     <div class="recipe-list">
                       ${l.map((h, u) => {
-      const m = l.length === 1 ? "is-single" : u === 0 ? "is-first" : u === l.length - 1 ? "is-last" : "is-mid", f = h.recipe_id || h.slug || String(u), _ = n && !this._failedImgs.has(f) ? Gh(h, this._config, "min") : null, v = o ? Vn(h.total_time_seconds, h.total_time, !0) : "", x = this._buildMetaLine(h), y = this._swipe.openKey === f, S = !!(this._config?.shopping_list_entity || this._config?.default_shopping_list_id), k = Iv(h, this._config);
+      const m = l.length === 1 ? "is-single" : u === 0 ? "is-first" : u === l.length - 1 ? "is-last" : "is-mid", f = h.recipe_id || h.slug || String(u), _ = n && !this._failedImgs.has(f) ? Yh(h, this._config, "min") : null, v = o ? Vn(h.total_time_seconds, h.total_time, !0) : "", x = this._buildMetaLine(h), y = this._swipe.openKey === f, S = !!(this._config?.shopping_list_entity || this._config?.default_shopping_list_id), k = Iv(h, this._config);
       return p`
                           <div class="recipe-swipe-wrap ${m}">
                             <div class="recipe-swipe-actions" aria-hidden=${String(!y)}>
@@ -31500,10 +31557,10 @@ let de = class extends B {
 
                             <div
                               class="recipe-row ${m}"
-                              style="transform: translate3d(${y ? bp : 0}px, 0, 0)"
+                              style="transform: translate3d(${y ? gp : 0}px, 0, 0)"
                               role="button"
                               tabindex="0"
-                              @pointerdown=${($) => this._swipe.onPointerDown($, f, bp)}
+                              @pointerdown=${($) => this._swipe.onPointerDown($, f, gp)}
                               @pointermove=${($) => this._swipe.onPointerMove($)}
                               @pointerup=${() => this._swipe.onPointerUp()}
                               @pointercancel=${() => this._swipe.onPointerCancel()}
@@ -32009,7 +32066,7 @@ let Lt = class extends B {
                           title="Sorgente / Output"
                           @click=${(m) => this._openCastDialog(m)}
                         >
-                          ${hc(this.hass, e)}
+                          ${dc(this.hass, e)}
                         </button>
                       ` : g}
 
@@ -32089,14 +32146,14 @@ Ii([
 Lt = Ii([
   H("m3e-media-bar-card")
 ], Lt);
-var Xv = Object.defineProperty, Jv = Object.getOwnPropertyDescriptor, mi = (e, t, i, s) => {
+var Xv = Object.defineProperty, Jv = Object.getOwnPropertyDescriptor, fi = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? Jv(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && Xv(t, i, n), n;
 };
 let Rt = class extends B {
   constructor() {
-    super(...arguments), this._popupOpen = !1, this._activeItem = null, this._haMapReady = typeof customElements < "u" && !!customElements.get("ha-map"), this._haMapChecked = !1, this._mapTilesLoaded = !1, this._toastMsg = null, this._pending = new yt(this), this._scrollFade = new Ds(this), this._badgeTemplates = new dc(this), this._toastTimer = null, this._mapPollTimer = null, this._mapFallbackTimer = null, this._isMouseDragging = !1, this._dragMoved = !1, this._dragStartX = 0, this._dragScrollLeft = 0, this._backdropPressStarted = !1;
+    super(...arguments), this._popupOpen = !1, this._activeItem = null, this._haMapReady = typeof customElements < "u" && !!customElements.get("ha-map"), this._haMapChecked = !1, this._mapTilesLoaded = !1, this._toastMsg = null, this._pending = new yt(this), this._scrollFade = new Ds(this), this._badgeTemplates = new lc(this), this._toastTimer = null, this._mapPollTimer = null, this._mapFallbackTimer = null, this._isMouseDragging = !1, this._dragMoved = !1, this._dragStartX = 0, this._dragScrollLeft = 0, this._backdropPressStarted = !1;
   }
   updated() {
     this._scrollFade.attach(this._config?.layout === "scroll" ? this._containerEl : null), this._syncBadgeTemplates();
@@ -32178,7 +32235,7 @@ let Rt = class extends B {
         if (typeof s == "string" && t.states[s] !== this.hass.states[s])
           return !0;
         const n = i.badge ?? this._config.badge;
-        for (const o of Mh(n))
+        for (const o of Eh(n))
           if (t.states[o] !== this.hass.states[o]) return !0;
         if (n?.mode === "zone_icon") {
           for (const o of Object.keys(this.hass.states))
@@ -32326,7 +32383,7 @@ let Rt = class extends B {
       this._popupOpen = !1, this._activeItem = null;
       return;
     }
-    ni(i, this._dialogSurfaceEl ?? null, {
+    oi(i, this._dialogSurfaceEl ?? null, {
       originRect: t,
       onRequestClose: () => this._closeMapPopup(),
       onForceReset: () => {
@@ -32335,7 +32392,7 @@ let Rt = class extends B {
     }), this._watchMapReady();
   }
   _closeMapPopup() {
-    this._clearMapTimers(), oi(this._dialogEl, this._dialogSurfaceEl ?? null, () => {
+    this._clearMapTimers(), ai(this._dialogEl, this._dialogSurfaceEl ?? null, () => {
       this._popupOpen = !1, this._activeItem = null, this._mapTilesLoaded = !1, this._toastMsg = null;
     });
   }
@@ -32436,7 +32493,7 @@ let Rt = class extends B {
         @mouseleave=${this._onMouseUpOrLeave}
       >
         ${e.length === 0 ? p`<div class="empty-hint">Aggiungi persone dalla configurazione della card</div>` : e.map((r, l) => {
-      const c = r.entity ? this.hass?.states[r.entity] : void 0, d = !c || c.state === "unavailable" || c.state === "unknown", h = !d && String(c.state ?? "").toLowerCase() === "home", u = r.name || c?.attributes.friendly_name || r.entity || "Persona", m = this._formatLocation(c), f = (r.tap_action ?? "popup") !== "none" && !!r.entity, _ = !r.icon && !!(r.image?.trim() || c?.attributes.entity_picture?.trim()), v = this.hass?.themes?.darkMode === !1, x = r.badge ?? this._config?.badge, y = x ? Ch({
+      const c = r.entity ? this.hass?.states[r.entity] : void 0, d = !c || c.state === "unavailable" || c.state === "unknown", h = !d && String(c.state ?? "").toLowerCase() === "home", u = r.name || c?.attributes.friendly_name || r.entity || "Persona", m = this._formatLocation(c), f = (r.tap_action ?? "popup") !== "none" && !!r.entity, _ = !r.icon && !!(r.image?.trim() || c?.attributes.entity_picture?.trim()), v = this.hass?.themes?.darkMode === !1, x = r.badge ?? this._config?.badge, y = x ? Mh({
         hass: this.hass,
         config: x,
         defaultEntityId: r.entity,
@@ -32517,7 +32574,7 @@ let Rt = class extends B {
         @cancel=${(d) => {
       d.preventDefault(), this._closeMapPopup();
     }}
-        @touchmove=${(d) => si(d, this._dialogEl)}
+        @touchmove=${(d) => ni(d, this._dialogEl)}
       >
         ${this._popupOpen && e && i ? p`
               <div class="m3e-dialog-surface people-dialog-surface">
@@ -32615,43 +32672,43 @@ let Rt = class extends B {
 };
 Rt.styles = [
   Y,
-  ji,
+  Ui,
   F`:host{display:block;width:100%}ha-card{border-radius:var(--m3e-shape-card,28px);overflow:hidden}.people-container.is-transparent{padding:4px 0;--m3e-scroll-fade-size:12px}.people-container.is-card{padding:14px 18px}.people-container.layout-scroll{display:flex;align-items:center;gap:26px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-ms-overflow-style:none;scroll-snap-type:x proximity;touch-action:pan-x;-webkit-overflow-scrolling:touch}.people-container.layout-scroll::-webkit-scrollbar{display:none}.people-container.layout-scroll.size-compact{gap:18px}.people-container.layout-scroll .person-item{flex:0 0 auto;scroll-snap-align:start}.people-container.layout-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:14px 16px;align-items:center}.people-container.layout-row.size-compact{grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:10px 12px}.people-container.layout-row .person-item{width:100%;min-width:0}.people-container.layout-list{display:flex;flex-direction:column;gap:10px}.people-container.layout-list.size-compact{gap:6px}.people-container.layout-list .person-item{width:100%;padding:8px 12px;border-radius:20px;background:var(--md-sys-color-surface-container-low,transparent)}.people-container.layout-list .person-item.is-clickable:hover{background:var(--md-sys-color-surface-container,rgba(128,128,128,0.1))}.person-item{display:inline-flex;align-items:center;gap:14px;border:none;background:transparent;padding:4px 6px 4px 0;margin:0;border-radius:9999px;text-align:left;font-family:inherit;color:inherit;transition:transform 200ms var(--m3e-spring-fast,cubic-bezier(0.2,0,0,1)),background-color 180ms ease;-webkit-tap-highlight-color:transparent}.size-compact .person-item{gap:10px;padding:2px 4px 2px 0}.person-item.is-clickable{cursor:pointer}.person-item.is-clickable:active{transform:scale(0.96)}.person-item.is-dimmed{opacity:0.6}.avatar-wrap{position:relative;flex-shrink:0;display:inline-flex}.avatar-circle{width:46px;height:46px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var( --md-sys-color-surface-container-highest,var(--secondary-background-color,rgba(128,128,128,0.16)) );color:var(--md-sys-color-on-surface-variant,var(--secondary-text-color,#444746));transition:background-color 180ms ease}.size-compact .avatar-circle{width:36px;height:36px}.avatar-circle.is-home{background:var( --md-sys-color-primary-container,var(--md-sys-color-surface-container-highest,rgba(128,128,128,0.2)) );color:var(--md-sys-color-on-primary-container,var(--primary-text-color))}.avatar-circle.has-picture.is-light{background:color-mix( in srgb,var(--md-sys-color-on-surface-variant,#444746) 72%,var(--md-sys-color-surface,#ffffff) )}.avatar-circle.has-picture.is-light.is-home{background:var(--md-sys-color-primary,#4285f4)}.avatar-img{width:100%;height:100%;object-fit:cover;display:block}.avatar-circle svg{width:24px;height:24px;display:block}.size-compact .avatar-circle svg{width:20px;height:20px}.avatar-circle ha-icon{--mdc-icon-size:23px;line-height:0;display:inline-flex;align-items:center;justify-content:center}.size-compact .avatar-circle ha-icon{--mdc-icon-size:19px}.presence-dot{position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;background:var(--md-sys-color-primary,#4285f4);border:2px solid var(--md-sys-color-surface,var(--lovelace-background,#141416));box-sizing:border-box}.size-compact .presence-dot{width:10px;height:10px}.text-col{display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0;flex:1 1 auto}.size-compact .text-col{gap:1px}.primary-name{font-size:16px;font-weight:500;line-height:1.2;letter-spacing:-0.005em;color:var(--md-sys-color-on-surface,var(--primary-text-color));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.size-compact .primary-name{font-size:14px}.secondary-location{font-size:13.5px;font-weight:400;line-height:1.22;letter-spacing:0.01em;color:var(--md-sys-color-on-surface-variant,var(--secondary-text-color));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.size-compact .secondary-location{font-size:12px}.empty-hint{font-size:13px;color:var(--md-sys-color-on-surface-variant,var(--secondary-text-color));padding:10px 6px}.m3e-dialog-surface.people-dialog-surface{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:0;padding:0;overflow:hidden;max-width:560px;width:100%;height:min(76dvh,620px);min-height:420px;background:var(--md-sys-color-surface-container,#1d2026);touch-action:none}.map-stage{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;z-index:0;background:#eef1f6}.map-stage.is-dark{background:#1b1d22}.native-ha-map,.fallback-map-frame{display:block;width:100%;height:100%;border:0;opacity:0;transition:opacity 280ms cubic-bezier(0.2,0,0,1)}.native-ha-map.is-loaded,.fallback-map-frame.is-loaded{opacity:1}.map-loading-overlay{position:absolute;inset:0;z-index:1;display:grid;place-items:center;background:color-mix( in srgb,var(--md-sys-color-surface-container,#1d2026) 72%,transparent );pointer-events:none;opacity:1;transform:scale(1);transition:opacity 240ms cubic-bezier(0.2,0,0,1),transform 240ms cubic-bezier(0.2,0,0,1)}.map-loading-overlay.is-hidden{opacity:0;transform:scale(0.92)}.map-overlay-header{position:absolute;top:var(--m3e-close-inset);left:var(--m3e-close-inset);right:var(--m3e-close-inset);z-index:4;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;pointer-events:none}dialog.m3e-dialog[open].is-fullscreen .map-overlay-header,dialog.m3e-dialog[open].is-fullscreen-sheet .map-overlay-header{top:calc(var(--m3e-safe-top) + var(--m3e-close-inset))}.map-overlay-btn{pointer-events:auto;flex:0 0 var(--m3e-close-size);width:var(--m3e-close-size);height:var(--m3e-close-size);border:0;border-radius:50%;background:color-mix( in srgb,var(--md-sys-color-surface-container-high,#28292e) 88%,transparent );backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 2px 8px rgba(0,0,0,0.28);color:var(--md-sys-color-on-surface,#e3e2e6);display:grid;place-items:center;padding:0;cursor:pointer;position:relative;overflow:hidden;-webkit-tap-highlight-color:transparent}.map-overlay-btn:focus-visible{outline:2px solid var(--md-sys-color-primary,#b5c4ff);outline-offset:2px}.map-overlay-btn ha-icon,.map-overlay-btn svg{width:var(--m3e-close-icon-size,20px);height:var(--m3e-close-icon-size,20px);--mdc-icon-size:var(--m3e-close-icon-size,20px);flex-shrink:0}.map-person-pill{flex:0 1 auto;min-width:0;max-width:calc(100% - 104px);padding:8px 16px;border-radius:9999px;background:color-mix( in srgb,var(--md-sys-color-surface-container-high,#28292e) 88%,transparent );backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 2px 8px rgba(0,0,0,0.28);color:var(--md-sys-color-on-surface,#e3e2e6);font-size:14px;font-weight:500;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}.popup-header{position:relative;z-index:2;display:flex;align-items:flex-start;gap:10px;padding:var(--m3e-close-inset) var(--m3e-close-inset) 30px;background:linear-gradient( to bottom,rgba(0,0,0,0.54) 0%,rgba(0,0,0,0.22) 62%,transparent 100% );pointer-events:none}.icon-btn{pointer-events:auto;width:42px;height:42px;border:0;border-radius:50%;background:rgba(18,20,24,0.52);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#ffffff;display:grid;place-items:center;cursor:pointer;flex-shrink:0;-webkit-tap-highlight-color:transparent;transition:background-color 150ms cubic-bezier(0.2,0,0,1)}.icon-btn svg{width:22px;height:22px}.popup-title-wrap{flex:1 1 auto;min-width:0;text-align:center;display:flex;flex-direction:column;gap:1px}.popup-title{font-size:16px;font-weight:600;color:#ffffff;text-shadow:0 1px 4px rgba(0,0,0,0.45);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.popup-sub{font-size:12.5px;color:rgba(255,255,255,0.88);text-shadow:0 1px 3px rgba(0,0,0,0.45)}.popup-footer{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:10px;padding:32px 18px calc(22px + env(safe-area-inset-bottom,0px));background:linear-gradient( to top,rgba(0,0,0,0.56) 0%,rgba(0,0,0,0.22) 62%,transparent 100% );pointer-events:none}.popup-toast{align-self:center;padding:6px 14px;border-radius:9999px;background:var(--md-sys-color-inverse-surface,#e2e2e9);color:var(--md-sys-color-inverse-on-surface,#1b1b1f);font-size:13px;font-weight:500}.popup-cta-row{display:flex;justify-content:center;width:100%}.m3-filled-btn{pointer-events:auto;height:48px;padding:0 24px;border:0;border-radius:24px;background:var(--md-sys-color-primary,#a8c7fa);color:var(--md-sys-color-on-primary,#062e6f);box-shadow:0 4px 16px rgba(0,0,0,0.28);font:inherit;font-size:14px;font-weight:500;letter-spacing:0.1px;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:border-radius var(--m3e-spring-spatial-fast),transform var(--m3e-spring-spatial-fast),opacity 150ms ease}.m3-filled-btn:active:not(:disabled){border-radius:12px;transform:scale(0.97)}.m3-filled-btn:disabled{opacity:0.65;cursor:default}.m3-filled-btn svg,.m3-filled-btn ha-icon{width:20px;height:20px;--mdc-icon-size:20px;flex-shrink:0}@media (max-width:600px){dialog.m3e-dialog.people-dialog[open]{display:flex;flex-direction:column;justify-content:flex-end;width:100vw;max-width:100vw;margin:auto 0 0 0}dialog.m3e-dialog.people-dialog[open] .m3e-dialog-surface.people-dialog-surface,.m3e-dialog-surface.people-dialog-surface{padding:0;width:100%;max-width:100%;height:min(78dvh,640px);min-height:min(78dvh,640px);opacity:1}}`
 ];
-mi([
+fi([
   w({ attribute: !1 })
 ], Rt.prototype, "hass", 2);
-mi([
+fi([
   b()
 ], Rt.prototype, "_config", 2);
-mi([
+fi([
   b()
 ], Rt.prototype, "_popupOpen", 2);
-mi([
+fi([
   b()
 ], Rt.prototype, "_activeItem", 2);
-mi([
+fi([
   b()
 ], Rt.prototype, "_haMapReady", 2);
-mi([
+fi([
   b()
 ], Rt.prototype, "_haMapChecked", 2);
-mi([
+fi([
   b()
 ], Rt.prototype, "_mapTilesLoaded", 2);
-mi([
+fi([
   b()
 ], Rt.prototype, "_toastMsg", 2);
-mi([
+fi([
   U(".people-container")
 ], Rt.prototype, "_containerEl", 2);
-mi([
+fi([
   U("dialog.people-dialog")
 ], Rt.prototype, "_dialogEl", 2);
-mi([
+fi([
   U(".people-dialog-surface")
 ], Rt.prototype, "_dialogSurfaceEl", 2);
-Rt = mi([
+Rt = fi([
   H("m3e-people-card")
 ], Rt);
 var Qv = Object.defineProperty, ey = Object.getOwnPropertyDescriptor, xn = (e, t, i, s) => {
@@ -32659,7 +32716,7 @@ var Qv = Object.defineProperty, ey = Object.getOwnPropertyDescriptor, xn = (e, t
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && Qv(t, i, n), n;
 };
-let Hi = class extends B {
+let ji = class extends B {
   constructor() {
     super(...arguments), this._expanded = !1, this._pressed = !1, this._prevStates = {};
   }
@@ -32683,7 +32740,7 @@ let Hi = class extends B {
   setConfig(e) {
     if (!e)
       throw new Error("m3e-plant-card: invalid configuration");
-    if (!Vl(e))
+    if (!jl(e))
       throw new Error("m3e-plant-card: entity or at least one sensor is required");
     this._config = {
       expanded: !1,
@@ -32707,7 +32764,7 @@ let Hi = class extends B {
     if (e.has("hass") && this._config && this.hass) {
       const t = e.get("hass");
       if (!t || t.language !== this.hass.language || t.themes?.darkMode !== this.hass.themes?.darkMode) return !0;
-      const i = xr(this.hass, this._config);
+      const i = yr(this.hass, this._config);
       let s = !1;
       for (const n of i.watchedIds) {
         const o = this.hass.states[n];
@@ -32721,7 +32778,7 @@ let Hi = class extends B {
     if (!this._config) return;
     const t = this._config.tap_action ?? "popup";
     if (t === "none") return;
-    const i = Vl(this._config);
+    const i = jl(this._config);
     if (t === "more-info") {
       if (!i) return;
       this.dispatchEvent(
@@ -32737,7 +32794,7 @@ let Hi = class extends B {
   }
   render() {
     if (!this._config) return g;
-    const e = J(this.hass) === "it", t = xr(this.hass, this._config), i = t.backend === "generic", s = t.primaryEntityId ? this.hass?.states[t.primaryEntityId] : void 0, n = Ee(
+    const e = J(this.hass) === "it", t = yr(this.hass, this._config), i = t.backend === "generic", s = t.primaryEntityId ? this.hass?.states[t.primaryEntityId] : void 0, n = Ee(
       this.hass,
       s,
       this._config.name,
@@ -32836,7 +32893,7 @@ let Hi = class extends B {
                           >
                             <div class="range-row-head">
                               <span class="range-row-left">
-                                <ha-icon .icon=${Ul(a.key)}></ha-icon>
+                                <ha-icon .icon=${Hl(a.key)}></ha-icon>
                                 <span class="range-row-label">${a.label}</span>
                               </span>
                               <span class="range-row-right">
@@ -32886,62 +32943,62 @@ let Hi = class extends B {
     `;
   }
 };
-Hi.styles = [
+ji.styles = [
   Y,
   F`.plant-glance-card{min-height:72px;padding:14px 16px;display:flex;flex-direction:column;cursor:pointer;outline:none}.plant-glance-card:focus-visible,.pg-expand-btn:focus-visible,.range-row:focus-visible{outline:2px solid var(--md-sys-color-primary);outline-offset:2px}.state-layer{position:absolute;inset:0;pointer-events:none;background:currentColor;opacity:0;transition:opacity var(--m3e-spring-effects-fast)}.plant-glance-card:hover:not(.is-unavailable)>.state-layer{opacity:0.08}.plant-glance-card.is-pressed:not(.is-unavailable)>.state-layer{opacity:0.12}.pg-top{position:relative;z-index:1;display:flex;align-items:center;gap:12px}.pg-avatar{flex:0 0 44px;width:44px;height:44px;border-radius:14px;overflow:hidden;display:grid;place-items:center;background:var(--md-sys-color-secondary-container);color:var(--md-sys-color-on-secondary-container)}.plant-glance-card.is-problem .pg-avatar{background:var(--md-sys-color-error-container);color:var(--md-sys-color-on-error-container)}.pg-avatar img{width:100%;height:100%;object-fit:cover;display:block}.pg-avatar ha-icon{--mdc-icon-size:22px}.pg-meta{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}.pg-title{font-size:15.5px;font-weight:600;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pg-sub{font-size:12.5px;font-weight:500;line-height:17px;color:var(--md-sys-color-on-surface-variant);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pg-sub.is-problem{color:var(--md-sys-color-error)}.pg-expand-btn{position:relative;z-index:2;flex:0 0 36px;width:36px;height:36px;border:0;border-radius:9999px;background:var(--md-sys-color-surface-container-high);color:var(--md-sys-color-on-surface);display:grid;place-items:center;cursor:pointer;transition:transform var(--m3e-spring-spatial-fast),background-color var(--m3e-spring-effects-fast)}.pg-expand-btn:active{transform:scale(0.9)}.pg-expand-btn ha-icon{--mdc-icon-size:20px;transition:transform var(--m3e-spring-spatial-default)}.pg-expand-btn.is-expanded ha-icon{transform:rotate(180deg)}.pg-watering{position:relative;z-index:1;margin-top:10px;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:14px;background:var(--md-sys-color-surface-container-high);color:var(--md-sys-color-on-surface)}.pg-watering ha-icon{--mdc-icon-size:18px;color:var(--md-sys-color-primary);flex-shrink:0}.pg-watering-label{font-size:13px;font-weight:500;color:var(--md-sys-color-on-surface-variant);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pg-watering-date{margin-inline-start:auto;font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}.pg-watering.is-overdue{background:var(--md-sys-color-error-container);color:var(--md-sys-color-on-error-container)}.pg-watering.is-overdue ha-icon,.pg-watering.is-overdue .pg-watering-label{color:var(--md-sys-color-on-error-container)}.pg-collapse{position:relative;z-index:1;display:grid;grid-template-rows:0fr;opacity:0;margin-top:0;transition:grid-template-rows var(--m3e-spring-spatial-default),opacity var(--m3e-spring-effects-default),margin-top var(--m3e-spring-spatial-default)}.pg-collapse.is-open{grid-template-rows:1fr;opacity:1;margin-top:10px}.pg-collapse-inner{overflow:hidden}.pg-expanded-content{padding-top:2px;display:flex;flex-direction:column;gap:8px}.seg-list{display:flex;flex-direction:column;gap:2px}.range-row{appearance:none;border:0;width:100%;text-align:left;font:inherit;padding:12px 14px;border-radius:4px;background:var(--md-sys-color-surface-container-high);color:var(--md-sys-color-on-surface);display:flex;flex-direction:column;gap:8px;cursor:pointer;transition:background-color var(--m3e-spring-effects-fast)}.range-row:first-child{border-top-left-radius:18px;border-top-right-radius:18px}.range-row:last-child{border-bottom-left-radius:18px;border-bottom-right-radius:18px}.range-row:hover{background:var(--md-sys-color-surface-container-highest)}.range-row.is-problem{background:color-mix( in srgb,var(--md-sys-color-error-container) 52%,var(--md-sys-color-surface-container-high) )}.range-row-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.range-row-left{display:flex;align-items:center;gap:8px;min-width:0}.range-row-left ha-icon{--mdc-icon-size:18px;color:var(--md-sys-color-on-surface-variant)}.range-row.is-problem .range-row-left ha-icon{color:var(--md-sys-color-error)}.range-row-label{font-size:13.5px;font-weight:500}.range-row-right{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}.range-bounds{font-size:11.5px;color:var(--md-sys-color-on-surface-variant)}.range-val{font-size:14px;font-weight:600}.range-row.is-problem .range-val{color:var(--md-sys-color-error)}.range-track{position:relative;width:100%;height:5px;border-radius:9999px;background:var(--md-sys-color-surface-container-highest)}.range-zone{position:absolute;top:0;bottom:0;border-radius:9999px;background:color-mix(in srgb,var(--md-sys-color-primary) 34%,transparent)}.range-marker{position:absolute;top:50%;width:10px;height:10px;border-radius:50%;transform:translate(-50%,-50%);background:var(--md-sys-color-primary);border:2px solid var(--md-sys-color-surface);transition:left var(--m3e-spring-spatial-fast)}.range-row.is-problem .range-marker{background:var(--md-sys-color-error)}.pg-extra-chips{display:flex;flex-wrap:wrap;gap:6px}.pg-extra-chip{height:28px;padding:0 10px;border-radius:9999px;background:var(--md-sys-color-surface-container-high);color:var(--md-sys-color-on-surface-variant);font-size:12px;font-weight:500;font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;gap:5px}.pg-extra-chip strong{color:var(--md-sys-color-on-surface);font-weight:600}`
 ];
 xn([
   w({ attribute: !1 })
-], Hi.prototype, "hass", 2);
+], ji.prototype, "hass", 2);
 xn([
   b()
-], Hi.prototype, "_config", 2);
+], ji.prototype, "_config", 2);
 xn([
   b()
-], Hi.prototype, "_expanded", 2);
+], ji.prototype, "_expanded", 2);
 xn([
   b()
-], Hi.prototype, "_pressed", 2);
+], ji.prototype, "_pressed", 2);
 xn([
   U(".plant-glance-card")
-], Hi.prototype, "_cardEl", 2);
+], ji.prototype, "_cardEl", 2);
 xn([
   U("m3e-plant-popup")
-], Hi.prototype, "_popupEl", 2);
-Hi = xn([
+], ji.prototype, "_popupEl", 2);
+ji = xn([
   H("m3e-plant-card")
-], Hi);
-const ql = "m3e_popups", Yh = "M3E Pop-ups", Ni = [];
-function _c() {
+], ji);
+const Vl = "m3e_popups", Xh = "M3E Pop-ups", Fi = [];
+function fc() {
   try {
     return window.location.pathname || "/";
   } catch {
     return "/";
   }
 }
-function Xh() {
-  for (let e = Ni.length - 1; e >= 0; e--)
-    Ni[e].ref.deref()?.isConnected || Ni.splice(e, 1);
+function Jh() {
+  for (let e = Fi.length - 1; e >= 0; e--)
+    Fi[e].ref.deref()?.isConnected || Fi.splice(e, 1);
 }
 function ty(e, t, i = {}) {
-  Xh();
-  const s = xi(t), n = Ni.findIndex((a) => a.ref.deref() === e);
+  Jh();
+  const s = xi(t), n = Fi.findIndex((a) => a.ref.deref() === e);
   if (!s || !e.isConnected) {
-    n !== -1 && Ni.splice(n, 1);
+    n !== -1 && Fi.splice(n, 1);
     return;
   }
   const o = {
     ref: new WeakRef(e),
     hash: s,
-    path: _c(),
+    path: fc(),
     name: i.name?.trim() || void 0,
     icon: i.icon?.trim() || void 0
   };
-  n !== -1 ? Ni[n] = o : Ni.push(o);
+  n !== -1 ? Fi[n] = o : Fi.push(o);
 }
 function iy(e) {
-  const t = Ni.findIndex((i) => i.ref.deref() === e);
-  t !== -1 && Ni.splice(t, 1);
+  const t = Fi.findIndex((i) => i.ref.deref() === e);
+  t !== -1 && Fi.splice(t, 1);
 }
 function ir(e, t) {
   if (!e || typeof e != "object") return;
@@ -32965,7 +33022,7 @@ function sy() {
   try {
     const a = document.querySelector("home-assistant")?.shadowRoot?.querySelector("home-assistant-main")?.shadowRoot?.querySelector("ha-drawer")?.querySelector("ha-panel-lovelace")?.shadowRoot?.querySelector("hui-root")?.lovelace?.config?.views;
     if (!Array.isArray(a) || a.length === 0) return e;
-    const r = _c().split("/").filter(Boolean), l = r[r.length - 1] ?? "", c = a.find((d, h) => String(d.path ?? h) === l) ?? a[Number(l)] ?? a[0];
+    const r = fc().split("/").filter(Boolean), l = r[r.length - 1] ?? "", c = a.find((d, h) => String(d.path ?? h) === l) ?? a[Number(l)] ?? a[0];
     c && ir(c, e);
   } catch {
   }
@@ -32978,9 +33035,9 @@ function ny(e, t) {
   ) : e;
 }
 function oy() {
-  Xh();
-  const e = _c(), t = /* @__PURE__ */ new Map();
-  for (const o of Ni)
+  Jh();
+  const e = fc(), t = /* @__PURE__ */ new Map();
+  for (const o of Fi)
     o.path === e && o.ref.deref()?.isConnected && !t.has(o.hash) && t.set(o.hash, o);
   const i = [], s = /* @__PURE__ */ new Set(), n = (o, a) => {
     if (!o || s.has(o)) return;
@@ -33000,7 +33057,7 @@ function oy() {
     n(o, a);
   return i;
 }
-function Kl(e) {
+function Wl(e) {
   if (!e?._navigationItems) return;
   const t = oy();
   typeof e._sortBySortingLabel == "function" && t.sort((a, r) => e._sortBySortingLabel(a, r));
@@ -33010,41 +33067,41 @@ function Kl(e) {
 function ay(e) {
   const t = e.renderRoot?.querySelector("ha-generic-picker");
   if (!t) return;
-  const i = (e.__m3ePopUpItems?.length ?? 0) > 0, s = Array.isArray(t.sections) ? t.sections : [], n = s.filter((o) => o?.id !== ql);
+  const i = (e.__m3ePopUpItems?.length ?? 0) > 0, s = Array.isArray(t.sections) ? t.sections : [], n = s.filter((o) => o?.id !== Vl);
   i ? t.sections = [
     ...n,
-    { id: ql, label: Yh }
+    { id: Vl, label: Xh }
   ] : n.length !== s.length && (t.sections = n);
 }
-function vp(e) {
+function _p(e) {
   if (e.__m3eGetItemsPatched) return;
   const t = e._getItems;
   typeof t == "function" && (e._getItems = function(i, s) {
-    Kl(e);
+    Wl(e);
     const n = ny(e.__m3ePopUpItems ?? [], i);
-    if (s === ql) return n;
+    if (s === Vl) return n;
     const o = t.call(e, i, s);
-    return s || n.length === 0 ? o : [...o, Yh, ...n];
+    return s || n.length === 0 ? o : [...o, Xh, ...n];
   }, e.__m3eGetItemsPatched = !0);
 }
-function yp() {
+function bp() {
   const t = customElements.get("ha-navigation-picker")?.prototype;
   if (!t || typeof t._loadNavigationItems != "function") return !1;
   if (t.__m3ePatched) return !0;
   const i = t._loadNavigationItems, s = t.updated;
   return t._loadNavigationItems = async function(...n) {
-    await i.apply(this, n), vp(this), Kl(this);
+    await i.apply(this, n), _p(this), Wl(this);
   }, t.updated = function(n) {
     s?.call(this, n);
     try {
-      vp(this), Kl(this), ay(this);
+      _p(this), Wl(this), ay(this);
     } catch {
     }
   }, t.__m3ePatched = !0, !0;
 }
 function ry() {
-  typeof window > "u" || window.__m3eNavPickerBridgeInit || (window.__m3eNavPickerBridgeInit = !0, yp() || customElements.whenDefined("ha-navigation-picker").then(() => {
-    yp();
+  typeof window > "u" || window.__m3eNavPickerBridgeInit || (window.__m3eNavPickerBridgeInit = !0, bp() || customElements.whenDefined("ha-navigation-picker").then(() => {
+    bp();
   }).catch(() => {
   }));
 }
@@ -33064,7 +33121,7 @@ function dy(e) {
 function py(e) {
   Rn.delete(e);
 }
-function bl(e) {
+function _l(e) {
   if (Rn.size === 0) return null;
   const t = xi(e?.hash);
   for (const i of Rn) {
@@ -33074,16 +33131,16 @@ function bl(e) {
   }
   return Array.from(Rn)[Rn.size - 1] ?? null;
 }
-const Jh = "dashboardCardClipboard";
-function Sr(e) {
+const Qh = "dashboardCardClipboard";
+function $r(e) {
   try {
-    sessionStorage.setItem(Jh, JSON.stringify(e));
+    sessionStorage.setItem(Qh, JSON.stringify(e));
   } catch {
   }
 }
-function Qh() {
+function eu() {
   try {
-    const e = sessionStorage.getItem(Jh);
+    const e = sessionStorage.getItem(Qh);
     if (!e) return null;
     const t = JSON.parse(e);
     return t && typeof t == "object" && !Array.isArray(t) ? t : null;
@@ -33091,24 +33148,24 @@ function Qh() {
     return null;
   }
 }
-var hy = Object.defineProperty, uy = Object.getOwnPropertyDescriptor, fi = (e, t, i, s) => {
+var hy = Object.defineProperty, uy = Object.getOwnPropertyDescriptor, gi = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? uy(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && hy(t, i, n), n;
 };
-let vl = null;
+let bl = null;
 function my() {
-  if (!vl) {
+  if (!bl) {
     const e = window.loadCardHelpers;
-    vl = e ? e() : Promise.resolve(void 0);
+    bl = e ? e() : Promise.resolve(void 0);
   }
-  return vl;
+  return bl;
 }
 function Go(e, t) {
   const i = e.grid_options ?? {}, s = t?.getGridOptions?.(), n = i.columns ?? s?.columns ?? 12, o = n === "full" ? 12 : typeof n == "number" && Number.isFinite(n) ? Math.max(1, Math.min(12, Math.round(n))) : 12, a = i.rows, r = typeof a == "number" && Number.isFinite(a) && a > 0 ? Math.round(a) : void 0;
   return { cols: o, rows: r };
 }
-function xp(e) {
+function vp(e) {
   return String(e?.type ?? "").toLowerCase().includes("heading");
 }
 function fy(e) {
@@ -33187,7 +33244,7 @@ let Nt = class extends B {
   disconnectedCallback() {
     super.disconnectedCallback(), this._clearOpenGate(), this._dialogEl?.forceClose(() => {
       this._isClosing = !1, this._isOpen = !1;
-    }), this._prewarmHandle !== null && ("cancelIdleCallback" in window ? window.cancelIdleCallback(this._prewarmHandle) : clearTimeout(this._prewarmHandle), this._prewarmHandle = null), id(this._registeredTarget), iy(this), this._registeredTarget = "", this._restoreAdoptedSiblings(), this._restoreContainerStyles(), window.removeEventListener("hashchange", this._onLocationChange), window.removeEventListener("popstate", this._onLocationChange), window.removeEventListener("location-changed", this._onLocationChange), window.removeEventListener("m3e-popup-open", this._onPopupOpenEvent);
+    }), this._prewarmHandle !== null && ("cancelIdleCallback" in window ? window.cancelIdleCallback(this._prewarmHandle) : clearTimeout(this._prewarmHandle), this._prewarmHandle = null), td(this._registeredTarget), iy(this), this._registeredTarget = "", this._restoreAdoptedSiblings(), this._restoreContainerStyles(), window.removeEventListener("hashchange", this._onLocationChange), window.removeEventListener("popstate", this._onLocationChange), window.removeEventListener("location-changed", this._onLocationChange), window.removeEventListener("m3e-popup-open", this._onPopupOpenEvent);
   }
   /**
    * Hass Gate:
@@ -33216,7 +33273,7 @@ let Nt = class extends B {
   }
   _syncRegistration() {
     const e = xi(this._config?.hash);
-    e !== this._registeredTarget && (id(this._registeredTarget), this._registeredTarget = vm(e));
+    e !== this._registeredTarget && (td(this._registeredTarget), this._registeredTarget = bm(e));
     const t = Ee(this.hass, this._entity, this._config?.name);
     ty(this, this._config?.hash, {
       name: t || void 0,
@@ -33289,7 +33346,7 @@ let Nt = class extends B {
   get _isConfigTwoPane() {
     const e = this._config?.cards ?? [];
     return e.length === 0 ? !1 : Ka(e, (t) => ({
-      isHeading: xp(t),
+      isHeading: vp(t),
       cols: Go(t).cols
     })).isTwoPane;
   }
@@ -33376,7 +33433,7 @@ let Nt = class extends B {
   _persistPreviewCards(e, t = !0) {
     if (!this._config) return;
     this._config = { ...this._config, cards: e }, this._lastCardsRef = e, this._lastCardsJson = JSON.stringify(e);
-    const i = bl(this._config);
+    const i = _l(this._config);
     i ? i.updateCards(e) : this.dispatchEvent(
       new CustomEvent("config-changed", {
         bubbles: !0,
@@ -33414,7 +33471,7 @@ let Nt = class extends B {
     a.path = "M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z";
     const r = document.createElement("span");
     return r.textContent = o, n.appendChild(a), n.appendChild(r), n.addEventListener("click", (l) => {
-      l.stopPropagation(), bl(this._config)?.openAddCard();
+      l.stopPropagation(), _l(this._config)?.openAddCard();
     }), s.appendChild(n), i.addEventListener("item-moved", (l) => {
       l.stopPropagation();
       const { oldIndex: c, newIndex: d } = l.detail;
@@ -33439,7 +33496,7 @@ let Nt = class extends B {
     }), i.addEventListener("ll-edit-card", (l) => {
       l.stopPropagation();
       const c = l.detail?.path?.[2];
-      typeof c == "number" && bl(this._config)?.openEditCard(c);
+      typeof c == "number" && _l(this._config)?.openEditCard(c);
     }), i.addEventListener("ll-duplicate-card", (l) => {
       l.stopPropagation();
       const c = l.detail?.path?.[2];
@@ -33455,17 +33512,17 @@ let Nt = class extends B {
     }), i.addEventListener("ll-copy-card", (l) => {
       l.stopPropagation();
       const c = l.detail?.path?.[2], d = typeof c == "number" ? this._config?.cards?.[c] : void 0;
-      d && Sr(d);
+      d && $r(d);
     }), i.addEventListener("ll-cut-card", (l) => {
       l.stopPropagation();
       const c = l.detail?.path?.[2], d = typeof c == "number" ? this._config?.cards?.[c] : void 0;
       if (!d || typeof c != "number" || !this._config?.cards) return;
-      Sr(d);
+      $r(d);
       const h = [...this._config.cards];
       h.splice(c, 1), this._persistPreviewCards(h, !0);
     }), i.addEventListener("ll-paste-card", (l) => {
       l.stopPropagation();
-      const c = l.detail?.path?.[2], d = Qh();
+      const c = l.detail?.path?.[2], d = eu();
       if (!d) return;
       const h = [...this._config?.cards ?? []], u = typeof c == "number" ? Math.min(c + 1, h.length) : h.length;
       h.splice(u, 0, d), this._persistPreviewCards(h, !0);
@@ -33524,7 +33581,7 @@ let Nt = class extends B {
         const l = t.map((d, h) => ({ cfg: d, el: r[h] })).filter(
           (d) => !!d.el
         ), c = Ka(l, (d) => ({
-          isHeading: xp(d.cfg),
+          isHeading: vp(d.cfg),
           cols: Go(d.cfg, d.el).cols
         }));
         if (c.isTwoPane) {
@@ -33672,40 +33729,40 @@ Nt.styles = [
   Y,
   F`:host{display:block;height:auto}.editor-preview-surface{background:var(--md-sys-color-surface,#131316);color:var(--md-sys-color-on-surface,#e3e2e6);border-radius:28px;padding:18px 18px 20px;display:flex;flex-direction:column;gap:16px}.edit-header-host{display:flex;align-items:center;min-height:56px;height:100%;padding:4px 6px;box-sizing:border-box}.edit-header-host .dialog-header{width:100%}m3e-dialog{--m3e-dialog-mobile-max-height:100dvh}.cards-host{width:100%;min-width:0}.popup-panes{display:flex;flex-direction:column;gap:12px;width:100%;min-width:0;box-sizing:border-box}.popup-pane{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:minmax(56px,auto);gap:10px;width:100%;min-width:0;max-width:100%;align-items:start;box-sizing:border-box}.popup-pane.is-stack-pane{display:flex;flex-direction:column;gap:12px}.popup-pane.is-section-grid>*{grid-column:span var(--column-size,12)}@media (min-width:768px){m3e-dialog:not(.is-wide-2pane):not(.is-fullscreen){--m3e-dialog-max-width:min(520px,92vw)}.popup-body img,.popup-body canvas,.popup-body svg{max-width:100%;height:auto}.popup-body img,.popup-body canvas{max-height:280px;width:auto;max-width:100%;object-fit:contain;margin-inline:auto}}@media (min-width:768px) and (max-width:899px){m3e-dialog.is-wide-2pane:not(.is-fullscreen){--m3e-dialog-max-width:min(680px,92vw);--m3e-dialog-wide-width:min(680px,92vw)}}@media (min-width:900px){m3e-dialog.is-wide-2pane:not(.is-fullscreen){--m3e-dialog-wide-width:min(1040px,94vw);--m3e-dialog-max-width:min(1040px,94vw)}m3e-dialog.is-wide-2pane.is-fullscreen{--m3e-fullscreen-content-max-width:1120px}m3e-dialog.is-wide-2pane .popup-panes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start;width:100%;min-width:0;max-width:100%}}.dialog-header{flex:0 0 auto;display:flex;align-items:flex-start;gap:12px}.close-btn{position:relative;flex:0 0 var(--m3e-close-size);width:var(--m3e-close-size);height:var(--m3e-close-size);align-self:flex-start;border:0;padding:0;border-radius:9999px;overflow:hidden;background:transparent;color:var(--md-sys-color-on-surface,#e3e2e6);display:grid;place-items:center;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;transition:background-color 150ms cubic-bezier(0.2,0,0,1)}.close-btn:hover{background:color-mix(in srgb,currentColor 8%,transparent)}.close-btn:focus-visible{outline:2px solid var(--md-sys-color-primary,#b5c4ff);outline-offset:2px}.close-btn ha-icon,.close-btn svg{width:var(--m3e-close-icon-size,20px);height:var(--m3e-close-icon-size,20px);--mdc-icon-size:var(--m3e-close-icon-size,20px);flex-shrink:0}.dialog-title-wrap{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}.dialog-title{font-size:20px;font-weight:500;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dialog-sub{font-size:12.5px;font-weight:500;color:var(--md-sys-color-on-surface-variant,#c4c6d0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.header-action-btn{flex:0 0 42px;width:42px;height:42px;border:0;padding:0;border-radius:50%;background:var(--md-sys-color-surface-container-high,#282930);color:var(--md-sys-color-on-surface-variant,#c4c6d0);display:grid;place-items:center;cursor:pointer;transition:transform var(--m3e-spring-spatial-fast),border-radius var(--m3e-spring-bouncy),background-color var(--m3e-spring-effects-default),color var(--m3e-spring-effects-default)}.header-action-btn.is-active{border-radius:14px;background:var(--md-sys-color-primary-container,#364067);color:var(--md-sys-color-on-primary-container,#dce2ff)}.header-action-btn:active{transform:scale(0.92)}.header-action-btn svg,.header-action-btn ha-icon,.header-action-btn ha-state-icon{width:21px;height:21px;--mdc-icon-size:21px}.popup-toggle-hero{display:flex;justify-content:center;align-items:center;padding:8px 0 16px;width:100%}.popup-body{display:flex;flex-direction:column;gap:12px;min-width:0;max-width:100%;box-sizing:border-box;--ha-card-background:var(--md-sys-color-surface-container-high,#24252d);--ha-card-box-shadow:none;--ha-card-border-width:0px;--m3e-card-border-radius:24px}.popup-cards-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:minmax(56px,auto);gap:10px;align-items:stretch;min-width:0;max-width:100%;box-sizing:border-box}.popup-cards-grid>.card{position:relative;min-width:0;max-width:100%;box-sizing:border-box;display:flex;flex-direction:column}.popup-cards-grid>.card.is-media-capped{max-width:300px;width:100%;margin-inline:auto;justify-self:center}.popup-cards-grid>.card>*,.popup-cards-grid hui-card-edit-mode,.popup-pane>*,.stack-portal>*{position:relative;display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}.popup-cards-grid>.card>*,.popup-cards-grid hui-card-edit-mode{height:100%}.add-card-pill{grid-column:1 / -1;width:100%;height:52px;margin-top:6px;border:0;border-radius:var(--m3e-corner-full);background:var(--md-sys-color-primary-container,#364067);color:var(--md-sys-color-on-primary-container,#dce2ff);font:inherit;font-size:14.5px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;transition:transform var(--m3e-spring-spatial-fast),border-radius var(--m3e-spring-bouncy),filter var(--m3e-spring-effects-fast);-webkit-tap-highlight-color:transparent}.add-card-pill:hover{filter:brightness(1.07)}.add-card-pill:active{transform:scale(0.97);border-radius:18px}.add-card-pill ha-svg-icon{--mdc-icon-size:20px;display:inline-flex}.stack-portal{display:flex;flex-direction:column;gap:12px}.stack-portal.is-section-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:10px;align-items:stretch}.stack-portal.is-section-grid>*{grid-column:span var(--column-size,12)}.cards-host:empty,.stack-portal:empty{display:none}`
 ];
-fi([
+gi([
   w({ attribute: !1 })
 ], Nt.prototype, "hass", 2);
-fi([
+gi([
   b()
 ], Nt.prototype, "_config", 2);
-fi([
+gi([
   b()
 ], Nt.prototype, "_isOpen", 2);
-fi([
+gi([
   b()
 ], Nt.prototype, "_portalIsTwoPane", 2);
-fi([
+gi([
   b()
 ], Nt.prototype, "_isEditMode", 2);
-fi([
+gi([
   b()
 ], Nt.prototype, "_isDialogPreview", 2);
-fi([
+gi([
   b()
 ], Nt.prototype, "_isSectionGrid", 2);
-fi([
+gi([
   U("m3e-dialog")
 ], Nt.prototype, "_dialogEl", 2);
-fi([
+gi([
   U(".cards-host")
 ], Nt.prototype, "_cardsHostEl", 2);
-fi([
+gi([
   U(".preview-cards-host")
 ], Nt.prototype, "_previewHostEl", 2);
-fi([
+gi([
   U(".stack-portal")
 ], Nt.prototype, "_stackPortalEl", 2);
-Nt = fi([
+Nt = gi([
   H("m3e-popup-card")
 ], Nt);
 var gy = Object.defineProperty, _y = Object.getOwnPropertyDescriptor, wn = (e, t, i, s) => {
@@ -34044,7 +34101,7 @@ Ea([
 ln = Ea([
   H("m3e-scene-card")
 ], ln);
-var xy = Object.defineProperty, wy = Object.getOwnPropertyDescriptor, Ur = (e, t, i, s) => {
+var xy = Object.defineProperty, wy = Object.getOwnPropertyDescriptor, jr = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? wy(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && xy(t, i, n), n;
@@ -34144,16 +34201,16 @@ io.styles = [
   Y,
   F`:host{display:block;width:100%}`
 ];
-Ur([
+jr([
   w({ attribute: !1 })
 ], io.prototype, "hass", 2);
-Ur([
+jr([
   b()
 ], io.prototype, "_config", 2);
-Ur([
+jr([
   b()
 ], io.prototype, "_optimisticChecked", 2);
-io = Ur([
+io = jr([
   H("m3e-setting-button-card")
 ], io);
 var Sy = Object.defineProperty, ky = Object.getOwnPropertyDescriptor, Ta = (e, t, i, s) => {
@@ -34320,8 +34377,8 @@ Ta([
 cn = Ta([
   H("m3e-stack-card")
 ], cn);
-const eu = /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/, Cy = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/, tu = /* @__PURE__ */ new Set(["s", "sec", "secs", "second", "seconds", "min", "mins", "minute", "minutes", "m", "h", "hr", "hrs", "hour", "hours", "d", "day", "days"]);
-function wp(e) {
+const tu = /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/, Cy = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/, iu = /* @__PURE__ */ new Set(["s", "sec", "secs", "second", "seconds", "min", "mins", "minute", "minutes", "m", "h", "hr", "hrs", "hour", "hours", "d", "day", "days"]);
+function yp(e) {
   return Number.isFinite(e) ? Math.max(0, Math.min(100, e)) : 0;
 }
 function Ws(e) {
@@ -34341,10 +34398,10 @@ function Ws(e) {
   }
   return n ? s : null;
 }
-function yl(e, t) {
+function vl(e, t) {
   if (!t) return null;
   const i = t.trim().toLowerCase();
-  return tu.has(i) ? i === "s" || i.startsWith("sec") ? e * 1e3 : i === "m" || i.startsWith("min") ? e * 6e4 : i === "h" || i.startsWith("hr") || i.startsWith("hour") ? e * 36e5 : i === "d" || i.startsWith("day") ? e * 864e5 : null : null;
+  return iu.has(i) ? i === "s" || i.startsWith("sec") ? e * 1e3 : i === "m" || i.startsWith("min") ? e * 6e4 : i === "h" || i.startsWith("hr") || i.startsWith("hour") ? e * 36e5 : i === "d" || i.startsWith("day") ? e * 864e5 : null : null;
 }
 function Yo(e, t) {
   if (t) {
@@ -34370,7 +34427,7 @@ function Yo(e, t) {
     const n = /* @__PURE__ */ new Date();
     return n.setHours(Number(s[1]), Number(s[2]), Number(s[3] ?? 0), 0), n.getTime();
   }
-  if (eu.test(i) || t?.attributes.device_class === "timestamp") {
+  if (tu.test(i) || t?.attributes.device_class === "timestamp") {
     const n = Date.parse(i);
     if (Number.isFinite(n)) return n;
   }
@@ -34389,11 +34446,11 @@ function qs(e, t) {
   }
   return null;
 }
-function xl(e) {
+function yl(e) {
   const t = Math.max(0, Math.round(e / 1e3)), i = Math.floor(t / 3600), s = Math.floor(t % 3600 / 60), n = t % 60;
   return i > 0 ? s > 0 ? `${i}h ${s}m` : `${i}h` : s > 0 ? n > 0 && s < 10 ? `${s}m ${n}s` : `${s}m` : `${n}s`;
 }
-function $p(e, t, i, s) {
+function xp(e, t, i, s) {
   const n = `m3e_badge_prog_${e}`;
   try {
     const a = window.localStorage.getItem(n);
@@ -34433,24 +34490,24 @@ const Ty = /* @__PURE__ */ new Set([
   "none",
   ""
 ]);
-function Sp(e) {
+function wp(e) {
   return e ? Ty.has(String(e.state ?? "").trim().toLowerCase()) : !0;
 }
-function kp(e) {
+function $p(e) {
   if (!e) return null;
   const t = e.last_changed || e.last_updated;
   if (!t) return null;
   const i = Date.parse(t);
   return Number.isFinite(i) ? i : null;
 }
-function Cp(e, t, i = Date.now()) {
+function Sp(e, t, i = Date.now()) {
   if (!e || !t.progress_enabled)
     return { percent: null, isTimeBased: !1 };
   const s = t.progress_entity?.trim() || t.entity, n = e.states[s], o = t.progress_start_entity ? e.states[t.progress_start_entity] : void 0, a = t.progress_end_entity ? e.states[t.progress_end_entity] : void 0, r = ($, C, M) => {
     if ($ === null) return { percent: null, isTimeBased: C, liveRemainingText: M };
-    const P = wp($);
+    const P = yp($);
     return {
-      percent: t.progress_invert ? wp(100 - P) : P,
+      percent: t.progress_invert ? yp(100 - P) : P,
       isTimeBased: C,
       liveRemainingText: M
     };
@@ -34463,14 +34520,14 @@ function Cp(e, t, i = Date.now()) {
       const C = Date.parse(l.attributes.finishes_at);
       if (Number.isFinite(C)) {
         const M = Math.max(0, C - i), P = ($ - M) / $ * 100;
-        return r(P, !0, xl(M));
+        return r(P, !0, yl(M));
       }
     }
     if (l.state === "paused") {
       const C = Ws(l.attributes.remaining);
       if (C !== null) {
         const M = ($ - C) / $ * 100;
-        return r(M, !1, xl(C));
+        return r(M, !1, yl(C));
       }
     }
     return r(0, !1);
@@ -34479,44 +34536,44 @@ function Cp(e, t, i = Date.now()) {
   let u = null, m = !1;
   if (h) {
     const $ = o ?? n;
-    if (Sp($))
+    if (wp($))
       return r(0, !1);
-    u = kp($), m = u !== null;
+    u = $p($), m = u !== null;
   } else if (o) {
     const $ = Yo(o.state, o);
     if ($ !== null)
       u = $;
     else {
-      if (Sp(o))
+      if (wp(o))
         return r(0, !1);
-      u = kp(o), m = u !== null;
+      u = $p(o), m = u !== null;
     }
   } else d || (u = Yo(t.progress_start_value));
   const f = a ? Yo(a.state, a) : Yo(t.progress_end_value);
   let _ = f ?? c;
   if (_ !== null) {
-    d && _ < i - 6e4 && !eu.test(String(a?.state ?? n?.state ?? "")) && (_ += 864e5);
+    d && _ < i - 6e4 && !tu.test(String(a?.state ?? n?.state ?? "")) && (_ += 864e5);
     let $ = u;
     if ($ === null) {
       const T = !d && !h && t.progress_start_value !== void 0 && t.progress_start_value !== "" ? Number(t.progress_start_value) : NaN;
-      Number.isFinite(T) && T > 0 ? $ = _ - T * 6e4 : $ = $p(t.entity, `ts:${_}`, i).startMs;
+      Number.isFinite(T) && T > 0 ? $ = _ - T * 6e4 : $ = xp(t.entity, `ts:${_}`, i).startMs;
     }
     _ <= $ && !m && (i < _ ? $ -= 864e5 : _ += 864e5);
     const C = _ - $;
     if (C <= 0) return r(100, !0);
-    const P = ((u !== null && f !== null && c !== null && c !== _ ? c : i) - $) / C * 100, I = m && _ > i ? xl(_ - i) : void 0;
+    const P = ((u !== null && f !== null && c !== null && c !== _ ? c : i) - $) / C * 100, I = m && _ > i ? yl(_ - i) : void 0;
     return r(P, !0, I);
   }
-  const v = String(n?.state ?? "").trim(), x = String(n?.attributes.unit_of_measurement ?? "").trim(), y = qs(n?.state, n), S = Ws(v) ?? (y !== null ? yl(y, x) : null);
-  if ((Ey(n) || !!t.progress_start_now || Ws(v) !== null && y === null) && S !== null && (tu.has(x.toLowerCase()) || n?.attributes.device_class === "duration" || Ws(v) !== null)) {
+  const v = String(n?.state ?? "").trim(), x = String(n?.attributes.unit_of_measurement ?? "").trim(), y = qs(n?.state, n), S = Ws(v) ?? (y !== null ? vl(y, x) : null);
+  if ((Ey(n) || !!t.progress_start_now || Ws(v) !== null && y === null) && S !== null && (iu.has(x.toLowerCase()) || n?.attributes.device_class === "duration" || Ws(v) !== null)) {
     if (S <= 0) return r(100, !1);
-    const $ = a ? Ws(a.state) ?? (qs(a.state, a) !== null ? yl(
+    const $ = a ? Ws(a.state) ?? (qs(a.state, a) !== null ? vl(
       qs(a.state, a),
       String(a.attributes.unit_of_measurement ?? x)
-    ) : null) : null, C = Ws(t.progress_end_value) ?? (t.progress_end_value !== void 0 && t.progress_end_value !== "" ? yl(Number(t.progress_end_value), x || "min") : null);
+    ) : null) : null, C = Ws(t.progress_end_value) ?? (t.progress_end_value !== void 0 && t.progress_end_value !== "" ? vl(Number(t.progress_end_value), x || "min") : null);
     let M = $ ?? C;
     if (!M || M <= 0) {
-      const I = $p(s, "rem_session", i, S);
+      const I = xp(s, "rem_session", i, S);
       M = Math.max(S, I.peakVal ?? S);
     }
     const P = M > 0 ? (M - S) / M * 100 : 0;
@@ -34530,7 +34587,7 @@ function Cp(e, t, i = Date.now()) {
   }
   return r(null, !1);
 }
-var Py = Object.defineProperty, Iy = Object.getOwnPropertyDescriptor, Wi = (e, t, i, s) => {
+var Py = Object.defineProperty, Iy = Object.getOwnPropertyDescriptor, qi = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? Iy(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && Py(t, i, n), n;
@@ -34553,7 +34610,7 @@ const Ay = /* @__PURE__ */ new Set([
   "triggered",
   "true"
 ]);
-let ci = class extends B {
+let di = class extends B {
   constructor() {
     super(...arguments), this._pressed = !1, this._tick = 0, this._alertPulse = !1, this._popupMounted = !1, this._confirmToggleOpen = !1, this._tickTimer = null, this._tickIntervalMs = 0, this._alertPulseTimer = null;
   }
@@ -34561,7 +34618,7 @@ let ci = class extends B {
     super.disconnectedCallback(), this._tickTimer !== null && (window.clearInterval(this._tickTimer), this._tickTimer = null, this._tickIntervalMs = 0), this._alertPulseTimer !== null && (window.clearTimeout(this._alertPulseTimer), this._alertPulseTimer = null);
   }
   updated() {
-    const e = this._entity?.entity_id.startsWith("timer.") && this._entity.state === "active", t = this._config ? Cp(this.hass, this._config) : null, i = !!(this._entity && (this._entity.attributes.device_class === "timestamp" || Qs(String(this._entity.state ?? ""), this.hass) !== null)), s = e ? 1e3 : t?.isTimeBased ? 5e3 : i ? 3e4 : 0;
+    const e = this._entity?.entity_id.startsWith("timer.") && this._entity.state === "active", t = this._config ? Sp(this.hass, this._config) : null, i = !!(this._entity && (this._entity.attributes.device_class === "timestamp" || Qs(String(this._entity.state ?? ""), this.hass) !== null)), s = e ? 1e3 : t?.isTimeBased ? 5e3 : i ? 3e4 : 0;
     s !== this._tickIntervalMs && (this._tickTimer !== null && (window.clearInterval(this._tickTimer), this._tickTimer = null), this._tickIntervalMs = s, s > 0 && (this._tickTimer = window.setInterval(() => {
       this._tick++;
     }, s)));
@@ -34695,7 +34752,7 @@ let ci = class extends B {
         return;
       }
       if (e === "toggle") {
-        if (wr(this._config.confirm_toggle, this._isActive)) {
+        if (xr(this._config.confirm_toggle, this._isActive)) {
           this._confirmToggleOpen = !0;
           return;
         }
@@ -34741,7 +34798,7 @@ let ci = class extends B {
   }
   render() {
     if (!this._config) return g;
-    const e = this._entity, t = this._config.badge_style ?? "glance", i = t === "alert" ? "split" : t, s = this._isUnavailable, n = this._isActive, o = !s && this._isAlertTriggered(n, t), a = Ee(this.hass, e, this._config.name, this._config.entity), r = this.hass?.themes?.darkMode !== !1, l = s ? null : o && this._config.alert_custom_color ? Xn(this._config.alert_custom_color, r) : !o && this._config.base_color ? Xn(this._config.base_color, r) : null, c = Cp(this.hass, this._config), d = c.percent !== null, h = c.percent ?? 0, u = this._config.progress_enabled && this._config.progress_show_entity_state && this._config.progress_entity ? this.hass?.states[this._config.progress_entity] : void 0, m = u ?? e, f = c.liveRemainingText || this._formatEntityValue(m), _ = !!this._config.hide_state, v = !_ && !u ? _n(this.hass, e, this._config.state_content, f) : null;
+    const e = this._entity, t = this._config.badge_style ?? "glance", i = t === "alert" ? "split" : t, s = this._isUnavailable, n = this._isActive, o = !s && this._isAlertTriggered(n, t), a = Ee(this.hass, e, this._config.name, this._config.entity), r = this.hass?.themes?.darkMode !== !1, l = s ? null : o && this._config.alert_custom_color ? Xn(this._config.alert_custom_color, r) : !o && this._config.base_color ? Xn(this._config.base_color, r) : null, c = Sp(this.hass, this._config), d = c.percent !== null, h = c.percent ?? 0, u = this._config.progress_enabled && this._config.progress_show_entity_state && this._config.progress_entity ? this.hass?.states[this._config.progress_entity] : void 0, m = u ?? e, f = c.liveRemainingText || this._formatEntityValue(m), _ = !!this._config.hide_state, v = !_ && !u ? _n(this.hass, e, this._config.state_content, f) : null;
     let x = _ ? "" : v ?? f;
     if (!_ && this._config.progress_show_percent && d) {
       const M = `${Math.round(h)}%`;
@@ -34820,7 +34877,7 @@ let ci = class extends B {
             ></m3e-status-card>
           ` : g}
       ${this._config.confirm_toggle && this._config.confirm_toggle.mode !== "never" ? (() => {
-      const M = J(this.hass) === "it", P = uc(
+      const M = J(this.hass) === "it", P = pc(
         M,
         a,
         n,
@@ -34850,41 +34907,41 @@ let ci = class extends B {
     `;
   }
 };
-ci.styles = [
+di.styles = [
   Y,
-  Xp,
+  Gp,
   F`:host{display:inline-flex;width:auto;height:auto}.m3e-badge{position:relative;overflow:hidden;border:0;margin:0;font-family:inherit;text-align:left;display:inline-flex;align-items:center;height:var(--m3e-badge-height);min-height:var(--m3e-badge-height);box-sizing:border-box;max-width:100%;color:var(--md-sys-color-on-surface,var(--primary-text-color));transition:transform var(--m3e-spring-spatial-fast),background-color var(--m3e-spring-effects-default),color var(--m3e-spring-effects-default),border-radius var(--m3e-spring-bouncy);-webkit-tap-highlight-color:transparent}.badge-progress-fill{position:absolute;inset:0 auto 0 0;height:100%;border-radius:0;width:var(--badge-pct,0%);background:color-mix( in srgb,var(--md-sys-color-primary-container,#2e4379) 82%,transparent );transition:width 0.4s cubic-bezier(0.2,0,0,1);pointer-events:none;z-index:0}.m3e-badge.is-alert .badge-progress-fill{background:color-mix( in srgb,var(--md-sys-color-error,#ffb4ab) 32%,var(--md-sys-color-error-container,#93000a) )}.style-dot.is-alert .badge-progress-fill{background:color-mix( in srgb,var(--md-sys-color-error-container,#93000a) 76%,transparent )}.m3e-badge.is-active:not(.is-alert) .badge-progress-fill{background:color-mix( in srgb,var(--md-sys-color-primary,#b1c5ff) 35%,var(--md-sys-color-primary-container,#2e4379) )}.m3e-badge.style-dot.is-active:not(.is-alert) .badge-progress-fill{background:color-mix( in srgb,var(--md-sys-color-primary-container,#2e4379) 76%,transparent )}.m3e-badge.has-custom-color .badge-progress-fill{background:var(--m3e-badge-progress)}.m3e-badge.is-clickable{cursor:pointer}.m3e-badge.is-pressed{transform:scale(0.93)}.m3e-badge.is-unavailable{opacity:1;color:color-mix(in srgb,var(--md-sys-color-on-surface,#e3e2e6) 46%,transparent)}.m3e-badge svg,.m3e-badge ha-icon{display:block;flex-shrink:0}.m3e-badge.style-glance{background:transparent;padding:0 6px 0 0;gap:10px;border-radius:9999px}.m3e-badge.style-glance_icon{background:transparent;width:var(--m3e-badge-height);padding:0;border-radius:9999px}.g-circle{position:relative;width:var(--m3e-badge-height);height:var(--m3e-badge-height);border-radius:50%;display:grid;place-items:center;flex-shrink:0}.g-circle-inner{width:100%;height:100%;border-radius:50%;display:grid;place-items:center;background:var( --md-sys-color-surface-container-highest,var(--secondary-background-color,rgba(128,128,128,0.18)) );color:var(--md-sys-color-on-surface-variant,var(--secondary-text-color));transition:width var(--m3e-spring-spatial-fast),height var(--m3e-spring-spatial-fast),background-color var(--m3e-spring-effects-default),color var(--m3e-spring-effects-default)}.g-circle.has-ring .g-circle-inner{width:calc(100% - 17px);height:calc(100% - 17px)}.g-ring{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);pointer-events:none}.g-ring-track{fill:none;stroke:color-mix(in srgb,var(--md-sys-color-outline-variant,#74777f) 34%,transparent);stroke-width:5.5}.g-ring-fill{fill:none;stroke:var(--md-sys-color-primary,#b1c5ff);stroke-width:5.5;stroke-linecap:round;transition:stroke-dashoffset var(--m3e-spring-spatial-default)}.style-glance.is-active .g-circle-inner,.style-glance_icon.is-active .g-circle-inner{background:var(--md-sys-color-primary-container,#2e4379);color:var(--md-sys-color-on-primary-container,#dae2ff)}.style-glance.is-alert .g-circle-inner,.style-glance_icon.is-alert .g-circle-inner{background:var(--md-sys-color-error-container,#93000a);color:var(--md-sys-color-on-error-container,#ffdad6)}.style-glance.is-alert .g-ring-fill,.style-glance_icon.is-alert .g-ring-fill{stroke:var(--md-sys-color-error,#ffb4ab)}.style-glance.has-custom-color .g-circle-inner,.style-glance_icon.has-custom-color .g-circle-inner{background:var(--m3e-badge-container);color:var(--m3e-badge-on-container)}.style-glance.has-custom-color .g-ring-fill,.style-glance_icon.has-custom-color .g-ring-fill{stroke:var(--m3e-badge-accent)}.g-circle-inner svg,.g-circle-inner ha-icon{width:21px;height:21px;--mdc-icon-size:21px}.style-glance_icon .g-circle-inner svg,.style-glance_icon .g-circle-inner ha-icon{width:21px;height:21px;--mdc-icon-size:21px}.g-circle.has-ring .g-circle-inner svg,.g-circle.has-ring .g-circle-inner ha-icon{width:17px;height:17px;--mdc-icon-size:17px}.g-text{display:flex;flex-direction:column;gap:1px;min-width:0}.g-val{font-size:15px;font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.g-lbl{font-size:11.5px;font-weight:400;line-height:1.15;color:var(--md-sys-color-on-surface-variant,var(--secondary-text-color));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.m3e-badge.style-split{position:relative;height:var(--m3e-badge-height);min-height:var(--m3e-badge-height);padding:5px 14px 5px 5px;border-radius:16px;overflow:hidden;background:var(--md-sys-color-surface-container-low,#1f2027)}.m3e-badge.style-split.is-active{background:color-mix( in srgb,var(--md-sys-color-scrim,#000000) 28%,var(--md-sys-color-primary-container,#2e4379) );color:var(--md-sys-color-on-primary-container,#dae2ff)}.m3e-badge.style-split.is-alert{background:color-mix( in srgb,var(--md-sys-color-scrim,#000000) 28%,var(--md-sys-color-error-container,#93000a) );color:var(--md-sys-color-on-error-container,#ffdad6)}.m3e-badge.style-split.has-custom-color{background:var(--m3e-badge-container);color:var(--m3e-badge-on-container)}.s-content{position:relative;z-index:1;display:flex;align-items:center;gap:9px;height:100%;min-width:0;flex:1}.s-left{width:26px;height:calc(var(--m3e-badge-height) - 10px);border-radius:9999px;display:grid;place-items:center;flex-shrink:0;background:color-mix( in srgb,var(--md-sys-color-scrim,#000000) 28%,var(--md-sys-color-surface-container-low,#1f2027) );color:var(--md-sys-color-on-surface-variant,var(--secondary-text-color));transition:background-color var(--m3e-spring-effects-default),color var(--m3e-spring-effects-default)}.style-split.is-active .s-left{background:color-mix( in srgb,var(--md-sys-color-scrim,#000000) 44%,var(--md-sys-color-primary-container,#2e4379) );color:var(--md-sys-color-on-primary-container,#dae2ff)}.style-split.is-alert .s-left{background:color-mix( in srgb,var(--md-sys-color-scrim,#000000) 44%,var(--md-sys-color-error-container,#93000a) );color:var(--md-sys-color-on-error-container,#ffdad6)}.style-split.has-custom-color .s-left{background:var(--m3e-badge-well);color:var(--m3e-badge-on-container)}.s-left svg,.s-left ha-icon{width:15px;height:15px;--mdc-icon-size:15px}.s-right{display:flex;flex-direction:column;justify-content:center;gap:1px;min-width:0}.s-lbl{font-size:10.5px;font-weight:500;line-height:1.1;color:var(--md-sys-color-on-surface-variant,var(--secondary-text-color));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.style-split.is-active .s-lbl,.style-split.is-alert .s-lbl,.style-split.has-custom-color .s-lbl{color:inherit;opacity:0.9}.s-val{font-size:14px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.m3e-badge.style-dot{height:var(--m3e-badge-height);min-height:var(--m3e-badge-height);padding:6px 16px 6px 6px;gap:9px;border-radius:9999px;background:var(--md-sys-color-surface-container,#1f2027)}.m3e-badge.style-dot.has-custom-color{background:var(--m3e-badge-container);color:var(--m3e-badge-on-container)}.d-wrap{position:relative;z-index:1;width:calc(var(--m3e-badge-height) - 12px);height:calc(var(--m3e-badge-height) - 12px);border-radius:50%;display:grid;place-items:center;flex-shrink:0;background:var(--md-sys-color-surface-container-highest,#34353e);color:var(--md-sys-color-on-surface-variant,var(--secondary-text-color))}.style-dot.is-active .d-wrap{background:var(--md-sys-color-secondary-container,#3e4659);color:var(--md-sys-color-on-secondary-container,#dce2f9)}.style-dot.is-alert .d-wrap{background:var(--md-sys-color-error-container,#93000a);color:var(--md-sys-color-on-error-container,#ffdad6)}.style-dot.has-custom-color .d-wrap{background:var(--m3e-badge-well);color:var(--m3e-badge-on-container)}.d-wrap svg,.d-wrap ha-icon{width:16px;height:16px;--mdc-icon-size:16px}.d-dot{position:absolute;right:-1px;bottom:-1px;width:9px;height:9px;border-radius:50%;background:var(--md-sys-color-outline-variant,#74777f);border:2px solid var(--md-sys-color-surface-container,#1f2027);box-sizing:border-box}.style-dot.is-active .d-dot{background:var(--md-sys-color-primary,#b1c5ff)}.style-dot.is-alert .d-dot{background:var(--md-sys-color-error,#ffb4ab)}.style-dot.has-custom-color .d-dot{background:var(--m3e-badge-accent);border-color:var(--m3e-badge-container)}.d-txt{position:relative;z-index:1;font-size:13.5px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}`
 ];
-Wi([
+qi([
   w({ attribute: !1 })
-], ci.prototype, "hass", 2);
-Wi([
+], di.prototype, "hass", 2);
+qi([
   b()
-], ci.prototype, "_config", 2);
-Wi([
+], di.prototype, "_config", 2);
+qi([
   b()
-], ci.prototype, "_pressed", 2);
-Wi([
+], di.prototype, "_pressed", 2);
+qi([
   b()
-], ci.prototype, "_tick", 2);
-Wi([
+], di.prototype, "_tick", 2);
+qi([
   b()
-], ci.prototype, "_alertPulse", 2);
-Wi([
+], di.prototype, "_alertPulse", 2);
+qi([
   b()
-], ci.prototype, "_popupMounted", 2);
-Wi([
+], di.prototype, "_popupMounted", 2);
+qi([
   b()
-], ci.prototype, "_confirmToggleOpen", 2);
-Wi([
+], di.prototype, "_confirmToggleOpen", 2);
+qi([
   U(".m3e-badge")
-], ci.prototype, "_badgeEl", 2);
-Wi([
+], di.prototype, "_badgeEl", 2);
+qi([
   U("m3e-status-card")
-], ci.prototype, "_popupHost", 2);
-ci = Wi([
+], di.prototype, "_popupHost", 2);
+di = qi([
   H("m3e-status-badge")
-], ci);
+], di);
 var zy = Object.defineProperty, Dy = Object.getOwnPropertyDescriptor, nt = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? Dy(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
@@ -34909,7 +34966,7 @@ function Ry(e) {
   const t = e.toLowerCase().split("?")[0];
   return t.endsWith(".png") ? "image/png" : t.endsWith(".webp") ? "image/webp" : t.endsWith(".gif") ? "image/gif" : t.endsWith(".bmp") ? "image/bmp" : "image/jpeg";
 }
-function Mp(e) {
+function kp(e) {
   return /^https?:\/\//i.test(e) || e.startsWith("data:") ? e : typeof window < "u" && window.location?.origin ? `${window.location.origin}${e.startsWith("/") ? e : `/${e}`}` : e;
 }
 let Ve = class extends B {
@@ -35262,7 +35319,7 @@ let Ve = class extends B {
       this._popupOpen = !1;
       return;
     }
-    ni(n, this._dialogSurfaceEl, {
+    oi(n, this._dialogSurfaceEl, {
       originRect: t?.getBoundingClientRect() ?? null,
       onRequestClose: () => this._closePreview(),
       onForceReset: () => {
@@ -35271,7 +35328,7 @@ let Ve = class extends B {
     });
   }
   _closePreview() {
-    wi(this._targetSheetToken), this._targetSheetToken = null, oi(this._dialogEl, this._dialogSurfaceEl, () => {
+    wi(this._targetSheetToken), this._targetSheetToken = null, ai(this._dialogEl, this._dialogSurfaceEl, () => {
       this._popupOpen = !1, this._selectedIndex = null, this._targetSheetOpen = !1, this._targetSheetClosing = !1;
     });
   }
@@ -35300,7 +35357,7 @@ let Ve = class extends B {
       this._folderSheetOpen = !1;
       return;
     }
-    ni(e, this._folderSurfaceEl, {
+    oi(e, this._folderSurfaceEl, {
       onRequestClose: () => this._closeFolderSheet(),
       onForceReset: () => {
         this._folderSheetOpen = !1;
@@ -35308,12 +35365,12 @@ let Ve = class extends B {
     });
   }
   _closeFolderSheet() {
-    oi(this._folderDialogEl, this._folderSurfaceEl, () => {
+    ai(this._folderDialogEl, this._folderSurfaceEl, () => {
       this._folderSheetOpen = !1;
     });
   }
   _openTargetSheet() {
-    this._targetSheetCloseTimer !== null && (window.clearTimeout(this._targetSheetCloseTimer), this._targetSheetCloseTimer = null), this._targetSheetClosing = !1, this._targetSheetOpen || (wi(this._targetSheetToken), this._targetSheetToken = Or(() => this._closeTargetSheet(!0))), this._targetSheetOpen = !0;
+    this._targetSheetCloseTimer !== null && (window.clearTimeout(this._targetSheetCloseTimer), this._targetSheetCloseTimer = null), this._targetSheetClosing = !1, this._targetSheetOpen || (wi(this._targetSheetToken), this._targetSheetToken = Dr(() => this._closeTargetSheet(!0))), this._targetSheetOpen = !0;
   }
   _closeTargetSheet(e = !1) {
     !this._targetSheetOpen || this._targetSheetClosing || (e || fa(this._targetSheetToken), this._targetSheetToken = null, this._targetSheetClosing = !0, this._targetSheetCloseTimer = window.setTimeout(() => {
@@ -35371,7 +35428,7 @@ let Ve = class extends B {
   }
   _applyTemplates(e, t) {
     if (typeof e == "string")
-      return e.replace(/\{\{image_path\}\}/g, t.path).replace(/\{\{image_url\}\}/g, Mp(t.path)).replace(/\{\{file_path\}\}/g, t.file || t.path.replace("/local/", "/config/www/")).replace(/\{\{filename\}\}/g, t.filename).replace(/\{\{name\}\}/g, t.name).replace(/\{\{content_id\}\}/g, t.content_id);
+      return e.replace(/\{\{image_path\}\}/g, t.path).replace(/\{\{image_url\}\}/g, kp(t.path)).replace(/\{\{file_path\}\}/g, t.file || t.path.replace("/local/", "/config/www/")).replace(/\{\{filename\}\}/g, t.filename).replace(/\{\{name\}\}/g, t.name).replace(/\{\{content_id\}\}/g, t.content_id);
     if (Array.isArray(e)) return e.map((i) => this._applyTemplates(i, t));
     if (e && typeof e == "object") {
       const i = {};
@@ -35467,7 +35524,7 @@ let Ve = class extends B {
         file_path: e.file || e.path.replace("/local/", "/config/www/")
       })) : await this.hass.callService("media_player", "play_media", {
         entity_id: i,
-        media_content_id: Mp(e.path),
+        media_content_id: kp(e.path),
         media_content_type: Ry(e.path)
       });
       this._setCtaFeedback("success", this._isIt ? "Inviato" : "Sent");
@@ -35584,7 +35641,7 @@ let Ve = class extends B {
         @cancel=${(d) => {
       d.preventDefault(), this._targetSheetOpen ? this._closeTargetSheet() : this._closePreview();
     }}
-        @touchmove=${(d) => si(d, this._dialogEl)}
+        @touchmove=${(d) => ni(d, this._dialogEl)}
       >
         ${this._popupOpen && a ? p`
               <div
@@ -35728,7 +35785,7 @@ let Ve = class extends B {
         @cancel=${(d) => {
       d.preventDefault(), this._closeFolderSheet();
     }}
-        @touchmove=${(d) => si(d, this._folderDialogEl)}
+        @touchmove=${(d) => ni(d, this._folderDialogEl)}
       >
         ${this._folderSheetOpen ? p`
               <div class="m3e-dialog-surface folder-dialog-surface">
@@ -35756,7 +35813,7 @@ let Ve = class extends B {
 };
 Ve.styles = [
   Y,
-  ji,
+  Ui,
   F`.gallery-card{display:flex;flex-direction:column;padding:12px 0 14px;gap:8px;overflow:hidden}.gallery-card.is-transparent{background:transparent !important;box-shadow:none !important;border-width:0 !important}.card-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:2px 16px 0}.header-left{display:flex;align-items:baseline;gap:8px;min-width:0}.card-title{font-size:16px;font-weight:600;line-height:22px;color:var(--md-sys-color-on-surface,#e2e2e9);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.card-count{font-size:12.5px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.folder-chip{height:34px;padding:0 10px 0 12px;border:0;border-radius:9999px;background:var(--md-sys-color-surface-container-high,#262932);color:var(--md-sys-color-on-surface,#e2e2e9);font:inherit;font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:6px;cursor:pointer;flex-shrink:0;transition:transform var(--m3e-spring-spatial-fast),border-radius var(--m3e-spring-spatial-fast)}.folder-chip:active{transform:scale(0.95);border-radius:10px}.folder-chip svg{width:16px;height:16px;color:var(--md-sys-color-on-surface-variant,#c4c6d0)}.empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px 16px;color:var(--md-sys-color-on-surface-variant,#c4c6d0);text-align:center;font-size:13.5px}.empty-state svg{width:36px;height:36px;opacity:0.65}.carousel-track{display:flex;align-items:center;gap:8px;padding:8px 16px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;cursor:grab}.carousel-track.layout-uncontained{scroll-snap-type:x proximity;scroll-padding-inline:16px}.carousel-track::-webkit-scrollbar{display:none}.carousel-track:active{cursor:grabbing}.carousel-item{position:relative;flex:0 0 auto;width:56%;height:var(--m3-carousel-h,220px);padding:0;border:0;border-radius:28px;overflow:hidden;contain:layout style paint;will-change:width;background:var(--md-sys-color-surface-container-high,#262932);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform var(--m3e-spring-spatial-fast)}.carousel-track.layout-center_hero .carousel-item{scroll-snap-align:center}.carousel-track.layout-uncontained .carousel-item{width:clamp(190px,62%,260px)}.carousel-item:active{transform:scale(0.975)}.carousel-item img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}.current-art-badge{position:absolute;top:10px;left:10px;z-index:2;display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:9999px;background:rgba(18,20,24,0.74);color:#ffffff;font-size:11px;font-weight:600;letter-spacing:0.01em;pointer-events:none}.current-art-badge svg{width:13px;height:13px;flex-shrink:0}.item-scrim{position:absolute;inset:auto 0 0 0;padding:20px 14px 12px;background:linear-gradient(transparent,rgba(0,0,0,0.72));display:flex;align-items:flex-end;opacity:var(--m3-focal,1);pointer-events:none}.item-caption{color:#ffffff;font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}dialog.m3e-dialog.gallery-dialog{position:fixed;inset:0;margin:auto;width:fit-content;max-width:min(92vw,880px);max-height:calc(100dvh - 32px)}.m3e-dialog-surface.gallery-dialog-surface{--preview-max-w:min(92vw,880px);--preview-max-h:min(86dvh,760px);position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:0;padding:0;overflow:hidden;width:min( var(--preview-max-w),calc(var(--preview-max-h) * var(--m3-preview-ar,1.3333)) );height:min( var(--preview-max-h),calc(var(--preview-max-w) / var(--m3-preview-ar,1.3333)) );min-width:min(260px,var(--preview-max-w));min-height:200px;max-width:var(--preview-max-w);max-height:var(--preview-max-h);border-radius:28px;clip-path:inset(0 round 28px);background:#0c0e13;touch-action:pan-y;transition:width 260ms cubic-bezier(0.05,0.7,0.1,1),height 260ms cubic-bezier(0.05,0.7,0.1,1)}.preview-stage{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;z-index:0}.preview-img{width:100%;height:100%;object-fit:cover;display:block}.popup-header{position:relative;z-index:2;display:flex;align-items:flex-start;gap:10px;padding:var(--m3e-close-inset) var(--m3e-close-inset) 22px;background:linear-gradient( to bottom,rgba(0,0,0,0.54) 0%,rgba(0,0,0,0.22) 62%,transparent 100% );pointer-events:none}.icon-btn{pointer-events:auto;width:var(--m3e-close-size);height:var(--m3e-close-size);border:0;border-radius:50%;background:rgba(18,20,24,0.62);color:#ffffff;display:grid;place-items:center;cursor:pointer;flex-shrink:0;-webkit-tap-highlight-color:transparent;transition:background-color 150ms cubic-bezier(0.2,0,0,1)}.icon-btn svg{width:22px;height:22px}.header-spacer{width:var(--m3e-close-size);flex-shrink:0}.popup-title-wrap{flex:1 1 auto;min-width:0;text-align:center;display:flex;flex-direction:column;gap:1px}.popup-title{font-size:16px;font-weight:600;color:#ffffff;text-shadow:0 1px 4px rgba(0,0,0,0.45);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.popup-sub{font-size:12.5px;color:rgba(255,255,255,0.85);text-shadow:0 1px 3px rgba(0,0,0,0.45);font-variant-numeric:tabular-nums}.popup-footer{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:10px;padding:22px 14px 14px;background:linear-gradient( to top,rgba(0,0,0,0.58) 0%,rgba(0,0,0,0.24) 62%,transparent 100% );pointer-events:none}.popup-cta-row{display:flex;justify-content:center;width:100%}.m3-filled-btn{pointer-events:auto;height:48px;padding:0 24px;border:0;border-radius:24px;background:var(--md-sys-color-primary,#a8c7fa);color:var(--md-sys-color-on-primary,#062e6f);box-shadow:0 4px 16px rgba(0,0,0,0.28);font:inherit;font-size:14px;font-weight:500;letter-spacing:0.1px;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:border-radius var(--m3e-spring-spatial-fast),transform var(--m3e-spring-spatial-fast),background-color 220ms cubic-bezier(0.2,0,0,1),color 200ms cubic-bezier(0.2,0,0,1),opacity 150ms ease}.m3-filled-btn.is-success{background:var(--md-sys-color-primary-container,#2d4473);color:var(--md-sys-color-on-primary-container,#d8e2ff);border-radius:16px}.m3-filled-btn.is-error{background:var(--md-sys-color-error-container,#93000a);color:var(--md-sys-color-on-error-container,#ffdad6);border-radius:16px}.m3-filled-btn:active:not(:disabled){border-radius:12px;transform:scale(0.97)}.m3-filled-btn:disabled{opacity:0.65;cursor:default}.m3-filled-btn svg{width:20px;height:20px;flex-shrink:0}.sub-sheet-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.48);display:flex;align-items:flex-end;justify-content:center;z-index:20;animation:m3e-fade-in 180ms cubic-bezier(0.2,0,0,1)}.sub-sheet-backdrop.is-closing{pointer-events:none;animation:m3e-fade-out 280ms cubic-bezier(0.2,0,0,1) forwards}.sub-sheet{width:100%;max-width:460px;max-height:85dvh;overflow:hidden;isolation:isolate;background:var(--md-sys-color-surface-container,#1d2026);border-radius:28px 28px 0 0;clip-path:inset(0 round 28px 28px 0 0);padding:14px 18px calc(22px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;touch-action:pan-y;animation:m3e-sheet-up 260ms cubic-bezier(0.05,0.7,0.1,1)}.sub-sheet.is-closing{animation:m3e-sheet-down 320ms cubic-bezier(0.2,0,0,1) forwards}.sub-sheet m3e-option-selector,.folder-dialog-surface m3e-option-selector{flex:1 1 auto;min-height:0;max-height:100%}.folder-dialog-surface{max-height:85dvh;overflow:hidden;padding:14px 18px calc(22px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column}@media (max-width:600px){dialog.m3e-dialog.gallery-dialog,dialog.m3e-dialog.gallery-dialog[open]{position:fixed;inset:0;margin:0;padding:0;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh}dialog.m3e-dialog.gallery-dialog .m3e-dialog-surface.gallery-dialog-surface,dialog.m3e-dialog.gallery-dialog[open] .m3e-dialog-surface.gallery-dialog-surface{--preview-max-w:100vw;--preview-max-h:100dvh;width:100%;height:100dvh;min-height:100dvh;max-width:100vw;max-height:100dvh;padding:var(--m3e-safe-top,0px) 0 0 0;border-radius:0;clip-path:none}.preview-footer{padding-bottom:calc(18px + env(safe-area-inset-bottom,0px))}.sub-sheet{max-width:100%}}@keyframes m3e-fade-out{from{opacity:1}to{opacity:0}}@keyframes m3e-sheet-down{from{transform:translate3d(0,0,0);opacity:1}to{transform:translate3d(0,100%,0);opacity:0}}`
 ];
 nt([
@@ -35808,7 +35865,7 @@ nt([
   U(".folder-dialog-surface")
 ], Ve.prototype, "_folderSurfaceEl", 2);
 nt([
-  Ou({ passive: !0 })
+  Lu({ passive: !0 })
 ], Ve.prototype, "_onTrackScroll", 1);
 Ve = nt([
   H("m3e-gallery-card")
@@ -35823,14 +35880,14 @@ function Ke(e, t = {}) {
 function ye(e, t, i) {
   return Math.max(t, Math.min(i, e));
 }
-function Zl(e, t, i) {
+function ql(e, t, i) {
   const s = ye((i - e) / (t - e), 0, 1);
   return s * s * (3 - 2 * s);
 }
-function Ep(e) {
+function Cp(e) {
   return e < 0.5 ? 4 * e * e * e : 1 - Math.pow(-2 * e + 2, 3) / 2;
 }
-function wl(e) {
+function xl(e) {
   const t = e.replace("#", "").trim(), i = t.length === 3 ? t.split("").map((n) => n + n).join("") : t.slice(0, 6), s = parseInt(i, 16);
   return Number.isFinite(s) ? {
     r: (s >> 16 & 255) / 255,
@@ -35840,9 +35897,9 @@ function wl(e) {
 }
 function Ss(e, t) {
   const i = String(e ?? "").trim();
-  if (!i) return wl(t);
+  if (!i) return xl(t);
   if (i.startsWith("#"))
-    return wl(i);
+    return xl(i);
   const s = i.match(
     /^rgba?\(\s*([\d.]+)(%?)\s*[,\s]\s*([\d.]+)(%?)\s*[,\s]\s*([\d.]+)(%?)/i
   );
@@ -35857,23 +35914,23 @@ function Ss(e, t) {
       b: n(s[5], s[6])
     };
   }
-  return wl(t);
+  return xl(t);
 }
-function Tp(e) {
+function Mp(e) {
   const t = "#6750A4", i = "#CAC4D0";
   if (!e || typeof window > "u")
     return { activeColor: t, inactiveColor: i };
   const s = window.getComputedStyle(e), n = s.getPropertyValue("--md-sys-color-primary").trim() || s.getPropertyValue("--primary-color").trim() || t, o = s.getPropertyValue("--md-sys-color-outline-variant").trim() || s.getPropertyValue("--divider-color").trim() || i;
   return { activeColor: n, inactiveColor: o };
 }
-function kr() {
+function Sr() {
   return typeof window < "u" && typeof window.matchMedia == "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 function qn(e, t, i) {
   const s = ye(i, 0, 1), n = (c) => Math.pow(c, 2.2), o = (c) => Math.round(Math.pow(ye(c, 0, 1), 1 / 2.2) * 255), a = o(n(e.r) + (n(t.r) - n(e.r)) * s), r = o(n(e.g) + (n(t.g) - n(e.g)) * s), l = o(n(e.b) + (n(t.b) - n(e.b)) * s);
   return `rgb(${a}, ${r}, ${l})`;
 }
-class Gl {
+class Kl {
   constructor(t, i = 260, s = 24, n = 1) {
     this.stiffness = i, this.damping = s, this.mass = n, this.velocity = 0, this.value = t, this.target = t;
   }
@@ -35907,7 +35964,7 @@ class By {
       this._rafId = window.requestAnimationFrame(this._tick);
     }, this._count = Math.max(1, Math.floor(i.count)), this._dotRadius = i.dotRadius ?? 4, this._activeRadius = i.activeRadius ?? 6.5, this._gap = i.gap ?? 18, this._onSelect = i.onSelect, this._inactiveRgb = Ss(i.inactiveColor, "#CAC4D0"), this._activeRgb = Ss(i.activeColor, "#6750A4"), this._activeCss = qn(this._activeRgb, this._activeRgb, 1);
     const s = ye(i.initialIndex ?? 0, 0, Math.max(0, this._count - 1));
-    this._spring = new Gl(s, 230, 21), this._padX = Math.ceil(this._activeRadius * 2.4);
+    this._spring = new Kl(s, 230, 21), this._padX = Math.ceil(this._activeRadius * 2.4);
     const n = Math.ceil(this._activeRadius * 4.4), o = this._padX * 2 + Math.max(0, this._count - 1) * this._gap;
     this._centerY = n / 2;
     const a = `m3e-liquid-goo-${++Fy}`;
@@ -35994,7 +36051,7 @@ class By {
   setProgress(t, i = !1) {
     if (this._destroyed) return;
     const s = ye(t, 0, Math.max(0, this._count - 1));
-    if (i || kr()) {
+    if (i || Sr()) {
       this._spring.snap(s), this._stopLoop(), this._renderFrame();
       return;
     }
@@ -36026,14 +36083,14 @@ class By {
   _renderFrame() {
     const t = ye(this._spring.value, 0, Math.max(0, this._count - 1)), i = Math.abs(this._spring.velocity), s = Math.round(t);
     for (let h = 0; h < this._count; h++) {
-      const u = Math.abs(t - h), m = 1 - Zl(0, 1.15, u), f = this._dotRadius * (1 + 0.14 * m), _ = qn(this._inactiveRgb, this._activeRgb, m), v = this._baseDots[h];
+      const u = Math.abs(t - h), m = 1 - ql(0, 1.15, u), f = this._dotRadius * (1 + 0.14 * m), _ = qn(this._inactiveRgb, this._activeRgb, m), v = this._baseDots[h];
       v.setAttribute("r", f.toFixed(2)), v.setAttribute("fill", _);
-      const x = 1 - Zl(0, 0.92, u), y = this._activeRadius * 0.78 * x;
+      const x = 1 - ql(0, 0.92, u), y = this._activeRadius * 0.78 * x;
       this._wellDots[h].setAttribute("r", y.toFixed(2));
       const S = h === s, k = this._hitTargets[h];
       k.setAttribute("aria-selected", S ? "true" : "false"), k.setAttribute("tabindex", S ? "0" : "-1");
     }
-    const n = t - Math.floor(t), a = Math.sin(n * Math.PI) * 0.34, r = Math.min(0.45, i * 0.045), l = kr() ? 0 : a + r, c = this._activeRadius * (1 + l), d = ye(
+    const n = t - Math.floor(t), a = Math.sin(n * Math.PI) * 0.34, r = Math.min(0.45, i * 0.045), l = Sr() ? 0 : a + r, c = this._activeRadius * (1 + l), d = ye(
       this._activeRadius * this._activeRadius / Math.max(0.1, c),
       this._activeRadius * 0.62,
       this._activeRadius
@@ -36041,7 +36098,7 @@ class By {
     this._bubble.setAttribute("cx", this._dotX(t).toFixed(2)), this._bubble.setAttribute("rx", c.toFixed(2)), this._bubble.setAttribute("ry", d.toFixed(2));
   }
 }
-const $l = 380, Sl = 28, kl = 210, Cl = 22;
+const wl = 380, $l = 28, Sl = 210, kl = 22;
 class Hy {
   constructor(t, i) {
     this._direction = 1, this._dots = [], this._hitTargets = [], this._rafId = null, this._lastTime = 0, this._destroyed = !1, this._tick = (d) => {
@@ -36051,7 +36108,7 @@ class Hy {
       }
       const h = Math.max(1e-3, (d - this._lastTime) / 1e3);
       this._lastTime = d;
-      const u = this._direction >= 0 ? $l : kl, m = this._direction >= 0 ? Sl : Cl, f = this._direction >= 0 ? kl : $l, _ = this._direction >= 0 ? Cl : Sl;
+      const u = this._direction >= 0 ? wl : Sl, m = this._direction >= 0 ? $l : kl, f = this._direction >= 0 ? Sl : wl, _ = this._direction >= 0 ? kl : $l;
       if (this._rightSpring.step(h, u, m), this._leftSpring.step(h, f, _), this._renderFrame(), this._leftSpring.isSettled() && this._rightSpring.isSettled()) {
         this._leftSpring.snap(this._leftSpring.target), this._rightSpring.snap(this._rightSpring.target), this._renderFrame(), this._rafId = null;
         return;
@@ -36059,7 +36116,7 @@ class Hy {
       this._rafId = window.requestAnimationFrame(this._tick);
     }, this._count = Math.max(1, Math.floor(i.count)), this._dotRadius = i.dotRadius ?? 4, this._activeRadius = i.activeRadius ?? 6, this._gap = i.gap ?? 18, this._onSelect = i.onSelect, this._inactiveRgb = Ss(i.inactiveColor, "#CAC4D0"), this._activeRgb = Ss(i.activeColor, "#6750A4"), this._activeCss = qn(this._activeRgb, this._activeRgb, 1);
     const s = ye(i.initialIndex ?? 0, 0, Math.max(0, this._count - 1));
-    this._lastProgress = s, this._leftSpring = new Gl(s, kl, Cl), this._rightSpring = new Gl(s, $l, Sl), this._padX = Math.ceil(this._activeRadius * 2.2);
+    this._lastProgress = s, this._leftSpring = new Kl(s, Sl, kl), this._rightSpring = new Kl(s, wl, $l), this._padX = Math.ceil(this._activeRadius * 2.2);
     const n = Math.ceil(this._activeRadius * 4), o = this._padX * 2 + Math.max(0, this._count - 1) * this._gap;
     this._centerY = n / 2, this.svg = Ke("svg", {
       class: "m3e-indicator-svg m3e-worm-svg",
@@ -36114,7 +36171,7 @@ class Hy {
   setProgress(t, i = !1) {
     if (this._destroyed) return;
     const s = ye(t, 0, Math.max(0, this._count - 1));
-    if (i || kr()) {
+    if (i || Sr()) {
       this._lastProgress = s, this._leftSpring.snap(s), this._rightSpring.snap(s), this._stopLoop(), this._renderFrame();
       return;
     }
@@ -36122,7 +36179,7 @@ class Hy {
     Math.abs(n) > 5e-4 && (this._direction = n > 0 ? 1 : -1), this._lastProgress = s;
     const o = Math.floor(s), a = s - o;
     if (a > 1e-4 && a < 0.9999) {
-      const r = o + Ep(ye(a / 0.65, 0, 1)), l = o + Ep(ye((a - 0.35) / 0.65, 0, 1));
+      const r = o + Cp(ye(a / 0.65, 0, 1)), l = o + Cp(ye((a - 0.35) / 0.65, 0, 1));
       this._rightSpring.target = r, this._leftSpring.target = l;
     } else {
       const r = Math.round(s);
@@ -36157,31 +36214,31 @@ class Hy {
       Math.max(this._leftSpring.value, this._rightSpring.value),
       0,
       Math.max(0, this._count - 1)
-    ), s = Math.max(0, i - t), n = kr() ? 1 : 1 - Math.min(0.24, s * 0.13), o = this._activeRadius * n, a = this._dotX(t) - o, r = this._dotX(i) + o, l = Math.max(o * 2, r - a), c = o * 2;
+    ), s = Math.max(0, i - t), n = Sr() ? 1 : 1 - Math.min(0.24, s * 0.13), o = this._activeRadius * n, a = this._dotX(t) - o, r = this._dotX(i) + o, l = Math.max(o * 2, r - a), c = o * 2;
     this._worm.setAttribute("x", a.toFixed(2)), this._worm.setAttribute("y", (this._centerY - o).toFixed(2)), this._worm.setAttribute("width", l.toFixed(2)), this._worm.setAttribute("height", c.toFixed(2)), this._worm.setAttribute("rx", o.toFixed(2)), this._worm.setAttribute("ry", o.toFixed(2));
     const d = Math.round((t + i) / 2);
     for (let h = 0; h < this._count; h++) {
       let u = 0;
       h < t ? u = t - h : h > i && (u = h - i);
-      const m = 1 - Zl(0, 0.9, u), f = this._dotRadius * (1 + 0.16 * m), _ = qn(this._inactiveRgb, this._activeRgb, m), v = this._dots[h];
+      const m = 1 - ql(0, 0.9, u), f = this._dotRadius * (1 + 0.16 * m), _ = qn(this._inactiveRgb, this._activeRgb, m), v = this._dots[h];
       v.setAttribute("r", f.toFixed(2)), v.setAttribute("fill", _);
       const x = h === d, y = this._hitTargets[h];
       y.setAttribute("aria-selected", x ? "true" : "false"), y.setAttribute("tabindex", x ? "0" : "-1");
     }
   }
 }
-var jy = Object.defineProperty, Uy = Object.getOwnPropertyDescriptor, qi = (e, t, i, s) => {
+var jy = Object.defineProperty, Uy = Object.getOwnPropertyDescriptor, Ki = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? Uy(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && jy(t, i, n), n;
 };
-let Ml = null;
+let Cl = null;
 function Vy() {
-  if (!Ml) {
+  if (!Cl) {
     const e = window.loadCardHelpers;
-    Ml = e ? e().catch(() => null) : Promise.resolve(null);
+    Cl = e ? e().catch(() => null) : Promise.resolve(null);
   }
-  return Ml;
+  return Cl;
 }
 function nr(e, t) {
   const i = String(e.condition ?? "state").toLowerCase();
@@ -36235,7 +36292,7 @@ function Ky(e) {
   }
   return !1;
 }
-let di = class extends B {
+let pi = class extends B {
   constructor() {
     super(...arguments), this.editMode = !1, this._activeIndex = 0, this._visibleIndices = [], this._trackHeight = null, this._indicatorHidden = !1, this._cardCache = /* @__PURE__ */ new Map(), this._indicator = null, this._indicatorSig = "", this._hasInitialScrolled = !1, this._stride = 0, this._resizeObserver = null, this._slideHeightObserver = null, this._scrollEndTimer = null, this._resetTimer = null, this._autoHideTimer = null, this._suppressStateSync = !1, this._programmaticTarget = null, this._mouseDragging = !1, this._mouseStartX = 0, this._mouseStartScroll = 0, this._mouseMoved = !1, this._onTrackScroll = () => {
       this._revealIndicatorAndScheduleHide();
@@ -36472,7 +36529,7 @@ let di = class extends B {
     if (this._indicator && this._indicatorSig === n)
       return;
     this._destroyIndicator();
-    const { activeColor: o, inactiveColor: a } = Tp(this), r = {
+    const { activeColor: o, inactiveColor: a } = Mp(this), r = {
       count: t,
       initialIndex: ye(this._activeIndex, 0, t - 1),
       activeColor: o,
@@ -36485,7 +36542,7 @@ let di = class extends B {
   }
   _syncIndicatorColors() {
     if (!this._indicator) return;
-    const { activeColor: e, inactiveColor: t } = Tp(this);
+    const { activeColor: e, inactiveColor: t } = Mp(this);
     this._indicator.updateColors(e, t);
   }
   _destroyIndicator() {
@@ -36654,52 +36711,52 @@ let di = class extends B {
     `;
   }
 };
-di.styles = [
+pi.styles = [
   Y,
   F`:host{display:block;width:100%;--m3e-swipe-bleed-x:6px;--m3e-swipe-bleed-top:6px;--m3e-swipe-bleed-bottom:12px}.swipe-shell{position:relative;display:flex;flex-direction:column;gap:8px;width:100%}.swipe-track{display:flex;flex-direction:row;align-items:stretch;gap:var(--_swipe-gap,12px);width:calc(100% + var(--m3e-swipe-bleed-x) * 2);margin:calc(-1 * var(--m3e-swipe-bleed-top)) calc(-1 * var(--m3e-swipe-bleed-x)) calc(-1 * var(--m3e-swipe-bleed-bottom));padding:var(--m3e-swipe-bleed-top) calc(var(--m3e-swipe-bleed-x) + var(--_swipe-peek,0px)) var(--m3e-swipe-bleed-bottom);scroll-padding-inline:calc(var(--m3e-swipe-bleed-x) + var(--_swipe-peek,0px));overflow-x:auto;overflow-y:visible;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;box-sizing:border-box}.swipe-track::-webkit-scrollbar{display:none}.swipe-track.is-auto-height{align-items:flex-start;overflow-y:hidden;transition:height 320ms cubic-bezier(0.2,0,0,1)}.swipe-track.is-mouse-dragging{scroll-snap-type:none;cursor:grabbing;user-select:none}.swipe-slide{flex:0 0 100%;width:100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;box-sizing:border-box}.indicator-bar{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:24px;opacity:1;pointer-events:auto;transition:opacity 150ms cubic-bezier(0.2,0,0,1),transform 150ms cubic-bezier(0.2,0,0,1)}.indicator-bar.is-hidden{opacity:0;transform:scale(0.94);pointer-events:none;transition:opacity 220ms cubic-bezier(0.2,0,0,1),transform 220ms cubic-bezier(0.2,0,0,1)}.indicator-bar.is-overlay{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);width:auto;padding:2px 8px;border-radius:9999px;background:color-mix( in srgb,var(--md-sys-color-surface-container,#1e1f24) 76%,transparent );backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);z-index:1}.indicator-bar.is-overlay.is-hidden{transform:translateX(-50%) scale(0.94)}.indicator-mount{display:inline-flex;align-items:center;justify-content:center;line-height:0}.edit-nav-btn{appearance:none;border:0;width:28px;height:28px;border-radius:9999px;background:var(--md-sys-color-surface-container-high);color:var(--md-sys-color-on-surface);display:grid;place-items:center;cursor:pointer;padding:0;--mdc-icon-size:18px}.edit-nav-btn:disabled{opacity:0.35;cursor:default}.empty-swipe{display:flex;align-items:center;justify-content:center;gap:10px;min-height:88px;border-radius:28px;background:var(--md-sys-color-surface-container-low);color:var(--md-sys-color-on-surface-variant);font-size:14px;font-weight:500}@media (prefers-reduced-motion:reduce){.swipe-track.is-auto-height,.indicator-bar{transition:none}}`
 ];
-qi([
+Ki([
   w({ attribute: !1 })
-], di.prototype, "hass", 2);
-qi([
+], pi.prototype, "hass", 2);
+Ki([
   w({ type: Boolean })
-], di.prototype, "editMode", 2);
-qi([
+], pi.prototype, "editMode", 2);
+Ki([
   b()
-], di.prototype, "_config", 2);
-qi([
+], pi.prototype, "_config", 2);
+Ki([
   b()
-], di.prototype, "_activeIndex", 2);
-qi([
+], pi.prototype, "_activeIndex", 2);
+Ki([
   b()
-], di.prototype, "_visibleIndices", 2);
-qi([
+], pi.prototype, "_visibleIndices", 2);
+Ki([
   b()
-], di.prototype, "_trackHeight", 2);
-qi([
+], pi.prototype, "_trackHeight", 2);
+Ki([
   b()
-], di.prototype, "_indicatorHidden", 2);
-qi([
+], pi.prototype, "_indicatorHidden", 2);
+Ki([
   U(".swipe-track")
-], di.prototype, "_trackEl", 2);
-qi([
+], pi.prototype, "_trackEl", 2);
+Ki([
   U(".indicator-mount")
-], di.prototype, "_indicatorMountEl", 2);
-di = qi([
+], pi.prototype, "_indicatorMountEl", 2);
+pi = Ki([
   H("m3e-swipe-card")
-], di);
+], pi);
 var Zy = Object.defineProperty, Gy = Object.getOwnPropertyDescriptor, $n = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? Gy(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && Zy(t, i, n), n;
 };
-let El = null;
+let Ml = null;
 function Yy() {
-  if (!El) {
+  if (!Ml) {
     const e = window.loadCardHelpers;
-    El = e ? e().catch(() => null) : Promise.resolve(null);
+    Ml = e ? e().catch(() => null) : Promise.resolve(null);
   }
-  return El;
+  return Ml;
 }
 const Xo = [
   "mdi:heart-outline",
@@ -36707,7 +36764,7 @@ const Xo = [
   "mdi:lightbulb-outline",
   "mdi:thermometer"
 ];
-function Tl(e, t) {
+function El(e, t) {
   const i = e.grid_options;
   let s;
   if (i?.columns === "full" ? s = 12 : typeof i?.columns == "number" && Number.isFinite(i.columns) && (s = i.columns), s === void 0 && t && typeof t.getGridOptions == "function")
@@ -36926,7 +36983,7 @@ let ns = class extends B {
     const n = document.createElement("div");
     n.className = "tabs-cards-grid edit-mode", this._editModeEls = [], this._cardWrappers = [];
     for (let d = 0; d < i.length; d++) {
-      const h = t[d], u = i[d], { cols: m, rows: f } = Tl(h, u), _ = document.createElement("div");
+      const h = t[d], u = i[d], { cols: m, rows: f } = El(h, u), _ = document.createElement("div");
       _.className = "card", _.style.gridColumn = `span ${m}`, _.style.gridRow = f ? `span ${f}` : "";
       const v = document.createElement("hui-card-edit-mode");
       v.hass = this.hass, v.lovelace = {
@@ -36991,14 +37048,14 @@ let ns = class extends B {
     }), n.addEventListener("ll-copy-card", (d) => {
       d.stopPropagation();
       const h = c(d), u = this._config?.tabs[e]?.cards ?? [];
-      h < 0 || h >= u.length || Sr(u[h]);
+      h < 0 || h >= u.length || $r(u[h]);
     }), n.addEventListener("ll-cut-card", (d) => {
       d.stopPropagation();
       const h = c(d), u = [...this._config?.tabs[e]?.cards ?? []];
-      h < 0 || h >= u.length || (Sr(u[h]), u.splice(h, 1), this._persistTabCards(e, u));
+      h < 0 || h >= u.length || ($r(u[h]), u.splice(h, 1), this._persistTabCards(e, u));
     }), n.addEventListener("ll-paste-card", (d) => {
       d.stopPropagation();
-      const h = Qh();
+      const h = eu();
       if (!h) return;
       const u = [...this._config?.tabs[e]?.cards ?? [], h];
       this._persistTabCards(e, u);
@@ -37016,7 +37073,7 @@ let ns = class extends B {
       m[u] = f;
       const _ = this._cardWrappers[u], v = this._activeCardEls[u];
       if (_) {
-        const { cols: x, rows: y } = Tl(f, v);
+        const { cols: x, rows: y } = El(f, v);
         _.style.gridColumn = `span ${x}`, _.style.gridRow = y ? `span ${y}` : "";
       }
       this._lastRenderedKey = `${e}|preview|${JSON.stringify(m)}`, this._persistTabCards(e, m, !1);
@@ -37037,7 +37094,7 @@ let ns = class extends B {
         const a = document.createElement("div");
         a.className = "tabs-cards-grid";
         for (let r = 0; r < o.length; r++) {
-          const { cols: l, rows: c } = Tl(s[r], o[r]), d = document.createElement("div");
+          const { cols: l, rows: c } = El(s[r], o[r]), d = document.createElement("div");
           d.className = "card", d.style.gridColumn = `span ${l}`, c && (d.style.gridRow = `span ${c}`), d.appendChild(o[r]), a.appendChild(d);
         }
         t.replaceChildren(a);
@@ -37469,7 +37526,7 @@ const t0 = [
   "active",
   "charging"
 ];
-function Pp(e) {
+function Ep(e) {
   return String(e?.language ?? "it").toLowerCase().startsWith("it");
 }
 function Ks(e, t) {
@@ -37485,7 +37542,7 @@ function i0(e, t) {
     month: "short"
   }).format(new Date(e));
 }
-function Ip(e) {
+function Tp(e) {
   const t = Math.max(1, Math.round(e / 6e4)), i = Math.floor(t / 60), s = t % 60;
   return i > 0 && s > 0 ? `${i}h ${s}m` : i > 0 ? `${i}h` : `${s}m`;
 }
@@ -37593,7 +37650,7 @@ let Ts = class extends B {
     if (!this.hass || !this._config?.entity || this._loading || typeof this.hass.callWS != "function")
       return;
     this._loading = !0, this._lastFetchMs = Date.now();
-    const e = this._hours, t = Date.now(), i = t - e * 36e5, s = Pp(this.hass) ? "it-IT" : "en-US";
+    const e = this._hours, t = Date.now(), i = t - e * 36e5, s = Ep(this.hass) ? "it-IT" : "en-US";
     try {
       const o = (await this.hass.callWS({
         type: "history/history_during_period",
@@ -37622,7 +37679,7 @@ let Ts = class extends B {
           endMs: i,
           startLabel: Ks(t, s),
           endLabel: Ks(i, s),
-          durationLabel: Ip(i - t),
+          durationLabel: Tp(i - t),
           weight: Math.max(1, i - t),
           active: this._isStateActive(a)
         }
@@ -37644,7 +37701,7 @@ let Ts = class extends B {
       endMs: a.endMs,
       startLabel: Ks(a.startMs, s),
       endLabel: Ks(a.endMs, s),
-      durationLabel: Ip(a.endMs - a.startMs),
+      durationLabel: Tp(a.endMs - a.startMs),
       weight: Math.max(1, Math.round((a.endMs - a.startMs) / 6e4)),
       active: a.active
     }));
@@ -37654,7 +37711,7 @@ let Ts = class extends B {
   }
   render() {
     if (!this.hass || !this._config) return g;
-    const e = this.hass.states[this._config.entity], t = Pp(this.hass), i = t ? "it-IT" : "en-US", s = Ee(
+    const e = this.hass.states[this._config.entity], t = Ep(this.hass), i = t ? "it-IT" : "en-US", s = Ee(
       this.hass,
       e,
       this._config.name,
@@ -37752,13 +37809,13 @@ Ts = Io([
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const Ap = (e, t, i) => {
+const Pp = (e, t, i) => {
   const s = /* @__PURE__ */ new Map();
   for (let n = t; n <= i; n++) s.set(e[n], n);
   return s;
-}, s0 = Ir(class extends Ar {
+}, s0 = Pr(class extends Ir {
   constructor(e) {
-    if (super(e), e.type !== Pr.CHILD) throw Error("repeat() can only be used in text expressions");
+    if (super(e), e.type !== Tr.CHILD) throw Error("repeat() can only be used in text expressions");
   }
   dt(e, t, i) {
     let s;
@@ -37782,22 +37839,22 @@ const Ap = (e, t, i) => {
     else if (r[u] === a[f]) l[f] = Fs(n[u], o[f]), u--, f--;
     else if (r[h] === a[f]) l[f] = Fs(n[h], o[f]), jo(e, l[f + 1], n[h]), h++, f--;
     else if (r[u] === a[m]) l[m] = Fs(n[u], o[m]), jo(e, n[h], n[u]), u--, m++;
-    else if (c === void 0 && (c = Ap(a, m, f), d = Ap(r, h, u)), c.has(r[h])) if (c.has(r[u])) {
+    else if (c === void 0 && (c = Pp(a, m, f), d = Pp(r, h, u)), c.has(r[h])) if (c.has(r[u])) {
       const _ = d.get(a[m]), v = _ !== void 0 ? n[_] : null;
       if (v === null) {
         const x = jo(e, n[h]);
         Fs(x, o[m]), l[m] = x;
       } else l[m] = Fs(v, o[m]), jo(e, n[h], v), n[_] = null;
       m++;
-    } else el(n[u]), u--;
-    else el(n[h]), h++;
+    } else Qr(n[u]), u--;
+    else Qr(n[h]), h++;
     for (; m <= f; ) {
       const _ = jo(e, l[f + 1]);
       Fs(_, o[m]), l[m++] = _;
     }
     for (; h <= u; ) {
       const _ = n[h++];
-      _ !== null && el(_);
+      _ !== null && Qr(_);
     }
     return this.ut = a, Im(e, l), Xi;
   }
@@ -37878,7 +37935,7 @@ let as = class extends B {
     const e = Math.max(1, Math.min(168, Number(this._config.hours_to_show) || 24)), t = Date.now(), i = t - e * 36e5;
     this._loading = !0;
     try {
-      const s = await oh(this.hass, this._config.entity, i, t, {
+      const s = await ah(this.hass, this._config.entity, i, t, {
         hideUnavailable: !!this._config.hide_unavailable
       });
       this._segments = s, this._selectedIdx !== null && this._selectedIdx >= s.length && (this._selectedIdx = null);
@@ -37907,7 +37964,7 @@ let as = class extends B {
   }
   render() {
     if (!this._config) return g;
-    const e = this._entity, t = this._isIt, i = this._lang, s = Ee(this.hass, e, this._config.name, this._config.entity), n = String(e?.state ?? ""), o = ur(this.hass, e, n), a = Nl(e, n), r = Math.max(2, Math.min(12, Number(this._config.max_items) || 5)), l = this._segments.slice(0, r), c = l.reduce((d, h) => Math.max(d, h.durationMs), 1);
+    const e = this._entity, t = this._isIt, i = this._lang, s = Ee(this.hass, e, this._config.name, this._config.entity), n = String(e?.state ?? ""), o = hr(this.hass, e, n), a = Ll(e, n), r = Math.max(2, Math.min(12, Number(this._config.max_items) || 5)), l = this._segments.slice(0, r), c = l.reduce((d, h) => Math.max(d, h.durationMs), 1);
     return p`
       <ha-card class="ms-card ${this._config.transparent ? "is-transparent" : ""}">
         <button
@@ -37949,7 +38006,7 @@ let as = class extends B {
                         </span>
                         <span class="v-info">
                           <span class="v-state">${d.label}</span>
-                          <span class="v-dur">${mr(d.durationMs)}</span>
+                          <span class="v-dur">${ur(d.durationMs)}</span>
                         </span>
                       </button>
                     `;
@@ -38022,7 +38079,7 @@ function or(e, t, i, s, n) {
   const a = s * Math.PI / 180, r = n * Math.PI / 180, l = e + i * Math.cos(a), c = t + i * Math.sin(a), d = e + i * Math.cos(r), h = t + i * Math.sin(r), u = o > 180 ? 1 : 0;
   return `M ${l.toFixed(2)} ${c.toFixed(2)} A ${i} ${i} 0 ${u} 1 ${d.toFixed(2)} ${h.toFixed(2)}`;
 }
-function zp(e, t, i, s, n, o, a, r) {
+function Ip(e, t, i, s, n, o, a, r) {
   const l = n - s;
   if (l <= 0.5) return "";
   if (o <= 0.05) return or(e, t, i, s, n);
@@ -38049,11 +38106,11 @@ function gs(e) {
   const i = t.split(":").map((s) => Number(s) || 0);
   return i.length === 3 ? i[0] * 3600 + i[1] * 60 + i[2] : i.length === 2 ? i[0] * 60 + i[1] : i[0] || 0;
 }
-function Pl(e) {
+function Tl(e) {
   const t = Math.max(0, Math.round(e)), i = Math.floor(t / 3600), s = Math.floor(t % 3600 / 60), n = t % 60, o = (a) => String(a).padStart(2, "0");
   return `${o(i)}:${o(s)}:${o(n)}`;
 }
-function Dp(e) {
+function Ap(e) {
   const t = Math.max(0, Math.ceil(e)), i = Math.floor(t / 3600), s = Math.floor(t % 3600 / 60), n = t % 60, o = (a) => String(a).padStart(2, "0");
   return i > 0 ? `${i}:${o(s)}:${o(n)}` : `${o(s)}:${o(n)}`;
 }
@@ -38073,7 +38130,7 @@ function d0(e) {
   const t = String(e.attributes.friendly_name || e.entity_id);
   return t.replace(/\s*(next timer|timers|timer|prossimo timer)\s*$/i, "").trim() || t;
 }
-function Op(e) {
+function zp(e) {
   const t = e.entity_id.toLowerCase();
   if (!t.startsWith("sensor.") || t.includes("alarm") || t.includes("allarme") || t.includes("sveglia") || t.includes("reminder") || t.includes("promemoria"))
     return !1;
@@ -38087,7 +38144,7 @@ function Op(e) {
   }
   return !1;
 }
-function Lp(e) {
+function Dp(e) {
   const t = e.attributes;
   if (Array.isArray(t.timers)) {
     const s = t.timers[0];
@@ -38097,7 +38154,7 @@ function Lp(e) {
   const i = e.entity_id.toLowerCase();
   return i.startsWith("sensor.") && i.endsWith("_timers") && t.timers !== void 0;
 }
-function Rp(e) {
+function Op(e) {
   const t = e.entity_id.toLowerCase(), i = e.attributes;
   return !!(Array.isArray(i.active_timers) || t.startsWith("assist_satellite.") && (i.timers !== void 0 || i.finishes_at !== void 0) || t.startsWith("sensor.") && (t.includes("assist") || t.includes("voice") || t.includes("satellite")) && (t.includes("timer") || i.finishes_at !== void 0 || Array.isArray(i.timers)));
 }
@@ -38170,7 +38227,7 @@ let Ae = class extends B {
       i?.trim() && t.add(i.trim());
     if (this._config.auto_detect)
       for (const [i, s] of Object.entries(e.states))
-        (this._config.include_ha_timers !== !1 && i.startsWith("timer.") || this._config.include_alexa !== !1 && Op(s) || this._config.include_google_home !== !1 && Lp(s) || this._config.include_voice_assist !== !1 && Rp(s)) && t.add(i);
+        (this._config.include_ha_timers !== !1 && i.startsWith("timer.") || this._config.include_alexa !== !1 && zp(s) || this._config.include_google_home !== !1 && Dp(s) || this._config.include_voice_assist !== !1 && Op(s)) && t.add(i);
     return Array.from(t);
   }
   shouldUpdate(e) {
@@ -38239,7 +38296,7 @@ let Ae = class extends B {
         const o = Number(n.dataset.sweep ?? "0");
         o > 0.5 && n.setAttribute(
           "d",
-          zp(50, 50, 40, -90, -90 + o, 2.8, 10, this._wavePhase)
+          Ip(50, 50, 40, -90, -90 + o, 2.8, 10, this._wavePhase)
         );
       }), this._waveRafId = window.requestAnimationFrame(t);
     };
@@ -38365,7 +38422,7 @@ let Ae = class extends B {
         canDeleteNative: !1
       }];
     }
-    if (Op(e)) {
+    if (zp(e)) {
       const n = [];
       let o = s.sorted_active;
       if (typeof o == "string" && o.trim())
@@ -38435,7 +38492,7 @@ let Ae = class extends B {
       }
       return n;
     }
-    if (Lp(e)) {
+    if (Dp(e)) {
       const n = [], o = Array.isArray(s.timers) ? s.timers : [];
       for (const a of o) {
         const r = String(a.status ?? "").toLowerCase();
@@ -38492,7 +38549,7 @@ let Ae = class extends B {
       }
       return n;
     }
-    if (Rp(e)) {
+    if (Op(e)) {
       const n = [], o = Array.isArray(s.active_timers) ? s.active_timers : Array.isArray(s.timers) ? s.timers : [];
       for (const a of o) {
         const r = Li(a.finishes_at) ?? Li(a.finish_time) ?? (typeof a.seconds_left == "number" ? t + a.seconds_left * 1e3 : null), l = Math.max(
@@ -38671,7 +38728,7 @@ let Ae = class extends B {
       }
       this._popupOpen = !1, this._stopPopupRingRaf();
     }
-    this._seedPopup(e, t), this._popupOpen = !0, this._syncTicker(), this._isClosing = !1, await this.updateComplete, this._dialogEl && ni(this._dialogEl, this._surfaceEl ?? null, {
+    this._seedPopup(e, t), this._popupOpen = !0, this._syncTicker(), this._isClosing = !1, await this.updateComplete, this._dialogEl && oi(this._dialogEl, this._surfaceEl ?? null, {
       originRect: i,
       onRequestClose: () => this._closePopup(),
       onForceReset: () => {
@@ -38680,7 +38737,7 @@ let Ae = class extends B {
     });
   }
   _closePopup() {
-    !this._dialogEl || this._isClosing || (this._isClosing = !0, oi(this._dialogEl, this._surfaceEl ?? null, () => {
+    !this._dialogEl || this._isClosing || (this._isClosing = !0, ai(this._dialogEl, this._surfaceEl ?? null, () => {
       this._popupOpen = !1, this._stopPopupRingRaf(), this._isClosing = !1;
     }));
   }
@@ -38691,7 +38748,7 @@ let Ae = class extends B {
         this._pending.start(`popup:${e.id}`, e.state), await this.hass.callService("timer", "pause", { entity_id: e.entityId });
       else {
         const t = this._kpDigitsToSeconds(this._kpDigits), i = { entity_id: e.entityId };
-        this._durationDirty && t > 0 && (i.duration = Pl(t), this._durationDirty = !1), this._pending.start(`popup:${e.id}`, e.state), await this.hass.callService("timer", "start", i);
+        this._durationDirty && t > 0 && (i.duration = Tl(t), this._durationDirty = !1), this._pending.start(`popup:${e.id}`, e.state), await this.hass.callService("timer", "start", i);
       }
   }
   async _handlePopupCancel() {
@@ -38711,12 +38768,12 @@ let Ae = class extends B {
     const i = this._popupTimer, s = this._durationDirty || !i ? this._kpDigitsToSeconds(this._kpDigits) : i.state === "active" || i.state === "paused" ? Math.ceil(i.remainingSec) : Math.ceil(i.durationSec), n = Math.max(1, Math.min(86399, t ? e : s + e));
     this._kpDigits = this._secondsToKpDigits(n), this._durationDirty = !0, this._popupMode === "edit" && this.hass && i?.nativeControllable && i.state === "active" && (await this.hass.callService("timer", "start", {
       entity_id: i.entityId,
-      duration: Pl(n)
+      duration: Tl(n)
     }), this._durationDirty = !1);
   }
   async _handleSaveHelper(e = !1) {
     if (!this.hass || this._saving) return;
-    const t = this._isItalian(), i = Math.max(1, this._kpDigitsToSeconds(this._kpDigits)), s = Pl(i), n = this._editName.trim() || (t ? "Nuovo Timer" : "New Timer");
+    const t = this._isItalian(), i = Math.max(1, this._kpDigitsToSeconds(this._kpDigits)), s = Tl(i), n = this._editName.trim() || (t ? "Nuovo Timer" : "New Timer");
     this._saving = !0;
     try {
       if (this._popupMode === "create" && this.hass.callWS) {
@@ -38841,7 +38898,7 @@ let Ae = class extends B {
     ></ha-icon>`;
   }
   _renderTimerTile(e, t) {
-    const i = this._isItalian(), s = e.state === "unavailable", n = e.state === "active", o = e.state === "paused", a = e.state === "ringing", r = this._hasCustomAction(), l = e.nativeControllable || e.canDeleteNative || r || a, c = e.timerName ? e.timerName : this._config?.name && t ? this._config.name : e.deviceName, d = s || a ? 0 : e.state === "idle" ? 1 : Math.min(1, Math.max(0, e.remainingSec / Math.max(1, e.durationSec))), h = this._config?.progress_style ?? "wavy", u = this._config?.size ?? "medium", m = h === "wavy", f = 50, _ = 50, v = 40, x = d * 360, S = d > 0.01 && d < 0.99 ? 20 : 0, k = -90, $ = k + x, C = m ? zp(
+    const i = this._isItalian(), s = e.state === "unavailable", n = e.state === "active", o = e.state === "paused", a = e.state === "ringing", r = this._hasCustomAction(), l = e.nativeControllable || e.canDeleteNative || r || a, c = e.timerName ? e.timerName : this._config?.name && t ? this._config.name : e.deviceName, d = s || a ? 0 : e.state === "idle" ? 1 : Math.min(1, Math.max(0, e.remainingSec / Math.max(1, e.durationSec))), h = this._config?.progress_style ?? "wavy", u = this._config?.size ?? "medium", m = h === "wavy", f = 50, _ = 50, v = 40, x = d * 360, S = d > 0.01 && d < 0.99 ? 20 : 0, k = -90, $ = k + x, C = m ? Ip(
       f,
       _,
       v,
@@ -38995,7 +39052,7 @@ let Ae = class extends B {
       >
         <div
           class="m3e-dialog-surface timer-sheet"
-          @touchmove=${(_) => si(_, this._dialogEl)}
+          @touchmove=${(_) => ni(_, this._dialogEl)}
         >
           <m3e-popup-header
             .hass=${this.hass}
@@ -39023,8 +39080,8 @@ let Ae = class extends B {
                       .continuous=${s}
                     >
                       <div class="readout">
-                        <span class="popup-time">${Dp(a)}</span>
-                        <span class="popup-sub">/ ${Dp(r)}</span>
+                        <span class="popup-time">${Ap(a)}</span>
+                        <span class="popup-sub">/ ${Ap(r)}</span>
                       </div>
                     </m3e-circular-progress>
                   </div>
@@ -39242,7 +39299,7 @@ let Ae = class extends B {
 };
 Ae.styles = [
   Y,
-  ji,
+  Ui,
   F`:host{display:block;width:100%}.timer-carousel{display:flex;align-items:stretch;gap:10px;width:100%;padding:4px 6px 10px;--m3e-scroll-fade-size:12px;box-sizing:border-box;overflow-x:auto;overflow-y:visible;scroll-snap-type:x mandatory;scroll-padding-inline:6px;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}.timer-carousel::-webkit-scrollbar{display:none}.timer-carousel.is-single{overflow:visible}.carousel-slide{scroll-snap-align:start;flex-shrink:0;display:flex}.carousel-slide.is-full{flex:1 1 auto;min-width:0}.carousel-slide.is-half{width:calc(50% - 5px);min-width:220px}.carousel-slide.is-slide-compact{width:clamp(216px,66%,272px)}.carousel-slide.is-slide-wide{width:clamp(256px,80%,320px)}.carousel-slide.is-add-slot{width:58px;flex:0 0 58px;align-items:center;justify-content:center}.transparent-add-btn{appearance:none;border:0;background:transparent;box-shadow:none;padding:0;width:100%;height:100%;min-height:120px;display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}@media (max-width:520px){.carousel-slide.is-half{width:calc(78% - 5px);min-width:210px}}ha-card.timer-root{position:relative;width:100%;container-type:inline-size;display:flex;flex-direction:column;justify-content:space-between;min-height:184px;padding:16px 18px;box-sizing:border-box;overflow:hidden;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;color:var(--md-sys-color-on-surface);transition:transform var(--m3e-spring-spatial-fast,350ms cubic-bezier(0.2,0,0,1)),background-color var(--m3e-spring-effects-default,250ms cubic-bezier(0.2,0,0,1)),color var(--m3e-spring-effects-default,250ms cubic-bezier(0.2,0,0,1))}ha-card.timer-root.is-active{background-color:var(--md-sys-color-primary-container);color:var(--md-sys-color-on-primary-container)}ha-card.timer-root.is-ringing{background-color:var(--md-sys-color-error-container);color:var(--md-sys-color-on-error-container);animation:m3e-ring-pulse 1.1s ease-in-out infinite alternate}@keyframes m3e-ring-pulse{from{transform:scale(1)}to{transform:scale(1.012)}}ha-card.timer-root.is-pressed{transform:scale(var(--m3e-press-scale-tile,0.965))}ha-card.timer-root.is-wide-card.is-pressed{transform:scale(var(--m3e-press-scale-card,0.978))}.state-layer{position:absolute;inset:0;background:transparent;pointer-events:none;transition:background-color var(--m3e-spring-effects-fast,150ms cubic-bezier(0.2,0,0,1))}@media (hover:hover){ha-card.timer-root:hover .state-layer{background-color:color-mix(in srgb,currentColor 8%,transparent)}}.header{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:8px}.title-wrap{display:flex;align-items:center;gap:8px;min-width:0}.leading-icon{--mdc-icon-size:20px;flex-shrink:0;color:var(--md-sys-color-primary)}ha-card.is-active .leading-icon{color:var(--md-sys-color-on-primary-container)}ha-card.is-ringing .leading-icon{color:var(--md-sys-color-on-error-container)}.title{font-size:15px;font-weight:500;line-height:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pasta-layout{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%}.pasta-left{display:flex;flex-direction:column;justify-content:center;gap:4px;min-width:0;flex:1 1 auto;overflow:hidden}.pasta-right{display:flex;align-items:center;gap:8px;flex-shrink:0}.time-value{font-size:clamp(30px,17cqi,48px);font-weight:600;line-height:1.02;letter-spacing:-0.025em;font-variant-numeric:tabular-nums;white-space:nowrap}.time-value.is-long{font-size:clamp(24px,13cqi,36px);letter-spacing:-0.03em}.ring-container{position:relative;width:104px;height:104px;flex-shrink:0;display:grid;place-items:center}.ring-container .ring-svg,.popup-ring .ring-svg{transform:rotate(-90deg)}.readout{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}.m3-progress-ring{position:relative;width:72px;height:72px;flex-shrink:0;display:grid;place-items:center}.ring-svg{width:100%;height:100%;overflow:visible}.ring-track{fill:none;stroke:var(--md-sys-color-surface-container-highest);stroke-width:7.5;stroke-linecap:round}ha-card.is-active .ring-track{stroke:color-mix(in srgb,var(--md-sys-color-on-primary-container) 18%,transparent)}.ring-progress{fill:none;stroke:var(--md-sys-color-primary);stroke-width:7.5;stroke-linecap:round;stroke-linejoin:round}ha-card.is-paused .ring-progress{stroke:var(--md-sys-color-tertiary)}ha-card.is-ringing .ring-progress{stroke:var(--md-sys-color-error)}.ring-center-btn,.ring-center-icon{position:absolute;inset:18%;border:0;border-radius:50%;background:transparent;color:var(--md-sys-color-primary);display:grid;place-items:center;padding:0}.ring-center-btn{cursor:pointer;transition:transform var(--m3e-spring-effects-fast,150ms cubic-bezier(0.2,0,0,1))}.ring-center-btn:active:not(:disabled){transform:scale(0.88)}.ring-center-btn:disabled{opacity:0.38;cursor:not-allowed}ha-card.is-active .ring-center-btn,ha-card.is-active .ring-center-icon{color:var(--md-sys-color-on-primary-container)}ha-card.is-ringing .ring-center-btn,ha-card.is-ringing .ring-center-icon{color:var(--md-sys-color-error)}.ring-center-btn ha-icon,.ring-center-icon ha-icon{--mdc-icon-size:26px}ha-card.timer-root.size-small{padding:12px 14px;min-height:92px}ha-card.timer-root.size-small .leading-icon{--mdc-icon-size:18px}ha-card.timer-root.size-small .title{font-size:13.5px}ha-card.timer-root.size-small .time-value{font-size:clamp(24px,14cqi,34px)}ha-card.timer-root.size-small .time-value.is-long{font-size:clamp(20px,11cqi,26px)}ha-card.timer-root.size-small .m3-progress-ring{width:56px;height:56px}ha-card.timer-root.size-small .ring-track,ha-card.timer-root.size-small .ring-progress{stroke-width:7}ha-card.timer-root.size-small .ring-center-btn ha-icon,ha-card.timer-root.size-small .ring-center-icon ha-icon{--mdc-icon-size:20px}ha-card.timer-root.size-medium{padding:16px 18px;min-height:120px}ha-card.timer-root.size-large{padding:20px 22px;min-height:152px}ha-card.timer-root.size-large .leading-icon{--mdc-icon-size:22px}ha-card.timer-root.size-large .title{font-size:17px}ha-card.timer-root.size-large .time-value{font-size:clamp(36px,20cqi,60px)}ha-card.timer-root.size-large .time-value.is-long{font-size:clamp(28px,15cqi,44px)}ha-card.timer-root.size-large .m3-progress-ring{width:88px;height:88px}ha-card.timer-root.size-large .ring-track,ha-card.timer-root.size-large .ring-progress{stroke-width:8}ha-card.timer-root.size-large .ring-center-btn ha-icon,ha-card.timer-root.size-large .ring-center-icon ha-icon{--mdc-icon-size:32px}.reset-mini-btn{appearance:none;border:0;width:34px;height:52px;border-radius:17px;background:color-mix(in srgb,currentColor 12%,transparent);color:inherit;display:grid;place-items:center;cursor:pointer;transition:transform var(--m3e-spring-spatial-fast),border-radius var(--m3e-spring-spatial-fast)}.reset-mini-btn:active{transform:scale(0.92);border-radius:10px}.reset-mini-btn ha-icon{--mdc-icon-size:18px}.m3-squircle-btn.is-danger{background-color:var(--md-sys-color-error-container);color:var(--md-sys-color-on-error-container)}.footer{position:relative;z-index:1;font-size:12.5px;font-weight:500;color:var(--md-sys-color-on-surface-variant);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}ha-card.is-active .footer{color:var(--md-sys-color-on-primary-container);opacity:0.88}.add-timer-card{justify-content:center;align-items:center}.add-card-inner{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center}.add-fab-circle{width:56px;height:56px;--m3e-fab-radius:16px}.add-fab-circle ha-icon{--mdc-icon-size:28px}.add-title{font-size:15px;font-weight:600}.add-sub{font-size:12px;color:var(--md-sys-color-on-surface-variant)}.timer-sheet{display:flex;flex-direction:column;gap:16px;max-width:440px;width:100%}@media (min-width:768px){dialog.timer-wide-dialog.is-wide-2pane{--m3e-dialog-wide-width:820px;--m3e-pane-cols:minmax(280px,0.95fr) minmax(300px,1.05fr);--m3e-pane-gap:32px}dialog.timer-wide-dialog.is-wide-2pane .timer-sheet{max-width:none}dialog.timer-wide-dialog.is-wide-2pane .timer-keypad-pane{align-self:center}}.sheet-header{display:flex;align-items:flex-start;gap:12px}.sheet-title-col{flex:1 1 auto;min-width:0;min-height:var(--m3e-close-size);display:flex;flex-direction:column;justify-content:center;gap:1px}.sheet-title{font-size:20px;font-weight:500;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sheet-subtitle{font-size:12px;font-weight:500;color:var(--md-sys-color-on-surface-variant);opacity:0.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.icon-circle-btn{appearance:none;border:none;cursor:pointer;width:44px;height:44px;border-radius:9999px;display:grid;place-items:center;background-color:transparent;color:var(--md-sys-color-on-surface);flex-shrink:0;transition:background-color 150ms cubic-bezier(0.2,0,0,1)}.icon-circle-btn:hover{background-color:color-mix(in srgb,currentColor 8%,transparent)}.icon-circle-btn.tonal{background-color:var(--md-sys-color-secondary-container);color:var(--md-sys-color-on-secondary-container)}.popup-hero{display:flex;flex-direction:column;align-items:center;gap:14px}.popup-ring{position:relative;width:148px;height:148px;display:grid;place-items:center}.popup-time{font-size:30px;font-weight:600;font-variant-numeric:tabular-nums}.popup-sub{font-size:12px;color:var(--md-sys-color-on-surface-variant);font-variant-numeric:tabular-nums}.transport-row{display:flex;align-items:center;gap:10px;width:100%}.m3-pill-btn,.m3-squircle-btn{appearance:none;border:none;cursor:pointer;flex:1 1 0;height:50px;padding:0 18px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-family:inherit;font-size:14px;font-weight:600;transition:border-radius 220ms cubic-bezier(0.2,0,0,1),transform 180ms cubic-bezier(0.2,0,0,1),background-color 180ms ease}.m3-pill-btn{border-radius:25px}.m3-pill-btn.is-primary{background-color:var(--md-sys-color-primary);color:var(--md-sys-color-on-primary)}.m3-pill-btn.is-tonal{background-color:var(--md-sys-color-secondary-container);color:var(--md-sys-color-on-secondary-container)}.m3-pill-btn:active:not(:disabled){transform:scale(0.96);border-radius:14px}.m3-squircle-btn{border-radius:16px;background-color:var(--md-sys-color-surface-container-high);color:var(--md-sys-color-on-surface)}.m3-squircle-btn:active:not(:disabled){transform:scale(0.96);border-radius:11px}.m3-squircle-btn:disabled,.m3-pill-btn:disabled{opacity:0.38;cursor:not-allowed}.quick-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}.assist-chip{appearance:none;border:0;background-color:var(--md-sys-color-surface-container-high);color:var(--md-sys-color-on-surface);height:36px;padding:0 14px;border-radius:12px;font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer;transition:transform 180ms cubic-bezier(0.2,0,0,1),border-radius 220ms cubic-bezier(0.2,0,0,1),background-color 160ms ease,color 160ms ease}.assist-chip:active{transform:scale(0.94);border-radius:18px;background-color:var(--md-sys-color-primary-container);color:var(--md-sys-color-on-primary-container)}.keypad-wrap{display:flex;flex-direction:column;align-items:center;gap:12px}.keypad-display{display:flex;align-items:baseline;justify-content:center;gap:10px;font-variant-numeric:tabular-nums}.kp-group{display:inline-flex;align-items:baseline;gap:2px;color:var(--md-sys-color-on-surface-variant);transition:color 180ms ease}.kp-group.has-val{color:var(--md-sys-color-primary)}.kp-num{font-size:40px;font-weight:600;line-height:1;letter-spacing:-0.02em}.kp-unit{font-size:14px;font-weight:500}.keypad-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:264px;width:100%}.kp-key{appearance:none;border:0;height:54px;border-radius:27px;background:var(--md-sys-color-surface-container-high);color:var(--md-sys-color-on-surface);font-family:inherit;font-size:22px;font-weight:500;cursor:pointer;display:grid;place-items:center;transition:transform 180ms cubic-bezier(0.2,0,0,1),border-radius 220ms cubic-bezier(0.2,0,0,1),background-color 140ms ease,color 140ms ease}.kp-key:active{transform:scale(0.92);border-radius:15px;background:var(--md-sys-color-primary-container);color:var(--md-sys-color-on-primary-container)}.kp-key.is-action{background:var(--md-sys-color-secondary-container);color:var(--md-sys-color-on-secondary-container)}.kp-key.is-action ha-icon{--mdc-icon-size:21px}.m3-settings-stack{display:flex;flex-direction:column;gap:14px}.m3-group{display:flex;flex-direction:column;gap:8px}.m3-group-label{font-size:12px;font-weight:600;letter-spacing:0.02em;color:var(--md-sys-color-on-surface-variant);padding-left:4px}.icon-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}.icon-swatch{appearance:none;border:none;cursor:pointer;aspect-ratio:1;border-radius:22px;display:grid;place-items:center;background-color:var(--md-sys-color-surface-container-high);color:var(--md-sys-color-on-surface-variant);transition:border-radius 220ms cubic-bezier(0.2,0,0,1),transform 180ms cubic-bezier(0.2,0,0,1),background-color 180ms ease,color 180ms ease}.icon-swatch.selected{border-radius:12px;background-color:var(--md-sys-color-primary-container);color:var(--md-sys-color-on-primary-container)}.icon-swatch:active{transform:scale(0.9)}.m3-switch-tile{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:18px;background-color:var(--md-sys-color-surface-container-high);cursor:pointer}.field-label{font-size:13.5px;font-weight:600}.field-hint{font-size:12px;color:var(--md-sys-color-on-surface-variant)}.switch-text{display:flex;flex-direction:column;gap:2px}.sheet-footer{display:flex;gap:10px}.footer-secondary{flex:0.7 1 0}.footer-primary{flex:1.3 1 0}`
 ];
 We([
@@ -39318,7 +39375,7 @@ function b0(e, t, i) {
 }
 let Ge = class extends B {
   constructor() {
-    super(...arguments), this._itemsByList = {}, this._completedByList = {}, this._expandedLists = {}, this._expandedCompleted = {}, this._togglingKey = null, this._loading = !1, this._popupOpen = !1, this._isClosing = !1, this._draft = null, this._saving = !1, this._popupError = "", this._lastStateSignature = "", this._fetchInFlight = !1, this._completeTimer = null, this._swipe = new lc(this);
+    super(...arguments), this._itemsByList = {}, this._completedByList = {}, this._expandedLists = {}, this._expandedCompleted = {}, this._togglingKey = null, this._loading = !1, this._popupOpen = !1, this._isClosing = !1, this._draft = null, this._saving = !1, this._popupError = "", this._lastStateSignature = "", this._fetchInFlight = !1, this._completeTimer = null, this._swipe = new ac(this);
   }
   static async getConfigElement() {
     return await Promise.resolve().then(() => $1), document.createElement("m3e-todo-card-editor");
@@ -39511,7 +39568,7 @@ let Ge = class extends B {
     }, this._popupError = "", await this._showDialog(e));
   }
   async _showDialog(e) {
-    this._popupOpen = !0, this._isClosing = !1, await this.updateComplete, this._dialogEl && this._surfaceEl && ni(this._dialogEl, this._surfaceEl, {
+    this._popupOpen = !0, this._isClosing = !1, await this.updateComplete, this._dialogEl && this._surfaceEl && oi(this._dialogEl, this._surfaceEl, {
       originRect: e,
       onRequestClose: () => this._closePopup(),
       onForceReset: () => {
@@ -39520,7 +39577,7 @@ let Ge = class extends B {
     }), this._nameInputEl?.focus();
   }
   _closePopup() {
-    !this._dialogEl || this._isClosing || (this._isClosing = !0, oi(this._dialogEl, this._surfaceEl ?? null, () => {
+    !this._dialogEl || this._isClosing || (this._isClosing = !0, ai(this._dialogEl, this._surfaceEl ?? null, () => {
       this._popupOpen = !1, this._isClosing = !1, this._draft = null;
     }));
   }
@@ -39722,7 +39779,7 @@ let Ge = class extends B {
       >
         <div
           class="m3e-dialog-surface todo-dialog-surface"
-          @touchmove=${(o) => si(o, this._dialogEl)}
+          @touchmove=${(o) => ni(o, this._dialogEl)}
         >
           <m3e-popup-header
             .hass=${this.hass}
@@ -39789,7 +39846,7 @@ let Ge = class extends B {
 };
 Ge.styles = [
   Y,
-  ji,
+  Ui,
   F`ha-card.m3e-card{background:var(--ha-card-background,var(--md-sys-color-surface,#131317));color:var(--md-sys-color-on-surface,#e4e2e7);border-radius:var(--m3e-corner-xl,28px);padding:20px;display:flex;flex-direction:column;gap:16px;box-shadow:var(--ha-card-box-shadow,none);border:var(--ha-card-border-width,0px) solid var(--ha-card-border-color,transparent)}.todo-header{display:flex;align-items:center;justify-content:space-between;gap:12px}.todo-header-text{display:flex;flex-direction:column;min-width:0}.todo-title{margin:0;font-size:20px;font-weight:500;line-height:24px;color:var(--md-sys-color-on-surface,#e4e2e7)}.todo-subtitle{margin:2px 0 0;font-size:14px;line-height:20px;font-variant-numeric:tabular-nums;color:var(--md-sys-color-on-surface-variant,#c5c6d1)}.add-fab-btn{position:relative;overflow:hidden;user-select:none;appearance:none;width:68px;height:48px;border:0;padding:0;border-radius:24px;background:var(--md-sys-color-primary-container,#4c5c92);color:var(--md-sys-color-on-primary-container,#ced7ff);display:grid;place-items:center;flex-shrink:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform var(--m3e-spring-spatial-fast),border-radius 160ms cubic-bezier(0.2,0,0,1),background-color var(--m3e-spring-effects-default),color var(--m3e-spring-effects-default)}.add-fab-btn:hover{background:color-mix( in srgb,var(--md-sys-color-on-primary-container,#ced7ff) 8%,var(--md-sys-color-primary-container,#4c5c92) )}.add-fab-btn.is-pressed,.add-fab-btn:active{transform:scale(0.92);border-radius:16px}.add-fab-btn ha-icon{position:relative;z-index:1;--mdc-icon-size:26px;pointer-events:none}.todo-groups{display:flex;flex-direction:column;gap:12px}.todo-group{display:flex;flex-direction:column}.todo-group-name{font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.todo-group-count{font-size:12px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--md-sys-color-on-surface-variant,#c5c6d1)}.todo-group-collapse-inner{width:calc(100% + 40px);max-width:none;margin-inline:-20px;padding-inline:0;box-sizing:border-box}.todo-items-ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}.swipe-li{position:relative;overflow:hidden;width:100%;padding-inline:20px;box-sizing:border-box;user-select:none;--swipe-progress:0}.swipe-actions{position:absolute;top:0;bottom:0;right:20px;display:flex;align-items:center;gap:6px;padding-left:8px}.swipe-action-btn{appearance:none;border:none;width:48px;height:48px;border-radius:9999px;display:grid;place-items:center;cursor:pointer;opacity:var(--swipe-progress,0);transform:scale(calc(0.65 + 0.35 * var(--swipe-progress,0)));transition:transform var(--m3e-spring-spatial-fast,350ms cubic-bezier(0.34,1.45,0.64,1)),opacity 180ms cubic-bezier(0.2,0,0,1)}.swipe-action-btn.edit{background:var(--md-sys-color-secondary-container,#40465c);color:var(--md-sys-color-on-secondary-container,#afb4ce)}.swipe-action-btn.delete{background:var(--md-sys-color-primary-container,#4c5c92);color:var(--md-sys-color-on-primary-container,#ced7ff)}.swipe-row{position:relative;z-index:1;min-height:54px;padding:8px 8px 8px 16px;background:var(--md-sys-color-surface-container-high,#292a2e);color:var(--md-sys-color-on-surface,#e4e2e7);display:flex;align-items:center;justify-content:space-between;gap:8px;touch-action:pan-y;cursor:pointer;transition:transform var(--m3e-spring-spatial-fast,350ms cubic-bezier(0.34,1.45,0.64,1)),background-color 180ms cubic-bezier(0.2,0,0,1)}.swipe-row:hover{background:var(--md-sys-color-surface-container-highest,#343438)}.swipe-row.is-checked-row{background:var(--md-sys-color-secondary-container,#40465c);color:var(--md-sys-color-on-secondary-container,#afb4ce)}.swipe-row.is-completed-item{background:var(--md-sys-color-surface-container,#1f1f23);color:var(--md-sys-color-on-surface-variant,#c5c6d1)}.swipe-row.is-completed-item:hover{background:var(--md-sys-color-surface-container-high,#292a2e)}.completed-sub{display:flex;flex-direction:column;margin-top:2px}.completed-header{appearance:none;border:none;width:calc(100% - 40px);margin-inline:20px;box-sizing:border-box;min-height:44px;padding:6px 16px;background:var(--md-sys-color-surface-container,#1f1f23);color:var(--md-sys-color-on-surface-variant,#c5c6d1);display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;font-size:13px;font-weight:500;transition:border-radius 320ms cubic-bezier(0.2,0,0,1),background-color 180ms cubic-bezier(0.2,0,0,1)}.completed-header:hover{background:var(--md-sys-color-surface-container-high,#292a2e)}.completed-header-label{display:flex;align-items:center;gap:10px;min-width:0;overflow:hidden;--mdc-icon-size:18px}.radius-mid{border-radius:4px}.radius-bottom{border-radius:4px 4px 20px 20px}.row-text-col{display:flex;flex-direction:column;flex:1;min-width:0}.row-title{font-size:14.5px;font-weight:600;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row-title.line-through{text-decoration:line-through}.row-meta{font-size:12px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--md-sys-color-on-surface-variant,#c5c6d1)}.empty-state{min-height:56px;padding:12px 16px;border-radius:20px;background:var(--md-sys-color-surface-container-low,#1b1b1f);color:var(--md-sys-color-on-surface-variant,#c5c6d1);display:flex;align-items:center;gap:12px;font-size:14px}.todo-dialog-surface{padding:20px 20px 24px;display:flex;flex-direction:column;gap:16px}.popup-header{display:flex;align-items:center;justify-content:space-between;gap:8px}.popup-header-left{display:flex;align-items:center;gap:4px;min-width:0}.popup-close-btn{margin-left:-8px}.popup-title{margin:0;font-size:20px;font-weight:500;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.popup-save-btn{appearance:none;border:none;min-height:40px;padding:0 18px;border-radius:9999px;background:var(--md-sys-color-primary-container,#4c5c92);color:var(--md-sys-color-on-primary-container,#ced7ff);font-size:14px;font-weight:500;cursor:pointer;transition:transform var(--m3e-spring-spatial-fast,350ms cubic-bezier(0.34,1.45,0.64,1))}.popup-save-btn:active:not(:disabled){transform:scale(0.95)}.list-pills-row{display:flex;flex-wrap:wrap;gap:8px}.list-select-pill{appearance:none;border:none;min-height:36px;padding:0 12px;border-radius:12px;background:var(--md-sys-color-surface-container-high,#292a2e);color:var(--md-sys-color-on-surface-variant,#c5c6d1);font-size:12.5px;font-weight:500;display:flex;align-items:center;gap:6px;cursor:pointer;--mdc-icon-size:16px}.list-select-pill.active{border-radius:9999px;background:var(--md-sys-color-secondary-container,#40465c);color:var(--md-sys-color-on-secondary-container,#afb4ce)}.field-group{display:flex;flex-direction:column;gap:4px}.m3-filled-field{background:var(--md-sys-color-surface-container-highest,#343438);border-radius:4px 4px 0 0;border-bottom:1px solid var(--md-sys-color-on-surface-variant,#c5c6d1);padding:8px 16px 6px;min-height:56px;display:flex;flex-direction:column;justify-content:center}.m3-filled-field:focus-within{border-bottom:2px solid var(--md-sys-color-primary,#b5c4ff)}.m3-field-label{font-size:12px;font-weight:500;color:var(--md-sys-color-on-surface-variant,#c5c6d1)}.m3-filled-field:focus-within .m3-field-label{color:var(--md-sys-color-primary,#b5c4ff)}.m3-filled-field input{width:100%;background:transparent;border:0;outline:none;padding:2px 0 0;font-size:16px;font-weight:500;color:var(--md-sys-color-on-surface,#e4e2e7);font-family:inherit}.field-hint{font-size:12px;font-weight:500;color:var(--md-sys-color-on-surface-variant,#c5c6d1);padding:0 16px}.popup-error{font-size:13px;color:var(--md-sys-color-error,#ffb4ab)}`
 ];
 mt([
@@ -39892,7 +39949,7 @@ let Kt = class extends B {
     super.connectedCallback(), this._ensureFeatures();
   }
   _ensureFeatures() {
-    (this._config?.features?.length ?? 0) > 0 && !this._featuresLoaded && Ph().then((e) => {
+    (this._config?.features?.length ?? 0) > 0 && !this._featuresLoaded && Ih().then((e) => {
       e && (this._featuresLoaded = !0);
     });
   }
@@ -39974,7 +40031,7 @@ let Kt = class extends B {
   }
   _toggle() {
     if (!(!this.hass || !this._config || this._isUnavailable)) {
-      if (wr(this._config.confirm_toggle, this._isOn)) {
+      if (xr(this._config.confirm_toggle, this._isOn)) {
         this._pendingConfirmFn = () => this._executeToggle(), this._confirmOpen = !0;
         return;
       }
@@ -40012,7 +40069,7 @@ let Kt = class extends B {
   }
   _setState(e) {
     if (!(!this.hass || !this._config || this._isUnavailable) && e !== this._isOn) {
-      if (wr(this._config.confirm_toggle, this._isOn)) {
+      if (xr(this._config.confirm_toggle, this._isOn)) {
         this._pendingConfirmFn = () => this._executeSetState(e), this._confirmOpen = !0;
         return;
       }
@@ -40146,11 +40203,11 @@ let Kt = class extends B {
         ${u ? p`
               <div
                 class="features-wrap"
-                @click=${Zi}
-                @pointerdown=${Zi}
-                @pointermove=${Zi}
-                @pointerup=${Zi}
-                @contextmenu=${Zi}
+                @click=${Gi}
+                @pointerdown=${Gi}
+                @pointermove=${Gi}
+                @pointerup=${Gi}
+                @contextmenu=${Gi}
               >
                 <hui-card-features
                   .hass=${this.hass}
@@ -40279,7 +40336,7 @@ let Kt = class extends B {
       </m3e-dialog>
 
       ${(() => {
-      const f = J(this.hass) === "it", _ = uc(
+      const f = J(this.hass) === "it", _ = pc(
         f,
         t,
         this._isOn,
@@ -41039,10 +41096,10 @@ function so(e, t) {
   const i = t?.attributes;
   return !e.startsWith("sensor.") || !i ? !1 : "device_tracker_id" in i && Array.isArray(i.next_departures_lines);
 }
-function Cr(e, t) {
+function kr(e, t) {
   return E0(e, t) || so(e, t) || e.startsWith("sensor.") && e.toLowerCase().includes("gtfs");
 }
-function Il(e, t) {
+function Pl(e, t) {
   if (t)
     return [`/local/gtfs2/${t}`];
   if (!e || !e.endsWith(".json") || e.endsWith("estimated.json"))
@@ -41050,7 +41107,7 @@ function Il(e, t) {
   const i = e.replace(/_route\.json$/, "").replace(/\.json$/, "");
   return [`${i}_estimated.json`, `${i}estimated.json`];
 }
-function Yl(e, t, i) {
+function Zl(e, t, i) {
   const s = e?.states?.[t]?.attributes ?? {}, n = j(i?.positions_url), o = j(i?.route_url);
   if (so(t, e?.states?.[t])) {
     const y = [], S = /* @__PURE__ */ new Set();
@@ -41059,7 +41116,7 @@ function Yl(e, t, i) {
       y.push({
         routeUrl: $,
         positionsUrl: C,
-        estimatedPositionsUrls: Il(C || $),
+        estimatedPositionsUrls: Pl(C || $),
         legUrl: null,
         routeKey: t,
         lineHint: ""
@@ -41077,7 +41134,7 @@ function Yl(e, t, i) {
       y.push({
         routeUrl: R,
         positionsUrl: T,
-        estimatedPositionsUrls: Il(T || R),
+        estimatedPositionsUrls: Pl(T || R),
         legUrl: null,
         routeKey: I,
         lineHint: M
@@ -41090,7 +41147,7 @@ function Yl(e, t, i) {
   m || (r ? m = `/local/gtfs2/${r}` : !a && d && h !== "" && (m = `/local/gtfs2/${_s(d)}_${_s(h)}.json`));
   let f = o || null;
   f || (a ? f = `/local/gtfs2/${a}` : r ? f = `/local/gtfs2/${r.replace(/\.json$/, "_route.json")}` : d && h !== "" ? f = `/local/gtfs2/${_s(d)}_${_s(h)}_route.json` : n && (f = n.replace(/\.json$/, "_route.json")));
-  const _ = Il(m || f, l), v = c ? `/local/gtfs2/${c}` : null, x = u && h !== "" ? `${u}:${h}` : t;
+  const _ = Pl(m || f, l), v = c ? `/local/gtfs2/${c}` : null, x = u && h !== "" ? `${u}:${h}` : t;
   return !f && !m && !v && _.length === 0 ? [] : [{ routeUrl: f, positionsUrl: m, estimatedPositionsUrls: _, legUrl: v, routeKey: x, lineHint: u }];
 }
 const Jo = /* @__PURE__ */ new Map();
@@ -41125,7 +41182,7 @@ function T0(e) {
   const t = String(e).trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
   return t ? Number(t[1]) * 3600 + Number(t[2]) * 60 + Number(t[3] || 0) : null;
 }
-function iu(e, t, i, s) {
+function su(e, t, i, s) {
   if (!e || typeof e != "object") return null;
   const n = e.features;
   if (!Array.isArray(n)) return null;
@@ -41164,7 +41221,7 @@ function iu(e, t, i, s) {
   } else l.length >= 2 && (c = l.map((u) => [u.lat, u.lon]));
   return c.length === 0 && l.length === 0 ? null : { key: t, url: i, line: o, coords: c, stops: l };
 }
-function Np(e, t = "", i = !1) {
+function Lp(e, t = "", i = !1) {
   if (!e || typeof e != "object") return [];
   const s = e.features;
   if (!Array.isArray(s)) return [];
@@ -41202,7 +41259,7 @@ function P0(e) {
     s.set(String(n), j(o?.name ?? n).toLowerCase());
   return !Object.keys(i).length && !s.size ? null : { trips: i, names: s };
 }
-function Gi(e) {
+function Yi(e) {
   return String(e ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 function pa(e, t, i, s, n = 0) {
@@ -41234,19 +41291,19 @@ function ar(e, t) {
   let d = pa(i, l, a, r, c + 1);
   return d < 0 && (d = i.length - 1), d <= c ? i : i.slice(c, d + 1);
 }
-function Xl(e) {
+function Gl(e) {
   const t = /* @__PURE__ */ new Map();
   if (e && typeof e == "object" && !Array.isArray(e))
     for (const [i, s] of Object.entries(e)) {
-      const n = { key: `p:${Gi(i)}`, name: String(i) };
+      const n = { key: `p:${Yi(i)}`, name: String(i) };
       for (const o of [i, ...Array.isArray(s) ? s : [s]]) {
-        const a = Gi(o);
+        const a = Yi(o);
         a && !t.has(a) && t.set(a, n);
       }
     }
-  return (i) => t.get(Gi(i)) || { key: Gi(i), name: i };
+  return (i) => t.get(Yi(i)) || { key: Yi(i), name: i };
 }
-function su(e, t, i, s = 3) {
+function nu(e, t, i, s = 3) {
   const n = /* @__PURE__ */ new Map();
   for (const c of t)
     c.stops.forEach((d, h) => {
@@ -41310,7 +41367,7 @@ var I0 = Object.defineProperty, A0 = Object.getOwnPropertyDescriptor, Me = (e, t
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && I0(t, i, n), n;
 };
-function Al(e, t) {
+function Il(e, t) {
   if (typeof e == "string") {
     const i = e.trim().toLowerCase();
     if (i.includes("tram") || i.includes("light")) return "mdi:tram";
@@ -41376,7 +41433,7 @@ function zt(e) {
   const t = Number(e);
   return Number.isFinite(t) && Math.abs(t) > 1e-4 ? t : void 0;
 }
-const Fp = 5;
+const Rp = 5;
 let be = class extends B {
   constructor() {
     super(...arguments), this._nowMs = Date.now(), this._viewMode = "journeys", this._selectedLine = null, this._selectedTripKey = null, this._showPrevious = !1, this._stopCollapsed = {}, this._popupOpen = !1, this._isClosing = !1, this._sheetMode = "departure", this._activeDep = null, this._activeDepId = null, this._activeJourney = null, this._refreshState = "idle", this._haMapReady = !1, this._mapFocusLine = null, this._mapSelection = null, this._liveVehicles = [], this._routeMap = /* @__PURE__ */ new Map(), this._legMap = /* @__PURE__ */ new Map(), this._creepTick = 0, this._identityCache = /* @__PURE__ */ new Map(), this._gpsAnchorMap = /* @__PURE__ */ new Map(), this._lastGeoSig = "", this._lastRouteFetchAt = 0, this._scrolledDepKey = null, this._mapMarkerElCache = /* @__PURE__ */ new Map(), this._mapLocationMeta = /* @__PURE__ */ new Map(), this._haMapFitted = !1, this._latestLineMetas = [], this._onHaMapLocationClicked = (e) => {
@@ -41408,11 +41465,11 @@ let be = class extends B {
     }), this._stopCollapsed = s, i.length > 0 && !t.length ? this._viewMode = "stops" : this._config.trips && this._config.trips.length > 0 ? this._viewMode = "journeys" : i.length > 0 ? this._viewMode = "stops" : this._viewMode = "journeys";
   }
   _normalizeStops(e) {
-    return e ? Array.isArray(e.stops) && e.stops.length > 0 ? e.stops.map((t) => typeof t == "string" ? { entity: t } : t).filter((t) => !!t.entity).slice(0, Fp) : [] : [];
+    return e ? Array.isArray(e.stops) && e.stops.length > 0 ? e.stops.map((t) => typeof t == "string" ? { entity: t } : t).filter((t) => !!t.entity).slice(0, Rp) : [] : [];
   }
   _resolveStopEntries() {
     const e = this._normalizeStops(this._config);
-    return e.length > 0 ? e : this.hass ? this._normalizeEntries(this._config).filter((t) => so(t.entity, this.hass.states[t.entity])).slice(0, Fp).map((t) => ({ entity: t.entity })) : [];
+    return e.length > 0 ? e : this.hass ? this._normalizeEntries(this._config).filter((t) => so(t.entity, this.hass.states[t.entity])).slice(0, Rp).map((t) => ({ entity: t.entity })) : [];
   }
   _toggleStopCollapse(e, t) {
     W("selection"), this._stopCollapsed = {
@@ -41439,7 +41496,7 @@ let be = class extends B {
     return await Promise.resolve().then(() => A1), document.createElement("m3e-transit-card-editor");
   }
   static getStubConfig(e) {
-    const t = e ? Object.keys(e.states).filter((i) => Cr(i, e.states[i])).slice(0, 3) : [];
+    const t = e ? Object.keys(e.states).filter((i) => kr(i, e.states[i])).slice(0, 3) : [];
     return {
       type: "custom:m3e-transit-card",
       entities: t.length ? t : ["sensor.gtfs2_stop"],
@@ -41451,7 +41508,7 @@ let be = class extends B {
     };
   }
   static getEntitySuggestion(e, t) {
-    return Cr(t, e.states[t]) ? {
+    return kr(t, e.states[t]) ? {
       config: {
         type: "custom:m3e-transit-card",
         entities: [t],
@@ -41482,7 +41539,7 @@ let be = class extends B {
       for (const n of this._normalizeStops(this._config))
         n.entity && !i.has(n.entity) && (i.add(n.entity), t.push({ entity: n.entity }));
       const s = t.map((n) => {
-        const o = Yl(this.hass, n.entity, {
+        const o = Zl(this.hass, n.entity, {
           positions_url: n.positions_url || this._config?.positions_url,
           route_url: n.route_url || this._config?.route_url
         });
@@ -41533,7 +41590,7 @@ let be = class extends B {
       r.entity && !i.has(r.entity) && (i.add(r.entity), t.push({ entity: r.entity }));
     const s = /* @__PURE__ */ new Map(), n = [], o = [];
     for (const r of t) {
-      const l = Yl(this.hass, r.entity, {
+      const l = Zl(this.hass, r.entity, {
         positions_url: r.positions_url || this._config.positions_url,
         route_url: r.route_url || this._config.route_url
       });
@@ -41571,12 +41628,12 @@ let be = class extends B {
       await Promise.all(
         Array.from(s.entries()).map(async ([d, h]) => {
           const u = await na(d, c);
-          let m = u ? Np(u, h.lineHint, h.primaryIsEstimated) : [];
+          let m = u ? Lp(u, h.lineHint, h.primaryIsEstimated) : [];
           if (m.length === 0 && h.fallbacks.length > 0)
             for (const f of h.fallbacks) {
               const _ = await na(f, c);
               if (!_) continue;
-              const v = Np(_, h.lineHint, !0);
+              const v = Lp(_, h.lineHint, !0);
               if (v.length > 0) {
                 m = v;
                 break;
@@ -41597,7 +41654,7 @@ let be = class extends B {
         n.map(async (l) => {
           const c = await na(l.url, e ? 1e4 : 18e5);
           if (!c) return;
-          const d = iu(c, l.keys[1] || l.keys[0], l.url, l.lineHint);
+          const d = su(c, l.keys[1] || l.keys[0], l.url, l.lineHint);
           if (d) {
             for (const h of l.keys)
               h && r.set(h, d);
@@ -41851,7 +41908,7 @@ let be = class extends B {
         d.color,
         j(u.route_route_color ?? u.route_color),
         j(u.route_route_text_color ?? u.route_text_color)
-      ), k = Al(
+      ), k = Il(
         u.route_route_type ?? u.route_type ?? u.route_type_name,
         j(u.icon) || m?.modeIcon
       );
@@ -41903,7 +41960,7 @@ let be = class extends B {
           d.color,
           E.route_color,
           E.route_text_color
-        ), ke = Al(
+        ), ke = Il(
           E.route_type ?? u.route_route_type,
           E.icon ?? j(u.icon)
         );
@@ -41939,8 +41996,8 @@ let be = class extends B {
         typeof E.delay_minutes == "number" && Number.isFinite(E.delay_minutes) ? (ot = Math.round(E.delay_minutes), At = !0) : typeof E.delay_realtime == "number" && Number.isFinite(E.delay_realtime) ? (ot = Math.round(E.delay_realtime / 60), At = !0) : typeof E.delay_rt == "number" && Number.isFinite(E.delay_rt) ? (ot = Math.abs(E.delay_rt) > 60 ? Math.round(E.delay_rt / 60) : Math.round(E.delay_rt), At = !0) : typeof E.delay == "number" && Number.isFinite(E.delay) && (ot = Math.abs(E.delay) > 60 ? Math.round(E.delay / 60) : Math.round(E.delay), At = !0);
         const Xe = !!(E.real_time || E.is_realtime || E.departure_realtime || At);
         Xe && (r = !0);
-        let gi = "scheduled";
-        E.cancelled ? gi = "cancelled" : E.not_stopping ? gi = "not_stopping" : Xe && ot > 0 ? gi = "delayed" : Xe && ot < 0 ? gi = "early" : Xe && (gi = "on_time");
+        let _i = "scheduled";
+        E.cancelled ? _i = "cancelled" : E.not_stopping ? _i = "not_stopping" : Xe && ot > 0 ? _i = "delayed" : Xe && ot < 0 ? _i = "early" : Xe && (_i = "on_time");
         const Qt = E.alerts?.[0], Lo = j(typeof Qt == "string" ? Qt : Qt?.text || Qt?.header_text);
         Lo && n.add(`${G}: ${Lo}`);
         const Ro = Zs(me), kn = Zs(E.scheduled_time || E.departure_time || E.departure), Aa = E.no_alighting ? void 0 : Zs(E.arrival_realtime || E.arrival_time || E.arrival), za = this._resolvePlaceAlias(
@@ -41980,7 +42037,7 @@ let be = class extends B {
           scheduledClock: kn,
           arrivalClock: Aa,
           durationMin: E.duration_min,
-          statusKind: gi,
+          statusKind: _i,
           deltaMin: Math.abs(ot),
           signedDeltaMin: ot,
           shortTurnStop: E.short_turn_stop,
@@ -42048,7 +42105,7 @@ let be = class extends B {
           entityId: h.entityId
         });
       }), i;
-    const a = Xl(this._config?.places), r = [], l = /* @__PURE__ */ new Set();
+    const a = Gl(this._config?.places), r = [], l = /* @__PURE__ */ new Set();
     for (const h of t) {
       if (l.has(h.entityId)) continue;
       l.add(h.entityId);
@@ -42069,22 +42126,22 @@ let be = class extends B {
         ]
       });
     }
-    const c = su(
+    const c = nu(
       s,
       r,
       a,
       this._config?.max_changes ?? 3
     ), d = (h, u, m, f) => {
       if (h.length < 2) return h;
-      const _ = Gi(u), v = Gi(m);
+      const _ = Yi(u), v = Yi(m);
       let x = 0;
-      if (f !== void 0 && f >= 0 && f < h.length && Gi(h[f].name) === _)
+      if (f !== void 0 && f >= 0 && f < h.length && Yi(h[f].name) === _)
         x = f;
       else {
-        const k = h.findIndex(($) => Gi($.name) === _);
+        const k = h.findIndex(($) => Yi($.name) === _);
         x = k >= 0 ? k : 0;
       }
-      const y = h.findIndex((k, $) => $ > x && Gi(k.name) === v), S = y > x ? y : h.length - 1;
+      const y = h.findIndex((k, $) => $ > x && Yi(k.name) === v), S = y > x ? y : h.length - 1;
       return h.slice(x, S + 1);
     };
     for (const h of c) {
@@ -42938,7 +42995,7 @@ let be = class extends B {
           void 0,
           y.route_color,
           y.route_text_color
-        ), M = Al(
+        ), M = Il(
           y.route_type ?? l.route_route_type,
           y.icon ?? j(l.icon)
         ), P = y.departure_realtime || y.departure_time || y.departure, I = qe(P, this._nowMs), T = typeof y.minutes == "number" && !Number.isNaN(y.minutes) ? Math.round(y.minutes) : I !== null ? Math.round((I - this._nowMs) / 6e4) : 0;
@@ -43414,7 +43471,7 @@ var D0 = Object.defineProperty, O0 = Object.getOwnPropertyDescriptor, Rs = (e, t
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && D0(t, i, n), n;
 };
-let Mr = class extends B {
+let Cr = class extends B {
   constructor() {
     super(...arguments), this._onChanged = (e) => {
       if (!this._config) return;
@@ -43500,13 +43557,13 @@ let Mr = class extends B {
 };
 Rs([
   w({ attribute: !1 })
-], Mr.prototype, "hass", 2);
+], Cr.prototype, "hass", 2);
 Rs([
   b()
-], Mr.prototype, "_config", 2);
-Mr = Rs([
+], Cr.prototype, "_config", 2);
+Cr = Rs([
   H("m3e-timeline-feature-editor")
-], Mr);
+], Cr);
 let dn = class extends B {
   static getStubConfig() {
     return {
@@ -43574,7 +43631,7 @@ Rs([
 dn = Rs([
   H("m3e-timeline-feature")
 ], dn);
-const L0 = "0.1.0-alpha.136";
+const L0 = "0.1.0-alpha.137";
 typeof console < "u" && typeof window < "u" && console.info(
   `%c M3E-CARDS %c v${L0} `,
   "color:#062e6f;background:#a8c7fa;font-weight:700;border-radius:4px 0 0 4px;padding:1px 6px;",
@@ -43584,12 +43641,12 @@ ry();
 function Fe(e) {
   return e.split(".")[0] ?? "";
 }
-function nu(e, t) {
+function ou(e, t) {
   if (Fe(t) !== "light") return !1;
   const i = e?.states?.[t]?.attributes?.entity_id;
   return Array.isArray(i) && i.length > 0;
 }
-function ou(e, t) {
+function au(e, t) {
   if (Fe(t) !== "sensor") return !1;
   const i = e?.states?.[t];
   if (!i) return !1;
@@ -43662,7 +43719,7 @@ const R0 = /* @__PURE__ */ new Set([
 function oe(e) {
   window.customCards = window.customCards || [], window.customCards.some((t) => t.type === e.type) || window.customCards.push(e);
 }
-function au(e) {
+function ru(e) {
   window.customBadges = window.customBadges || [], window.customBadges.some((t) => t.type === e.type) || window.customBadges.push(e);
 }
 const j0 = /* @__PURE__ */ new Set([
@@ -43743,7 +43800,7 @@ oe({
   name: "Light Control (All on / All off)",
   description: "Google Home–style dual-choice pill switch with sliding indicator to turn on/off lights or all home lights.",
   preview: !0,
-  getEntitySuggestion: (e, t) => nu(e, t) ? {
+  getEntitySuggestion: (e, t) => ou(e, t) ? {
     config: { type: "custom:m3e-light-control-card", entities: [t] }
   } : null
 });
@@ -43752,9 +43809,9 @@ oe({
   name: "Light Group Card",
   description: "Google Home–style expandable light group bar with aggregate brightness slider and 2-column child light grid.",
   preview: !0,
-  getEntitySuggestion: (e, t) => nu(e, t) ? { config: { type: "custom:m3e-light-group-card", entity: t } } : null
+  getEntitySuggestion: (e, t) => ou(e, t) ? { config: { type: "custom:m3e-light-group-card", entity: t } } : null
 });
-const ru = {
+const lu = {
   type: "m3e-assist-card",
   name: "Assist & Mode Bar",
   description: 'Google Home–style "Ask Home" Assist bar with a left Home/Away input_select mode selector.',
@@ -43764,8 +43821,8 @@ const ru = {
     return i !== "input_select" && i !== "select" ? null : { config: { type: "custom:m3e-assist-card", entity: t } };
   }
 };
-oe(ru);
-au(ru);
+oe(lu);
+ru(lu);
 oe({
   type: "m3e-glance-card",
   name: "At a Glance Strip",
@@ -43798,7 +43855,7 @@ oe({
   name: "Plant Card",
   description: "Coplanar Material 3 Expressive plant monitor card supporting Olen/homeassistant-plant (optimal ranges & thresholds) and standalone individual sensors.",
   preview: !0,
-  getEntitySuggestion: Hi.getEntitySuggestion
+  getEntitySuggestion: ji.getEntitySuggestion
 });
 oe({
   type: "m3e-thermostat-card",
@@ -43813,7 +43870,7 @@ oe({
   description: "Google Home–style comparison card to list and compare multiple sensors side-by-side with customizable header icon and title.",
   preview: !0,
   getEntitySuggestion: (e, t) => {
-    if (!ou(e, t)) return null;
+    if (!au(e, t)) return null;
     const i = String(e?.states?.[t]?.attributes?.friendly_name ?? "").trim();
     return {
       config: {
@@ -43871,7 +43928,7 @@ oe({
   name: "History Card",
   description: "Fitbit–style Material 3 Expressive history card with Week/Month capsule bar carousel, cumulative stats, touch swipe, and multi-sensor line/dot analytics.",
   preview: !0,
-  getEntitySuggestion: (e, t) => !ou(e, t) && Fe(t) !== "counter" ? null : {
+  getEntitySuggestion: (e, t) => !au(e, t) && Fe(t) !== "counter" ? null : {
     config: {
       type: "custom:m3e-history-card",
       entity: t,
@@ -44076,22 +44133,22 @@ typeof window < "u" && (window.customCardFeatures = window.customCardFeatures ||
     return !!(i?.entity_id || s?.entity_id);
   }
 }));
-const lu = {
+const cu = {
   type: "m3e-status-badge",
   name: "Status Badge",
   description: "Compact Material 3 Expressive status badge (Glance Mini, Split Tonal Pill, Minimal Dot, Squircle Alert) for dashboard headers or compact grids.",
   preview: !0,
   getEntitySuggestion: (e, t) => H0.has(Fe(t)) ? { config: { type: "custom:m3e-status-badge", entity: t } } : null
 };
-au(lu);
-oe(lu);
+ru(cu);
+oe(cu);
 oe({
   type: "m3e-goal-card",
   name: "Goal Card",
   description: "Material 3 Expressive goal tracker card (sleep duration & stages, steps, water, custom targets) with connected stepper, dashed typical ranges and tune sub-sheet.",
   preview: !0
 });
-var V0 = Object.defineProperty, W0 = Object.getOwnPropertyDescriptor, bc = (e, t, i, s) => {
+var V0 = Object.defineProperty, W0 = Object.getOwnPropertyDescriptor, gc = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? W0(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && V0(t, i, n), n;
@@ -44225,13 +44282,13 @@ let no = class extends B {
   }
 };
 no.styles = F`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}ha-expansion-panel{display:block;--expansion-panel-summary-padding:0 16px;--expansion-panel-content-padding:0}.panel-body{padding:12px 16px 16px}`;
-bc([
+gc([
   w({ attribute: !1 })
 ], no.prototype, "hass", 2);
-bc([
+gc([
   b()
 ], no.prototype, "_config", 2);
-no = bc([
+no = gc([
   H("m3e-alarm-card-editor")
 ], no);
 const q0 = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
@@ -44240,7 +44297,7 @@ const q0 = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
     return no;
   }
 }, Symbol.toStringTag, { value: "Module" }));
-var K0 = Object.defineProperty, Z0 = Object.getOwnPropertyDescriptor, vc = (e, t, i, s) => {
+var K0 = Object.defineProperty, Z0 = Object.getOwnPropertyDescriptor, _c = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? Z0(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && K0(t, i, n), n;
@@ -44359,13 +44416,13 @@ let oo = class extends B {
   }
 };
 oo.styles = F`.editor-root{display:flex;flex-direction:column;gap:12px}`;
-vc([
+_c([
   w({ attribute: !1 })
 ], oo.prototype, "hass", 2);
-vc([
+_c([
   b()
 ], oo.prototype, "_config", 2);
-oo = vc([
+oo = _c([
   H("m3e-calendar-card-editor")
 ], oo);
 const G0 = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
@@ -44374,7 +44431,7 @@ const G0 = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
     return oo;
   }
 }, Symbol.toStringTag, { value: "Module" }));
-var Y0 = Object.defineProperty, X0 = Object.getOwnPropertyDescriptor, yc = (e, t, i, s) => {
+var Y0 = Object.defineProperty, X0 = Object.getOwnPropertyDescriptor, bc = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? X0(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && Y0(t, i, n), n;
@@ -44519,13 +44576,13 @@ let ao = class extends B {
   }
 };
 ao.styles = F`.editor-root{display:flex;flex-direction:column;gap:12px}`;
-yc([
+bc([
   w({ attribute: !1 })
 ], ao.prototype, "hass", 2);
-yc([
+bc([
   b()
 ], ao.prototype, "_config", 2);
-ao = yc([
+ao = bc([
   H("m3e-camera-card-editor")
 ], ao);
 const J0 = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
@@ -44534,7 +44591,7 @@ const J0 = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
     return ao;
   }
 }, Symbol.toStringTag, { value: "Module" }));
-var Q0 = Object.defineProperty, ex = Object.getOwnPropertyDescriptor, xc = (e, t, i, s) => {
+var Q0 = Object.defineProperty, ex = Object.getOwnPropertyDescriptor, vc = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? ex(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && Q0(t, i, n), n;
@@ -44814,13 +44871,13 @@ let ro = class extends B {
   }
 };
 ro.styles = F`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}ha-expansion-panel{display:block;--expansion-panel-content-padding:0}.panel-body{padding:12px 16px 16px}.items-body{display:flex;flex-direction:column;gap:12px}.item-card{padding:12px;border-radius:var(--ha-border-radius-lg,16px);border:1px solid var(--divider-color,var(--outline-color));display:flex;flex-direction:column;gap:10px}.item-card-head{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600;color:var(--secondary-text-color)}.del-btn{color:var(--error-color,#ba1a1a)}`;
-xc([
+vc([
   w({ attribute: !1 })
 ], ro.prototype, "hass", 2);
-xc([
+vc([
   b()
 ], ro.prototype, "_config", 2);
-ro = xc([
+ro = vc([
   H("m3e-distribution-card-editor")
 ], ro);
 const tx = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
@@ -44829,7 +44886,7 @@ const tx = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
     return ro;
   }
 }, Symbol.toStringTag, { value: "Module" }));
-var ix = Object.defineProperty, sx = Object.getOwnPropertyDescriptor, wc = (e, t, i, s) => {
+var ix = Object.defineProperty, sx = Object.getOwnPropertyDescriptor, yc = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? sx(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && ix(t, i, n), n;
@@ -44960,13 +45017,13 @@ let lo = class extends B {
   }
 };
 lo.styles = F`.editor-root{display:flex;flex-direction:column;gap:12px}`;
-wc([
+yc([
   w({ attribute: !1 })
 ], lo.prototype, "hass", 2);
-wc([
+yc([
   b()
 ], lo.prototype, "_config", 2);
-lo = wc([
+lo = yc([
   H("m3e-find-card-editor")
 ], lo);
 const nx = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
@@ -44980,7 +45037,7 @@ var ox = Object.defineProperty, ax = Object.getOwnPropertyDescriptor, Pa = (e, t
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && ox(t, i, n), n;
 };
-function zl(e) {
+function Al(e) {
   return Array.isArray(e) ? e.map((t) => typeof t == "string" ? { entity: t } : { ...t }) : [];
 }
 let Ps = class extends B {
@@ -45045,7 +45102,7 @@ let Ps = class extends B {
       ...e,
       extra_buttons: Array.isArray(e.extra_buttons) ? [...e.extra_buttons] : [],
       toggles: Array.isArray(e.toggles) ? [...e.toggles] : [],
-      selectors: zl(e.selectors)
+      selectors: Al(e.selectors)
     };
   }
   get _isIt() {
@@ -45069,7 +45126,7 @@ let Ps = class extends B {
   }
   _updateSelector(e, t) {
     if (!this._config) return;
-    const i = zl(this._config.selectors), s = { ...i[e], ...t };
+    const i = Al(this._config.selectors), s = { ...i[e], ...t };
     s.name || delete s.name, s.icon || delete s.icon, i[e] = s, this._emit({ ...this._config, selectors: i });
   }
   _updateButton(e, t) {
@@ -45081,7 +45138,7 @@ let Ps = class extends B {
   }
   render() {
     if (!this.hass || !this._config) return g;
-    const e = this._isIt, t = this._config.toggles ?? [], i = zl(this._config.selectors), s = this._config.extra_buttons ?? [], n = [
+    const e = this._isIt, t = this._config.toggles ?? [], i = Al(this._config.selectors), s = this._config.extra_buttons ?? [], n = [
       ...this.embedded ? [] : [{ name: "entity", required: !0, selector: { entity: { domain: ["remote", "media_player"] } } }],
       { name: "media_player_entity", selector: { entity: { domain: "media_player" } } },
       ...this.embedded ? [] : [
@@ -45499,7 +45556,7 @@ Ao([
 Is = Ao([
   H("m3e-feature-sub-editor")
 ], Is);
-var dx = Object.defineProperty, px = Object.getOwnPropertyDescriptor, $c = (e, t, i, s) => {
+var dx = Object.defineProperty, px = Object.getOwnPropertyDescriptor, xc = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? px(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && dx(t, i, n), n;
@@ -46058,16 +46115,16 @@ let va = class extends B {
   }
 };
 va.styles = F`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}.panel-body{padding:12px;display:flex;flex-direction:column;gap:10px}.list-header{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:500;color:var(--secondary-text-color)}.add-btn{border:0;border-radius:9999px;padding:6px 12px;background:var(--primary-color);color:var(--text-primary-color,#fff);font:inherit;font-size:12px;font-weight:500;cursor:pointer}.list-row{display:flex;align-items:flex-start;gap:8px}.list-row ha-form{flex:1 1 auto;min-width:0}.del-btn{flex:0 0 32px;height:32px;margin-top:8px;border:0;border-radius:9999px;background:var(--secondary-background-color,rgba(127,127,127,0.14));color:var(--primary-text-color);cursor:pointer}`;
-$c([
+xc([
   w({ attribute: !1 })
 ], va.prototype, "hass", 2);
-$c([
+xc([
   w({ attribute: !1 })
 ], va.prototype, "config", 2);
-va = $c([
+va = xc([
   H("m3e-custom-popup-editor")
 ], va);
-var hx = Object.defineProperty, ux = Object.getOwnPropertyDescriptor, Vr = (e, t, i, s) => {
+var hx = Object.defineProperty, ux = Object.getOwnPropertyDescriptor, Ur = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? ux(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && hx(t, i, n), n;
@@ -46227,16 +46284,16 @@ let co = class extends B {
   }
 };
 co.styles = F`:host{display:block}.panel-body{padding:12px 16px 16px;display:flex;flex-direction:column;gap:14px}.tone-section{display:flex;flex-direction:column;gap:8px;padding-top:4px;border-top:1px solid var(--divider-color,rgba(255,255,255,0.12))}.section-label{font-size:13px;font-weight:500;color:var(--secondary-text-color)}.tone-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tone-chip{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:14px;border:1px solid var(--outline-color,rgba(255,255,255,0.16));background:transparent;color:var(--primary-text-color);font:inherit;font-size:13px;cursor:pointer}.tone-chip.is-selected{border-color:var(--primary-color,#8ab4f8);background:rgba(var(--rgb-primary-color,138,180,248),0.12);font-weight:600}.tone-dot{width:16px;height:16px;border-radius:50%;flex:0 0 16px}`;
-Vr([
+Ur([
   w({ attribute: !1 })
 ], co.prototype, "hass", 2);
-Vr([
+Ur([
   w({ attribute: !1 })
 ], co.prototype, "value", 2);
-Vr([
+Ur([
   w({ type: String })
 ], co.prototype, "entityId", 2);
-co = Vr([
+co = Ur([
   H("m3e-alert-mode-editor")
 ], co);
 var gx = Object.defineProperty, _x = Object.getOwnPropertyDescriptor, zo = (e, t, i, s) => {
@@ -46338,7 +46395,7 @@ let rs = class extends B {
     };
   }
   connectedCallback() {
-    super.connectedCallback(), Ih().then((e) => {
+    super.connectedCallback(), Ah().then((e) => {
       e && (this._featuresEditorReady = !0);
     });
   }
@@ -46346,7 +46403,7 @@ let rs = class extends B {
     this._config = {
       show_chevron: e.show_chevron !== !1,
       ...e,
-      card_style: jl(e.card_style)
+      card_style: Bl(e.card_style)
     };
   }
   get _isIt() {
@@ -46354,14 +46411,14 @@ let rs = class extends B {
     return String(e).toLowerCase().startsWith("it");
   }
   _resolvedType() {
-    return yr(this.hass, this._config?.entity, this._config?.popup_type);
+    return vr(this.hass, this._config?.entity, this._config?.popup_type);
   }
   _buildEntitySchema() {
     const e = String(this.hass?.language ?? "it").toLowerCase().startsWith("it"), t = this._resolvedType() === "media";
     return [
       { name: "entity", required: !0, selector: { entity: {} } },
-      Ah,
-      ...t ? [Dh(e)] : []
+      zh,
+      ...t ? [Oh(e)] : []
     ];
   }
   _buildContentSchema() {
@@ -46610,7 +46667,7 @@ let rs = class extends B {
       remote_show_nav: this._config.remote_show_nav ?? n
     } : this._config, a = {
       ...this._config,
-      card_style: jl(this._config.card_style)
+      card_style: Bl(this._config.card_style)
     }, r = this._isIt, l = typeof customElements < "u" && !!customElements.get("ha-code-editor");
     return p`
       <div class="editor-root">
@@ -46683,7 +46740,7 @@ let rs = class extends B {
               .computeLabel=${this._computeLabel}
               @value-changed=${this._onValueChanged}
             ></ha-form>
-            ${Bh(this._config.entity) ? p`
+            ${Hh(this._config.entity) ? p`
                   <m3e-confirm-action-editor
                     .hass=${this.hass}
                     .entityId=${e}
@@ -46868,7 +46925,7 @@ let rs = class extends B {
           </div>
         </ha-expansion-panel>
 
-        ${Oh({
+        ${Lh({
       hass: this.hass,
       entityId: this._config.entity,
       header: this._config.header,
@@ -46902,7 +46959,7 @@ let rs = class extends B {
     }}
         ></m3e-alert-mode-editor>
 
-        ${Lh({
+        ${Rh({
       hass: this.hass,
       entityId: this._config.entity,
       popupType: this._config.popup_type,
@@ -46917,7 +46974,7 @@ let rs = class extends B {
       }
     })}
 
-        ${Rh({
+        ${Nh({
       hass: this.hass,
       entityId: this._config.entity,
       popupType: this._config.popup_type,
@@ -47384,7 +47441,7 @@ Do([
 As = Do([
   H("m3e-badge-config-editor")
 ], As);
-var xx = Object.defineProperty, wx = Object.getOwnPropertyDescriptor, Wr = (e, t, i, s) => {
+var xx = Object.defineProperty, wx = Object.getOwnPropertyDescriptor, Vr = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? wx(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && xx(t, i, n), n;
@@ -47671,16 +47728,16 @@ let pn = class extends B {
   }
 };
 pn.styles = F`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}ha-expansion-panel{display:block;--expansion-panel-summary-padding:0 16px;--expansion-panel-content-padding:0}.panel-body{padding:12px 16px 16px;display:flex;flex-direction:column;gap:12px}.empty-hint{font-size:13px;color:var(--secondary-text-color);padding:4px 2px}.items-list{display:flex;flex-direction:column;gap:8px}.item-row{border-radius:var(--ha-border-radius-lg,12px);border:1px solid var(--outline-color,var(--divider-color));background:var(--card-background-color,transparent);overflow:hidden;transition:border-color 150ms ease}.item-row.is-expanded{border-color:var(--primary-color)}.item-header{display:flex;align-items:center;gap:8px;min-height:52px;padding:4px 6px 4px 8px;cursor:pointer;user-select:none}.item-header:hover{background:var(--secondary-background-color,rgba(128,128,128,0.06))}.drag-handle{display:inline-flex;align-items:center;justify-content:center;width:28px;height:36px;color:var(--secondary-text-color);cursor:grab;flex-shrink:0;--mdc-icon-size:20px}.drag-handle:active{cursor:grabbing}.item-icon{width:34px;height:34px;border-radius:50%;background:var(--secondary-background-color,rgba(128,128,128,0.12));color:var(--secondary-text-color);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;--mdc-icon-size:19px}.item-summary{display:flex;flex-direction:column;min-width:0;flex:1}.item-title{font-size:14px;font-weight:500;line-height:1.3;color:var(--primary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.item-sub{font-size:12px;line-height:1.3;color:var(--secondary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.item-actions{display:flex;align-items:center;flex-shrink:0}.row-action{color:var(--secondary-text-color);--mdc-icon-button-size:36px;--mdc-icon-size:20px}.row-action.danger:hover{color:var(--error-color)}.item-body{padding:12px 14px 14px;border-top:1px solid var(--divider-color)}.add-row{display:flex;justify-content:flex-start;padding-top:2px}`;
-Wr([
+Vr([
   w({ attribute: !1 })
 ], pn.prototype, "hass", 2);
-Wr([
+Vr([
   b()
 ], pn.prototype, "_config", 2);
-Wr([
+Vr([
   b()
 ], pn.prototype, "_expandedIndex", 2);
-pn = Wr([
+pn = Vr([
   H("m3e-glance-card-editor")
 ], pn);
 const $x = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
@@ -47689,7 +47746,7 @@ const $x = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
     return pn;
   }
 }, Symbol.toStringTag, { value: "Module" }));
-var Sx = Object.defineProperty, kx = Object.getOwnPropertyDescriptor, Sc = (e, t, i, s) => {
+var Sx = Object.defineProperty, kx = Object.getOwnPropertyDescriptor, wc = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? kx(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && Sx(t, i, n), n;
@@ -47733,7 +47790,7 @@ let po = class extends B {
       ...this._config,
       value_format: "duration_hm",
       breakdown_title: this._config.breakdown_title || (e ? "Fasi del sonno" : "Sleep stages"),
-      breakdown: Wh(e)
+      breakdown: qh(e)
     });
   }
   _updateBreakdown(e, t) {
@@ -48024,13 +48081,13 @@ let po = class extends B {
   }
 };
 po.styles = F`.editor-root{display:flex;flex-direction:column;gap:12px}.panel-body{display:flex;flex-direction:column;gap:12px;padding:12px 0 4px}.preset-bar{display:flex;flex-wrap:wrap;gap:8px}.preset-btn,.add-btn{padding:7px 14px;border-radius:9999px;border:1px solid var(--divider-color,rgba(128,128,128,0.35));background:var(--secondary-background-color,rgba(128,128,128,0.1));color:var(--primary-text-color);font-size:12.5px;font-weight:600;cursor:pointer}.bd-edit-card{padding:10px 12px;border-radius:14px;border:1px solid var(--divider-color,rgba(128,128,128,0.25));display:flex;flex-direction:column;gap:8px}.bd-edit-head{display:flex;justify-content:space-between;align-items:center;font-size:13px}.del-btn{border:0;background:transparent;color:var(--error-color,#db4437);font-size:12px;cursor:pointer}.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--secondary-text-color)}.field input,.field select{width:100%;box-sizing:border-box;padding:7px 9px;border-radius:10px;border:1px solid var(--divider-color,rgba(128,128,128,0.3));background:var(--card-background-color,transparent);color:var(--primary-text-color);font-family:inherit;font-size:13px}`;
-Sc([
+wc([
   w({ attribute: !1 })
 ], po.prototype, "hass", 2);
-Sc([
+wc([
   b()
 ], po.prototype, "_config", 2);
-po = Sc([
+po = wc([
   H("m3e-goal-card-editor")
 ], po);
 const Cx = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
@@ -48039,7 +48096,7 @@ const Cx = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
     return po;
   }
 }, Symbol.toStringTag, { value: "Module" }));
-var Mx = Object.defineProperty, Ex = Object.getOwnPropertyDescriptor, kc = (e, t, i, s) => {
+var Mx = Object.defineProperty, Ex = Object.getOwnPropertyDescriptor, $c = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? Ex(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && Mx(t, i, n), n;
@@ -48168,13 +48225,13 @@ let ho = class extends B {
   }
 };
 ho.styles = F`.editor-root{display:flex;flex-direction:column;gap:12px}`;
-kc([
+$c([
   w({ attribute: !1 })
 ], ho.prototype, "hass", 2);
-kc([
+$c([
   b()
 ], ho.prototype, "_config", 2);
-ho = kc([
+ho = $c([
   H("m3e-mealie-card-editor")
 ], ho);
 const Tx = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
@@ -48183,7 +48240,7 @@ const Tx = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
     return ho;
   }
 }, Symbol.toStringTag, { value: "Module" }));
-var Px = Object.defineProperty, Ix = Object.getOwnPropertyDescriptor, qr = (e, t, i, s) => {
+var Px = Object.defineProperty, Ix = Object.getOwnPropertyDescriptor, Wr = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? Ix(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && Px(t, i, n), n;
@@ -48563,16 +48620,16 @@ let hn = class extends B {
   }
 };
 hn.styles = F`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}ha-expansion-panel{display:block;--expansion-panel-summary-padding:0 16px;--expansion-panel-content-padding:0}.panel-body{padding:12px 16px 16px;display:flex;flex-direction:column;gap:12px}.empty-hint{font-size:13px;color:var(--secondary-text-color);padding:4px 2px}.items-list{display:flex;flex-direction:column;gap:8px}.item-row{border-radius:var(--ha-card-border-radius,12px);border:1px solid var(--outline-color,var(--divider-color,rgba(128,128,128,0.25)));background:var(--card-background-color,transparent);overflow:hidden;transition:border-color 160ms ease}.item-row.is-expanded{border-color:var(--primary-color)}.item-header{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 8px;min-height:52px;cursor:pointer;user-select:none}.item-header:hover{background:rgba(var(--rgb-primary-text-color,128,128,128),0.04)}.drag-handle{display:inline-flex;align-items:center;justify-content:center;width:28px;height:36px;color:var(--secondary-text-color);cursor:grab;flex-shrink:0}.drag-handle:active{cursor:grabbing}.item-avatar{width:34px;height:34px;border-radius:50%;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;background:var(--secondary-background-color,rgba(128,128,128,0.14));color:var(--secondary-text-color);flex-shrink:0}.item-avatar img{width:100%;height:100%;object-fit:cover;display:block}.item-avatar ha-icon,.item-avatar ha-state-icon{--mdc-icon-size:20px}.item-summary{display:flex;flex-direction:column;min-width:0;flex:1 1 auto}.item-title{font-size:14px;font-weight:500;color:var(--primary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.item-sub{font-size:12px;color:var(--secondary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.item-actions{display:inline-flex;align-items:center;flex-shrink:0}.row-action{--mdc-icon-button-size:36px;--mdc-icon-size:20px;color:var(--secondary-text-color)}.row-action.danger:hover{color:var(--error-color,#db4437)}.item-body{padding:12px 14px 16px;border-top:1px solid var(--divider-color,rgba(128,128,128,0.18))}.add-row{display:flex;justify-content:flex-start;padding-top:2px}`;
-qr([
+Wr([
   w({ attribute: !1 })
 ], hn.prototype, "hass", 2);
-qr([
+Wr([
   b()
 ], hn.prototype, "_config", 2);
-qr([
+Wr([
   b()
 ], hn.prototype, "_expandedIndex", 2);
-hn = qr([
+hn = Wr([
   H("m3e-people-card-editor")
 ], hn);
 const Ax = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
@@ -48581,7 +48638,7 @@ const Ax = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
     return hn;
   }
 }, Symbol.toStringTag, { value: "Module" }));
-var zx = Object.defineProperty, Dx = Object.getOwnPropertyDescriptor, Cc = (e, t, i, s) => {
+var zx = Object.defineProperty, Dx = Object.getOwnPropertyDescriptor, Sc = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? Dx(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && zx(t, i, n), n;
@@ -48873,13 +48930,13 @@ let uo = class extends B {
   }
 };
 uo.styles = F`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}ha-expansion-panel{display:block;--expansion-panel-content-padding:0}.panel-body{padding:12px 16px 16px}`;
-Cc([
+Sc([
   w({ attribute: !1 })
 ], uo.prototype, "hass", 2);
-Cc([
+Sc([
   b()
 ], uo.prototype, "_config", 2);
-uo = Cc([
+uo = Sc([
   H("m3e-plant-card-editor")
 ], uo);
 const Ox = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
@@ -48891,11 +48948,11 @@ const Ox = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
 function tn(e) {
   return JSON.parse(JSON.stringify(e));
 }
-function Kr() {
+function qr() {
   return document.querySelector("body > home-assistant");
 }
 function ya() {
-  return Kr()?.shadowRoot?.querySelector("hui-dialog-edit-card") ?? null;
+  return qr()?.shadowRoot?.querySelector("hui-dialog-edit-card") ?? null;
 }
 function Lx(e, t) {
   try {
@@ -48929,8 +48986,8 @@ function Nx(e) {
   const t = e?.views, i = t?.[0]?.sections?.[0]?.cards;
   return Array.isArray(i) ? i : Array.isArray(t?.[0]?.cards) ? t[0].cards : [];
 }
-function cu(e, t, i) {
-  const s = Kr();
+function du(e, t, i) {
+  const s = qr();
   if (!s) return;
   const n = {
     ...e,
@@ -48953,7 +49010,7 @@ function cu(e, t, i) {
     });
   }, 30);
 }
-function Bp(e, t, i, s, n) {
+function Np(e, t, i, s, n) {
   const o = ya();
   if (!o || typeof o.showDialog != "function")
     return n(), !1;
@@ -48961,7 +49018,7 @@ function Bp(e, t, i, s, n) {
   const l = Object.prototype.hasOwnProperty.call(o, "closeDialog"), c = o.closeDialog, d = () => {
     o.closeDialog === u && (l ? o.closeDialog = c : delete o.closeDialog);
   }, h = () => {
-    a || (a = !0, r !== void 0 && (window.clearTimeout(r), r = void 0), d(), o.removeEventListener("dialog-closed", m), window.removeEventListener("dialog-closed", m, !0), n(), cu(t, s(), i));
+    a || (a = !0, r !== void 0 && (window.clearTimeout(r), r = void 0), d(), o.removeEventListener("dialog-closed", m), window.removeEventListener("dialog-closed", m, !0), n(), du(t, s(), i));
   };
   function u(...f) {
     return d(), (typeof c == "function" ? c.apply(this, f) : !0) === !1 ? (o.closeDialog = u, !1) : (r === void 0 && (r = window.setTimeout(() => {
@@ -48973,8 +49030,8 @@ function Bp(e, t, i, s, n) {
   };
   return o.showDialog(e), o.closeDialog = u, o.addEventListener("dialog-closed", m), window.addEventListener("dialog-closed", m, !0), !0;
 }
-async function Hp(e, t, i, s, n) {
-  const o = Kr();
+async function Fp(e, t, i, s, n) {
+  const o = qr();
   if (!o) return null;
   const a = {
     type: "grid",
@@ -49036,7 +49093,7 @@ async function Hp(e, t, i, s, n) {
   }
 }
 async function xa(e) {
-  const t = Kr(), i = ya(), s = i?._params ? { ...i._params } : null;
+  const t = qr(), i = ya(), s = i?._params ? { ...i._params } : null;
   if (!t || !s) return !1;
   const n = Lx(i, e.parentConfig);
   let o = !1, a = e.applyCards(e.parentConfig, [...e.cards]);
@@ -49054,7 +49111,7 @@ async function xa(e) {
         if (t.removeEventListener("show-dialog", u, !0), window.removeEventListener("dialog-closed", m, !0), d) {
           const v = d;
           setTimeout(() => {
-            Bp(
+            Np(
               v,
               s,
               n,
@@ -49063,9 +49120,9 @@ async function xa(e) {
             );
           }, 0);
         } else
-          h?.(), o && cu(s, a, n);
+          h?.(), o && du(s, a, n);
     };
-    return t.addEventListener("show-dialog", u, !0), window.addEventListener("dialog-closed", m, !0), h = await Hp(
+    return t.addEventListener("show-dialog", u, !0), window.addEventListener("dialog-closed", m, !0), h = await Fp(
       e.hass,
       e.cards,
       "ll-create-card",
@@ -49077,7 +49134,7 @@ async function xa(e) {
   let l = null;
   const c = (d) => {
     const h = d.detail;
-    h?.dialogTag === "hui-dialog-edit-card" && (t.removeEventListener("show-dialog", c, !0), d.stopImmediatePropagation?.(), d.stopPropagation(), h.dialogParams ? Bp(
+    h?.dialogTag === "hui-dialog-edit-card" && (t.removeEventListener("show-dialog", c, !0), d.stopImmediatePropagation?.(), d.stopPropagation(), h.dialogParams ? Np(
       h.dialogParams,
       s,
       n,
@@ -49085,7 +49142,7 @@ async function xa(e) {
       () => l?.()
     ) : l?.());
   };
-  return t.addEventListener("show-dialog", c, !0), l = await Hp(
+  return t.addEventListener("show-dialog", c, !0), l = await Fp(
     e.hass,
     e.cards,
     "ll-edit-card",
@@ -49093,7 +49150,7 @@ async function xa(e) {
     r
   ), l ? !0 : (t.removeEventListener("show-dialog", c, !0), !1);
 }
-async function jp(e) {
+async function Bp(e) {
   return xa({
     hass: e.hass,
     parentConfig: e.popupConfig,
@@ -49104,7 +49161,7 @@ async function jp(e) {
     onCardsUpdated: e.onCardsUpdated
   });
 }
-function Mc() {
+function kc() {
   try {
     const e = ya()?.shadowRoot?.querySelector(
       "ha-dialog > div.content > div.element-preview"
@@ -49113,7 +49170,7 @@ function Mc() {
   } catch {
   }
 }
-var Fx = Object.defineProperty, Bx = Object.getOwnPropertyDescriptor, Zr = (e, t, i, s) => {
+var Fx = Object.defineProperty, Bx = Object.getOwnPropertyDescriptor, Kr = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? Bx(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && Fx(t, i, n), n;
@@ -49126,7 +49183,7 @@ let un = class extends B {
         this._config && this._emitConfig({ ...this._config, cards: e });
       },
       openAddCard: () => {
-        !this.hass || !this._config || jp({
+        !this.hass || !this._config || Bp({
           hass: this.hass,
           popupConfig: this._config,
           mode: "add",
@@ -49136,7 +49193,7 @@ let un = class extends B {
         });
       },
       openEditCard: (e) => {
-        !this.hass || !this._config || jp({
+        !this.hass || !this._config || Bp({
           hass: this.hass,
           popupConfig: this._config,
           mode: "edit",
@@ -49163,7 +49220,7 @@ let un = class extends B {
     };
   }
   connectedCallback() {
-    super.connectedCallback(), dy(this._bridgeHandle), requestAnimationFrame(() => Mc());
+    super.connectedCallback(), dy(this._bridgeHandle), requestAnimationFrame(() => kc());
   }
   disconnectedCallback() {
     super.disconnectedCallback(), py(this._bridgeHandle);
@@ -49229,16 +49286,16 @@ let un = class extends B {
   }
 };
 un.styles = F`.editor-stack{display:flex;flex-direction:column;gap:14px;min-height:min(480px,58dvh)}`;
-Zr([
+Kr([
   w({ attribute: !1 })
 ], un.prototype, "hass", 2);
-Zr([
+Kr([
   w({ attribute: !1 })
 ], un.prototype, "lovelace", 2);
-Zr([
+Kr([
   b()
 ], un.prototype, "_config", 2);
-un = Zr([
+un = Kr([
   H("m3e-popup-card-editor")
 ], un);
 const Hx = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
@@ -49247,7 +49304,7 @@ const Hx = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
     return un;
   }
 }, Symbol.toStringTag, { value: "Module" }));
-var jx = Object.defineProperty, Ux = Object.getOwnPropertyDescriptor, Ec = (e, t, i, s) => {
+var jx = Object.defineProperty, Ux = Object.getOwnPropertyDescriptor, Cc = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? Ux(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && jx(t, i, n), n;
@@ -49326,13 +49383,13 @@ let mo = class extends B {
   }
 };
 mo.styles = F`:host{display:block}`;
-Ec([
+Cc([
   w({ attribute: !1 })
 ], mo.prototype, "hass", 2);
-Ec([
+Cc([
   b()
 ], mo.prototype, "_config", 2);
-mo = Ec([
+mo = Cc([
   H("m3e-setting-button-editor")
 ], mo);
 const Wx = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
@@ -49341,7 +49398,7 @@ const Wx = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
     return mo;
   }
 }, Symbol.toStringTag, { value: "Module" }));
-var qx = Object.defineProperty, Kx = Object.getOwnPropertyDescriptor, Gr = (e, t, i, s) => {
+var qx = Object.defineProperty, Kx = Object.getOwnPropertyDescriptor, Zr = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? Kx(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && qx(t, i, n), n;
@@ -49555,16 +49612,16 @@ let mn = class extends B {
   }
 };
 mn.styles = F`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}ha-expansion-panel{display:block;--expansion-panel-summary-padding:0 16px;--expansion-panel-content-padding:0}.panel-body{padding:12px 16px 16px;display:flex;flex-direction:column;gap:12px}.empty-hint{font-size:13px;color:var(--secondary-text-color);padding:4px 2px}.items-list{display:flex;flex-direction:column;gap:8px}.item-row{border-radius:var(--ha-border-radius-lg,12px);border:1px solid var(--outline-color,var(--divider-color));background:var(--card-background-color,transparent);overflow:hidden;transition:border-color 150ms ease}.item-row.is-expanded{border-color:var(--primary-color)}.item-header{display:flex;align-items:center;gap:8px;min-height:52px;padding:4px 6px 4px 8px;cursor:pointer;user-select:none}.item-header:hover{background:var(--secondary-background-color,rgba(128,128,128,0.06))}.drag-handle{display:inline-flex;align-items:center;justify-content:center;width:28px;height:36px;color:var(--secondary-text-color);cursor:grab;flex-shrink:0;--mdc-icon-size:20px}.drag-handle:active{cursor:grabbing}.item-icon{width:34px;height:34px;border-radius:50%;background:var(--secondary-background-color,rgba(128,128,128,0.12));color:var(--secondary-text-color);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;--mdc-icon-size:19px}.item-summary{display:flex;flex-direction:column;min-width:0;flex:1}.item-title{font-size:14px;font-weight:500;line-height:1.3;color:var(--primary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.item-sub{font-size:12px;line-height:1.3;color:var(--secondary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.item-actions{display:flex;align-items:center;flex-shrink:0}.row-action{color:var(--secondary-text-color);--mdc-icon-button-size:36px;--mdc-icon-size:20px}.row-action.danger:hover{color:var(--error-color)}.item-body{padding:12px 14px 14px;border-top:1px solid var(--divider-color)}.add-row{display:flex;justify-content:flex-start;padding-top:2px}`;
-Gr([
+Zr([
   w({ attribute: !1 })
 ], mn.prototype, "hass", 2);
-Gr([
+Zr([
   b()
 ], mn.prototype, "_config", 2);
-Gr([
+Zr([
   b()
 ], mn.prototype, "_expandedIndex", 2);
-mn = Gr([
+mn = Zr([
   H("m3e-stack-card-editor")
 ], mn);
 const Zx = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
@@ -49573,15 +49630,15 @@ const Zx = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
     return mn;
   }
 }, Symbol.toStringTag, { value: "Module" }));
-var Gx = Object.defineProperty, Yx = Object.getOwnPropertyDescriptor, Tc = (e, t, i, s) => {
+var Gx = Object.defineProperty, Yx = Object.getOwnPropertyDescriptor, Mc = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? Yx(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && Gx(t, i, n), n;
 };
 const Xx = [
   { name: "entity", required: !0, selector: { entity: {} } },
-  Ah
-], Up = [
+  zh
+], Hp = [
   {
     name: "badge_style",
     selector: {
@@ -49746,7 +49803,7 @@ let fo = class extends B {
   }
   render() {
     if (!this._config) return g;
-    const e = String(this.hass?.language ?? "it").toLowerCase().startsWith("it"), t = yr(
+    const e = String(this.hass?.language ?? "it").toLowerCase().startsWith("it"), t = vr(
       this.hass,
       this._config.entity,
       this._config.popup_type
@@ -49768,11 +49825,11 @@ let fo = class extends B {
             <ha-form
               .hass=${this.hass}
               .data=${this._config}
-              .schema=${yr(
+              .schema=${vr(
       this.hass,
       this._config.entity,
       this._config.popup_type
-    ) === "media" ? [...Up, Dh(e)] : Up}
+    ) === "media" ? [...Hp, Oh(e)] : Hp}
               .computeLabel=${this._computeLabel}
               @value-changed=${this._onFormChanged}
             ></ha-form>
@@ -49793,7 +49850,7 @@ let fo = class extends B {
           </div>
         </ha-expansion-panel>
 
-        ${Lh({
+        ${Rh({
       hass: this.hass,
       entityId: this._config.entity,
       popupType: this._config.popup_type,
@@ -49808,7 +49865,7 @@ let fo = class extends B {
       }
     })}
 
-        ${Rh({
+        ${Nh({
       hass: this.hass,
       entityId: this._config.entity,
       popupType: this._config.popup_type,
@@ -49843,7 +49900,7 @@ let fo = class extends B {
               .computeLabel=${this._computeLabel}
               @value-changed=${this._onFormChanged}
             ></ha-form>
-            ${Bh(this._config.entity) ? p`
+            ${Hh(this._config.entity) ? p`
                   <m3e-confirm-action-editor
                     .hass=${this.hass}
                     .entityId=${this._config.entity}
@@ -49919,7 +49976,7 @@ let fo = class extends B {
               </ha-expansion-panel>
             ` : g}
 
-        ${Oh({
+        ${Lh({
       hass: this.hass,
       entityId: this._config.entity,
       header: i,
@@ -49950,13 +50007,13 @@ let fo = class extends B {
   }
 };
 fo.styles = [ka];
-Tc([
+Mc([
   w({ attribute: !1 })
 ], fo.prototype, "hass", 2);
-Tc([
+Mc([
   b()
 ], fo.prototype, "_config", 2);
-fo = Tc([
+fo = Mc([
   H("m3e-status-badge-editor")
 ], fo);
 const i1 = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
@@ -49965,7 +50022,7 @@ const i1 = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
     return fo;
   }
 }, Symbol.toStringTag, { value: "Module" }));
-var s1 = Object.defineProperty, n1 = Object.getOwnPropertyDescriptor, Pc = (e, t, i, s) => {
+var s1 = Object.defineProperty, n1 = Object.getOwnPropertyDescriptor, Ec = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? n1(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && s1(t, i, n), n;
@@ -50199,13 +50256,13 @@ let go = class extends B {
   }
 };
 go.styles = F`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}ha-expansion-panel{display:block;--expansion-panel-summary-padding:0 16px;--expansion-panel-content-padding:0}.panel-body{padding:12px 16px 16px}`;
-Pc([
+Ec([
   w({ attribute: !1 })
 ], go.prototype, "hass", 2);
-Pc([
+Ec([
   b()
 ], go.prototype, "_config", 2);
-go = Pc([
+go = Ec([
   H("m3e-gallery-card-editor")
 ], go);
 const o1 = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
@@ -50214,7 +50271,7 @@ const o1 = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
     return go;
   }
 }, Symbol.toStringTag, { value: "Module" }));
-var a1 = Object.defineProperty, r1 = Object.getOwnPropertyDescriptor, Ic = (e, t, i, s) => {
+var a1 = Object.defineProperty, r1 = Object.getOwnPropertyDescriptor, Tc = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? r1(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && a1(t, i, n), n;
@@ -50258,7 +50315,7 @@ let _o = class extends B {
     };
   }
   connectedCallback() {
-    super.connectedCallback(), requestAnimationFrame(() => Mc());
+    super.connectedCallback(), requestAnimationFrame(() => kc());
   }
   setConfig(e) {
     this._config = {
@@ -50515,13 +50572,13 @@ let _o = class extends B {
   }
 };
 _o.styles = F`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}.panel-body{padding:12px 16px 16px;display:flex;flex-direction:column;gap:12px}.empty-hint{font-size:13px;color:var(--secondary-text-color);padding:6px 0}.card-list{display:flex;flex-direction:column;gap:6px}.card-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px 8px 14px;border-radius:14px;background:var(--secondary-background-color,rgba(255,255,255,0.06))}.card-row-title{flex:1;min-width:0;font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.card-row-actions{display:inline-flex;align-items:center;gap:2px;flex-shrink:0}.icon-btn{appearance:none;border:0;width:32px;height:32px;border-radius:9999px;background:transparent;color:var(--primary-text-color);display:grid;place-items:center;cursor:pointer;--mdc-icon-size:18px}.icon-btn:disabled{opacity:0.3;cursor:default}.icon-btn.is-danger{color:var(--error-color,#ff6b6b)}.add-card-btn{appearance:none;border:1px dashed var(--outline-color,rgba(255,255,255,0.24));border-radius:9999px;min-height:40px;padding:0 16px;background:transparent;color:var(--primary-color,#8ab4f8);font:inherit;font-size:13px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;--mdc-icon-size:18px}`;
-Ic([
+Tc([
   w({ attribute: !1 })
 ], _o.prototype, "hass", 2);
-Ic([
+Tc([
   b()
 ], _o.prototype, "_config", 2);
-_o = Ic([
+_o = Tc([
   H("m3e-swipe-card-editor")
 ], _o);
 const l1 = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
@@ -50530,7 +50587,7 @@ const l1 = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
     return _o;
   }
 }, Symbol.toStringTag, { value: "Module" }));
-var c1 = Object.defineProperty, d1 = Object.getOwnPropertyDescriptor, Yr = (e, t, i, s) => {
+var c1 = Object.defineProperty, d1 = Object.getOwnPropertyDescriptor, Gr = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? d1(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && c1(t, i, n), n;
@@ -50582,7 +50639,7 @@ let fn = class extends B {
     })[e.name] ?? e.name;
   }
   connectedCallback() {
-    super.connectedCallback(), ly(this._bridgeHandle), requestAnimationFrame(() => Mc());
+    super.connectedCallback(), ly(this._bridgeHandle), requestAnimationFrame(() => kc());
   }
   disconnectedCallback() {
     super.disconnectedCallback(), cy(this._bridgeHandle);
@@ -50818,16 +50875,16 @@ let fn = class extends B {
   }
 };
 fn.styles = F`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}ha-expansion-panel{display:block;--expansion-panel-summary-padding:0 16px;--expansion-panel-content-padding:0}.panel-body{padding:12px 16px 16px;display:flex;flex-direction:column;gap:12px}.tabs-list{display:flex;flex-direction:column;gap:8px}.tab-row{border-radius:var(--ha-border-radius-lg,12px);border:1px solid var(--outline-color,var(--divider-color));background:var(--card-background-color,transparent);overflow:hidden;transition:border-color 150ms ease}.tab-row.is-active{border-color:var(--primary-color)}.tab-row-header{display:flex;align-items:center;gap:8px;min-height:52px;padding:4px 6px 4px 8px;cursor:pointer;user-select:none}.tab-row-header:hover{background:var(--secondary-background-color,rgba(128,128,128,0.06))}.drag-handle{display:inline-flex;align-items:center;justify-content:center;width:28px;height:36px;color:var(--secondary-text-color);cursor:grab;flex-shrink:0;--mdc-icon-size:20px}.drag-handle:active{cursor:grabbing}.tab-row-icon{width:34px;height:34px;border-radius:50%;background:var(--secondary-background-color,rgba(128,128,128,0.12));color:var(--secondary-text-color);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;--mdc-icon-size:19px;transition:background-color 150ms ease,color 150ms ease,border-radius 220ms ease}.tab-row.is-active .tab-row-icon{border-radius:10px;background:var(--md-sys-color-secondary-container,var(--primary-color));color:var(--md-sys-color-on-secondary-container,#ffffff)}.tab-row-summary{display:flex;flex-direction:column;min-width:0;flex:1}.tab-row-title{font-size:14px;font-weight:500;line-height:1.3;color:var(--primary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tab-row-sub{font-size:12px;line-height:1.3;color:var(--secondary-text-color)}.tab-row-actions{display:flex;align-items:center;flex-shrink:0}.row-action{color:var(--secondary-text-color);--mdc-icon-button-size:36px;--mdc-icon-size:20px}.row-action.danger:hover{color:var(--error-color)}.tab-row-body{padding:12px 14px 14px;border-top:1px solid var(--divider-color)}.add-row{display:flex;justify-content:flex-start;padding-top:2px}.preview-hint{font-size:12.5px;line-height:1.4;color:var(--secondary-text-color)}`;
-Yr([
+Gr([
   w({ attribute: !1 })
 ], fn.prototype, "hass", 2);
-Yr([
+Gr([
   b()
 ], fn.prototype, "_config", 2);
-Yr([
+Gr([
   b()
 ], fn.prototype, "_activeTab", 2);
-fn = Yr([
+fn = Gr([
   H("m3e-tabs-card-editor")
 ], fn);
 const p1 = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
@@ -50836,7 +50893,7 @@ const p1 = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
     return fn;
   }
 }, Symbol.toStringTag, { value: "Module" }));
-var h1 = Object.defineProperty, u1 = Object.getOwnPropertyDescriptor, Ac = (e, t, i, s) => {
+var h1 = Object.defineProperty, u1 = Object.getOwnPropertyDescriptor, Pc = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? u1(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && h1(t, i, n), n;
@@ -51015,13 +51072,13 @@ let bo = class extends B {
   }
 };
 bo.styles = F`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}ha-expansion-panel{display:block;--expansion-panel-summary-padding:0 16px;--expansion-panel-content-padding:0}.panel-body{padding:12px 16px 16px}`;
-Ac([
+Pc([
   w({ attribute: !1 })
 ], bo.prototype, "hass", 2);
-Ac([
+Pc([
   b()
 ], bo.prototype, "_config", 2);
-bo = Ac([
+bo = Pc([
   H("m3e-timeline-card-editor")
 ], bo);
 const m1 = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
@@ -51030,7 +51087,7 @@ const m1 = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
     return bo;
   }
 }, Symbol.toStringTag, { value: "Module" }));
-var f1 = Object.defineProperty, g1 = Object.getOwnPropertyDescriptor, zc = (e, t, i, s) => {
+var f1 = Object.defineProperty, g1 = Object.getOwnPropertyDescriptor, Ic = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? g1(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && f1(t, i, n), n;
@@ -51152,13 +51209,13 @@ let vo = class extends B {
   }
 };
 vo.styles = F`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}`;
-zc([
+Ic([
   w({ attribute: !1 })
 ], vo.prototype, "hass", 2);
-zc([
+Ic([
   b()
 ], vo.prototype, "_config", 2);
-vo = zc([
+vo = Ic([
   H("m3e-multistate-timeline-card-editor")
 ], vo);
 const _1 = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
@@ -51167,7 +51224,7 @@ const _1 = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
     return vo;
   }
 }, Symbol.toStringTag, { value: "Module" }));
-var b1 = Object.defineProperty, v1 = Object.getOwnPropertyDescriptor, Dc = (e, t, i, s) => {
+var b1 = Object.defineProperty, v1 = Object.getOwnPropertyDescriptor, Ac = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? v1(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && b1(t, i, n), n;
@@ -51438,13 +51495,13 @@ let yo = class extends B {
   }
 };
 yo.styles = F`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}ha-expansion-panel{display:block;--expansion-panel-summary-padding:0 16px;--expansion-panel-content-padding:0}.panel-body{padding:12px 16px 16px;display:flex;flex-direction:column;gap:10px}.hint{font-size:12.5px;line-height:1.4;color:var(--secondary-text-color)}`;
-Dc([
+Ac([
   w({ attribute: !1 })
 ], yo.prototype, "hass", 2);
-Dc([
+Ac([
   b()
 ], yo.prototype, "_config", 2);
-yo = Dc([
+yo = Ac([
   H("m3e-timer-card-editor")
 ], yo);
 const y1 = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
@@ -51453,7 +51510,7 @@ const y1 = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
     return yo;
   }
 }, Symbol.toStringTag, { value: "Module" }));
-var x1 = Object.defineProperty, w1 = Object.getOwnPropertyDescriptor, Oc = (e, t, i, s) => {
+var x1 = Object.defineProperty, w1 = Object.getOwnPropertyDescriptor, zc = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? w1(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && x1(t, i, n), n;
@@ -51540,13 +51597,13 @@ let xo = class extends B {
   }
 };
 xo.styles = F`.editor-root{display:flex;flex-direction:column;gap:12px}`;
-Oc([
+zc([
   w({ attribute: !1 })
 ], xo.prototype, "hass", 2);
-Oc([
+zc([
   b()
 ], xo.prototype, "_config", 2);
-xo = Oc([
+xo = zc([
   H("m3e-todo-card-editor")
 ], xo);
 const $1 = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
@@ -51605,7 +51662,7 @@ let ls = class extends B {
     };
   }
   connectedCallback() {
-    super.connectedCallback(), Ih().then((e) => {
+    super.connectedCallback(), Ah().then((e) => {
       e && (this._featuresEditorReady = !0);
     });
   }
@@ -51897,7 +51954,7 @@ const C1 = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
     return ls;
   }
 }, Symbol.toStringTag, { value: "Module" }));
-var M1 = Object.defineProperty, E1 = Object.getOwnPropertyDescriptor, Lc = (e, t, i, s) => {
+var M1 = Object.defineProperty, E1 = Object.getOwnPropertyDescriptor, Dc = (e, t, i, s) => {
   for (var n = s > 1 ? void 0 : s ? E1(t, i) : t, o = e.length - 1, a; o >= 0; o--)
     (a = e[o]) && (n = (s ? a(t, i, n) : a(n)) || n);
   return s && n && M1(t, i, n), n;
@@ -52055,13 +52112,13 @@ let wo = class extends B {
   }
 };
 wo.styles = F`:host{display:block}.editor-root{display:flex;flex-direction:column;gap:12px}ha-expansion-panel{display:block;--expansion-panel-content-padding:0}.panel-body{padding:12px 16px 16px}`;
-Lc([
+Dc([
   w({ attribute: !1 })
 ], wo.prototype, "hass", 2);
-Lc([
+Dc([
   b()
 ], wo.prototype, "_config", 2);
-wo = Lc([
+wo = Dc([
   H("m3e-train-card-editor")
 ], wo);
 const T1 = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
@@ -52200,7 +52257,7 @@ let zs = class extends B {
     const t = {};
     await Promise.all(
       e.map(async (i) => {
-        const s = Yl(this.hass, i, {
+        const s = Zl(this.hass, i, {
           positions_url: this._config?.positions_url,
           route_url: this._config?.route_url
         }), n = this.hass?.states[i]?.attributes ?? {}, o = [], a = /* @__PURE__ */ new Set();
@@ -52208,7 +52265,7 @@ let zs = class extends B {
           if (!r.routeUrl) continue;
           const l = await na(r.routeUrl, 5 * 6e4);
           if (!l) continue;
-          const c = iu(l, r.routeKey, r.routeUrl, r.lineHint);
+          const c = su(l, r.routeKey, r.routeUrl, r.lineHint);
           if (!c) continue;
           const d = ar(c, n);
           for (const h of d) {
@@ -52223,7 +52280,7 @@ let zs = class extends B {
   _gtfsCandidateEntities() {
     if (!this.hass) return;
     const e = this._config?.entities ?? [], t = Object.keys(this.hass.states).filter(
-      (s) => Cr(s, this.hass.states[s])
+      (s) => kr(s, this.hass.states[s])
     ), i = Array.from(/* @__PURE__ */ new Set([...t, ...e]));
     return i.length > 0 ? i.sort((s, n) => s.localeCompare(n)) : void 0;
   }
@@ -52251,7 +52308,7 @@ let zs = class extends B {
     return Array.from(e).sort((i, s) => i.localeCompare(s, void 0, { numeric: !0 }));
   }
   _editorRides() {
-    const e = Xl(this._config?.places), t = [];
+    const e = Gl(this._config?.places), t = [];
     for (const i of this._config?.entities ?? []) {
       const s = this.hass?.states[i]?.attributes ?? {}, n = this._stopsByEntity[i] ?? [];
       if (n.length >= 2)
@@ -52301,7 +52358,7 @@ let zs = class extends B {
     const e = ea(this._config?.stops).map((n) => n.entity).filter(Boolean), t = Object.keys(this.hass.states).filter(
       (n) => so(n, this.hass.states[n])
     ), i = Object.keys(this.hass.states).filter(
-      (n) => Cr(n, this.hass.states[n])
+      (n) => kr(n, this.hass.states[n])
     ), s = Array.from(
       /* @__PURE__ */ new Set([...t.length > 0 ? t : i, ...i, ...e])
     );
@@ -52393,7 +52450,7 @@ let zs = class extends B {
     if (!this.hass || !this._config) return g;
     const e = this._isIt, t = this._config.entities ?? [], i = this._gtfsCandidateEntities(), s = t.some(
       ($) => so($, this.hass?.states[$])
-    ), n = this._discoverLines(), o = this._allStopOptions(), a = this._editorRides(), r = Xl(this._config.places), l = ta(this._config.trips), c = ea(this._config.stops), d = this._stopCandidateEntities(), h = this._placeRows(), u = [
+    ), n = this._discoverLines(), o = this._allStopOptions(), a = this._editorRides(), r = Gl(this._config.places), l = ta(this._config.trips), c = ea(this._config.stops), d = this._stopCandidateEntities(), h = this._placeRows(), u = [
       {
         name: "entities",
         required: c.length === 0,
@@ -52692,7 +52749,7 @@ let zs = class extends B {
 
             <div class="nested-panels">
               ${l.map(($, C) => {
-      const M = $.from && $.to ? su(
+      const M = $.from && $.to ? nu(
         [$],
         a,
         r,
@@ -52859,7 +52916,7 @@ export {
   is as M3EAssistCard,
   qt as M3EBadge,
   fe as M3ECalendarCard,
-  Bi as M3ECameraCard,
+  Hi as M3ECameraCard,
   we as M3ECameraPopup,
   to as M3ECheckbox,
   ki as M3ECircularProgress,
@@ -52882,19 +52939,19 @@ export {
   $t as M3EMediaPlayerCard,
   as as M3EMultistateTimelineCard,
   Rt as M3EPeopleCard,
-  Hi as M3EPlantCard,
+  ji as M3EPlantCard,
   Nt as M3EPopupCard,
   vt as M3ERemoteCard,
   ln as M3ESceneCard,
-  li as M3ESelectorFeature,
+  ci as M3ESelectorFeature,
   ss as M3ESettingButton,
   io as M3ESettingButtonCard,
   on as M3ESingleSelector,
-  hp as M3ESliderCard,
+  dp as M3ESliderCard,
   cn as M3EStackCard,
-  ci as M3EStatusBadge,
+  di as M3EStatusBadge,
   ie as M3EStatusCard,
-  di as M3ESwipeCard,
+  pi as M3ESwipeCard,
   ns as M3ETabsCard,
   os as M3EThermostatCard,
   Ts as M3ETimelineCard,

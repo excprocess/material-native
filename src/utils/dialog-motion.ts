@@ -18,6 +18,7 @@ interface ActiveDialogEntry {
   id: number;
   dialog: HTMLDialogElement;
   surface: HTMLElement | null;
+  originRect: DOMRect | null;
   originPath: string;
   pushedHistory: boolean;
   historyPopped: boolean;
@@ -44,6 +45,37 @@ let dialogSeq = 0;
 let ignoreNextPopState = 0;
 let ignorePopResetTimer: number | null = null;
 let listenersInstalled = false;
+let lastInteractionRect: DOMRect | null = null;
+let lastInteractionAt = 0;
+
+function clampOriginOffset(v: number, limit: number): number {
+  return Math.max(-limit, Math.min(limit, v));
+}
+
+function getEffectiveOriginRect(explicit?: DOMRect | null): DOMRect | null {
+  if (explicit && explicit.width > 0 && explicit.height > 0) return explicit;
+  if (lastInteractionRect && performance.now() - lastInteractionAt < 650) {
+    return lastInteractionRect;
+  }
+  return null;
+}
+
+function computeSpatialDelta(
+  originRect: DOMRect | null,
+  target: HTMLElement,
+): { dx: number; dy: number } | null {
+  if (!originRect || originRect.width <= 0 || originRect.height <= 0) return null;
+  const tr = target.getBoundingClientRect();
+  if (tr.width <= 0 || tr.height <= 0) return null;
+  const ox = originRect.left + originRect.width / 2;
+  const oy = originRect.top + originRect.height / 2;
+  const tx = tr.left + tr.width / 2;
+  const ty = tr.top + tr.height / 2;
+  return {
+    dx: Math.round(clampOriginOffset((ox - tx) * 0.55, 260)),
+    dy: Math.round(clampOriginOffset((oy - ty) * 0.55, 200)),
+  };
+}
 
 let statusBarTinted = false;
 let appliedStatusBarHex: string | null = null;
@@ -162,6 +194,8 @@ function syncRuntimeSafeTop(dialog: HTMLDialogElement, isFull: boolean): void {
 
 function updateEntryFullscreenState(entry: ActiveDialogEntry): void {
   if (typeof window === 'undefined' || !entry.surface) return;
+  // Draggable sheets are owned exclusively by SheetDetentController (zero discrete ResizeObserver toggles).
+  if (entry.surface.classList.contains('is-draggable')) return;
   const isMobile = window.matchMedia('(max-width: 600px)').matches;
   const explicitFull = entry.dialog.classList.contains('is-fullscreen');
   let isFull = explicitFull;
@@ -252,6 +286,27 @@ function installGlobalDialogListeners(): void {
   if (listenersInstalled || typeof window === 'undefined') return;
   listenersInstalled = true;
 
+  const captureOrigin = (ev: Event) => {
+    const path = typeof ev.composedPath === 'function' ? ev.composedPath() : [];
+    for (const node of path) {
+      if (!(node instanceof HTMLElement)) continue;
+      if (node.closest?.('dialog.m3e-dialog')) return;
+      if (
+        node.matches?.('ha-card, .tile-card, .card, .thermostat-card, .status-card, button, [role="button"]') ||
+        node.tagName.startsWith('M3E-')
+      ) {
+        const r = node.getBoundingClientRect();
+        if (r.width >= 24 && r.height >= 24 && r.width < window.innerWidth * 0.9) {
+          lastInteractionRect = r;
+          lastInteractionAt = performance.now();
+          return;
+        }
+      }
+    }
+  };
+  window.addEventListener('pointerdown', captureOrigin, { capture: true, passive: true });
+  window.addEventListener('click', captureOrigin, { capture: true, passive: true });
+
   window.addEventListener(
     'popstate',
     (ev: PopStateEvent) => {
@@ -333,7 +388,7 @@ function getMotionTarget(
 
 export function animateDialogOpen(
   surface: HTMLElement | undefined | null,
-  _originRect?: DOMRect | null,
+  originRect?: DOMRect | null,
 ): void {
   if (!surface) return;
   const dialog = surface.closest('dialog');
@@ -389,6 +444,9 @@ export function animateDialogOpen(
     });
   }
 
+  const spatial =
+    !isMobile && !isFullscreen ? computeSpatialDelta(getEffectiveOriginRect(originRect), target) : null;
+
   target.animate(
     isMobile
       ? [
@@ -400,10 +458,15 @@ export function animateDialogOpen(
             { opacity: 0 },
             { opacity: 1 },
           ]
-        : [
-            { transform: 'translate3d(0, 8px, 0) scale(0.95)', opacity: 0 },
-            { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
-          ],
+        : spatial
+          ? [
+              { transform: `translate3d(${spatial.dx}px, ${spatial.dy}px, 0) scale(0.86)`, opacity: 0 },
+              { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
+            ]
+          : [
+              { transform: 'translate3d(0, 8px, 0) scale(0.95)', opacity: 0 },
+              { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
+            ],
     {
       duration: isMobile ? 260 : 240,
       easing: 'cubic-bezier(0.2, 0, 0, 1)',
@@ -522,6 +585,12 @@ export function animateDialogClose(
     });
   }
 
+  const activeEntry = activeDialogs.find((e) => e.dialog === dialog);
+  const closeSpatial =
+    !isMobile && !isFullscreen && !isSideSheet
+      ? computeSpatialDelta(activeEntry?.originRect ?? null, target)
+      : null;
+
   const anim = target.animate(
     isSideSheet
       ? [
@@ -538,10 +607,18 @@ export function animateDialogClose(
               { opacity: 1 },
               { opacity: 0 },
             ]
-          : [
-              { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
-              { transform: 'translate3d(0, 8px, 0) scale(0.95)', opacity: 0 },
-            ],
+          : closeSpatial
+            ? [
+                { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
+                {
+                  transform: `translate3d(${Math.round(closeSpatial.dx * 0.35)}px, ${Math.round(closeSpatial.dy * 0.35)}px, 0) scale(0.90)`,
+                  opacity: 0,
+                },
+              ]
+            : [
+                { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
+                { transform: 'translate3d(0, 8px, 0) scale(0.95)', opacity: 0 },
+              ],
     {
       duration: closeDuration,
       easing: M3_EMPHASIZED_ACCEL,
@@ -654,10 +731,12 @@ export function openModalDialog(
     }
   };
 
+  const resolvedOrigin = getEffectiveOriginRect(options.originRect);
   const entry: ActiveDialogEntry = {
     id,
     dialog,
     surface: surface ?? null,
+    originRect: resolvedOrigin,
     originPath: window.location.pathname + window.location.search,
     pushedHistory,
     historyPopped: false,
@@ -683,7 +762,7 @@ export function openModalDialog(
   dialog.addEventListener('pointerdown', backdropPointerDownGuard, true);
   dialog.addEventListener('pointercancel', backdropPointerCancelGuard, true);
   dialog.addEventListener('click', ghostClickGuard, true);
-  animateDialogOpen(surface, options.originRect);
+  animateDialogOpen(surface, resolvedOrigin);
 
   if (surface && typeof ResizeObserver !== 'undefined') {
     const ro = new ResizeObserver(() => {

@@ -1175,3 +1175,124 @@ test('9. Mobile render continuity (390x844, Android portal 36px status bar): zer
     expect(h.top).toBeGreaterThanOrEqual(0);
   }
 });
+
+test('10. Mobile continuous safe-area overlap (390x844, --m3e-safe-top: 36px): zero 36px double jump in [36px -> 0px] ascent & [0px -> 60px] descent', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${baseUrl}/detent-stress-sandbox.html`, { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => Boolean((window as unknown as { __STRESS_READY__?: boolean }).__STRESS_READY__));
+
+  const res = await page.evaluate(async () => {
+    document.documentElement.style.setProperty('--m3e-safe-top', '36px');
+    const mount = document.getElementById('mount')!;
+    mount.innerHTML = '';
+
+    const dlg = document.createElement('m3e-dialog') as HTMLElement & {
+      open: boolean;
+      draggable: boolean;
+      mobileMode: 'auto' | 'fullscreen' | 'sheet';
+      updateComplete: Promise<unknown>;
+    };
+    dlg.draggable = true;
+    dlg.mobileMode = 'auto';
+    dlg.innerHTML = `
+      <m3e-popup-header slot="header" default-title="REPORT" default-subtitle="Oggi · 14:00 - 15:00"></m3e-popup-header>
+      <div slot="primary" style="display:flex;flex-direction:column;gap:12px;padding-bottom:16px;">
+        <div class="row">Calendario: Lavoro</div>
+        <div class="row">Luogo: Ufficio</div>
+      </div>
+    `;
+    mount.appendChild(dlg);
+    await dlg.updateComplete;
+    dlg.open = true;
+    await dlg.updateComplete;
+    await new Promise((r) => setTimeout(r, 380));
+
+    const surface = dlg.shadowRoot!.querySelector('.m3e-dialog-surface') as HTMLElement;
+    const zone = dlg.shadowRoot!.querySelector('.m3e-sheet-handle-zone') as HTMLElement;
+    const pill = dlg.shadowRoot!.querySelector('.m3e-sheet-handle') as HTMLElement;
+    const headerSlot = dlg.shadowRoot!.querySelector('.m3e-dialog-header-slot') as HTMLElement;
+
+    const readGeom = () => ({
+      sheetTop: Number(surface.getBoundingClientRect().top.toFixed(2)),
+      handleTop: Number(pill.getBoundingClientRect().top.toFixed(2)),
+      headerTop: Number(headerSlot.getBoundingClientRect().top.toFixed(2)),
+    });
+
+    // Ascent: drag UP in fine 6px steps through the [36px -> 0px] status bar zone
+    const zr = zone.getBoundingClientRect();
+    const x = zr.left + zr.width / 2;
+    const startY = zr.top + zr.height / 2;
+    const mk = (id: number, y: number) => new Touch({ identifier: id, target: zone, clientX: x, clientY: y });
+    zone.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, composed: true, cancelable: true, touches: [mk(71, startY)], targetTouches: [mk(71, startY)], changedTouches: [mk(71, startY)] }));
+
+    // First move quickly near sheetTop = 48px, then step 6px at a time to sheetTop = 0px
+    const restTop = surface.getBoundingClientRect().top;
+    const fastDelta = Math.max(0, restTop - 48);
+    let curY = startY - fastDelta - 6; // +6px deadzone
+    window.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, composed: true, cancelable: true, touches: [mk(71, curY)], targetTouches: [mk(71, curY)], changedTouches: [mk(71, curY)] }));
+    await new Promise((r) => requestAnimationFrame(r));
+
+    const ascentSamples: Array<{ sheetTop: number; handleTop: number; headerTop: number }> = [];
+    for (let i = 0; i < 10; i++) {
+      curY -= 6;
+      window.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, composed: true, cancelable: true, touches: [mk(71, curY)], targetTouches: [mk(71, curY)], changedTouches: [mk(71, curY)] }));
+      await new Promise((r) => requestAnimationFrame(r));
+      ascentSamples.push(readGeom());
+    }
+
+    window.dispatchEvent(new TouchEvent('touchend', { bubbles: true, composed: true, cancelable: true, touches: [], targetTouches: [], changedTouches: [mk(71, curY)] }));
+    await new Promise((r) => setTimeout(r, 150));
+    const postSettle = readGeom();
+
+    // Descent: drag DOWN from expanded through [0px -> 12px -> 24px -> 36px -> 60px]
+    const zr2 = zone.getBoundingClientRect();
+    const y2 = zr2.top + zr2.height / 2;
+    zone.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, composed: true, cancelable: true, touches: [mk(72, y2)], targetTouches: [mk(72, y2)], changedTouches: [mk(72, y2)] }));
+    const descentSamples: Array<{ sheetTop: number; handleTop: number; headerTop: number }> = [];
+    for (const d of [12, 24, 36, 60]) {
+      const targetY = y2 + 6 + d;
+      window.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, composed: true, cancelable: true, touches: [mk(72, targetY)], targetTouches: [mk(72, targetY)], changedTouches: [mk(72, targetY)] }));
+      await new Promise((r) => requestAnimationFrame(r));
+      descentSamples.push(readGeom());
+    }
+    window.dispatchEvent(new TouchEvent('touchend', { bubbles: true, composed: true, cancelable: true, touches: [], targetTouches: [], changedTouches: [mk(72, y2 + 66)] }));
+
+    dlg.remove();
+    return { ascentSamples, postSettle, descentSamples };
+  });
+
+  console.log('[Stress#10 SafeArea]', JSON.stringify(res));
+
+  // 1. Ascent reaches sheetTop <= 1 without stopping at 36px or jumping > 12px
+  const lastAscent = res.ascentSamples[res.ascentSamples.length - 1];
+  expect(lastAscent.sheetTop).toBeLessThanOrEqual(1);
+  expect(res.postSettle.sheetTop).toBeLessThanOrEqual(1);
+  for (let i = 1; i < res.ascentSamples.length; i++) {
+    expect(Math.abs(res.ascentSamples[i].sheetTop - res.ascentSamples[i - 1].sheetTop)).toBeLessThanOrEqual(12);
+  }
+
+  // 2. Inside the status bar zone (sheetTop <= 36) AND post-settle: handle & header stay locked (0px jump!)
+  const lockedHandleTop = res.postSettle.handleTop;
+  const lockedHeaderTop = res.postSettle.headerTop;
+  expect(lockedHandleTop).toBeGreaterThanOrEqual(36);
+  for (const s of res.ascentSamples) {
+    expect(s.handleTop).toBeGreaterThanOrEqual(36);
+    if (s.sheetTop <= 36) {
+      expect(Math.abs(s.handleTop - lockedHandleTop)).toBeLessThanOrEqual(1.5);
+      expect(Math.abs(s.headerTop - lockedHeaderTop)).toBeLessThanOrEqual(1.5);
+    }
+  }
+
+  // 3. Descent: for sheetTop in [0, 36], handle stays locked >= 36; past 36px, descends 1:1
+  for (const s of res.descentSamples) {
+    expect(s.handleTop).toBeGreaterThanOrEqual(36);
+    if (s.sheetTop <= 36) {
+      expect(Math.abs(s.handleTop - lockedHandleTop)).toBeLessThanOrEqual(1.5);
+    }
+  }
+  const at60 = res.descentSamples[res.descentSamples.length - 1];
+  expect(at60.sheetTop).toBeGreaterThanOrEqual(55);
+  expect(at60.handleTop).toBeGreaterThan(lockedHandleTop + 18);
+});

@@ -1019,7 +1019,7 @@ export class M3EDialog extends LitElement {
         }
 
         dialog.m3e-dialog:not(.is-fullscreen):not(.is-fullscreen-sheet):not([data-fullscreen-sheet]):not(.is-mobile-fullscreen) .m3e-dialog-surface.is-draggable {
-          padding-top: 0;
+          padding-top: var(--m3e-sheet-safe-pad, 0px);
         }
 
         dialog.m3e-dialog .m3e-dialog-surface.is-draggable .m3e-dialog-header-slot {
@@ -1081,12 +1081,8 @@ export class M3EDialog extends LitElement {
           clip-path: none;
           border-top-left-radius: calc(var(--m3e-sheet-radius, 28px) * (1 - var(--m3e-sheet-corner-p, 0)));
           border-top-right-radius: calc(var(--m3e-sheet-radius, 28px) * (1 - var(--m3e-sheet-corner-p, 0)));
-          --m3e-header-bleed-top: calc(
-            max(var(--m3e-safe-top, 0px), 28px) * var(--m3e-sheet-corner-p, 0)
-          );
-          padding-top: calc(
-            max(var(--m3e-safe-top, 0px), 28px) * var(--m3e-sheet-corner-p, 0)
-          );
+          --m3e-header-bleed-top: var(--m3e-sheet-safe-pad, 0px);
+          padding-top: var(--m3e-sheet-safe-pad, 0px);
         }
 
         dialog.m3e-dialog[open] .m3e-dialog-surface.is-detent-active,

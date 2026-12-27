@@ -645,9 +645,7 @@ export class M3ESubSheet extends LitElement {
         .sheet {
           border-top-left-radius: calc(28px * (1 - var(--m3e-sheet-corner-p, 0)));
           border-top-right-radius: calc(28px * (1 - var(--m3e-sheet-corner-p, 0)));
-          padding-top: calc(
-            max(var(--m3e-safe-top, 0px), 28px) * var(--m3e-sheet-corner-p, 0)
-          );
+          padding-top: var(--m3e-sheet-safe-pad, 0px);
         }
 
         .sheet.is-detent-expanded {

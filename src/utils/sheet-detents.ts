@@ -767,6 +767,26 @@ export class SheetDetentController {
     this._dirtyFrame = true;
   }
 
+  /** Resolves real safe-area top inset in px for continuous overlap padding (floor 28px). */
+  private _resolveSafeTopPx(surface: HTMLElement): number {
+    if (typeof window === 'undefined') return 28;
+    const cs = window.getComputedStyle(surface);
+    const parsePx = (v: string): number => {
+      const n = parseFloat(v.trim());
+      return Number.isFinite(n) && n > 0 ? n : 0;
+    };
+    const rootCs = window.getComputedStyle(document.documentElement);
+    const direct = Math.max(
+      parsePx(cs.getPropertyValue('--m3e-safe-top')),
+      parsePx(cs.getPropertyValue('--app-safe-area-inset-top')),
+      parsePx(cs.getPropertyValue('--safe-area-inset-top')),
+      parsePx(rootCs.getPropertyValue('--m3e-safe-top')),
+      parsePx(rootCs.getPropertyValue('--app-safe-area-inset-top')),
+      parsePx(rootCs.getPropertyValue('--safe-area-inset-top')),
+    );
+    return Math.max(direct, 28);
+  }
+
   private _applyFrameToDom(): void {
     const surface = this._opts.getSurface();
     if (!surface) return;
@@ -776,11 +796,16 @@ export class SheetDetentController {
     const rawP = clamp(this._p, 0, 1);
     const curH = restH + travel * rawP;
     const p = curH >= expandedH - 0.5 ? 1 : clamp((curH - restH) / travel, 0, 1);
-    const cornerP = p >= 1 ? 1 : smoothstepCorner(p);
+    const sheetTop = Math.max(0, expandedH - curH);
+    const safeTopPx = this._resolveSafeTopPx(surface);
+    const safePadPx = Math.max(0, Math.min(safeTopPx, safeTopPx - sheetTop));
+    const cornerZonePx = Math.max(safeTopPx + 36, 72);
+    const cornerP = p >= 1 ? 1 : clamp(1 - sheetTop / cornerZonePx, 0, 1);
 
     surface.classList.add('is-detent-active');
     surface.style.setProperty('--m3e-sheet-p', p.toFixed(4));
     surface.style.setProperty('--m3e-sheet-corner-p', cornerP.toFixed(4));
+    surface.style.setProperty('--m3e-sheet-safe-pad', `${safePadPx.toFixed(2)}px`);
     surface.style.setProperty('--m3e-sheet-dismiss-y', `${this._dismissY.toFixed(1)}px`);
 
     if (!this._opts.isLockedFullscreen?.() && (p > 0.001 || this._dragMode === 'detent')) {
@@ -810,8 +835,10 @@ export class SheetDetentController {
     surface.removeAttribute('data-dragging');
     surface.classList.toggle('is-detent-expanded', isExpanded);
     surface.classList.remove('is-detent-active');
+    const safeTopPx = this._resolveSafeTopPx(surface);
     surface.style.setProperty('--m3e-sheet-p', isExpanded ? '1' : '0');
     surface.style.setProperty('--m3e-sheet-corner-p', isExpanded ? '1' : '0');
+    surface.style.setProperty('--m3e-sheet-safe-pad', isExpanded ? `${safeTopPx.toFixed(2)}px` : '0px');
     surface.style.setProperty('--m3e-sheet-dismiss-y', '0px');
     surface.style.transform = '';
     surface.style.borderTopLeftRadius = '';
