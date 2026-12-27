@@ -1664,3 +1664,195 @@ test('12. Desktop scroll preservation (zero reset to 0) + uniform spatial origin
   }
   expect(Math.abs(thermoDial.winScrollY - 600)).toBeLessThanOrEqual(1);
 });
+
+test('13. Desktop side-pane ergonomic height: compact primary (a letto -> History <= 540px), Ciabatta -> Presa unclipped + scrollable at 1280x420', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${baseUrl}/desktop-dialog-motion.html`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => Boolean((window as unknown as { __MOTION_READY__?: boolean }).__MOTION_READY__));
+
+  // A. Compact primary (<= 220px) + tall History side-pane -> stage grows > 340px & <= 540px, primary stays unstretched, closes back <= 220px
+  const compactRes = await page.evaluate(async () => {
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const mount = document.getElementById('mount')!;
+    mount.innerHTML = '';
+
+    const dlg = document.createElement('m3e-dialog') as HTMLElement & {
+      open: boolean;
+      hasSidePane: boolean;
+      updateComplete: Promise<unknown>;
+    };
+    dlg.innerHTML = `
+      <m3e-popup-header slot="header" default-title="a letto" default-subtitle="Off"></m3e-popup-header>
+      <div slot="primary" style="height:64px;display:flex;align-items:center;padding:0 16px;border-radius:16px;background:#29292f;">Non rilevato</div>
+    `;
+    mount.appendChild(dlg);
+    await dlg.updateComplete;
+    dlg.open = true;
+    await dlg.updateComplete;
+    await wait(300);
+
+    const stage = dlg.shadowRoot!.querySelector('.m3e-dialog-stage') as HTMLElement;
+    const surface = dlg.shadowRoot!.querySelector('.m3e-dialog-surface') as HTMLElement;
+    const primaryBefore = Math.round(surface.getBoundingClientRect().height);
+    const stageBefore = Math.round(stage.getBoundingClientRect().height);
+
+    // Mount tall History sub-sheet inside side-pane slot
+    const sub = document.createElement('m3e-sub-sheet') as HTMLElement & {
+      open: boolean;
+      sheetTitle: string;
+      bodyMode: 'list' | 'hero';
+      updateComplete: Promise<unknown>;
+    };
+    sub.slot = 'side-pane';
+    sub.sheetTitle = 'History';
+    sub.bodyMode = 'list';
+    sub.innerHTML = Array.from({ length: 14 }, (_, i) =>
+      `<div style="height:48px;flex:0 0 auto;margin-bottom:8px;border-radius:12px;background:#29292f;padding:0 12px;display:flex;align-items:center;">Event ${i + 1}</div>`,
+    ).join('');
+    dlg.appendChild(sub);
+    sub.open = true;
+    dlg.hasSidePane = true;
+    await dlg.updateComplete;
+    await wait(360);
+
+    const stageWithHistory = Math.round(stage.getBoundingClientRect().height);
+    const primaryWithHistory = Math.round(surface.getBoundingClientRect().height);
+    const subBody = sub.shadowRoot!.querySelector('.sub-sheet-body') as HTMLElement;
+    const historyScrollable = subBody.scrollHeight > subBody.clientHeight;
+
+    // Close History side-pane -> returns smoothly to compact primary height with rounded corners
+    sub.open = false;
+    dlg.hasSidePane = false;
+    await dlg.updateComplete;
+    await wait(360);
+
+    const stageAfterClose = Math.round(stage.getBoundingClientRect().height);
+    const cs = getComputedStyle(stage);
+    const cornersAfterClose = {
+      tr: parseFloat(cs.borderTopRightRadius),
+      br: parseFloat(cs.borderBottomRightRadius),
+    };
+    dlg.remove();
+    return {
+      primaryBefore,
+      stageBefore,
+      stageWithHistory,
+      primaryWithHistory,
+      historyScrollable,
+      stageAfterClose,
+      cornersAfterClose,
+    };
+  });
+
+  console.log('[Motion#13A] Compact + History:', JSON.stringify(compactRes));
+  expect(compactRes.primaryBefore).toBeLessThanOrEqual(220);
+  expect(compactRes.stageWithHistory).toBeGreaterThan(340);
+  expect(compactRes.stageWithHistory).toBeLessThanOrEqual(540);
+  expect(Math.abs(compactRes.primaryWithHistory - compactRes.primaryBefore)).toBeLessThanOrEqual(2);
+  expect(compactRes.historyScrollable).toBe(true);
+  expect(compactRes.stageAfterClose).toBeLessThanOrEqual(220);
+  expect(compactRes.cornersAfterClose.tr).toBeGreaterThanOrEqual(24);
+  expect(compactRes.cornersAfterClose.br).toBeGreaterThanOrEqual(24);
+
+  // B. Multisocket Ciabatta -> Presa switch sub-pane: On label unclipped at 1280x800, scrollable at 1280x420
+  const setupCiabattaPresa = async () => {
+    await page.evaluate(async () => {
+      const mount = document.getElementById('mount')!;
+      mount.innerHTML = '';
+      const now = new Date().toISOString();
+      const card = document.createElement('m3e-status-card') as HTMLElement & {
+        setConfig: (c: Record<string, unknown>) => void;
+        hass: unknown;
+        openPopup: () => void;
+        updateComplete: Promise<unknown>;
+      };
+      card.id = 'ciabatta-card';
+      card.setConfig({ type: 'custom:m3e-status-card', entity: 'switch.ciabatta_1' });
+      card.hass = {
+        language: 'it',
+        callService: () => {},
+        callWS: async () => ({}),
+        entities: {
+          'switch.ciabatta_1': { entity_id: 'switch.ciabatta_1', device_id: 'dev_ciab' },
+          'switch.ciabatta_presa': { entity_id: 'switch.ciabatta_presa', device_id: 'dev_ciab' },
+        },
+        devices: { dev_ciab: { id: 'dev_ciab', name: 'Ciabatta' } },
+        states: {
+          'switch.ciabatta_1': {
+            entity_id: 'switch.ciabatta_1',
+            state: 'on',
+            attributes: { friendly_name: 'Ciabatta Presa 1' },
+            last_changed: now,
+            last_updated: now,
+          },
+          'switch.ciabatta_presa': {
+            entity_id: 'switch.ciabatta_presa',
+            state: 'on',
+            attributes: { friendly_name: 'Ciabatta Presa' },
+            last_changed: now,
+            last_updated: now,
+          },
+        },
+      };
+      mount.appendChild(card);
+      await card.updateComplete;
+      card.openPopup();
+      await card.updateComplete;
+      await new Promise((r) => setTimeout(r, 300));
+      // Open Presa socket sub-pane
+      (card as unknown as { _inspectedSocketId: string | null })._inspectedSocketId = 'switch.ciabatta_presa';
+      await card.updateComplete;
+      await new Promise((r) => setTimeout(r, 360));
+    });
+  };
+
+  await setupCiabattaPresa();
+  const ciab800 = await page.evaluate(() => {
+    const card = document.getElementById('ciabatta-card')!;
+    const dlg = card.shadowRoot!.querySelector('m3e-dialog')!;
+    const stage = dlg.shadowRoot!.querySelector('.m3e-dialog-stage') as HTMLElement;
+    const sub = card.shadowRoot!.querySelector('m3e-sub-sheet')!;
+    const toggle = sub.querySelector('m3e-toggle-control')!;
+    const stateLabel = toggle.shadowRoot!.querySelector('.state-label, .toggle-state, .status-label') as HTMLElement | null;
+    const stageR = stage.getBoundingClientRect();
+    const toggleR = toggle.getBoundingClientRect();
+    const labelR = stateLabel?.getBoundingClientRect() ?? toggleR;
+    return {
+      stageHeight: Math.round(stageR.height),
+      stageBottom: Math.round(stageR.bottom),
+      labelBottom: Math.round(labelR.bottom),
+      toggleBottom: Math.round(toggleR.bottom),
+    };
+  });
+
+  console.log('[Motion#13B] Ciabatta -> Presa (1280x800):', JSON.stringify(ciab800));
+  expect(ciab800.labelBottom).toBeLessThanOrEqual(ciab800.stageBottom - 8);
+
+  // Short viewport 1280x420 -> sub-sheet body must scroll via wheel so On label stays reachable
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await page.waitForTimeout(150);
+  const subBodyCenter = await page.evaluate(() => {
+    const card = document.getElementById('ciabatta-card')!;
+    const sub = card.shadowRoot!.querySelector('m3e-sub-sheet')!;
+    const body = sub.shadowRoot!.querySelector('.sub-sheet-body') as HTMLElement;
+    const r = body.getBoundingClientRect();
+    return {
+      cx: r.left + r.width / 2,
+      cy: r.top + r.height / 2,
+      scrollHeight: body.scrollHeight,
+      clientHeight: body.clientHeight,
+    };
+  });
+  expect(subBodyCenter.scrollHeight).toBeGreaterThan(subBodyCenter.clientHeight);
+  await page.mouse.move(subBodyCenter.cx, subBodyCenter.cy);
+  await page.mouse.wheel(0, 200);
+  await page.waitForTimeout(120);
+  const scrolledTop = await page.evaluate(() => {
+    const card = document.getElementById('ciabatta-card')!;
+    const sub = card.shadowRoot!.querySelector('m3e-sub-sheet')!;
+    return (sub.shadowRoot!.querySelector('.sub-sheet-body') as HTMLElement).scrollTop;
+  });
+  expect(scrolledTop).toBeGreaterThan(0);
+});

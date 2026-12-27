@@ -509,7 +509,7 @@ export class M3EDialog extends LitElement {
           if (primaryH > 40) {
             this._dialogEl?.style.setProperty('--m3e-primary-height', `${primaryH}px`);
           }
-          const sideCap = Math.min(maxH, Math.max(primaryH, 420));
+          const sideCap = Math.min(maxH, Math.max(200, window.innerHeight - 64), Math.max(primaryH, 520));
           const sideH = Math.min(sideCap, Math.ceil(this._sideInnerEl?.scrollHeight ?? 0));
           const targetH = Math.min(maxH, Math.max(primaryH, sideH));
           if (startH > 40 && targetH > 40 && Math.abs(targetH - startH) > 2) {
@@ -1289,7 +1289,7 @@ export class M3EDialog extends LitElement {
           align-self: stretch;
           width: 0px;
           min-width: 0;
-          max-height: min(max(var(--m3e-primary-height, 740px), 420px), 86dvh, 740px, calc(100vh - 48px));
+          max-height: min(max(var(--m3e-primary-height, 0px), 520px), calc(100dvh - 64px));
           overflow: hidden;
           opacity: 0;
           pointer-events: none;
@@ -1313,8 +1313,7 @@ export class M3EDialog extends LitElement {
           flex: 1 1 auto;
           width: var(--m3e-side-pane-width, 360px);
           min-width: var(--m3e-side-pane-width, 360px);
-          height: 100%;
-          max-height: min(max(var(--m3e-primary-height, 740px), 420px), 86dvh, 740px, calc(100vh - 48px));
+          max-height: inherit;
           min-height: 0;
           overflow: hidden;
           box-sizing: border-box;

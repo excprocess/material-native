@@ -718,16 +718,18 @@ export class M3ESubSheet extends LitElement {
         }
 
         .sub-sheet-body.is-list {
-          flex: 1 1 0;
+          flex: 1 1 auto;
           min-height: 0;
           overflow-y: auto;
-          overscroll-behavior-y: contain;
+          overscroll-behavior: contain;
         }
 
         .sub-sheet-body.is-hero {
-          flex: 1 0 auto;
+          flex: 1 1 auto;
+          min-height: 0;
           justify-content: flex-start;
           overflow-y: auto;
+          overscroll-behavior: contain;
         }
 
         .sub-sheet-body:not(.has-footer) {

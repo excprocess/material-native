@@ -10,3 +10,4 @@ Thumbs.db
 .projectmem/structure.json
 playwright-report/
 test-results/
+tests/qa-out/

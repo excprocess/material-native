@@ -2171,6 +2171,7 @@ test('symmetric close/back button inset (12px, 40x40) across desktop, mobile ful
     const dlg = document.querySelector('[data-testid="card-select"]')?.shadowRoot?.querySelector('m3e-dialog');
     const surf = dlg?.shadowRoot?.querySelector('.m3e-dialog-surface') as HTMLElement | null;
     surf?.style.setProperty('--m3e-sheet-corner-p', '1');
+    surf?.style.setProperty('--m3e-sheet-safe-pad', '28px');
     surf?.classList.add('is-detent-expanded');
   });
   const fullSheetDlgM = await page.evaluate(() => (window as any).__m3eMeasurePopup('card-select', 'dialog'));
@@ -2180,6 +2181,7 @@ test('symmetric close/back button inset (12px, 40x40) across desktop, mobile ful
     const dlg = document.querySelector('[data-testid="card-select"]')?.shadowRoot?.querySelector('m3e-dialog');
     const surf = dlg?.shadowRoot?.querySelector('.m3e-dialog-surface') as HTMLElement | null;
     surf?.style.removeProperty('--m3e-sheet-corner-p');
+    surf?.style.removeProperty('--m3e-sheet-safe-pad');
     surf?.classList.remove('is-detent-expanded');
   });
   expect(sheetDlgM).not.toBeNull();

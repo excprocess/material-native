@@ -1296,3 +1296,90 @@ test('10. Mobile continuous safe-area overlap (390x844, --m3e-safe-top: 36px): z
   expect(at60.sheetTop).toBeGreaterThanOrEqual(55);
   expect(at60.handleTop).toBeGreaterThan(lockedHandleTop + 18);
 });
+
+test('11. Mobile swipe-to-dismiss (390x844, REPORT): monotonic backdrop fade with zero dark flash on release', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${baseUrl}/detent-stress-sandbox.html`, { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => Boolean((window as unknown as { __STRESS_READY__?: boolean }).__STRESS_READY__));
+
+  const res = await page.evaluate(async () => {
+    const mount = document.getElementById('mount')!;
+    mount.innerHTML = '';
+
+    const dlg = document.createElement('m3e-dialog') as HTMLElement & {
+      open: boolean;
+      draggable: boolean;
+      mobileMode: 'auto' | 'fullscreen' | 'sheet';
+      updateComplete: Promise<unknown>;
+    };
+    dlg.draggable = true;
+    dlg.mobileMode = 'auto';
+    dlg.innerHTML = `
+      <m3e-popup-header slot="header" default-title="REPORT" default-subtitle="Oggi · 14:00 - 15:00"></m3e-popup-header>
+      <div slot="primary" style="display:flex;flex-direction:column;gap:12px;padding-bottom:16px;">
+        <div class="row">Calendario: Lavoro</div>
+        <div class="row">Luogo: Ufficio</div>
+      </div>
+    `;
+    mount.appendChild(dlg);
+    await dlg.updateComplete;
+    dlg.open = true;
+    await dlg.updateComplete;
+    await new Promise((r) => setTimeout(r, 380));
+
+    const surface = dlg.shadowRoot!.querySelector('.m3e-dialog-surface') as HTMLElement;
+    const backdrop = dlg.shadowRoot!.querySelector('.m3e-dialog-backdrop') as HTMLElement;
+    const zone = dlg.shadowRoot!.querySelector('.m3e-sheet-handle-zone') as HTMLElement;
+    const restH = surface.getBoundingClientRect().height;
+    const zr = zone.getBoundingClientRect();
+    const x = zr.left + zr.width / 2;
+    const startY = zr.top + zr.height / 2;
+    const mk = (y: number) => new Touch({ identifier: 81, target: zone, clientX: x, clientY: y });
+
+    zone.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, composed: true, cancelable: true, touches: [mk(startY)], targetTouches: [mk(startY)], changedTouches: [mk(startY)] }));
+    // Drag slowly downward until backdrop opacity <= 0.15
+    const dragDist = Math.round(restH * 0.80) + 10;
+    const steps = 10;
+    for (let i = 1; i <= steps; i++) {
+      const y = startY + (dragDist * i) / steps;
+      window.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, composed: true, cancelable: true, touches: [mk(y)], targetTouches: [mk(y)], changedTouches: [mk(y)] }));
+      await new Promise((r) => setTimeout(r, 14));
+    }
+    await new Promise((r) => requestAnimationFrame(r));
+
+    const opacityAtRelease = parseFloat(getComputedStyle(backdrop).opacity);
+    window.dispatchEvent(new TouchEvent('touchend', { bubbles: true, composed: true, cancelable: true, touches: [], targetTouches: [], changedTouches: [mk(startY + dragDist)] }));
+
+    // Sample backdrop opacity every ~16ms for 250ms post-release
+    const postReleaseOpacities: number[] = [];
+    for (let i = 0; i < 16; i++) {
+      await new Promise((r) => setTimeout(r, 16));
+      const b = dlg.shadowRoot?.querySelector('.m3e-dialog-backdrop') as HTMLElement | null;
+      if (!b || !b.isConnected) {
+        postReleaseOpacities.push(0);
+      } else {
+        postReleaseOpacities.push(parseFloat(getComputedStyle(b).opacity));
+      }
+    }
+
+    const nativeOpenAfter = Boolean(dlg.shadowRoot?.querySelector('dialog.m3e-dialog[open]'));
+    const backdropConnectedAfter = Boolean(dlg.shadowRoot?.querySelector('.m3e-dialog-backdrop'));
+    dlg.remove();
+
+    return {
+      opacityAtRelease,
+      maxOpacityPostRelease: Math.max(...postReleaseOpacities),
+      postReleaseOpacities,
+      nativeOpenAfter,
+      backdropConnectedAfter,
+    };
+  });
+
+  console.log('[Stress#11 AntiFlash]', JSON.stringify(res));
+  expect(res.opacityAtRelease).toBeLessThanOrEqual(0.15);
+  expect(res.maxOpacityPostRelease).toBeLessThanOrEqual(res.opacityAtRelease + 0.02);
+  expect(res.nativeOpenAfter).toBe(false);
+  expect(res.backdropConnectedAfter).toBe(false);
+});

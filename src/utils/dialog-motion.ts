@@ -522,6 +522,16 @@ export function animateDialogClose(
 
   const backdropEl = dialog.querySelector('.m3e-dialog-backdrop') as HTMLElement | null;
 
+  // Read current backdrop opacity BEFORE cancelling any active animations or drag styles,
+  // so swipe-to-dismiss never flashes dark back up to opacity 1 on release.
+  let startBackdropOpacity = 1;
+  if (backdropEl) {
+    const parsedOp = parseFloat(window.getComputedStyle(backdropEl).opacity);
+    if (Number.isFinite(parsedOp)) {
+      startBackdropOpacity = Math.max(0, Math.min(1, parsedOp));
+    }
+  }
+
   for (const el of [dialog, backdropEl, stage, surface]) {
     if (!el || typeof el.getAnimations !== 'function') continue;
     for (const a of el.getAnimations()) {
@@ -578,11 +588,15 @@ export function animateDialogClose(
 
   let backdropAnim: Animation | null = null;
   if (!isFullscreen && backdropEl && typeof backdropEl.animate === 'function') {
-    backdropAnim = backdropEl.animate([{ opacity: 1 }, { opacity: 0 }], {
-      duration: closeDuration,
-      easing: M3_EMPHASIZED_ACCEL,
-      fill: 'forwards',
-    });
+    if (startBackdropOpacity <= 0.02) {
+      backdropEl.style.opacity = '0';
+    } else {
+      backdropAnim = backdropEl.animate([{ opacity: startBackdropOpacity }, { opacity: 0 }], {
+        duration: closeDuration,
+        easing: M3_EMPHASIZED_ACCEL,
+        fill: 'forwards',
+      });
+    }
   }
 
   const activeEntry = activeDialogs.find((e) => e.dialog === dialog);
@@ -643,6 +657,10 @@ export function animateDialogClose(
     surface.style.pointerEvents = '';
     surface.style.transform = '';
     surface.style.transition = '';
+    if (backdropEl) {
+      backdropEl.style.opacity = '';
+      backdropEl.style.transition = '';
+    }
     backdropAnim?.cancel();
     anim.cancel();
     onDone();
