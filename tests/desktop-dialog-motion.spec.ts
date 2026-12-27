@@ -52,7 +52,10 @@ const SANDBOX_HTML = `<!doctype html>
       import '/src/cards/m3e-toggle-card.ts';
       import '/src/cards/m3e-status-card.ts';
       import '/src/cards/m3e-transit-card.ts';
+      import '/src/cards/m3e-train-card.ts';
       import '/src/components/m3e-media-popup.ts';
+      import '/src/components/m3e-dialog.ts';
+      import '/src/components/m3e-popup-header.ts';
       window.__MOTION_READY__ = true;
     </script>
   </body>
@@ -1095,4 +1098,286 @@ test('8. Transit popup (447 REBIBBIA): 4 rounded corners >= 24px on desktop and 
   });
   expect(mobileBottom).not.toBeNull();
   expect(Math.abs(mobileBottom!.bottom - mobileBottom!.vh)).toBeLessThanOrEqual(1);
+});
+
+test('9. Fullscreen <m3e-dialog fullscreen> (1280x800): 100% viewport coverage, 0px radius, working wheel scroll with pinned header', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${baseUrl}/desktop-dialog-motion.html`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => Boolean((window as unknown as { __MOTION_READY__?: boolean }).__MOTION_READY__));
+
+  await page.evaluate(async () => {
+    const mount = document.getElementById('mount')!;
+    mount.innerHTML = '';
+    const dlg = document.createElement('m3e-dialog') as HTMLElement & {
+      open: boolean;
+      fullscreen: boolean;
+      updateComplete: Promise<unknown>;
+    };
+    dlg.id = 'fs-test-dlg';
+    dlg.fullscreen = true;
+    dlg.innerHTML = `
+      <m3e-popup-header slot="header" default-title="Next Alarm" default-subtitle="Fullscreen"></m3e-popup-header>
+      <div slot="primary" style="display:flex;flex-direction:column;gap:12px;">
+        <div id="fs-tall-content" style="height:1400px;background:linear-gradient(#2a2c38,#1b1d26);border-radius:16px;padding:16px;">Top</div>
+        <div id="fs-bottom-marker" style="height:48px;">Bottom Marker</div>
+      </div>
+    `;
+    mount.appendChild(dlg);
+    await dlg.updateComplete;
+    dlg.open = true;
+    await dlg.updateComplete;
+    await new Promise((r) => setTimeout(r, 280));
+  });
+
+  const before = await page.evaluate(() => {
+    const dlg = document.getElementById('fs-test-dlg')!;
+    const surface = dlg.shadowRoot!.querySelector('.m3e-dialog-surface') as HTMLElement;
+    const header = dlg.querySelector('m3e-popup-header') as HTMLElement;
+    const body = dlg.shadowRoot!.querySelector('.m3e-dialog-body') as HTMLElement;
+    const r = surface.getBoundingClientRect();
+    const hr = header.getBoundingClientRect();
+    return {
+      left: r.left,
+      top: r.top,
+      width: r.width,
+      height: r.height,
+      borderRadius: getComputedStyle(surface).borderRadius,
+      headerTop: hr.top,
+      scrollHeight: body.scrollHeight,
+      clientHeight: body.clientHeight,
+    };
+  });
+
+  expect(Math.abs(before.left)).toBeLessThanOrEqual(1);
+  expect(Math.abs(before.top)).toBeLessThanOrEqual(1);
+  expect(Math.abs(before.width - 1280)).toBeLessThanOrEqual(1);
+  expect(Math.abs(before.height - 800)).toBeLessThanOrEqual(1);
+  expect(before.borderRadius).toBe('0px');
+  expect(before.scrollHeight).toBeGreaterThan(before.clientHeight + 200);
+
+  // Scroll via real mouse wheel on body
+  await page.mouse.move(640, 400);
+  await page.mouse.wheel(0, 400);
+  await page.waitForTimeout(120);
+
+  const afterScroll = await page.evaluate(() => {
+    const dlg = document.getElementById('fs-test-dlg')!;
+    const header = dlg.querySelector('m3e-popup-header') as HTMLElement;
+    const body = dlg.shadowRoot!.querySelector('.m3e-dialog-body') as HTMLElement;
+    return {
+      scrollTop: body.scrollTop,
+      headerTop: header.getBoundingClientRect().top,
+    };
+  });
+
+  expect(afterScroll.scrollTop).toBeGreaterThan(150);
+  expect(Math.abs(afterScroll.headerTop - before.headerTop)).toBeLessThanOrEqual(1);
+});
+
+test('10. Synced backdrop fade on close (no 1-frame snap) & Train/Transit centered desktop + wheel scroll-lock', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${baseUrl}/desktop-dialog-motion.html`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => Boolean((window as unknown as { __MOTION_READY__?: boolean }).__MOTION_READY__));
+
+  // A. Backdrop fade synchronization on close
+  const backdropRes = await page.evaluate(async () => {
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const mount = document.getElementById('mount')!;
+    mount.innerHTML = '';
+    const card = document.createElement('m3e-status-card') as HTMLElement & {
+      setConfig: (c: Record<string, unknown>) => void;
+      hass: unknown;
+      openPopup: () => void;
+      closePopup: () => void;
+      updateComplete: Promise<unknown>;
+    };
+    card.setConfig({ type: 'custom:m3e-status-card', entity: 'sensor.illuminance' });
+    card.hass = {
+      language: 'it',
+      callService: () => {},
+      callWS: async () => ({}),
+      states: {
+        'sensor.illuminance': {
+          entity_id: 'sensor.illuminance',
+          state: '142',
+          attributes: { friendly_name: 'Illuminance', device_class: 'illuminance', unit_of_measurement: 'lx' },
+          last_changed: new Date().toISOString(),
+          last_updated: new Date().toISOString(),
+        },
+      },
+    };
+    mount.appendChild(card);
+    await card.updateComplete;
+    card.openPopup();
+    await card.updateComplete;
+    await wait(280);
+
+    const dlg = card.shadowRoot!.querySelector('m3e-dialog')!;
+    const native = dlg.shadowRoot!.querySelector('dialog.m3e-dialog') as HTMLDialogElement;
+    const backdrop = dlg.shadowRoot!.querySelector('.m3e-dialog-backdrop') as HTMLElement;
+    const stage = dlg.shadowRoot!.querySelector('.m3e-dialog-stage') as HTMLElement;
+
+    card.closePopup();
+    const samples: Array<{ t: number; stageOp: number; backdropOp: number }> = [];
+    let prev = 0;
+    for (const t of [40, 90, 140]) {
+      await wait(t - prev);
+      prev = t;
+      samples.push({
+        t,
+        stageOp: parseFloat(getComputedStyle(stage).opacity),
+        backdropOp: parseFloat(getComputedStyle(backdrop).opacity),
+      });
+    }
+    await wait(180);
+    const closedAt300 = !native.open;
+    return { samples, closedAt300 };
+  });
+
+  console.log('[Motion#10A] Backdrop close sync:', JSON.stringify(backdropRes));
+  for (const s of backdropRes.samples) {
+    if (s.stageOp > 0.25) {
+      expect(s.backdropOp, `backdrop must remain visible (>0.05) while stage opacity=${s.stageOp} at t=${s.t}ms`).toBeGreaterThan(0.05);
+    }
+  }
+  expect(backdropRes.closedAt300).toBe(true);
+
+  // B. Train popup centered on desktop, 4 rounded corners >= 24px, wheel scrolls stops (not background page), zero translateX on close
+  await page.evaluate(async () => {
+    document.body.style.height = '2400px';
+    window.scrollTo(0, 0);
+    const mount = document.getElementById('mount')!;
+    mount.innerHTML = '';
+    const card = document.createElement('m3e-train-card') as HTMLElement & {
+      setConfig: (c: Record<string, unknown>) => void;
+      hass: unknown;
+      updateComplete: Promise<unknown>;
+    };
+    card.setConfig({ type: 'custom:m3e-train-card', entity: 'sensor.tivoli_departures' });
+    const future = new Date(Date.now() + 20 * 60_000);
+    const depClock = `${String(future.getHours()).padStart(2, '0')}:${String(future.getMinutes()).padStart(2, '0')}`;
+    const trainStops = Array.from({ length: 18 }, (_, i) => ({
+      stazione: i === 0 ? 'TIVOLI' : i === 17 ? 'ROMA TIBURTINA' : `STAZIONE ${i + 1}`,
+      programmata: `${String(18 + Math.floor((i * 4) / 60)).padStart(2, '0')}:${String((i * 4) % 60).padStart(2, '0')}`,
+      binario: String((i % 3) + 1),
+      arrivato: i <= 6,
+    }));
+    card.hass = {
+      language: 'it',
+      callService: async () => {},
+      states: {
+        'sensor.tivoli_departures': {
+          entity_id: 'sensor.tivoli_departures',
+          state: '1',
+          attributes: {
+            friendly_name: 'Tivoli Departures',
+            station_name: 'TIVOLI',
+            treni: [
+              {
+                numero: '12645',
+                categoria: 'REG',
+                destinazione: 'ROMA TIBURTINA',
+                orario: depClock,
+                ritardo: 2,
+                binario: '3',
+                fermate: trainStops,
+              },
+            ],
+          },
+        },
+        'sensor.mytreno_selected_train': {
+          entity_id: 'sensor.mytreno_selected_train',
+          state: '12645',
+          attributes: {
+            train_number: '12645',
+            ritardo: 2,
+            ultima_stazione: 'STAZIONE 7',
+            prossima_stazione: 'STAZIONE 8',
+            fermate: trainStops,
+          },
+        },
+      },
+    };
+    mount.appendChild(card);
+    await card.updateComplete;
+    await new Promise((r) => setTimeout(r, 80));
+    const btn = card.shadowRoot!.querySelector('.train-item') as HTMLElement | null;
+    btn?.click();
+    await new Promise((r) => setTimeout(r, 320));
+  });
+
+  const trainGeom = await page.evaluate(() => {
+    const card = document.querySelector('m3e-train-card')!;
+    const dlg = card.shadowRoot!.querySelector('m3e-dialog')!;
+    const stage = dlg.shadowRoot!.querySelector('.m3e-dialog-stage') as HTMLElement;
+    const body = dlg.shadowRoot!.querySelector('.m3e-dialog-body') as HTMLElement;
+    const header = card.shadowRoot!.querySelector('.sheet-header') as HTMLElement;
+    const r = stage.getBoundingClientRect();
+    const cs = getComputedStyle(stage);
+    return {
+      left: r.left,
+      right: r.right,
+      centerX: (r.left + r.right) / 2,
+      bottom: r.bottom,
+      tl: parseFloat(cs.borderTopLeftRadius),
+      tr: parseFloat(cs.borderTopRightRadius),
+      bl: parseFloat(cs.borderBottomLeftRadius),
+      br: parseFloat(cs.borderBottomRightRadius),
+      headerTop: header.getBoundingClientRect().top,
+      bodyCenterX: body.getBoundingClientRect().left + body.getBoundingClientRect().width / 2,
+      bodyCenterY: body.getBoundingClientRect().top + body.getBoundingClientRect().height / 2,
+    };
+  });
+
+  expect(Math.abs(trainGeom.centerX - 640)).toBeLessThanOrEqual(4);
+  expect(trainGeom.bottom).toBeLessThanOrEqual(784);
+  expect(trainGeom.tl).toBeGreaterThanOrEqual(24);
+  expect(trainGeom.tr).toBeGreaterThanOrEqual(24);
+  expect(trainGeom.bl).toBeGreaterThanOrEqual(24);
+  expect(trainGeom.br).toBeGreaterThanOrEqual(24);
+
+  // Wheel over stops list -> scrolls stops list, header stays fixed
+  await page.mouse.move(trainGeom.bodyCenterX, trainGeom.bodyCenterY);
+  await page.mouse.wheel(0, 300);
+  await page.waitForTimeout(120);
+
+  // Wheel over external backdrop -> background page scrollY MUST stay 0!
+  await page.mouse.move(40, 400);
+  await page.mouse.wheel(0, 400);
+  await page.waitForTimeout(120);
+
+  const afterWheel = await page.evaluate(() => {
+    const card = document.querySelector('m3e-train-card')!;
+    const dlg = card.shadowRoot!.querySelector('m3e-dialog')!;
+    const body = dlg.shadowRoot!.querySelector('.m3e-dialog-body') as HTMLElement;
+    const header = card.shadowRoot!.querySelector('.sheet-header') as HTMLElement;
+    return {
+      bodyScrollTop: body.scrollTop,
+      headerTop: header.getBoundingClientRect().top,
+      pageScrollY: window.scrollY,
+    };
+  });
+
+  expect(afterWheel.bodyScrollTop).toBeGreaterThan(100);
+  expect(Math.abs(afterWheel.headerTop - trainGeom.headerTop)).toBeLessThanOrEqual(1);
+  expect(afterWheel.pageScrollY).toBe(0);
+
+  // Close Train -> zero horizontal translateX shift
+  const closeShift = await page.evaluate(async () => {
+    const card = document.querySelector('m3e-train-card')!;
+    const dlg = card.shadowRoot!.querySelector('m3e-dialog')!;
+    const stage = dlg.shadowRoot!.querySelector('.m3e-dialog-stage') as HTMLElement;
+    const leftBefore = stage.getBoundingClientRect().left;
+    (card.shadowRoot!.querySelector('.m3e-close-btn') as HTMLElement).click();
+    await new Promise((r) => setTimeout(r, 90));
+    const leftMid = stage.getBoundingClientRect().left;
+    await new Promise((r) => setTimeout(r, 200));
+    return { leftBefore, leftMid, delta: Math.abs(leftMid - leftBefore) };
+  });
+
+  expect(closeShift.delta).toBeLessThanOrEqual(14);
 });

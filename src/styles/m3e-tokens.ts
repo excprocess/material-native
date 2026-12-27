@@ -377,32 +377,7 @@ export const m3eDialogStyles = css`
   }
 
   dialog.m3e-dialog::backdrop {
-    background: color-mix(in srgb, var(--md-sys-color-scrim, #000000) 56%, transparent);
-  }
-
-  dialog.m3e-dialog[open]::backdrop {
-    animation: m3eBackdropIn 240ms cubic-bezier(0.2, 0, 0, 1) both;
-  }
-
-  dialog.m3e-dialog.is-closing::backdrop {
-    animation: m3eBackdropOut 180ms cubic-bezier(0.3, 0, 0.8, 0.15) forwards;
-  }
-
-  @keyframes m3eBackdropIn {
-    from { opacity: 0; }
-    to { opacity: 1; }
-  }
-
-  @keyframes m3eBackdropOut {
-    from { opacity: 1; }
-    to { opacity: 0; }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    dialog.m3e-dialog[open]::backdrop,
-    dialog.m3e-dialog.is-closing::backdrop {
-      animation: none !important;
-    }
+    background: color-mix(in srgb, var(--md-sys-color-scrim, #000000) 52%, transparent);
   }
 
   .m3e-dialog-surface {
@@ -424,7 +399,17 @@ export const m3eDialogStyles = css`
     overflow-x: hidden;
     overscroll-behavior: contain;
     touch-action: pan-y;
-    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.36);
+    box-shadow: var(
+      --m3e-dialog-elevation,
+      0 8px 24px -4px rgba(0, 0, 0, 0.16),
+      0 2px 8px rgba(0, 0, 0, 0.08)
+    );
+  }
+
+  @media (prefers-color-scheme: light) {
+    .m3e-dialog-surface {
+      --m3e-dialog-elevation: 0 8px 24px -4px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.06);
+    }
   }
 
   dialog.m3e-dialog[open].is-fullscreen {

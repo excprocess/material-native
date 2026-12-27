@@ -34,3 +34,98 @@ export function guardDialogTouchMove(e: TouchEvent, dialogEl?: HTMLDialogElement
     e.preventDefault();
   }
 }
+
+const activeWheelDialogs: HTMLDialogElement[] = [];
+let wheelListenerInstalled = false;
+
+function onWindowWheel(e: WheelEvent): void {
+  // Prune disconnected or closed dialogs defensively
+  for (let i = activeWheelDialogs.length - 1; i >= 0; i--) {
+    const d = activeWheelDialogs[i];
+    if (!d.isConnected || !d.open) {
+      activeWheelDialogs.splice(i, 1);
+    }
+  }
+  if (activeWheelDialogs.length === 0) {
+    uninstallWheelLock();
+    return;
+  }
+
+  const topDialog = activeWheelDialogs[activeWheelDialogs.length - 1];
+  const path = e.composedPath();
+  const dialogIdx = path.indexOf(topDialog);
+
+  // Event originated outside the topmost modal dialog (or directly on the backdrop shell)
+  if (dialogIdx <= 0) {
+    if (e.cancelable) e.preventDefault();
+    return;
+  }
+
+  const deltaY = e.deltaY;
+  const deltaX = e.deltaX;
+  const horizontalDominant = Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > 0;
+
+  for (let i = 0; i < dialogIdx; i++) {
+    const node = path[i];
+    if (!(node instanceof HTMLElement)) continue;
+    const style = window.getComputedStyle(node);
+
+    if (horizontalDominant) {
+      const canScrollX =
+        (style.overflowX === 'auto' || style.overflowX === 'scroll') &&
+        node.scrollWidth > node.clientWidth + 1;
+      if (canScrollX) {
+        if (deltaX > 0 && node.scrollLeft + node.clientWidth < node.scrollWidth - 1) return;
+        if (deltaX < 0 && node.scrollLeft > 1) return;
+      }
+    } else if (deltaY !== 0) {
+      const canScrollY =
+        (style.overflowY === 'auto' || style.overflowY === 'scroll') &&
+        node.scrollHeight > node.clientHeight + 1;
+      if (canScrollY) {
+        if (deltaY > 0 && node.scrollTop + node.clientHeight < node.scrollHeight - 1) return;
+        if (deltaY < 0 && node.scrollTop > 1) return;
+      }
+    }
+  }
+
+  // No scrollable ancestor in the wheel direction inside the dialog -> prevent scroll chaining to HA dashboard
+  if (e.cancelable) {
+    e.preventDefault();
+  }
+}
+
+function uninstallWheelLock(): void {
+  if (!wheelListenerInstalled || typeof window === 'undefined') return;
+  window.removeEventListener('wheel', onWindowWheel, true);
+  wheelListenerInstalled = false;
+}
+
+/**
+ * Registers an open modal `<dialog>` for desktop wheel scroll-locking.
+ * Blocks wheel events on the backdrop and prevents scroll chaining to the
+ * Home Assistant dashboard while allowing native wheel scroll inside any
+ * scrollable Shadow DOM container within the dialog.
+ */
+export function acquireDialogWheelLock(dialogEl: HTMLDialogElement | null | undefined): void {
+  if (!dialogEl || typeof window === 'undefined') return;
+  const idx = activeWheelDialogs.indexOf(dialogEl);
+  if (idx !== -1) activeWheelDialogs.splice(idx, 1);
+  activeWheelDialogs.push(dialogEl);
+  if (!wheelListenerInstalled) {
+    window.addEventListener('wheel', onWindowWheel, { passive: false, capture: true });
+    wheelListenerInstalled = true;
+  }
+}
+
+/**
+ * Releases the wheel scroll lock for a closed modal `<dialog>`.
+ */
+export function releaseDialogWheelLock(dialogEl: HTMLDialogElement | null | undefined): void {
+  if (!dialogEl) return;
+  const idx = activeWheelDialogs.indexOf(dialogEl);
+  if (idx !== -1) activeWheelDialogs.splice(idx, 1);
+  if (activeWheelDialogs.length === 0) {
+    uninstallWheelLock();
+  }
+}

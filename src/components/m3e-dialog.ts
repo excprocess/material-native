@@ -35,6 +35,7 @@ export type M3EDialogArchetype =
 export class M3EDialog extends LitElement {
   @property({ type: Boolean, reflect: true }) public open = false;
   @property({ type: String }) public archetype: M3EDialogArchetype = 'single';
+  @property({ type: Boolean, reflect: true }) public fullscreen = false;
   @property({ type: Boolean }) public draggable = false;
   @property({ type: Boolean }) public expandable = true;
   @property({ type: Boolean, attribute: 'disable-detent-collapse' }) public disableDetentCollapse = false;
@@ -75,6 +76,10 @@ export class M3EDialog extends LitElement {
   private _stageStartHeight: number | null = null;
   private _pendingSideSlotExpand = false;
   private _prevWantSideOpen = false;
+
+  private get _isFullscreen(): boolean {
+    return this.fullscreen || this.archetype === 'fullscreen';
+  }
 
   private _prefersReducedMotion(): boolean {
     return (
@@ -210,8 +215,8 @@ export class M3EDialog extends LitElement {
       this.draggable &&
       this.expandable &&
       !this.disableDetentCollapse &&
-      this.archetype !== 'fullscreen',
-    isLockedFullscreen: () => this.disableDetentCollapse || this.archetype === 'fullscreen',
+      !this._isFullscreen,
+    isLockedFullscreen: () => this.disableDetentCollapse || this._isFullscreen,
     onDismiss: (fromY) => this._requestClose(fromY),
     onDetentChange: (detent) => {
       this._detentState = detent;
@@ -241,7 +246,7 @@ export class M3EDialog extends LitElement {
       this.closing ||
       this.mobileMode !== 'auto' ||
       this.mobileFullscreen ||
-      this.archetype === 'fullscreen' ||
+      this._isFullscreen ||
       this._autoPromotedFullscreen ||
       this._detentState === 'expanded' ||
       this._userCollapsedToResting ||
@@ -295,7 +300,7 @@ export class M3EDialog extends LitElement {
       typeof window === 'undefined' ||
       this.mobileMode !== 'auto' ||
       this.mobileFullscreen ||
-      this.archetype === 'fullscreen' ||
+      this._isFullscreen ||
       this._autoPromotedFullscreen
     ) {
       return;
@@ -422,7 +427,7 @@ export class M3EDialog extends LitElement {
           isDesktop &&
           this._dialogEl?.open &&
           !this.closing &&
-          this.archetype !== 'fullscreen'
+          !this._isFullscreen
         ) {
           if (curStageH > 40) {
             this._stageStartHeight = curStageH;
@@ -458,7 +463,7 @@ export class M3EDialog extends LitElement {
           isDesktop &&
           this._dialogEl?.open &&
           !this.closing &&
-          this.archetype !== 'fullscreen'
+          !this._isFullscreen
         ) {
           if (curStageH > 40 && primaryH > 40 && Math.abs(curStageH - primaryH) > 2) {
             this._animateStageHeight(curStageH, primaryH);
@@ -517,7 +522,7 @@ export class M3EDialog extends LitElement {
 
     if (this.open && !wasOpen) {
       const startedFs =
-        this.archetype === 'fullscreen' ||
+        this._isFullscreen ||
         this.mobileFullscreen ||
         this.mobileMode === 'fullscreen' ||
         this._autoPromotedFullscreen;
@@ -571,7 +576,7 @@ export class M3EDialog extends LitElement {
   private _runClose(fromY = 0): void {
     if (this.closing) return;
     this.closing = true;
-    this._frozenArchetype = this.archetype;
+    this._frozenArchetype = this._isFullscreen ? 'fullscreen' : this.archetype;
     this._frozenHasSidePane = this.hasSidePane;
     this._frozenMobileFullscreen =
       !this._userCollapsedToResting &&
@@ -710,7 +715,8 @@ export class M3EDialog extends LitElement {
   };
 
   protected render() {
-    const effectiveArchetype = this._frozenArchetype ?? this.archetype;
+    const effectiveArchetype =
+      this._frozenArchetype ?? (this.fullscreen ? 'fullscreen' : this.archetype);
     const effectiveHasSidePane =
       (this._frozenHasSidePane ?? (this.hasSidePane || this._sideSlotClosing)) ||
       Boolean(this._headerSubAction);
@@ -757,6 +763,7 @@ export class M3EDialog extends LitElement {
       >
         ${this._rendered
           ? html`
+              <div class="m3e-dialog-backdrop" aria-hidden="true"></div>
               <div class="m3e-dialog-stage">
                 <div class="m3e-dialog-surface ${this._hasCollapsingHeader ? 'has-collapsing-header' : ''} ${this.draggable ? 'is-draggable' : ''} ${this.closing ? 'is-closing' : ''}">
                   ${this.draggable
@@ -848,7 +855,25 @@ export class M3EDialog extends LitElement {
         display: none !important;
       }
 
+      dialog.m3e-dialog::backdrop {
+        background: transparent;
+      }
+
+      .m3e-dialog-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        background: color-mix(in srgb, var(--md-sys-color-scrim, #000000) 52%, transparent);
+      }
+
+      dialog.m3e-dialog.is-fullscreen .m3e-dialog-backdrop {
+        display: none;
+      }
+
       .m3e-dialog-stage {
+        position: relative;
+        z-index: 1;
         display: contents;
       }
 
@@ -858,6 +883,8 @@ export class M3EDialog extends LitElement {
       }
 
       .m3e-dialog-surface {
+        position: relative;
+        z-index: 1;
         user-select: none;
         -webkit-user-select: none;
         -webkit-touch-callout: none;
@@ -1138,7 +1165,36 @@ export class M3EDialog extends LitElement {
           max-height: min(86dvh, 740px, calc(100vh - 48px));
           background: var(--md-sys-color-surface, #131316);
           border-radius: var(--md-sys-shape-corner-dialog, 32px);
-          box-shadow: 0 24px 48px rgba(0, 0, 0, 0.36);
+          box-shadow: var(
+            --m3e-dialog-elevation,
+            0 8px 24px -4px rgba(0, 0, 0, 0.16),
+            0 2px 8px rgba(0, 0, 0, 0.08)
+          );
+          overflow: hidden;
+        }
+
+        @media (prefers-color-scheme: light) {
+          dialog.m3e-dialog[open] .m3e-dialog-stage {
+            --m3e-dialog-elevation: 0 8px 24px -4px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.06);
+          }
+        }
+
+        dialog.m3e-dialog[open].is-fullscreen {
+          position: fixed;
+          inset: 0;
+          margin: 0;
+          padding: 0;
+          width: 100vw;
+          height: 100dvh;
+          max-width: none;
+          max-height: none;
+          border-radius: 0;
+          background: transparent;
+          box-shadow: none;
+          display: flex;
+          flex-direction: column;
+          align-items: stretch;
+          justify-content: stretch;
           overflow: hidden;
         }
 
@@ -1146,17 +1202,48 @@ export class M3EDialog extends LitElement {
           flex: 1 1 auto;
           align-items: stretch;
           width: 100%;
+          height: 100%;
+          max-width: none;
+          max-height: none;
+          min-height: 0;
           border-radius: 0;
           box-shadow: none;
+          overflow: hidden;
         }
 
         dialog.m3e-dialog[open] .m3e-dialog-surface {
           flex: 0 0 auto;
           flex-shrink: 0;
           align-self: flex-start;
+          max-height: min(86dvh, 740px, calc(100vh - 48px));
           border-radius: inherit;
           overflow: hidden;
           box-shadow: none;
+        }
+
+        dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface {
+          flex: 1 1 auto;
+          align-self: stretch;
+          width: 100%;
+          height: 100%;
+          max-width: none;
+          max-height: none;
+          min-height: 0;
+          border-radius: 0;
+          clip-path: none;
+          box-shadow: none;
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+        }
+
+        dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface > .m3e-dialog-body {
+          flex: 1 1 auto;
+          min-height: 0;
+          width: 100%;
+          max-width: none;
+          overflow-y: auto;
+          overscroll-behavior: contain;
         }
 
         dialog.m3e-dialog[open]:not(.is-fullscreen):not(.is-wide-2pane):not(.is-wide-grid) .m3e-dialog-surface {

@@ -47,7 +47,7 @@ import './features/m3e-selector-feature';
 import { initM3ENavigationPickerBridge } from './utils/navigation-picker-bridge';
 import { isMultiStateEntity } from './utils/multistate-history';
 
-export const M3E_CARDS_VERSION = '0.1.0-alpha.134';
+export const M3E_CARDS_VERSION = '0.1.0-alpha.135';
 
 if (typeof console !== 'undefined' && typeof window !== 'undefined') {
   console.info(

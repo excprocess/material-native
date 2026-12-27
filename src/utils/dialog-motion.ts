@@ -8,6 +8,8 @@
  * - Home Assistant view navigation (`location-changed`) and element unmount (`disconnectedCallback`)
  */
 
+import { acquireDialogWheelLock, releaseDialogWheelLock } from './scroll-lock';
+
 const M3_EMPHASIZED_DECEL = 'cubic-bezier(0.05, 0.7, 0.1, 1.0)';
 const M3_EMPHASIZED_ACCEL = 'cubic-bezier(0.3, 0.0, 0.8, 0.15)';
 const HISTORY_KEY = '__m3eDialogId';
@@ -232,6 +234,7 @@ function popEntryByDialog(dialog: HTMLDialogElement): ActiveDialogEntry | undefi
   entry.resizeObserver = undefined;
   dialog.classList.remove('is-fullscreen-sheet');
   dialog.removeAttribute('data-fullscreen-sheet');
+  releaseDialogWheelLock(dialog);
   syncStatusBarTheme();
   return entry;
 }
@@ -346,7 +349,9 @@ export function animateDialogOpen(
     !dialog?.classList.contains('is-fullscreen');
   const target = getMotionTarget(dialog, surface, isMobile, isSideSheet) ?? surface;
 
-  for (const el of [dialog, target, surface]) {
+  const backdropEl = dialog?.querySelector('.m3e-dialog-backdrop') as HTMLElement | null;
+
+  for (const el of [dialog, backdropEl, target, surface]) {
     if (!el || typeof el.getAnimations !== 'function') continue;
     for (const a of el.getAnimations()) {
       a.cancel();
@@ -375,16 +380,30 @@ export function animateDialogOpen(
     return;
   }
 
+  const isFullscreen = Boolean(dialog?.classList.contains('is-fullscreen'));
+
+  if (!isFullscreen && backdropEl && typeof backdropEl.animate === 'function') {
+    backdropEl.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: isMobile ? 260 : 240,
+      easing: 'cubic-bezier(0.2, 0, 0, 1)',
+    });
+  }
+
   target.animate(
     isMobile
       ? [
           { transform: 'translate3d(0, 100%, 0)' },
           { transform: 'translate3d(0, 0, 0)' },
         ]
-      : [
-          { transform: 'translate3d(0, 8px, 0) scale(0.95)', opacity: 0 },
-          { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
-        ],
+      : isFullscreen
+        ? [
+            { opacity: 0 },
+            { opacity: 1 },
+          ]
+        : [
+            { transform: 'translate3d(0, 8px, 0) scale(0.95)', opacity: 0 },
+            { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
+          ],
     {
       duration: isMobile ? 260 : 240,
       easing: 'cubic-bezier(0.2, 0, 0, 1)',
@@ -438,7 +457,9 @@ export function animateDialogClose(
   const hasLegacySidePane = !isMobile && !stage && dialog.classList.contains('has-side-pane');
   const target: HTMLElement = stage ?? (hasLegacySidePane ? dialog : surface);
 
-  for (const el of [dialog, stage, surface]) {
+  const backdropEl = dialog.querySelector('.m3e-dialog-backdrop') as HTMLElement | null;
+
+  for (const el of [dialog, backdropEl, stage, surface]) {
     if (!el || typeof el.getAnimations !== 'function') continue;
     for (const a of el.getAnimations()) {
       a.cancel();
@@ -489,6 +510,18 @@ export function animateDialogClose(
     return;
   }
 
+  const isFullscreen = dialog.classList.contains('is-fullscreen');
+  const closeDuration = isSideSheet ? 220 : isMobile ? mobileDuration : 200;
+
+  let backdropAnim: Animation | null = null;
+  if (!isFullscreen && backdropEl && typeof backdropEl.animate === 'function') {
+    backdropAnim = backdropEl.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: closeDuration,
+      easing: M3_EMPHASIZED_ACCEL,
+      fill: 'forwards',
+    });
+  }
+
   const anim = target.animate(
     isSideSheet
       ? [
@@ -500,12 +533,17 @@ export function animateDialogClose(
             { transform: `translate3d(0, ${startY}px, 0)` },
             { transform: 'translate3d(0, 100%, 0)' },
           ]
-        : [
-            { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
-            { transform: 'translate3d(0, 8px, 0) scale(0.95)', opacity: 0 },
-          ],
+        : isFullscreen
+          ? [
+              { opacity: 1 },
+              { opacity: 0 },
+            ]
+          : [
+              { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
+              { transform: 'translate3d(0, 8px, 0) scale(0.95)', opacity: 0 },
+            ],
     {
-      duration: isSideSheet ? 220 : isMobile ? mobileDuration : 180,
+      duration: closeDuration,
       easing: M3_EMPHASIZED_ACCEL,
       fill: 'forwards',
     },
@@ -528,6 +566,7 @@ export function animateDialogClose(
     surface.style.pointerEvents = '';
     surface.style.transform = '';
     surface.style.transition = '';
+    backdropAnim?.cancel();
     anim.cancel();
     onDone();
   };
@@ -639,6 +678,7 @@ export function openModalDialog(
     syncRuntimeSafeTop(dialog, true);
   }
   activeDialogs.push(entry);
+  acquireDialogWheelLock(dialog);
   dialog.addEventListener('close', closeListener);
   dialog.addEventListener('pointerdown', backdropPointerDownGuard, true);
   dialog.addEventListener('pointercancel', backdropPointerCancelGuard, true);
