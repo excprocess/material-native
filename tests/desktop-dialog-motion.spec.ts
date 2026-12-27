@@ -938,25 +938,62 @@ test('7. Media Player Cast: synchronized direct open, continuous Done morph (no 
 
     await wait(260);
     const beforeDone = stage.getBoundingClientRect();
+    const surfaceOpenRect = surface.getBoundingClientRect();
+    const subSheet = mp.shadowRoot!.querySelector('m3e-sub-sheet')!;
+    const subBody = subSheet.shadowRoot!.querySelector('.sub-sheet-body') as HTMLElement;
+    const castFooter = mp.shadowRoot!.querySelector('.cast-sheet-footer') as HTMLElement;
+    const sourcesEl = mp.shadowRoot!.querySelector('m3e-option-selector') as HTMLElement;
+    const castFooterRect = castFooter.getBoundingClientRect();
+    const subBodyRect = subBody.getBoundingClientRect();
+    const sourcesRect = sourcesEl.getBoundingClientRect();
+    const sourcesVisibleH = Math.max(
+      0,
+      Math.min(sourcesRect.bottom, subBodyRect.bottom) - Math.max(sourcesRect.top, subBodyRect.top),
+    );
+    const castLayoutDirect = {
+      footerBottom: Math.round(castFooterRect.bottom),
+      surfaceBottom: Math.round(surfaceOpenRect.bottom),
+      bottomGap: Math.round(Math.abs(castFooterRect.bottom - surfaceOpenRect.bottom)),
+      sourcesVisibleH: Math.round(sourcesVisibleH),
+      sourcesAboveFooter: sourcesRect.top < castFooterRect.top,
+    };
 
     // 2. Click Done -> continuous morph without narrow vertical intermediate phase
-    const doneBtn = mp.shadowRoot!.querySelector('.cast-done-btn, button[aria-label="Done"]') as HTMLElement | null;
+    const doneBtn = mp.shadowRoot!.querySelector('.done-cast-btn, .cast-done-btn, button[aria-label="Done"]') as HTMLElement | null;
     if (doneBtn) {
       doneBtn.click();
     } else {
-      const subSheet = mp.shadowRoot!.querySelector('m3e-sub-sheet')!;
       (subSheet.shadowRoot!.querySelector('.close-btn') as HTMLElement).click();
     }
 
     const morphSamples: Array<{ t: number; w: number; h: number }> = [];
     let prev = 0;
-    for (const t of [40, 100, 180, 320]) {
+    for (const t of [40, 100, 160, 320]) {
       await wait(t - prev);
       prev = t;
       const r = stage.getBoundingClientRect();
       morphSamples.push({ t, w: Math.round(r.width), h: Math.round(r.height) });
     }
     const afterDone = morphSamples[morphSamples.length - 1];
+    const stageCs = getComputedStyle(stage);
+    const closedCorners = [
+      parseFloat(stageCs.borderTopLeftRadius),
+      parseFloat(stageCs.borderTopRightRadius),
+      parseFloat(stageCs.borderBottomRightRadius),
+      parseFloat(stageCs.borderBottomLeftRadius),
+    ];
+
+    // 2b. Reopen Cast from Horizontal -> verify full height & no stale --m3e-primary-height cap
+    const castPill = mp.shadowRoot!.querySelector('.cast-pill-btn') as HTMLElement;
+    castPill.click();
+    await wait(320);
+    const reopenSurfaceRect = surface.getBoundingClientRect();
+    const reopenFooterRect = castFooter.getBoundingClientRect();
+    const castLayoutReopen = {
+      footerBottom: Math.round(reopenFooterRect.bottom),
+      surfaceBottom: Math.round(reopenSurfaceRect.bottom),
+      bottomGap: Math.round(Math.abs(reopenFooterRect.bottom - reopenSurfaceRect.bottom)),
+    };
 
     // 3. Subsequent X close animates smoothly
     mp.close();
@@ -967,11 +1004,14 @@ test('7. Media Player Cast: synchronized direct open, continuous Done morph (no 
 
     return {
       directOpen,
+      castLayoutDirect,
+      castLayoutReopen,
       beforeDoneW: Math.round(beforeDone.width),
       beforeDoneH: Math.round(beforeDone.height),
       afterDoneW: afterDone.w,
       afterDoneH: afterDone.h,
       morphSamples,
+      closedCorners,
       closeMidOp,
       closedFinal,
     };
@@ -983,9 +1023,22 @@ test('7. Media Player Cast: synchronized direct open, continuous Done morph (no 
   expect(res.directOpen.rightOp).toBe('1');
   expect(res.directOpen.slotW).toBeGreaterThanOrEqual(300);
 
+  // Cast footer anchored to bottom of surface (zero ~100px blank gap) & SOURCES visible
+  expect(res.castLayoutDirect.bottomGap).toBeLessThanOrEqual(28);
+  expect(res.castLayoutDirect.sourcesAboveFooter).toBe(true);
+  expect(res.castLayoutDirect.sourcesVisibleH).toBeGreaterThanOrEqual(48);
+  expect(res.castLayoutReopen.bottomGap).toBeLessThanOrEqual(28);
+
   const minAllowedW = Math.min(res.beforeDoneW, res.afterDoneW) - 10;
   for (const s of res.morphSamples) {
     expect(s.w, `width at t=${s.t}ms must not drop to narrow vertical phase`).toBeGreaterThanOrEqual(minAllowedW);
+  }
+  const hasIntermediateH = res.morphSamples.some(
+    (s) => s.h > res.afterDoneH + 10 && s.h < res.beforeDoneH - 10,
+  );
+  expect(hasIntermediateH, `height must animate smoothly from ${res.beforeDoneH} to ${res.afterDoneH}`).toBe(true);
+  for (const r of res.closedCorners) {
+    expect(r).toBeGreaterThanOrEqual(24);
   }
   expect(res.closeMidOp).toBeGreaterThan(0.05);
   expect(res.closeMidOp).toBeLessThan(0.99);

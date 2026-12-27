@@ -112,6 +112,8 @@ export class M3EDialog extends LitElement {
   }
 
   private _stageMorphAnim: Animation | null = null;
+  private _morphChildAnims: Animation[] = [];
+  private _morphSeq = 0;
   private _instantSideSlotToggle = false;
 
   private _cancelStageMorph(): void {
@@ -123,11 +125,20 @@ export class M3EDialog extends LitElement {
       }
       this._stageMorphAnim = null;
     }
+    for (const a of this._morphChildAnims) {
+      try {
+        a.cancel();
+      } catch {
+        // ignore
+      }
+    }
+    this._morphChildAnims = [];
+    this._stageEl?.removeAttribute('data-morphing');
   }
 
   private _animateStageHeight(fromH: number, toH: number): void {
     const stage = this._stageEl;
-    if (!stage) return;
+    if (!stage || this._instantSideSlotToggle) return;
     if (this._stageHeightTimer !== null) {
       window.clearTimeout(this._stageHeightTimer);
       this._stageHeightTimer = null;
@@ -160,26 +171,28 @@ export class M3EDialog extends LitElement {
    * Measures firstRect -> applies mutation with instant side-slot switch -> measures lastRect -> runs
    * a single WAAPI width/height transition on `.m3e-dialog-stage` (zero fill: 'forwards', zero narrow phase).
    */
-  public async morphDesktopLayout(mutate: () => void): Promise<void> {
+  public async morphDesktopLayout(mutate: () => void | Promise<void>): Promise<void> {
     const isDesktop =
       typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches;
     const stage = this._stageEl;
     if (!isDesktop || !this._dialogEl?.open || this.closing || !stage) {
-      mutate();
+      await mutate();
       return;
     }
+    const seq = ++this._morphSeq;
     this._cancelStageMorph();
     this._cancelSideSlotTimers();
     const firstRect = stage.getBoundingClientRect();
     stage.setAttribute('data-morph-measure', '');
     this._instantSideSlotToggle = true;
-    mutate();
-    await Promise.resolve();
+    await mutate();
     await this.updateComplete;
-    this._instantSideSlotToggle = false;
+    if (seq !== this._morphSeq) return;
 
+    this._dialogEl?.style.removeProperty('--m3e-primary-height');
     const lastRect = stage.getBoundingClientRect();
     stage.removeAttribute('data-morph-measure');
+    this._instantSideSlotToggle = false;
     if (
       this._prefersReducedMotion() ||
       typeof stage.animate !== 'function' ||
@@ -189,19 +202,55 @@ export class M3EDialog extends LitElement {
     ) {
       return;
     }
+    const isOpeningSide = Boolean(this.hasSidePane || this._headerSubOpen);
+    stage.setAttribute('data-morphing', isOpeningSide ? 'open-side' : 'close-side');
+
     const anim = stage.animate(
       [
         { width: `${Math.round(firstRect.width)}px`, height: `${Math.round(firstRect.height)}px` },
         { width: `${Math.round(lastRect.width)}px`, height: `${Math.round(lastRect.height)}px` },
       ],
       {
-        duration: 280,
+        duration: 240,
         easing: 'cubic-bezier(0.2, 0, 0, 1)',
       },
     );
     this._stageMorphAnim = anim;
+
+    const bodyEl = this._surfaceEl?.querySelector('.m3e-dialog-body') as HTMLElement | null;
+    if (bodyEl && typeof bodyEl.animate === 'function') {
+      this._morphChildAnims.push(
+        bodyEl.animate([{ opacity: 0 }, { opacity: 1 }], {
+          duration: 160,
+          delay: 40,
+          easing: 'cubic-bezier(0.2, 0, 0, 1)',
+          fill: 'backwards',
+        }),
+      );
+    }
+    if (isOpeningSide && this._sideInnerEl && typeof this._sideInnerEl.animate === 'function') {
+      this._morphChildAnims.push(
+        this._sideInnerEl.animate(
+          [
+            { opacity: 0, transform: 'translateX(8px)' },
+            { opacity: 1, transform: 'translateX(0px)' },
+          ],
+          {
+            duration: 180,
+            delay: 60,
+            easing: 'cubic-bezier(0.2, 0, 0, 1)',
+            fill: 'backwards',
+          },
+        ),
+      );
+    }
+
     const clear = () => {
-      if (this._stageMorphAnim === anim) this._stageMorphAnim = null;
+      if (this._stageMorphAnim === anim) {
+        this._stageMorphAnim = null;
+        this._morphChildAnims = [];
+        stage.removeAttribute('data-morphing');
+      }
     };
     anim.onfinish = clear;
     anim.oncancel = clear;
@@ -1149,6 +1198,15 @@ export class M3EDialog extends LitElement {
           transition: none !important;
         }
 
+        dialog.m3e-dialog[open] .m3e-dialog-stage[data-morphing="close-side"] {
+          align-items: center;
+          justify-content: center;
+        }
+
+        dialog.m3e-dialog[open] .m3e-dialog-stage[data-morphing="close-side"] .m3e-dialog-surface {
+          align-self: center;
+        }
+
         dialog.m3e-dialog[open].is-side-sheet:not(.is-fullscreen) {
           width: fit-content;
           max-width: calc(100vw - 48px);
@@ -1289,7 +1347,7 @@ export class M3EDialog extends LitElement {
           align-self: stretch;
           width: 0px;
           min-width: 0;
-          max-height: min(max(var(--m3e-primary-height, 0px), 520px), calc(100dvh - 64px));
+          max-height: var(--m3e-side-pane-max-height, min(max(var(--m3e-primary-height, 0px), 520px), calc(100dvh - 64px)));
           overflow: hidden;
           opacity: 0;
           pointer-events: none;
@@ -1313,6 +1371,7 @@ export class M3EDialog extends LitElement {
           flex: 1 1 auto;
           width: var(--m3e-side-pane-width, 360px);
           min-width: var(--m3e-side-pane-width, 360px);
+          height: 100%;
           max-height: inherit;
           min-height: 0;
           overflow: hidden;

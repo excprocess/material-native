@@ -91,8 +91,9 @@ export class M3EMediaPopup extends LitElement {
   private _openCastSheet(): void {
     if (this.hideCastToggle || this._castSheetOpen) return;
     if (this._dialogEl) {
-      void this._dialogEl.morphDesktopLayout(() => {
+      void this._dialogEl.morphDesktopLayout(async () => {
         this._castSheetOpen = true;
+        await this.updateComplete;
       });
     } else {
       this._castSheetOpen = true;
@@ -102,8 +103,9 @@ export class M3EMediaPopup extends LitElement {
   private _closeCastSheet(): void {
     if (!this._castSheetOpen) return;
     if (this._dialogEl) {
-      void this._dialogEl.morphDesktopLayout(() => {
+      void this._dialogEl.morphDesktopLayout(async () => {
         this._castSheetOpen = false;
+        await this.updateComplete;
       });
     } else {
       this._castSheetOpen = false;
@@ -665,7 +667,7 @@ export class M3EMediaPopup extends LitElement {
         .originRect=${this._originRect}
         .archetype=${this.fullscreen ? 'fullscreen' : 'two-pane'}
         .hasSidePane=${isSplitOpen}
-        style="--m3e-pane-cols: 300px 1fr; --m3e-pane-gap: 32px; --m3e-dialog-wide-width: 820px; ${paletteVars}"
+        style="--m3e-pane-cols: 300px 1fr; --m3e-pane-gap: 32px; --m3e-dialog-wide-width: 820px; --m3e-side-pane-max-height: min(86dvh, 740px, calc(100dvh - 48px)); ${paletteVars}"
         @m3e-close=${(e: Event) => {
           if (e.target !== e.currentTarget) return;
           this._stopTicker();
@@ -1981,6 +1983,7 @@ export class M3EMediaPopup extends LitElement {
 
       .cast-sheet-footer {
         flex: 0 0 auto;
+        margin-top: auto;
         display: flex;
         align-items: center;
         justify-content: space-between;
