@@ -157,14 +157,30 @@ export function triggerM3EPress(target: HTMLElement | null, e: PointerEvent): vo
     doRelease();
   };
 
+  const startX = e.clientX;
+  const startY = e.clientY;
   const onUp = () => finish(false);
   const onCancel = () => finish(true);
+  const onPointerMove = (mv: PointerEvent) => {
+    if (Math.abs(mv.clientY - startY) > 8 || Math.abs(mv.clientX - startX) > 12) {
+      finish(true);
+    }
+  };
+  const onTouchMove = (mv: TouchEvent) => {
+    const t = mv.touches[0];
+    if (!t) return;
+    if (Math.abs(t.clientY - startY) > 8 || Math.abs(t.clientX - startX) > 12) {
+      finish(true);
+    }
+  };
 
   target.addEventListener('pointerup', onUp, { passive: true });
   target.addEventListener('pointerleave', onCancel, { passive: true });
   target.addEventListener('pointercancel', onCancel, { passive: true });
   target.addEventListener('lostpointercapture', onCancel, { passive: true });
   target.addEventListener('contextmenu', onCancel, { passive: true });
+  window.addEventListener('pointermove', onPointerMove, { passive: true });
+  window.addEventListener('touchmove', onTouchMove, { passive: true });
   window.addEventListener('pointerup', onUp, { passive: true });
   window.addEventListener('pointercancel', onCancel, { passive: true });
   window.addEventListener('blur', onCancel, { passive: true });
@@ -175,6 +191,8 @@ export function triggerM3EPress(target: HTMLElement | null, e: PointerEvent): vo
     target.removeEventListener('pointercancel', onCancel);
     target.removeEventListener('lostpointercapture', onCancel);
     target.removeEventListener('contextmenu', onCancel);
+    window.removeEventListener('pointermove', onPointerMove);
+    window.removeEventListener('touchmove', onTouchMove);
     window.removeEventListener('pointerup', onUp);
     window.removeEventListener('pointercancel', onCancel);
     window.removeEventListener('blur', onCancel);

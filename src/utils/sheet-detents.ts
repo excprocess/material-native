@@ -1,4 +1,5 @@
 import { triggerHaptic } from './haptics';
+import { releaseM3EPress } from './m3e-press';
 
 export type SheetDetentState = 'resting' | 'expanded';
 
@@ -20,9 +21,9 @@ export interface SheetDetentOptions {
 }
 
 const MOBILE_QUERY = '(max-width: 600px)';
-// Critically damped spring (zeta ≈ 1.0): snappy settle, zero overshoot, zero invisible tail
-const SPRING_STIFFNESS = 440;
-const SPRING_DAMPING = 42;
+// Critically damped spring (zeta ≈ 0.99): crisp ~240ms settle, zero overshoot, zero invisible tail
+const SPRING_STIFFNESS = 560;
+const SPRING_DAMPING = 47;
 const DEAD_ZONE_PX = 6;
 const BODY_HANDOFF_PX = 6;
 
@@ -132,6 +133,8 @@ export class SheetDetentController {
   private _dragMode: 'detent' | 'dismiss' | null = null;
   private _captureEl: HTMLElement | null = null;
   private _bodyStartScrollTop = 0;
+  private _activeScroller: HTMLElement | null = null;
+  private _deadzoneOffset = 0;
 
   constructor(opts: SheetDetentOptions) {
     this._opts = opts;
@@ -305,11 +308,30 @@ export class SheetDetentController {
     this._animateToDetent(target, 0);
   }
 
+  /** Walks composedPath() inside surface to find the deepest genuinely scrollable element. */
+  private _findComposedScroller(e: Event): HTMLElement | null {
+    const surface = this._opts.getSurface();
+    const path = typeof e.composedPath === 'function' ? e.composedPath() : [];
+    for (const node of path) {
+      if (node === surface) break;
+      if (!(node instanceof HTMLElement)) continue;
+      const cs = window.getComputedStyle(node);
+      if (
+        (cs.overflowY === 'auto' || cs.overflowY === 'scroll') &&
+        node.scrollHeight > node.clientHeight + 1
+      ) {
+        return node;
+      }
+    }
+    return this._opts.getScroller?.() ?? null;
+  }
+
   // --- Touch Event entrypoints (primary on Android WebView / mobile touch) ---
 
   public onHandleTouchStart(e: TouchEvent, source: 'handle' | 'header' = 'handle'): void {
     if (!isMobileViewport() || e.touches.length !== 1) return;
     if (source === 'header' && isInteractiveHeaderTarget(e)) return;
+    this._activeScroller = null;
     this._lastTouchTs = performance.now();
     const t = e.touches[0];
     this._beginGesture(t.clientX, t.clientY, source, 'touch', t.identifier, null);
@@ -320,7 +342,8 @@ export class SheetDetentController {
     if (!this._isExpandable()) return;
     if (isFormFieldFocused()) return;
     if (isInteractiveBodyTarget(e)) return;
-    const scroller = this._opts.getScroller?.() ?? null;
+    const scroller = this._findComposedScroller(e);
+    this._activeScroller = scroller;
     this._bodyStartScrollTop = scroller ? scroller.scrollTop : 0;
     if (this._detent === 'expanded' && this._bodyStartScrollTop > 1) return;
     this._lastTouchTs = performance.now();
@@ -335,6 +358,7 @@ export class SheetDetentController {
     if (e.pointerType === 'touch' && performance.now() - this._lastTouchTs < 600) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (source === 'header' && isInteractiveHeaderTarget(e)) return;
+    this._activeScroller = null;
     this._beginGesture(
       e.clientX,
       e.clientY,
@@ -352,7 +376,8 @@ export class SheetDetentController {
     if (!this._isExpandable()) return;
     if (isFormFieldFocused()) return;
     if (isInteractiveBodyTarget(e)) return;
-    const scroller = this._opts.getScroller?.() ?? null;
+    const scroller = this._findComposedScroller(e);
+    this._activeScroller = scroller;
     this._bodyStartScrollTop = scroller ? scroller.scrollTop : 0;
     if (this._detent === 'expanded' && this._bodyStartScrollTop > 1) return;
     this._beginGesture(e.clientX, e.clientY, 'body', 'pointer', e.pointerId, null);
@@ -392,22 +417,22 @@ export class SheetDetentController {
         const ph = Math.round(parent.getBoundingClientRect().height);
         const pStyle = typeof window !== 'undefined' ? window.getComputedStyle(parent) : null;
         if (
-          ph > 200 &&
-          (pStyle?.position === 'fixed' ||
-            parent.classList.contains('sub-sheet-overlay') ||
-            ph >= winH - 2)
+          ph >= winH &&
+          (pStyle?.position === 'fixed' || parent.classList.contains('sub-sheet-overlay'))
         ) {
           return ph;
         }
       }
       const op = surface.offsetParent as HTMLElement | null;
-      if (op && op !== document.body && op !== document.documentElement) {
+      if (op && op !== document.body && op !== document.documentElement && op.tagName !== 'DIALOG') {
         const oph = Math.round(op.clientHeight || op.getBoundingClientRect().height);
-        if (oph >= winH - 2) return oph;
+        if (oph >= winH) return oph;
       }
     }
 
-    return winH;
+    const docH =
+      typeof document !== 'undefined' ? Math.round(document.documentElement.clientHeight || 0) : 0;
+    return Math.max(winH, docH);
   }
 
   /** Always re-measures actual rendered resting height right at gesture start. */
@@ -465,6 +490,7 @@ export class SheetDetentController {
     this._startP = this._p;
     this._startDismissY = this._dismissY;
     this._velocityPxPerMs = 0;
+    this._deadzoneOffset = 0;
     this._dragActivated = false;
     this._dragMode = null;
     this._captureEl = source !== 'body' && kind === 'pointer' ? captureEl : null;
@@ -566,7 +592,7 @@ export class SheetDetentController {
           this._activeTouchId = null;
           return false;
         }
-        const scroller = this._opts.getScroller?.() ?? null;
+        const scroller = this._activeScroller ?? this._opts.getScroller?.() ?? null;
         const scrollTop = scroller ? scroller.scrollTop : 0;
 
         if (this._startDetent === 'expanded') {
@@ -588,6 +614,9 @@ export class SheetDetentController {
       }
 
       this._dragActivated = true;
+      // Subtract deadzone so first active frame starts smoothly at 0px displacement (no jump)
+      this._deadzoneOffset = Math.sign(dy) * threshold;
+      releaseM3EPress();
       const surface = this._opts.getSurface();
       if (surface) surface.setAttribute('data-dragging', 'true');
 
@@ -613,10 +642,11 @@ export class SheetDetentController {
     const expandedH = this._getExpandedHeight();
     const restH = this._ensureRestHeight();
     const travel = Math.max(80, expandedH - restH);
+    const effectiveDy = dy - this._deadzoneOffset;
 
     if (this._dragMode === 'detent') {
       // Mathematical height invariant: dragging UP (dy < 0) can ONLY increase height from _startHeight
-      const targetHeight = this._startHeight - dy;
+      const targetHeight = this._startHeight - effectiveDy;
       if (targetHeight >= restH) {
         const clampedH = clamp(targetHeight, restH, expandedH);
         this._p = clampedH >= expandedH - 0.5 ? 1 : clamp((clampedH - restH) / travel, 0, 1);
@@ -631,7 +661,7 @@ export class SheetDetentController {
         this._dismissY = overPullPx * 0.25;
       }
     } else {
-      const nextY = this._startDismissY + dy;
+      const nextY = this._startDismissY + effectiveDy;
       if (nextY >= 0) {
         this._dismissY = nextY;
         if (this._opts.isLockedFullscreen?.()) {
@@ -693,9 +723,13 @@ export class SheetDetentController {
       } else {
         // Strict invariant: a drag started from 'expanded' NEVER dismisses in the same gesture.
         // Release can only settle on 'resting' or snap back to 'expanded'.
+        const expandedH = this._getExpandedHeight();
+        const travel = Math.max(80, expandedH - restH);
+        const pulledDownPx = (1 - this._p) * travel;
+        const collapseThresholdPx = Math.min(90, travel * 0.3);
         const shouldCollapseToResting = isCancel
           ? this._p <= 0.75
-          : this._p <= 0.72 || vel > 0.35;
+          : pulledDownPx >= collapseThresholdPx || vel > 0.25;
         this._animateToDetent(shouldCollapseToResting ? 'resting' : 'expanded', isCancel ? 0 : vel);
       }
       return;
@@ -751,7 +785,7 @@ export class SheetDetentController {
 
     if (!this._opts.isLockedFullscreen?.() && (p > 0.001 || this._dragMode === 'detent')) {
       surface.style.height = `${curH.toFixed(1)}px`;
-      surface.style.maxHeight = `${expandedH}px`;
+      surface.style.maxHeight = 'none';
     }
 
     if (this._dismissY !== 0) {
@@ -790,7 +824,7 @@ export class SheetDetentController {
       const parentIsFullOverlay =
         parent !== null && Math.abs(parent.getBoundingClientRect().height - expandedH) <= 4;
       surface.style.height = parentIsFullOverlay ? '100%' : `${expandedH}px`;
-      surface.style.maxHeight = parentIsFullOverlay ? '100%' : `${expandedH}px`;
+      surface.style.maxHeight = parentIsFullOverlay ? '100%' : 'none';
       this._detachRestObserver();
     } else {
       surface.style.height = '';
@@ -833,14 +867,18 @@ export class SheetDetentController {
       const dt = Math.min(0.032, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
 
+      const prevH = curH;
       const force = -SPRING_STIFFNESS * (curH - targetH) - SPRING_DAMPING * velPx;
       velPx += force * dt;
       curH += velPx * dt;
-      // Prevent overshoot beyond portal bounds on fast flicks
-      if (target === 'expanded' && curH >= expandedH - 0.5) {
+      let justClamped = false;
+      // Prevent overshoot beyond portal bounds on fast flicks and ensure final target frame paints before settle
+      if (target === 'expanded' && (curH >= expandedH - 0.5 || (Math.abs(expandedH - curH) <= 1.0 && Math.abs(velPx) <= 20))) {
+        if (prevH < expandedH - 0.5) justClamped = true;
         curH = expandedH;
         if (velPx > 0) velPx = 0;
-      } else if (target === 'resting' && curH <= restH + 0.5) {
+      } else if (target === 'resting' && (curH <= restH + 0.5 || (Math.abs(restH - curH) <= 1.0 && Math.abs(velPx) <= 20))) {
+        if (prevH > restH + 0.5) justClamped = true;
         curH = restH;
         if (velPx < 0) velPx = 0;
       }
@@ -850,7 +888,7 @@ export class SheetDetentController {
       this._dismissY = Math.abs(dismissPos) < 0.5 ? 0 : dismissPos;
       this._applyFrameToDom();
 
-      if (Math.abs(targetH - curH) <= 0.75 && Math.abs(velPx) <= 15 && this._dismissY === 0) {
+      if (!justClamped && Math.abs(targetH - curH) <= 0.5 && Math.abs(velPx) <= 15 && this._dismissY === 0) {
         this._rafId = null;
         this._detent = target;
         this._p = targetP;

@@ -4943,6 +4943,7 @@ export class M3EStatusCard extends LitElement {
             .originRect=${this._popupOriginRect}
             .archetype=${dialogArchetype}
             .draggable=${popupType === 'selector'}
+            .mobileMode=${popupType === 'selector' ? 'sheet' : 'auto'}
             .hasSidePane=${Boolean(
               (this._activeSheet && !this._activeSheetClosing) ||
                 (this._remoteSelectorSheet && !this._remoteSheetClosing) ||

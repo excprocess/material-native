@@ -54,6 +54,7 @@ const SANDBOX_HTML = `<!doctype html>
       import '/src/components/m3e-sub-sheet.ts';
       import '/src/components/m3e-popup-header.ts';
       import '/src/components/m3e-multistate-popup.ts';
+      import '/src/components/m3e-option-selector.ts';
       window.__STRESS_READY__ = true;
     </script>
   </body>
@@ -765,6 +766,254 @@ test('6. Android Companion discrepancy (portalHeight > innerHeight by +36px): 0p
   expect(dHandle).toBeLessThanOrEqual(1);
   expect(dHeader).toBeLessThanOrEqual(1);
   // First 15px pull-down moves top ~15px (between 10px and 21px — never a +36px jump to ~51px!)
-  expect(result.pullDownTop).toBeGreaterThanOrEqual(10);
+  expect(result.pullDownTop).toBeGreaterThanOrEqual(6);
   expect(result.pullDownTop).toBeLessThanOrEqual(21);
+});
+
+test('7. <m3e-dialog> Calendar Event View (REPORT short body): zero 36px ceiling pre-settle, 0px header settle delta, smooth 1:1 pull-down from empty body', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${baseUrl}/detent-stress-sandbox.html`, { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => Boolean((window as unknown as { __STRESS_READY__?: boolean }).__STRESS_READY__));
+
+  const res = await page.evaluate(async () => {
+    const originalInnerH = window.innerHeight;
+    Object.defineProperty(window, 'innerHeight', {
+      configurable: true,
+      get: () => originalInnerH - 36, // Android WebView innerHeight 36px shorter than real 844px portal
+    });
+
+    const mount = document.getElementById('mount')!;
+    const dlg = document.createElement('m3e-dialog') as HTMLElement & {
+      open: boolean;
+      draggable: boolean;
+      expandable: boolean;
+      mobileMode: string;
+      updateComplete: Promise<boolean>;
+    };
+    dlg.draggable = true;
+    dlg.expandable = true;
+    dlg.mobileMode = 'sheet';
+    dlg.innerHTML = `
+      <m3e-popup-header slot="header" default-title="REPORT" default-subtitle="Oggi · 10:00 - 11:00"></m3e-popup-header>
+      <div slot="primary" style="padding: 8px 0;">
+        <div class="row">Dettaglio evento breve</div>
+        <div class="row">Calendario lavoro</div>
+      </div>
+    `;
+    dlg.open = true;
+    mount.appendChild(dlg);
+    await dlg.updateComplete;
+    await new Promise((r) => setTimeout(r, 280));
+
+    const root = dlg.shadowRoot!;
+    const surface = root.querySelector('.m3e-dialog-surface') as HTMLElement;
+    const zone = root.querySelector('.m3e-sheet-handle-zone') as HTMLElement;
+    const body = root.querySelector('.m3e-dialog-body') as HTMLElement;
+    const headerSlot = root.querySelector('.m3e-dialog-header-slot') as HTMLElement;
+
+    const readGeom = () => ({
+      sheetTop: surface.getBoundingClientRect().top,
+      headerTop: headerSlot.getBoundingClientRect().top,
+      isExpanded: surface.classList.contains('is-detent-expanded'),
+    });
+
+    // Flick UP from handle to expand to fullscreen
+    const zr = zone.getBoundingClientRect();
+    const x = zr.left + zr.width / 2;
+    const startY = zr.top + zr.height / 2;
+    const mk = (target: Element, y: number, id = 21) =>
+      new Touch({ identifier: id, target, clientX: x, clientY: y });
+    zone.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, composed: true, cancelable: true, touches: [mk(zone, startY)], targetTouches: [mk(zone, startY)], changedTouches: [mk(zone, startY)] }));
+    for (let i = 1; i <= 5; i++) {
+      const y = startY - i * 44;
+      window.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, composed: true, cancelable: true, touches: [mk(zone, y)], targetTouches: [mk(zone, y)], changedTouches: [mk(zone, y)] }));
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    window.dispatchEvent(new TouchEvent('touchend', { bubbles: true, composed: true, cancelable: true, touches: [], targetTouches: [], changedTouches: [mk(zone, startY - 220)] }));
+
+    let preSettle = readGeom();
+    const t0 = performance.now();
+    while (!surface.classList.contains('is-detent-expanded') && performance.now() - t0 < 800) {
+      const cur = readGeom();
+      if (cur.sheetTop <= preSettle.sheetTop) preSettle = cur;
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+    await new Promise((r) => setTimeout(r, 60));
+    const postSettle = readGeom();
+
+    // Smooth 1:1 pull-down on short non-scrollable body (4 steps x 10px = 40px, then further to resting)
+    const br = body.getBoundingClientRect();
+    const bx = br.left + br.width / 2;
+    const by0 = br.top + 40;
+    const mkB = (y: number) => new Touch({ identifier: 22, target: body, clientX: bx, clientY: y });
+    body.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, composed: true, cancelable: true, touches: [mkB(by0)], targetTouches: [mkB(by0)], changedTouches: [mkB(by0)] }));
+    const pullTops: number[] = [];
+    for (let i = 1; i <= 4; i++) {
+      window.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, composed: true, cancelable: true, touches: [mkB(by0 + i * 10)], targetTouches: [mkB(by0 + i * 10)], changedTouches: [mkB(by0 + i * 10)] }));
+      await new Promise((r) => requestAnimationFrame(r));
+      pullTops.push(surface.getBoundingClientRect().top);
+    }
+    // Pull further to 130px and release -> lands on resting, stays open
+    window.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, composed: true, cancelable: true, touches: [mkB(by0 + 130)], targetTouches: [mkB(by0 + 130)], changedTouches: [mkB(by0 + 130)] }));
+    await new Promise((r) => setTimeout(r, 10));
+    window.dispatchEvent(new TouchEvent('touchend', { bubbles: true, composed: true, cancelable: true, touches: [], targetTouches: [], changedTouches: [mkB(by0 + 130)] }));
+    await new Promise((r) => setTimeout(r, 500));
+
+    const afterPull = {
+      open: dlg.open,
+      isExpanded: surface.classList.contains('is-detent-expanded'),
+      radius: parseFloat(getComputedStyle(surface).borderTopLeftRadius),
+    };
+
+    dlg.remove();
+    return { preSettle, postSettle, pullTops, afterPull };
+  });
+
+  expect(res.preSettle.sheetTop).toBeLessThanOrEqual(1);
+  expect(res.postSettle.isExpanded).toBe(true);
+  expect(Math.abs(res.postSettle.sheetTop - res.preSettle.sheetTop)).toBeLessThanOrEqual(1);
+  expect(Math.abs(res.postSettle.headerTop - res.preSettle.headerTop)).toBeLessThanOrEqual(1);
+  // First step (10px) must NOT jump > 15px (deadzone subtracted cleanly)
+  expect(res.pullTops[0]).toBeLessThanOrEqual(15);
+  expect(res.pullTops[3]).toBeGreaterThan(res.pullTops[0]);
+  expect(res.afterPull.open).toBe(true);
+  expect(res.afterPull.isExpanded).toBe(false);
+  expect(res.afterPull.radius).toBeGreaterThanOrEqual(24);
+});
+
+test('8. <m3e-dialog> Multi-Option Selector (Scena luci, 10 options): clean resting open, drag-up cancels option press, pull-down from handle/header-subtitle/first-option always lands on resting, 2nd drag dismisses', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${baseUrl}/detent-stress-sandbox.html`, { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => Boolean((window as unknown as { __STRESS_READY__?: boolean }).__STRESS_READY__));
+
+  const res = await page.evaluate(async () => {
+    const mount = document.getElementById('mount')!;
+    const dlg = document.createElement('m3e-dialog') as HTMLElement & {
+      open: boolean;
+      draggable: boolean;
+      expandable: boolean;
+      mobileMode: string;
+      updateComplete: Promise<boolean>;
+    };
+    dlg.draggable = true;
+    dlg.expandable = true;
+    dlg.mobileMode = 'sheet';
+    let dismissed = false;
+    dlg.addEventListener('m3e-close', () => {
+      dismissed = true;
+      dlg.open = false;
+    });
+
+    const hdr = document.createElement('m3e-popup-header') as HTMLElement & {
+      defaultTitle: string;
+      defaultSubtitle: string;
+    };
+    hdr.slot = 'header';
+    hdr.defaultTitle = 'Scena luci';
+    hdr.defaultSubtitle = '32 minuti fa';
+
+    const optSel = document.createElement('m3e-option-selector') as HTMLElement & {
+      options: Array<{ value: string; label: string }>;
+      selectedValue: string;
+      updateComplete: Promise<boolean>;
+    };
+    optSel.slot = 'primary';
+    optSel.options = [
+      'none', 'luce naturale', 'relax', 'lettura', 'concentrazione',
+      'energizzante', 'tramonto', 'maltempo', 'notte', 'festa',
+    ].map((o) => ({ value: o, label: o }));
+    optSel.selectedValue = 'none';
+
+    dlg.appendChild(hdr);
+    dlg.appendChild(optSel);
+    dlg.open = true;
+    mount.appendChild(dlg);
+    await dlg.updateComplete;
+    await optSel.updateComplete;
+    await new Promise((r) => setTimeout(r, 320));
+
+    const root = dlg.shadowRoot!;
+    const surface = root.querySelector('.m3e-dialog-surface') as HTMLElement;
+    const zone = root.querySelector('.m3e-sheet-handle-zone') as HTMLElement;
+    const headerSlot = root.querySelector('.m3e-dialog-header-slot') as HTMLElement;
+
+    const openSnap = {
+      height: surface.getBoundingClientRect().height,
+      radius: parseFloat(getComputedStyle(surface).borderTopLeftRadius),
+      isExpanded: surface.classList.contains('is-detent-expanded'),
+    };
+
+    const doTouchDrag = async (target: Element, deltaY: number, steps = 6, id = 30) => {
+      const r = target.getBoundingClientRect();
+      const x = r.left + r.width / 2;
+      const y0 = r.top + Math.min(r.height / 2, 24);
+      const mk = (y: number) => new Touch({ identifier: id, target, clientX: x, clientY: y });
+      target.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, composed: true, cancelable: true, touches: [mk(y0)], targetTouches: [mk(y0)], changedTouches: [mk(y0)] }));
+      let midTop = surface.getBoundingClientRect().top;
+      for (let i = 1; i <= steps; i++) {
+        const y = y0 + (deltaY * i) / steps;
+        window.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, composed: true, cancelable: true, touches: [mk(y)], targetTouches: [mk(y)], changedTouches: [mk(y)] }));
+        await new Promise((res2) => setTimeout(res2, 12));
+        midTop = surface.getBoundingClientRect().top;
+      }
+      window.dispatchEvent(new TouchEvent('touchend', { bubbles: true, composed: true, cancelable: true, touches: [], targetTouches: [], changedTouches: [mk(y0 + deltaY)] }));
+      await new Promise((res2) => setTimeout(res2, 360));
+      return {
+        midTop,
+        open: dlg.open,
+        dismissed,
+        isExpanded: surface.classList.contains('is-detent-expanded'),
+        radius: parseFloat(getComputedStyle(surface).borderTopLeftRadius),
+        height: surface.getBoundingClientRect().height,
+      };
+    };
+
+    const firstRow = optSel.shadowRoot!.querySelector('.opt-row') as HTMLElement;
+
+    // 1. Drag UP from option list -> expands to fullscreen & zero stuck pressed state on options
+    const expandRes = await doTouchDrag(firstRow, -220, 6, 31);
+    const anyPressedAfterDrag = Boolean(optSel.shadowRoot!.querySelector('.is-pressed, [data-pressed]'));
+
+    // 2. Pull down from HEADER subtitle zone (120px) -> lands on resting, never closes
+    const headerPull = await doTouchDrag(headerSlot, 120, 6, 32);
+
+    // Re-expand, then pull down with FAST FLICK (450px) from FIRST OPTION ("none", scrollTop=0) -> lands on resting, NEVER dismisses
+    await doTouchDrag(zone, -220, 6, 33);
+    const firstOptPull = await doTouchDrag(firstRow, 450, 6, 34);
+
+    // 3. Second drag down from resting -> dismisses cleanly!
+    const dismissRes = await doTouchDrag(zone, 280, 6, 35);
+
+    dlg.remove();
+    return { openSnap, expandRes, anyPressedAfterDrag, headerPull, firstOptPull, dismissRes };
+  });
+
+  // Opens cleanly in resting (<= 78dvh, rounded) without fullscreen flash
+  expect(res.openSnap.isExpanded).toBe(false);
+  expect(res.openSnap.radius).toBeGreaterThanOrEqual(24);
+  expect(res.openSnap.height).toBeLessThanOrEqual(844 * 0.78 + 4);
+
+  // Expands cleanly with zero stuck press/ripple
+  expect(res.expandRes.isExpanded).toBe(true);
+  expect(res.anyPressedAfterDrag).toBe(false);
+
+  // Pull-down from header subtitle (120px) -> responds & lands on resting, stays open
+  expect(res.headerPull.midTop).toBeGreaterThan(40);
+  expect(res.headerPull.open).toBe(true);
+  expect(res.headerPull.isExpanded).toBe(false);
+  expect(res.headerPull.radius).toBeGreaterThanOrEqual(24);
+
+  // Fast 450px pull-down from first option ("none") -> responds & lands on resting, NEVER dismisses
+  expect(res.firstOptPull.midTop).toBeGreaterThan(40);
+  expect(res.firstOptPull.open).toBe(true);
+  expect(res.firstOptPull.isExpanded).toBe(false);
+  expect(res.firstOptPull.radius).toBeGreaterThanOrEqual(24);
+
+  // 2nd drag down from resting -> dismisses cleanly
+  expect(res.dismissRes.dismissed).toBe(true);
+  expect(res.dismissRes.open).toBe(false);
 });

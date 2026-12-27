@@ -169,6 +169,8 @@ export class M3EDialog extends LitElement {
       this.mobileFullscreen ||
       this.archetype === 'fullscreen' ||
       this._autoPromotedFullscreen ||
+      this._detentState === 'expanded' ||
+      this._userCollapsedToResting ||
       !window.matchMedia('(max-width: 600px)').matches
     ) {
       return;
@@ -187,6 +189,14 @@ export class M3EDialog extends LitElement {
     const dialog = this._dialogEl;
     const surface = this._surfaceEl;
     if (!dialog || !surface || !dialog.open) return;
+    // Never auto-promote while the user or spring controller is actively resizing the sheet.
+    if (
+      surface.getAttribute('data-dragging') === 'true' ||
+      surface.classList.contains('is-detent-active') ||
+      surface.classList.contains('is-detent-expanded')
+    ) {
+      return;
+    }
     const cs = window.getComputedStyle(dialog);
     const safeTop =
       parseFloat(cs.getPropertyValue('--m3e-safe-top')) ||
@@ -890,22 +900,15 @@ export class M3EDialog extends LitElement {
           cursor: grab;
         }
 
-        dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface,
-        dialog.m3e-dialog[open].is-fullscreen-sheet .m3e-dialog-surface,
-        dialog.m3e-dialog[open][data-fullscreen-sheet] .m3e-dialog-surface,
-        dialog.m3e-dialog[open].is-mobile-fullscreen .m3e-dialog-surface {
+        dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface:not(.is-draggable),
+        dialog.m3e-dialog[open].is-fullscreen-sheet .m3e-dialog-surface:not(.is-draggable),
+        dialog.m3e-dialog[open][data-fullscreen-sheet] .m3e-dialog-surface:not(.is-draggable),
+        dialog.m3e-dialog[open].is-mobile-fullscreen .m3e-dialog-surface:not(.is-draggable) {
           --m3e-header-bleed-top: calc(var(--m3e-safe-top) + var(--m3e-close-inset));
           padding-top: calc(var(--m3e-safe-top) + var(--m3e-close-inset));
         }
 
-        dialog.m3e-dialog[open].is-fullscreen-sheet .m3e-dialog-surface.is-draggable,
-        dialog.m3e-dialog[open][data-fullscreen-sheet] .m3e-dialog-surface.is-draggable,
-        dialog.m3e-dialog[open].is-mobile-fullscreen .m3e-dialog-surface.is-draggable {
-          --m3e-header-bleed-top: var(--m3e-safe-top);
-          padding-top: var(--m3e-safe-top);
-        }
-
-        dialog.m3e-dialog[open].is-mobile-fullscreen .m3e-dialog-surface {
+        dialog.m3e-dialog[open].is-mobile-fullscreen .m3e-dialog-surface:not(.is-draggable) {
           height: 100dvh;
           max-height: 100dvh;
           border-radius: 0;
@@ -922,6 +925,11 @@ export class M3EDialog extends LitElement {
       }
 
       @media (max-width: 600px) {
+        dialog.m3e-dialog[open]:has(.is-detent-active),
+        dialog.m3e-dialog[open]:has(.is-detent-expanded) {
+          max-height: none !important;
+        }
+
         dialog.m3e-dialog[open] .m3e-dialog-surface:not(.has-collapsing-header) {
           overflow: hidden;
         }
@@ -930,11 +938,14 @@ export class M3EDialog extends LitElement {
           transition: none !important;
         }
 
-        dialog.m3e-dialog[open].is-detent-resting-capped .m3e-dialog-surface {
+        /* Resting cap ONLY when not dragging/animating/expanded */
+        dialog.m3e-dialog[open].is-sheet-mode .m3e-dialog-surface:not(.is-detent-active):not(.is-detent-expanded),
+        dialog.m3e-dialog[open].is-detent-resting-capped .m3e-dialog-surface:not(.is-detent-active):not(.is-detent-expanded) {
           max-height: min(78dvh, calc(100dvh - var(--m3e-safe-top, 0px) - 56px));
         }
 
         dialog.m3e-dialog[open] .m3e-dialog-surface.is-draggable {
+          clip-path: none;
           border-top-left-radius: calc(var(--m3e-sheet-radius, 28px) * (1 - var(--m3e-sheet-corner-p, 0)));
           border-top-right-radius: calc(var(--m3e-sheet-radius, 28px) * (1 - var(--m3e-sheet-corner-p, 0)));
           --m3e-header-bleed-top: calc(
@@ -948,6 +959,7 @@ export class M3EDialog extends LitElement {
         dialog.m3e-dialog[open] .m3e-dialog-surface.is-detent-active,
         dialog.m3e-dialog[open] .m3e-dialog-surface.is-detent-expanded {
           clip-path: none;
+          max-height: none !important;
         }
 
         dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body,
