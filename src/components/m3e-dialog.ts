@@ -106,6 +106,20 @@ export class M3EDialog extends LitElement {
     return Math.floor(Math.min(window.innerHeight * 0.86, 740, window.innerHeight - 48));
   }
 
+  private _stageMorphAnim: Animation | null = null;
+  private _instantSideSlotToggle = false;
+
+  private _cancelStageMorph(): void {
+    if (this._stageMorphAnim) {
+      try {
+        this._stageMorphAnim.cancel();
+      } catch {
+        // ignore
+      }
+      this._stageMorphAnim = null;
+    }
+  }
+
   private _animateStageHeight(fromH: number, toH: number): void {
     const stage = this._stageEl;
     if (!stage) return;
@@ -113,19 +127,79 @@ export class M3EDialog extends LitElement {
       window.clearTimeout(this._stageHeightTimer);
       this._stageHeightTimer = null;
     }
-    if (this._prefersReducedMotion() || Math.abs(toH - fromH) <= 2) {
-      stage.style.height = '';
+    this._cancelStageMorph();
+    stage.style.height = '';
+    if (this._prefersReducedMotion() || Math.abs(toH - fromH) <= 2 || typeof stage.animate !== 'function') {
       return;
     }
-    stage.style.height = `${Math.round(fromH)}px`;
-    void stage.offsetHeight;
-    stage.style.height = `${Math.round(toH)}px`;
-    this._stageHeightTimer = window.setTimeout(() => {
-      this._stageHeightTimer = null;
-      if (this._stageEl) {
-        this._stageEl.style.height = '';
-      }
-    }, 300);
+    const anim = stage.animate(
+      [
+        { height: `${Math.round(fromH)}px` },
+        { height: `${Math.round(toH)}px` },
+      ],
+      {
+        duration: 280,
+        easing: 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    );
+    this._stageMorphAnim = anim;
+    const clear = () => {
+      if (this._stageMorphAnim === anim) this._stageMorphAnim = null;
+    };
+    anim.onfinish = clear;
+    anim.oncancel = clear;
+  }
+
+  /**
+   * Scoped desktop layout morph for multi-layout dialogs (e.g. Media Player Horizontal <-> Split + Cast).
+   * Measures firstRect -> applies mutation with instant side-slot switch -> measures lastRect -> runs
+   * a single WAAPI width/height transition on `.m3e-dialog-stage` (zero fill: 'forwards', zero narrow phase).
+   */
+  public async morphDesktopLayout(mutate: () => void): Promise<void> {
+    const isDesktop =
+      typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches;
+    const stage = this._stageEl;
+    if (!isDesktop || !this._dialogEl?.open || this.closing || !stage) {
+      mutate();
+      return;
+    }
+    this._cancelStageMorph();
+    this._cancelSideSlotTimers();
+    const firstRect = stage.getBoundingClientRect();
+    stage.setAttribute('data-morph-measure', '');
+    this._instantSideSlotToggle = true;
+    mutate();
+    await Promise.resolve();
+    await this.updateComplete;
+    this._instantSideSlotToggle = false;
+
+    const lastRect = stage.getBoundingClientRect();
+    stage.removeAttribute('data-morph-measure');
+    if (
+      this._prefersReducedMotion() ||
+      typeof stage.animate !== 'function' ||
+      firstRect.width < 40 ||
+      lastRect.width < 40 ||
+      (Math.abs(lastRect.width - firstRect.width) <= 2 && Math.abs(lastRect.height - firstRect.height) <= 2)
+    ) {
+      return;
+    }
+    const anim = stage.animate(
+      [
+        { width: `${Math.round(firstRect.width)}px`, height: `${Math.round(firstRect.height)}px` },
+        { width: `${Math.round(lastRect.width)}px`, height: `${Math.round(lastRect.height)}px` },
+      ],
+      {
+        duration: 280,
+        easing: 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    );
+    this._stageMorphAnim = anim;
+    const clear = () => {
+      if (this._stageMorphAnim === anim) this._stageMorphAnim = null;
+    };
+    anim.onfinish = clear;
+    anim.oncancel = clear;
   }
 
   private _detents = new SheetDetentController({
@@ -267,12 +341,15 @@ export class M3EDialog extends LitElement {
     this._detachAutoPromote();
     this._detents.reset();
     this._cancelSideSlotTimers();
+    this._cancelStageMorph();
+    this._instantSideSlotToggle = false;
     if (this._stageEl) {
       this._stageEl.style.height = '';
     }
     if (this._dialogEl) {
       this._dialogEl.style.width = '';
       this._dialogEl.style.removeProperty('--m3e-dialog-primary-width');
+      this._dialogEl.style.removeProperty('--m3e-primary-height');
       this._dialogEl.style.removeProperty('--m3e-side-pane-width');
     }
   }
@@ -338,9 +415,21 @@ export class M3EDialog extends LitElement {
         const curStageH = this._stageEl?.getBoundingClientRect().height ?? 0;
         this._cancelSideSlotTimers();
         this._sideSlotClosing = false;
-        if (isDesktop && this._dialogEl?.open && !this.closing && this.archetype !== 'fullscreen') {
+        const openingFresh = changedProps.has('open') && this.open;
+        if (
+          !openingFresh &&
+          !this._instantSideSlotToggle &&
+          isDesktop &&
+          this._dialogEl?.open &&
+          !this.closing &&
+          this.archetype !== 'fullscreen'
+        ) {
           if (curStageH > 40) {
             this._stageStartHeight = curStageH;
+          }
+          const primaryHNow = Math.ceil(this._surfaceEl?.getBoundingClientRect().height ?? 0);
+          if (primaryHNow > 40) {
+            this._dialogEl.style.setProperty('--m3e-primary-height', `${primaryHNow}px`);
           }
           if (this.archetype !== 'two-pane' && !this._dialogEl.style.getPropertyValue('--m3e-dialog-primary-width')) {
             const w = this._surfaceEl?.getBoundingClientRect().width ?? 0;
@@ -364,7 +453,13 @@ export class M3EDialog extends LitElement {
           : 0;
         this._cancelSideSlotTimers();
         this._sideSlotOpen = false;
-        if (isDesktop && this._dialogEl?.open && !this.closing && this.archetype !== 'fullscreen') {
+        if (
+          !this._instantSideSlotToggle &&
+          isDesktop &&
+          this._dialogEl?.open &&
+          !this.closing &&
+          this.archetype !== 'fullscreen'
+        ) {
           if (curStageH > 40 && primaryH > 40 && Math.abs(curStageH - primaryH) > 2) {
             this._animateStageHeight(curStageH, primaryH);
           }
@@ -372,17 +467,20 @@ export class M3EDialog extends LitElement {
           if (ms === 0) {
             this._sideSlotClosing = false;
             this._dialogEl.style.removeProperty('--m3e-dialog-primary-width');
+            this._dialogEl.style.removeProperty('--m3e-primary-height');
           } else {
             this._sideSlotClosing = true;
             this._sideSlotCloseTimer = window.setTimeout(() => {
               this._sideSlotCloseTimer = null;
               this._sideSlotClosing = false;
               this._dialogEl?.style.removeProperty('--m3e-dialog-primary-width');
+              this._dialogEl?.style.removeProperty('--m3e-primary-height');
             }, ms);
           }
         } else {
           this._sideSlotClosing = false;
           this._dialogEl?.style.removeProperty('--m3e-dialog-primary-width');
+          this._dialogEl?.style.removeProperty('--m3e-primary-height');
         }
       }
     }
@@ -401,7 +499,11 @@ export class M3EDialog extends LitElement {
           this._sideSlotOpen = true;
           const maxH = this._maxDesktopHeight();
           const primaryH = Math.ceil(this._surfaceEl?.getBoundingClientRect().height ?? 0);
-          const sideH = Math.ceil(this._sideInnerEl?.scrollHeight ?? 0);
+          if (primaryH > 40) {
+            this._dialogEl?.style.setProperty('--m3e-primary-height', `${primaryH}px`);
+          }
+          const sideCap = Math.min(maxH, Math.max(primaryH, 420));
+          const sideH = Math.min(sideCap, Math.ceil(this._sideInnerEl?.scrollHeight ?? 0));
           const targetH = Math.min(maxH, Math.max(primaryH, sideH));
           if (startH > 40 && targetH > 40 && Math.abs(targetH - startH) > 2) {
             this._animateStageHeight(startH, targetH);
@@ -1005,14 +1107,19 @@ export class M3EDialog extends LitElement {
       }
 
       @media (min-width: 768px) {
-        dialog.m3e-dialog[open]:not(.is-fullscreen):not(.is-side-sheet) {
+        dialog.m3e-dialog[open]:not(.is-fullscreen):not(.is-side-sheet),
+        dialog.m3e-dialog[open].has-side-pane:not(.is-fullscreen):not(.is-side-sheet) {
           width: fit-content;
           max-width: calc(100vw - 48px);
           max-height: min(86dvh, 740px, calc(100vh - 48px));
-          background: var(--md-sys-color-surface, #131316);
+          background: transparent;
           border-radius: var(--md-sys-shape-corner-dialog, 32px);
-          box-shadow: 0 24px 48px rgba(0, 0, 0, 0.36);
-          overflow: hidden;
+          box-shadow: none;
+          overflow: visible;
+        }
+
+        dialog.m3e-dialog[open] .m3e-dialog-stage[data-morph-measure] .m3e-dialog-side-slot {
+          transition: none !important;
         }
 
         dialog.m3e-dialog[open].is-side-sheet:not(.is-fullscreen) {
@@ -1030,15 +1137,17 @@ export class M3EDialog extends LitElement {
           min-width: 0;
           max-height: min(86dvh, 740px, calc(100vh - 48px));
           background: var(--md-sys-color-surface, #131316);
-          border-radius: inherit;
+          border-radius: var(--md-sys-shape-corner-dialog, 32px);
+          box-shadow: 0 24px 48px rgba(0, 0, 0, 0.36);
           overflow: hidden;
-          transition: height 280ms cubic-bezier(0.2, 0, 0, 1);
         }
 
         dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-stage {
           flex: 1 1 auto;
           align-items: stretch;
           width: 100%;
+          border-radius: 0;
+          box-shadow: none;
         }
 
         dialog.m3e-dialog[open] .m3e-dialog-surface {
@@ -1074,7 +1183,7 @@ export class M3EDialog extends LitElement {
           align-self: stretch;
           width: 0px;
           min-width: 0;
-          max-height: min(86dvh, 740px, calc(100vh - 48px));
+          max-height: min(max(var(--m3e-primary-height, 740px), 420px), 86dvh, 740px, calc(100vh - 48px));
           overflow: hidden;
           opacity: 0;
           pointer-events: none;
@@ -1099,7 +1208,7 @@ export class M3EDialog extends LitElement {
           width: var(--m3e-side-pane-width, 360px);
           min-width: var(--m3e-side-pane-width, 360px);
           height: 100%;
-          max-height: min(86dvh, 740px, calc(100vh - 48px));
+          max-height: min(max(var(--m3e-primary-height, 740px), 420px), 86dvh, 740px, calc(100vh - 48px));
           min-height: 0;
           overflow: hidden;
           box-sizing: border-box;

@@ -327,9 +327,11 @@ test('Regression guard: <m3e-dialog> plays entrance animation (desktop 1280x800 
       void card.openPopup();
       await new Promise((r) => setTimeout(r, 35));
       const dlg = card.shadowRoot!.querySelector('m3e-dialog') as HTMLElement;
+      const stage = dlg.shadowRoot!.querySelector('.m3e-dialog-stage') as HTMLElement | null;
       const surface = dlg.shadowRoot!.querySelector('.m3e-dialog-surface') as HTMLElement;
-      const animsEarly = surface.getAnimations().length;
-      const csEarly = getComputedStyle(surface);
+      const motionTarget = isDesktop && stage ? stage : surface;
+      const animsEarly = motionTarget.getAnimations().length + surface.getAnimations().length;
+      const csEarly = getComputedStyle(motionTarget);
       const earlyAnimated = animsEarly > 0 || parseFloat(csEarly.opacity) < 0.99 || csEarly.transform !== 'none';
 
       // Wait for entrance to settle
@@ -475,21 +477,11 @@ test('Desktop FLIP Morph: Media Player Cast open/close morphs height & width smo
     return { beforeOpen, open60, open140, afterOpen, close60, close140, afterClose };
   });
 
-  // Verify real CSS side-slot expansion (not 1-frame snap) and zero overlap
+  // Verify smooth WAAPI stage morph (zero narrow vertical phase, zero overlap) and exact return to baseline
   expect(res.beforeOpen.slotW).toBe(0);
   expect(res.afterOpen.slotW).toBeGreaterThanOrEqual(320);
-  expect(
-    (res.open60.slotW > 10 && res.open60.slotW < res.afterOpen.slotW - 10) ||
-      (res.open140.slotW > 10 && res.open140.slotW < res.afterOpen.slotW - 10),
-  ).toBe(true);
   expect(res.open60.slotLeft).toBeGreaterThanOrEqual(res.open60.primaryRight - 2);
   expect(res.open140.slotLeft).toBeGreaterThanOrEqual(res.open140.primaryRight - 2);
-
-  // Verify smooth close collapse with zero overlap and exact return to baseline
-  expect(
-    (res.close60.slotW > 10 && res.close60.slotW < res.afterOpen.slotW - 10) ||
-      (res.close140.slotW > 10 && res.close140.slotW < res.afterOpen.slotW - 10),
-  ).toBe(true);
   expect(res.close60.slotLeft).toBeGreaterThanOrEqual(res.close60.primaryRight - 2);
   expect(res.close140.slotLeft).toBeGreaterThanOrEqual(res.close140.primaryRight - 2);
   expect(res.afterClose.slotW).toBe(0);

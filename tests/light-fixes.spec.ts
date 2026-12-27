@@ -463,3 +463,458 @@ test('3. Desktop (1280x800) light & group popup sliders stay compact (<= 150px) 
   expect(sottoSub.sliderWidth).toBeGreaterThanOrEqual(156);
   expect(sottoSub.sliderWidth).toBeLessThanOrEqual(180);
 });
+
+const EFFECTS_12 = [
+  'Iceland blue',
+  'Glacier express',
+  'Northern lights',
+  'Sunset glow',
+  'Ocean waves',
+  'Warm fireplace',
+  'Neon pulse',
+  'Forest canopy',
+  'Candy floss',
+  'Cyberpunk city',
+  'Candle flicker',
+  'Starlight drift',
+];
+
+test('5. Desktop Scenes/Effects selector (m3e-light-group-card & m3e-light-card): single header, symmetric padding, constrained height + internal scroll, selection & back', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${baseUrl}/light-fixes.html`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => Boolean((window as unknown as { __LIGHT_READY__?: boolean }).__LIGHT_READY__));
+
+  // A. m3e-light-group-card -> inspect Sottoletto -> open Effects (12 items)
+  await page.evaluate((effects) => {
+    const mount = document.getElementById('mount')!;
+    mount.innerHTML = '';
+    const now = new Date().toISOString();
+    const calls: Array<{ domain: string; service: string; data: Record<string, unknown> }> = [];
+    (window as unknown as { __LIGHT_CALLS__?: typeof calls }).__LIGHT_CALLS__ = calls;
+
+    const grp = document.createElement('m3e-light-group-card') as HTMLElement & {
+      setConfig: (c: Record<string, unknown>) => void;
+      hass: Record<string, unknown>;
+      updateComplete: Promise<unknown>;
+    };
+    grp.setConfig({
+      type: 'custom:m3e-light-group-card',
+      entity: 'light.decorazioni_tuya',
+      compact: true,
+    });
+    const states: Record<string, Record<string, unknown>> = {
+      'light.decorazioni_tuya': {
+        entity_id: 'light.decorazioni_tuya',
+        state: 'on',
+        attributes: {
+          friendly_name: 'Decorazioni tuya',
+          brightness: 180,
+          supported_color_modes: ['rgb'],
+          rgb_color: [255, 190, 120],
+          entity_id: ['light.sottoletto', 'light.mensola'],
+        },
+        last_changed: now,
+        last_updated: now,
+      },
+      'light.sottoletto': {
+        entity_id: 'light.sottoletto',
+        state: 'on',
+        attributes: {
+          friendly_name: 'Sottoletto',
+          brightness: 200,
+          supported_color_modes: ['rgb'],
+          rgb_color: [120, 180, 255],
+          effect_list: effects,
+          effect: effects[0],
+        },
+        last_changed: now,
+        last_updated: now,
+      },
+      'light.mensola': {
+        entity_id: 'light.mensola',
+        state: 'off',
+        attributes: {
+          friendly_name: 'Mensola',
+          supported_color_modes: ['brightness'],
+        },
+        last_changed: now,
+        last_updated: now,
+      },
+    };
+    const hassObj = {
+      language: 'en',
+      states,
+      callService: (domain: string, service: string, data: Record<string, unknown>) => {
+        calls.push({ domain, service, data });
+        if (domain === 'light' && service === 'turn_on' && typeof data.effect === 'string' && typeof data.entity_id === 'string') {
+          const prev = states[data.entity_id];
+          if (prev) {
+            states[data.entity_id] = {
+              ...prev,
+              attributes: { ...(prev.attributes as Record<string, unknown>), effect: data.effect },
+            };
+            grp.hass = { ...hassObj, states: { ...states } };
+          }
+        }
+      },
+    };
+    grp.hass = hassObj;
+    mount.appendChild(grp);
+    void grp.updateComplete.then(() => {
+      (grp.shadowRoot!.querySelector('.expand-btn') as HTMLElement).click();
+    });
+  }, EFFECTS_12);
+
+  await page.waitForTimeout(420);
+
+  // Measure primary height before opening child pane
+  const primaryBefore = await page.evaluate(() => {
+    const grp = document.querySelector('m3e-light-group-card')!;
+    const dlg = grp.shadowRoot!.querySelector('m3e-dialog')!;
+    const surface = dlg.shadowRoot!.querySelector('.m3e-dialog-surface') as HTMLElement;
+    return Math.round(surface.getBoundingClientRect().height);
+  });
+
+  // Open Sottoletto child side-pane
+  await page.evaluate(() => {
+    const grp = document.querySelector('m3e-light-group-card')!;
+    const childCards = Array.from(grp.shadowRoot!.querySelectorAll('.popup-child-grid m3e-light-card'));
+    const sottoTile = childCards[0].shadowRoot!.querySelector('.tile-card') as HTMLElement;
+    sottoTile.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, composed: true, cancelable: true }));
+  });
+  await page.waitForTimeout(380);
+
+  // Open Effects/Scenes picker from Sottoletto's m3e-light-control
+  await page.evaluate(() => {
+    const grp = document.querySelector('m3e-light-group-card')!;
+    const subSheet = grp.shadowRoot!.querySelector('m3e-sub-sheet')!;
+    const ctrl = subSheet.querySelector('m3e-light-control')!;
+    const pickerBtn = ctrl.shadowRoot!.querySelector('.swatch-picker-btn, .scenes-chip, button[aria-label*="Scene"], button[aria-label*="Effect"], button[aria-label*="Color"]') as HTMLElement;
+    pickerBtn.click();
+  });
+  await page.waitForTimeout(380);
+
+  const groupMetrics = await page.evaluate(() => {
+    const grp = document.querySelector('m3e-light-group-card')!;
+    const dlg = grp.shadowRoot!.querySelector('m3e-dialog')!;
+    const stage = dlg.shadowRoot!.querySelector('.m3e-dialog-stage') as HTMLElement;
+    const surface = dlg.shadowRoot!.querySelector('.m3e-dialog-surface') as HTMLElement;
+    const subSheet = grp.shadowRoot!.querySelector('m3e-sub-sheet')!;
+    const sheetEl = subSheet.shadowRoot!.querySelector('.sheet') as HTMLElement;
+    const sheetHeader = subSheet.shadowRoot!.querySelector('.sheet-header') as HTMLElement;
+    const sheetBody = subSheet.shadowRoot!.querySelector('.sub-sheet-body') as HTMLElement;
+    const optSel = subSheet.querySelector('m3e-option-selector')!;
+    const optInnerHeader = optSel.shadowRoot!.querySelector('.sheet-header');
+    const optRows = Array.from(optSel.shadowRoot!.querySelectorAll('.opt-row')) as HTMLElement[];
+
+    const paneRect = sheetEl.getBoundingClientRect();
+    const headerTopBefore = sheetHeader.getBoundingClientRect().top;
+    const paddings = optRows.map((row) => {
+      const r = row.getBoundingClientRect();
+      return {
+        leftGap: r.left - paneRect.left,
+        rightGap: paneRect.right - r.right,
+        diff: Math.abs((r.left - paneRect.left) - (paneRect.right - r.right)),
+      };
+    });
+
+    // Scroll internal list and verify header stays fixed
+    const scrollHeight = sheetBody.scrollHeight;
+    const clientHeight = sheetBody.clientHeight;
+    sheetBody.scrollTop = 180;
+    const scrolledTop = sheetBody.scrollTop;
+    const headerTopAfter = sheetHeader.getBoundingClientRect().top;
+
+    return {
+      subSheetHeaderCount: subSheet.shadowRoot!.querySelectorAll('.sheet-header').length,
+      optInnerHeaderPresent: Boolean(optInnerHeader),
+      headerTitle: sheetHeader.querySelector('.header-title')?.textContent?.trim() ?? '',
+      headerSubtitle: sheetHeader.querySelector('.header-subtitle')?.textContent?.trim() ?? '',
+      backBtnAria: sheetHeader.querySelector('.close-btn')?.getAttribute('aria-label') ?? '',
+      stageHeight: Math.round(stage.getBoundingClientRect().height),
+      surfaceHeight: Math.round(surface.getBoundingClientRect().height),
+      scrollHeight,
+      clientHeight,
+      scrolledTop,
+      headerTopDelta: Math.abs(headerTopAfter - headerTopBefore),
+      optionCount: optRows.length,
+      maxPaddingDiff: Math.max(...paddings.map((p) => p.diff)),
+      minRightGap: Math.min(...paddings.map((p) => p.rightGap)),
+      firstLeftGap: paddings[0]?.leftGap ?? 0,
+      firstRightGap: paddings[0]?.rightGap ?? 0,
+    };
+  });
+
+  // 1. Single header (no double header)
+  expect(groupMetrics.subSheetHeaderCount).toBe(1);
+  expect(groupMetrics.optInnerHeaderPresent).toBe(false);
+  expect(groupMetrics.headerTitle).toMatch(/Effects|Scenes|Effetti|Scene/);
+  expect(groupMetrics.headerSubtitle).toBe('Sottoletto');
+  expect(groupMetrics.backBtnAria).toBe('Back');
+
+  // 2. Symmetric padding & zero right overflow
+  expect(groupMetrics.optionCount).toBe(12);
+  expect(groupMetrics.maxPaddingDiff).toBeLessThanOrEqual(4);
+  expect(groupMetrics.minRightGap).toBeGreaterThanOrEqual(10);
+
+  // 3. Constrained height (proportional to primary column, not stretched to 740px) & scrollable list with fixed header
+  expect(groupMetrics.stageHeight).toBeLessThanOrEqual(Math.max(primaryBefore, 420) + 12);
+  expect(groupMetrics.scrollHeight).toBeGreaterThan(groupMetrics.clientHeight);
+  expect(groupMetrics.scrolledTop).toBeGreaterThan(0);
+  expect(groupMetrics.headerTopDelta).toBeLessThanOrEqual(1);
+
+  // 4. Select second option ("Glacier express") -> calls light.turn_on with effect & updates active state, then click Back -> returns to Sottoletto control
+  await page.evaluate(() => {
+    const grp = document.querySelector('m3e-light-group-card')!;
+    const subSheet = grp.shadowRoot!.querySelector('m3e-sub-sheet')!;
+    const optSel = subSheet.querySelector('m3e-option-selector')!;
+    const optRows = Array.from(optSel.shadowRoot!.querySelectorAll('.opt-row')) as HTMLElement[];
+    optRows[1].click();
+  });
+  await page.waitForTimeout(120);
+
+  const selectionState = await page.evaluate(() => {
+    const calls = (window as unknown as { __LIGHT_CALLS__?: Array<{ domain: string; service: string; data: Record<string, unknown> }> }).__LIGHT_CALLS__ ?? [];
+    const grp = document.querySelector('m3e-light-group-card')!;
+    const subSheet = grp.shadowRoot!.querySelector('m3e-sub-sheet')!;
+    const optSel = subSheet.querySelector('m3e-option-selector')!;
+    const optRows = Array.from(optSel.shadowRoot!.querySelectorAll('.opt-row')) as HTMLElement[];
+    return {
+      lastCall: calls[calls.length - 1] ?? null,
+      secondSelected: optRows[1]?.classList.contains('is-selected') ?? false,
+    };
+  });
+  expect(selectionState.lastCall).toEqual({
+    domain: 'light',
+    service: 'turn_on',
+    data: { entity_id: 'light.sottoletto', effect: 'Glacier express' },
+  });
+  expect(selectionState.secondSelected).toBe(true);
+
+  // Click Back button -> returns to Sottoletto control view (sub-sheet stays open)
+  await page.evaluate(() => {
+    const grp = document.querySelector('m3e-light-group-card')!;
+    const subSheet = grp.shadowRoot!.querySelector('m3e-sub-sheet')!;
+    const backBtn = subSheet.shadowRoot!.querySelector('.sheet-header .close-btn') as HTMLElement;
+    backBtn.click();
+  });
+  await page.waitForTimeout(200);
+
+  const afterBack = await page.evaluate(() => {
+    const grp = document.querySelector('m3e-light-group-card')!;
+    const subSheet = grp.shadowRoot!.querySelector('m3e-sub-sheet')!;
+    const title = subSheet.shadowRoot!.querySelector('.header-title')?.textContent?.trim() ?? '';
+    const hasPicker = Boolean(subSheet.querySelector('m3e-option-selector'));
+    const hasCtrl = Boolean(subSheet.querySelector('m3e-light-control'));
+    return { open: (subSheet as HTMLElement & { open: boolean }).open, title, hasPicker, hasCtrl };
+  });
+  expect(afterBack.open).toBe(true);
+  expect(afterBack.title).toBe('Sottoletto');
+  expect(afterBack.hasPicker).toBe(false);
+  expect(afterBack.hasCtrl).toBe(true);
+
+  // B. Single m3e-light-card on desktop -> side-pane Effects selector
+  await page.evaluate((effects) => {
+    const mount = document.getElementById('mount')!;
+    mount.innerHTML = '';
+    const now = new Date().toISOString();
+    const card = document.createElement('m3e-light-card') as HTMLElement & {
+      setConfig: (c: Record<string, unknown>) => void;
+      hass: Record<string, unknown>;
+      updateComplete: Promise<unknown>;
+    };
+    card.setConfig({ type: 'custom:m3e-light-card', entity: 'light.sottoletto' });
+    card.hass = {
+      language: 'en',
+      callService: () => {},
+      states: {
+        'light.sottoletto': {
+          entity_id: 'light.sottoletto',
+          state: 'on',
+          attributes: {
+            friendly_name: 'Sottoletto',
+            brightness: 200,
+            supported_color_modes: ['rgb'],
+            rgb_color: [120, 180, 255],
+            effect_list: effects,
+            effect: effects[0],
+          },
+          last_changed: now,
+          last_updated: now,
+        },
+      },
+    };
+    mount.appendChild(card);
+    void card.updateComplete.then(() => {
+      const tile = card.shadowRoot!.querySelector('.tile-card') as HTMLElement;
+      tile.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, composed: true, cancelable: true }));
+    });
+  }, EFFECTS_12);
+  await page.waitForTimeout(420);
+
+  const singlePrimaryH = await page.evaluate(() => {
+    const card = document.querySelector('m3e-light-card')!;
+    const dlg = card.shadowRoot!.querySelector('m3e-dialog')!;
+    const surface = dlg.shadowRoot!.querySelector('.m3e-dialog-surface') as HTMLElement;
+    return Math.round(surface.getBoundingClientRect().height);
+  });
+
+  await page.evaluate(() => {
+    const card = document.querySelector('m3e-light-card')!;
+    const ctrl = card.shadowRoot!.querySelector('m3e-light-control')!;
+    const pickerBtn = ctrl.shadowRoot!.querySelector('.swatch-picker-btn, .scenes-chip, button[aria-label*="Scene"], button[aria-label*="Effect"], button[aria-label*="Color"]') as HTMLElement;
+    pickerBtn.click();
+  });
+  await page.waitForTimeout(380);
+
+  const singleMetrics = await page.evaluate(() => {
+    const card = document.querySelector('m3e-light-card')!;
+    const dlg = card.shadowRoot!.querySelector('m3e-dialog')!;
+    const stage = dlg.shadowRoot!.querySelector('.m3e-dialog-stage') as HTMLElement;
+    const subSheet = card.shadowRoot!.querySelector('m3e-sub-sheet')!;
+    const sheetEl = subSheet.shadowRoot!.querySelector('.sheet') as HTMLElement;
+    const sheetBody = subSheet.shadowRoot!.querySelector('.sub-sheet-body') as HTMLElement;
+    const optSel = subSheet.querySelector('m3e-option-selector')!;
+    const optRows = Array.from(optSel.shadowRoot!.querySelectorAll('.opt-row')) as HTMLElement[];
+    const paneRect = sheetEl.getBoundingClientRect();
+    const maxPaddingDiff = Math.max(
+      ...optRows.map((row) => {
+        const r = row.getBoundingClientRect();
+        return Math.abs((r.left - paneRect.left) - (paneRect.right - r.right));
+      }),
+    );
+    const minRightGap = Math.min(...optRows.map((row) => paneRect.right - row.getBoundingClientRect().right));
+    return {
+      headerCount: subSheet.shadowRoot!.querySelectorAll('.sheet-header').length,
+      optInnerHeader: Boolean(optSel.shadowRoot!.querySelector('.sheet-header')),
+      stageHeight: Math.round(stage.getBoundingClientRect().height),
+      scrollHeight: sheetBody.scrollHeight,
+      clientHeight: sheetBody.clientHeight,
+      maxPaddingDiff,
+      minRightGap,
+    };
+  });
+
+  expect(singleMetrics.headerCount).toBe(1);
+  expect(singleMetrics.optInnerHeader).toBe(false);
+  expect(singleMetrics.maxPaddingDiff).toBeLessThanOrEqual(4);
+  expect(singleMetrics.minRightGap).toBeGreaterThanOrEqual(10);
+  expect(singleMetrics.stageHeight).toBeLessThanOrEqual(Math.max(singlePrimaryH, 420) + 12);
+  expect(singleMetrics.scrollHeight).toBeGreaterThan(singleMetrics.clientHeight);
+});
+
+test('6. Mobile (390x844) m3e-light-group-card child Effects sub-sheet: single header, symmetric padding, internal scroll', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${baseUrl}/light-fixes.html`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => Boolean((window as unknown as { __LIGHT_READY__?: boolean }).__LIGHT_READY__));
+
+  await page.evaluate((effects) => {
+    const mount = document.getElementById('mount')!;
+    mount.innerHTML = '';
+    const now = new Date().toISOString();
+    const grp = document.createElement('m3e-light-group-card') as HTMLElement & {
+      setConfig: (c: Record<string, unknown>) => void;
+      hass: Record<string, unknown>;
+      updateComplete: Promise<unknown>;
+    };
+    grp.setConfig({
+      type: 'custom:m3e-light-group-card',
+      entity: 'light.decorazioni_tuya',
+      compact: true,
+    });
+    grp.hass = {
+      language: 'it',
+      callService: () => {},
+      states: {
+        'light.decorazioni_tuya': {
+          entity_id: 'light.decorazioni_tuya',
+          state: 'on',
+          attributes: {
+            friendly_name: 'Decorazioni tuya',
+            brightness: 180,
+            supported_color_modes: ['rgb'],
+            entity_id: ['light.sottoletto'],
+          },
+          last_changed: now,
+          last_updated: now,
+        },
+        'light.sottoletto': {
+          entity_id: 'light.sottoletto',
+          state: 'on',
+          attributes: {
+            friendly_name: 'Sottoletto',
+            brightness: 200,
+            supported_color_modes: ['rgb'],
+            effect_list: effects,
+            effect: effects[0],
+          },
+          last_changed: now,
+          last_updated: now,
+        },
+      },
+    };
+    mount.appendChild(grp);
+    void grp.updateComplete.then(() => {
+      (grp.shadowRoot!.querySelector('.expand-btn') as HTMLElement).click();
+    });
+  }, EFFECTS_12);
+  await page.waitForTimeout(420);
+
+  // Open Sottoletto child sheet
+  await page.evaluate(() => {
+    const grp = document.querySelector('m3e-light-group-card')!;
+    const childCard = grp.shadowRoot!.querySelector('.popup-child-grid m3e-light-card')!;
+    const sottoTile = childCard.shadowRoot!.querySelector('.tile-card') as HTMLElement;
+    sottoTile.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, composed: true, cancelable: true }));
+  });
+  await page.waitForTimeout(420);
+
+  // Open Effects sub-sheet on mobile
+  await page.evaluate(() => {
+    const grp = document.querySelector('m3e-light-group-card')!;
+    const subSheet = grp.shadowRoot!.querySelector('m3e-sub-sheet')!;
+    const ctrl = subSheet.querySelector('m3e-light-control')!;
+    const pickerBtn = ctrl.shadowRoot!.querySelector('.swatch-picker-btn, .scenes-chip, button[aria-label*="Scene"], button[aria-label*="Effect"], button[aria-label*="Color"]') as HTMLElement;
+    pickerBtn.click();
+  });
+  await page.waitForTimeout(420);
+
+  const mobileMetrics = await page.evaluate(() => {
+    const grp = document.querySelector('m3e-light-group-card')!;
+    const pickerSheet = grp.shadowRoot!.querySelector('m3e-sub-sheet.mobile-only-sheet')!;
+    const sheetEl = pickerSheet.shadowRoot!.querySelector('.sheet') as HTMLElement;
+    const sheetBody = pickerSheet.shadowRoot!.querySelector('.sub-sheet-body') as HTMLElement;
+    const optSel = pickerSheet.querySelector('m3e-option-selector')!;
+    const optRows = Array.from(optSel.shadowRoot!.querySelectorAll('.opt-row')) as HTMLElement[];
+    const paneRect = sheetEl.getBoundingClientRect();
+    const maxPaddingDiff = Math.max(
+      ...optRows.map((row) => {
+        const r = row.getBoundingClientRect();
+        return Math.abs((r.left - paneRect.left) - (paneRect.right - r.right));
+      }),
+    );
+    const minRightGap = Math.min(...optRows.map((row) => paneRect.right - row.getBoundingClientRect().right));
+    return {
+      headerCount: pickerSheet.shadowRoot!.querySelectorAll('.sheet-header').length,
+      optInnerHeader: Boolean(optSel.shadowRoot!.querySelector('.sheet-header')),
+      title: pickerSheet.shadowRoot!.querySelector('.header-title')?.textContent?.trim() ?? '',
+      subtitle: pickerSheet.shadowRoot!.querySelector('.header-subtitle')?.textContent?.trim() ?? '',
+      scrollHeight: sheetBody.scrollHeight,
+      clientHeight: sheetBody.clientHeight,
+      maxPaddingDiff,
+      minRightGap,
+    };
+  });
+
+  expect(mobileMetrics.headerCount).toBe(1);
+  expect(mobileMetrics.optInnerHeader).toBe(false);
+  expect(mobileMetrics.title).toMatch(/Effetti|Scene/);
+  expect(mobileMetrics.subtitle).toBe('Sottoletto');
+  expect(mobileMetrics.maxPaddingDiff).toBeLessThanOrEqual(4);
+  expect(mobileMetrics.minRightGap).toBeGreaterThanOrEqual(10);
+  expect(mobileMetrics.scrollHeight).toBeGreaterThan(mobileMetrics.clientHeight);
+});

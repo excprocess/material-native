@@ -615,12 +615,9 @@ export class M3EOptionSelector extends LitElement {
     .opt-label {
       flex: 1 1 auto;
       min-width: 0;
+      white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      word-break: break-word;
     }
 
     /* Variant A Trailing Radio Button */

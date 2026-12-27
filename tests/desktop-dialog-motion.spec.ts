@@ -50,6 +50,8 @@ const SANDBOX_HTML = `<!doctype html>
     <script type="module">
       import '/src/cards/m3e-thermostat-card.ts';
       import '/src/cards/m3e-toggle-card.ts';
+      import '/src/cards/m3e-status-card.ts';
+      import '/src/cards/m3e-transit-card.ts';
       import '/src/components/m3e-media-popup.ts';
       window.__MOTION_READY__ = true;
     </script>
@@ -682,4 +684,415 @@ test('5. Two-pane desktop (1280x800): zero divider, rounded corners intact after
   expect(res.reopened.hasDataSideOpen).toBe(true);
   expect(res.reopened.width).toBeGreaterThanOrEqual(280);
   expect(res.reopened.opacity).toBe('1');
+});
+
+test('6. Atomic open & close (zero empty box, zero 1-frame snap) across Ciabatta, Illuminance, Finestra & Termostato', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${baseUrl}/desktop-dialog-motion.html`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => Boolean((window as unknown as { __MOTION_READY__?: boolean }).__MOTION_READY__));
+
+  const results = await page.evaluate(async () => {
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const now = new Date().toISOString();
+    const hass = {
+      language: 'it',
+      callService: () => {},
+      callWS: async () => ({}),
+      entities: {
+        'switch.ciabatta_1': { entity_id: 'switch.ciabatta_1', device_id: 'dev_ciabatta' },
+        'switch.ciabatta_dac': { entity_id: 'switch.ciabatta_dac', device_id: 'dev_ciabatta' },
+      },
+      devices: {
+        dev_ciabatta: { id: 'dev_ciabatta', name: 'Ciabatta' },
+      },
+      states: {
+        'switch.ciabatta_1': {
+          entity_id: 'switch.ciabatta_1',
+          state: 'on',
+          attributes: { friendly_name: 'Ciabatta' },
+          last_changed: now,
+          last_updated: now,
+        },
+        'switch.ciabatta_dac': {
+          entity_id: 'switch.ciabatta_dac',
+          state: 'on',
+          attributes: { friendly_name: 'DAC' },
+          last_changed: now,
+          last_updated: now,
+        },
+        'sensor.illuminance': {
+          entity_id: 'sensor.illuminance',
+          state: '142',
+          attributes: { friendly_name: 'Illuminance', device_class: 'illuminance', unit_of_measurement: 'lx' },
+          last_changed: now,
+          last_updated: now,
+        },
+        'binary_sensor.finestra': {
+          entity_id: 'binary_sensor.finestra',
+          state: 'off',
+          attributes: { friendly_name: 'Finestra', device_class: 'window' },
+          last_changed: now,
+          last_updated: now,
+        },
+        'climate.soggiorno': {
+          entity_id: 'climate.soggiorno',
+          state: 'heat',
+          attributes: {
+            friendly_name: 'Termostato',
+            current_temperature: 20.5,
+            temperature: 21.5,
+            min_temp: 15,
+            max_temp: 28,
+            hvac_modes: ['off', 'heat', 'cool'],
+          },
+          last_changed: now,
+          last_updated: now,
+        },
+      },
+    };
+
+    const mount = document.getElementById('mount')!;
+    const out: Record<
+      string,
+      {
+        openMidStageOp: number;
+        openMidSurfaceOp: string;
+        openDialogBg: string;
+        closeSamples: Array<{ t: number; stageOp: number; surfaceOp: string; hasContent: boolean }>;
+        closedAfter300: boolean;
+      }
+    > = {};
+
+    const cases: Array<{ key: string; tag: string; config: Record<string, unknown> }> = [
+      { key: 'ciabatta', tag: 'm3e-status-card', config: { type: 'custom:m3e-status-card', entity: 'switch.ciabatta_1' } },
+      { key: 'illuminance', tag: 'm3e-status-card', config: { type: 'custom:m3e-status-card', entity: 'sensor.illuminance' } },
+      { key: 'finestra', tag: 'm3e-status-card', config: { type: 'custom:m3e-status-card', entity: 'binary_sensor.finestra' } },
+      { key: 'termostato', tag: 'm3e-thermostat-card', config: { type: 'custom:m3e-thermostat-card', entity: 'climate.soggiorno' } },
+    ];
+
+    for (const c of cases) {
+      mount.innerHTML = '';
+      const el = document.createElement(c.tag) as HTMLElement & {
+        setConfig: (cfg: Record<string, unknown>) => void;
+        hass: unknown;
+        openPopup?: () => void;
+        closePopup?: () => void;
+        updateComplete: Promise<unknown>;
+      };
+      el.setConfig(c.config);
+      el.hass = hass;
+      mount.appendChild(el);
+      await el.updateComplete;
+
+      if (typeof el.openPopup === 'function') {
+        el.openPopup();
+      } else {
+        (el.shadowRoot!.querySelector('.card, .tile-card, .thermostat-card') as HTMLElement)?.click();
+      }
+      await el.updateComplete;
+      await wait(45);
+
+      const findDialog = () =>
+        el.shadowRoot!.querySelector('m3e-dialog') ??
+        el.shadowRoot!.querySelector('m3e-status-card')?.shadowRoot?.querySelector('m3e-dialog') ??
+        el.shadowRoot!.querySelector('m3e-multistate-popup')?.shadowRoot?.querySelector('m3e-dialog') ??
+        el.shadowRoot!.querySelector('m3e-history-card')?.shadowRoot?.querySelector('m3e-dialog') ??
+        null;
+      const dlg = findDialog();
+      if (!dlg) throw new Error(`No m3e-dialog found for ${c.key}`);
+      const native = dlg.shadowRoot!.querySelector('dialog.m3e-dialog') as HTMLDialogElement;
+      const stage = dlg.shadowRoot!.querySelector('.m3e-dialog-stage') as HTMLElement;
+      const surface = dlg.shadowRoot!.querySelector('.m3e-dialog-surface') as HTMLElement;
+
+      const openMidStageOp = parseFloat(getComputedStyle(stage).opacity);
+      const openMidSurfaceOp = getComputedStyle(surface).opacity;
+      const openDialogBg = getComputedStyle(native).backgroundColor;
+
+      await wait(240);
+
+      // Trigger close via header close button or closePopup
+      const statusHost = el.shadowRoot!.querySelector('m3e-status-card') as (HTMLElement & { closePopup?: () => void }) | null;
+      if (typeof el.closePopup === 'function') {
+        el.closePopup();
+      } else if (typeof statusHost?.closePopup === 'function') {
+        statusHost.closePopup();
+      } else {
+        const hdr = el.shadowRoot!.querySelector('m3e-popup-header');
+        (hdr?.shadowRoot?.querySelector('.m3e-ph-lead-btn') as HTMLElement | null)?.click();
+      }
+
+      const closeSamples: Array<{ t: number; stageOp: number; surfaceOp: string; hasContent: boolean }> = [];
+      let prev = 0;
+      for (const t of [40, 90, 140]) {
+        await wait(t - prev);
+        prev = t;
+        const curStage = dlg.shadowRoot!.querySelector('.m3e-dialog-stage') as HTMLElement | null;
+        const curSurf = dlg.shadowRoot!.querySelector('.m3e-dialog-surface') as HTMLElement | null;
+        const body = dlg.shadowRoot!.querySelector('.m3e-dialog-body') as HTMLElement | null;
+        closeSamples.push({
+          t,
+          stageOp: curStage ? parseFloat(getComputedStyle(curStage).opacity) : 0,
+          surfaceOp: curSurf ? getComputedStyle(curSurf).opacity : '0',
+          hasContent: Boolean(body && body.getBoundingClientRect().height > 10),
+        });
+      }
+
+      await wait(180);
+      const closedAfter300 = !dlg.shadowRoot!.querySelector('dialog.m3e-dialog[open]');
+
+      out[c.key] = { openMidStageOp, openMidSurfaceOp, openDialogBg, closeSamples, closedAfter300 };
+    }
+    return out;
+  });
+
+  console.log('[Motion#6] Atomic open/close samples:', JSON.stringify(results));
+
+  for (const [key, r] of Object.entries(results)) {
+    // 1. Outer <dialog> shell is transparent (never an opaque white/black box)
+    expect(r.openDialogBg, `${key} dialog shell must be transparent`).toBe('rgba(0, 0, 0, 0)');
+    // 2. Stage animates on open while internal surface stays opacity=1
+    expect(r.openMidStageOp, `${key} stage should animate on open`).toBeGreaterThan(0.05);
+    expect(r.openMidStageOp, `${key} stage should not snap to 1 instantly at 45ms`).toBeLessThan(0.99);
+    expect(r.openMidSurfaceOp, `${key} internal surface must remain opacity=1 during open`).toBe('1');
+    // 3. Stage fades smoothly on close (no 1-frame snap) & content stays mounted at opacity=1 while visible
+    expect(r.closeSamples[0].stageOp, `${key} stage still fading at 40ms`).toBeGreaterThan(0.15);
+    expect(r.closeSamples[2].stageOp, `${key} stage opacity must decrease during close`).toBeLessThan(r.closeSamples[0].stageOp);
+    for (const s of r.closeSamples) {
+      if (s.stageOp > 0.05) {
+        expect(s.surfaceOp, `${key} surface must stay opacity=1 at t=${s.t}ms`).toBe('1');
+        expect(s.hasContent, `${key} content must stay mounted at t=${s.t}ms`).toBe(true);
+      }
+    }
+    expect(r.closedAfter300, `${key} dialog must unmount by 300ms`).toBe(true);
+  }
+});
+
+test('7. Media Player Cast: synchronized direct open, continuous Done morph (no narrow vertical phase), and animated X close', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${baseUrl}/desktop-dialog-motion.html`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => Boolean((window as unknown as { __MOTION_READY__?: boolean }).__MOTION_READY__));
+
+  const res = await page.evaluate(async () => {
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const mount = document.getElementById('mount')!;
+    mount.innerHTML = '';
+    const mp = document.createElement('m3e-media-popup') as HTMLElement & {
+      hass: unknown;
+      entityId: string;
+      playerIds: string[];
+      open: (origin?: DOMRect, openCast?: boolean) => void;
+      close: () => void;
+      updateComplete: Promise<unknown>;
+    };
+    mp.hass = {
+      language: 'en',
+      callService: () => {},
+      states: {
+        'media_player.echo_spot': {
+          entity_id: 'media_player.echo_spot',
+          state: 'playing',
+          attributes: {
+            friendly_name: 'Echo time',
+            media_title: 'Shahmaran',
+            media_artist: 'Sevdaliza',
+            volume_level: 0.45,
+            source: 'Spotify',
+            source_list: ['Spotify', 'Bluetooth', 'Radio'],
+            supported_features: 152511,
+          },
+        },
+        'media_player.living_room': {
+          entity_id: 'media_player.living_room',
+          state: 'idle',
+          attributes: { friendly_name: 'Living Room', volume_level: 0.3 },
+        },
+      },
+    };
+    mp.entityId = 'media_player.echo_spot';
+    mp.playerIds = ['media_player.echo_spot', 'media_player.living_room'];
+    mount.appendChild(mp);
+    await mp.updateComplete;
+
+    // 1. Direct open on Cast -> both columns must have identical opacity=1 inside animating stage
+    mp.open(undefined, true);
+    await mp.updateComplete;
+    await wait(50);
+
+    const dlg = mp.shadowRoot!.querySelector('m3e-dialog')!;
+    const stage = dlg.shadowRoot!.querySelector('.m3e-dialog-stage') as HTMLElement;
+    const surface = dlg.shadowRoot!.querySelector('.m3e-dialog-surface') as HTMLElement;
+    const sideSlot = dlg.shadowRoot!.querySelector('.m3e-dialog-side-slot') as HTMLElement;
+    const directOpen = {
+      stageOp: parseFloat(getComputedStyle(stage).opacity),
+      leftOp: getComputedStyle(surface).opacity,
+      rightOp: getComputedStyle(sideSlot).opacity,
+      slotW: sideSlot.getBoundingClientRect().width,
+    };
+
+    await wait(260);
+    const beforeDone = stage.getBoundingClientRect();
+
+    // 2. Click Done -> continuous morph without narrow vertical intermediate phase
+    const doneBtn = mp.shadowRoot!.querySelector('.cast-done-btn, button[aria-label="Done"]') as HTMLElement | null;
+    if (doneBtn) {
+      doneBtn.click();
+    } else {
+      const subSheet = mp.shadowRoot!.querySelector('m3e-sub-sheet')!;
+      (subSheet.shadowRoot!.querySelector('.close-btn') as HTMLElement).click();
+    }
+
+    const morphSamples: Array<{ t: number; w: number; h: number }> = [];
+    let prev = 0;
+    for (const t of [40, 100, 180, 320]) {
+      await wait(t - prev);
+      prev = t;
+      const r = stage.getBoundingClientRect();
+      morphSamples.push({ t, w: Math.round(r.width), h: Math.round(r.height) });
+    }
+    const afterDone = morphSamples[morphSamples.length - 1];
+
+    // 3. Subsequent X close animates smoothly
+    mp.close();
+    await wait(60);
+    const closeMidOp = parseFloat(getComputedStyle(stage).opacity);
+    await wait(240);
+    const closedFinal = !dlg.shadowRoot!.querySelector('dialog.m3e-dialog[open]');
+
+    return {
+      directOpen,
+      beforeDoneW: Math.round(beforeDone.width),
+      beforeDoneH: Math.round(beforeDone.height),
+      afterDoneW: afterDone.w,
+      afterDoneH: afterDone.h,
+      morphSamples,
+      closeMidOp,
+      closedFinal,
+    };
+  });
+
+  console.log('[Motion#7] Media Cast morph samples:', JSON.stringify(res));
+
+  expect(res.directOpen.leftOp).toBe('1');
+  expect(res.directOpen.rightOp).toBe('1');
+  expect(res.directOpen.slotW).toBeGreaterThanOrEqual(300);
+
+  const minAllowedW = Math.min(res.beforeDoneW, res.afterDoneW) - 10;
+  for (const s of res.morphSamples) {
+    expect(s.w, `width at t=${s.t}ms must not drop to narrow vertical phase`).toBeGreaterThanOrEqual(minAllowedW);
+  }
+  expect(res.closeMidOp).toBeGreaterThan(0.05);
+  expect(res.closeMidOp).toBeLessThan(0.99);
+  expect(res.closedFinal).toBe(true);
+});
+
+test('8. Transit popup (447 REBIBBIA): 4 rounded corners >= 24px on desktop and flush bottom=844 on mobile resting', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${baseUrl}/desktop-dialog-motion.html`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => Boolean((window as unknown as { __MOTION_READY__?: boolean }).__MOTION_READY__));
+
+  const setupTransit = async () => {
+    await page.evaluate(async () => {
+      const mount = document.getElementById('mount')!;
+      mount.innerHTML = '';
+      const card = document.createElement('m3e-transit-card') as HTMLElement & {
+        setConfig: (c: Record<string, unknown>) => void;
+        hass: unknown;
+        updateComplete: Promise<unknown>;
+      };
+      card.setConfig({
+        type: 'custom:m3e-transit-card',
+        entities: ['sensor.gtfs2_447'],
+      });
+      card.hass = {
+        language: 'it',
+        callService: async () => {},
+        callWS: async () => ({}),
+        states: {
+          'sensor.gtfs2_447': {
+            entity_id: 'sensor.gtfs2_447',
+            state: '5',
+            attributes: {
+              friendly_name: 'Bus 447',
+              route_short_name: '447',
+              origin_stop_name: 'VERTUNNI/SALCITO',
+              destination_stop_name: 'REBIBBIA (MB)',
+              next_departures: [
+                {
+                  route: '447',
+                  headsign: 'REBIBBIA (MB)',
+                  departure_time: new Date(Date.now() + 5 * 60000).toISOString(),
+                },
+              ],
+            },
+          },
+        },
+      };
+      mount.appendChild(card);
+      await card.updateComplete;
+      (card as any)._fetchGeoJsonFeeds = async () => {};
+      await (card as any)._openSheet('departure', {
+        id: 'dep-447-1',
+        entityId: 'sensor.gtfs2_447',
+        line: '447',
+        lineBg: '#90caf9',
+        lineFg: '#0d47a1',
+        modeIcon: 'mdi:bus',
+        destination: 'REBIBBIA (MB)',
+        originStop: 'VERTUNNI/SALCITO',
+        minutes: 5,
+        deltaMin: 0,
+        statusKind: 'on_time',
+        isRealtime: true,
+        stops: [
+          { name: 'VERTUNNI/SALCITO', time: '12:05', isUserOrigin: true },
+          { name: 'REBIBBIA (MB)', time: '12:25', isUserOrigin: false },
+        ],
+      });
+      await card.updateComplete;
+      await new Promise((r) => setTimeout(r, 340));
+    });
+  };
+
+  // Desktop 1280x800
+  await setupTransit();
+  const desktopCorners = await page.evaluate(() => {
+    const card = document.querySelector('m3e-transit-card')!;
+    const dlg = card.shadowRoot!.querySelector('m3e-dialog')!;
+    const stage = dlg.shadowRoot!.querySelector('.m3e-dialog-stage') as HTMLElement | null;
+    if (!stage) return null;
+    const cs = getComputedStyle(stage);
+    return {
+      tl: parseFloat(cs.borderTopLeftRadius),
+      tr: parseFloat(cs.borderTopRightRadius),
+      bl: parseFloat(cs.borderBottomLeftRadius),
+      br: parseFloat(cs.borderBottomRightRadius),
+      overflow: cs.overflow,
+    };
+  });
+  expect(desktopCorners).not.toBeNull();
+  expect(desktopCorners!.tl).toBeGreaterThanOrEqual(24);
+  expect(desktopCorners!.tr).toBeGreaterThanOrEqual(24);
+  expect(desktopCorners!.bl).toBeGreaterThanOrEqual(24);
+  expect(desktopCorners!.br).toBeGreaterThanOrEqual(24);
+  expect(['hidden', 'clip']).toContain(desktopCorners!.overflow);
+
+  // Mobile 390x844
+  await page.setViewportSize({ width: 390, height: 844 });
+  await setupTransit();
+  const mobileBottom = await page.evaluate(() => {
+    const card = document.querySelector('m3e-transit-card')!;
+    const dlg = card.shadowRoot!.querySelector('m3e-dialog')!;
+    const surface = dlg.shadowRoot!.querySelector('.m3e-dialog-surface') as HTMLElement | null;
+    if (!surface) return null;
+    const r = surface.getBoundingClientRect();
+    return { bottom: Math.round(r.bottom), vh: window.innerHeight };
+  });
+  expect(mobileBottom).not.toBeNull();
+  expect(Math.abs(mobileBottom!.bottom - mobileBottom!.vh)).toBeLessThanOrEqual(1);
 });

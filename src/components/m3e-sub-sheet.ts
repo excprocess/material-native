@@ -320,6 +320,14 @@ export class M3ESubSheet extends LitElement {
                     @pointerdown=${m3ePress}
                     @click=${(e: Event) => {
                       e.stopPropagation();
+                      if (isBack) {
+                        const backEv = new CustomEvent('m3e-back', {
+                          cancelable: true,
+                          bubbles: false,
+                          composed: false,
+                        });
+                        if (!this.dispatchEvent(backEv)) return;
+                      }
                       this._requestClose(0);
                     }}
                   >
@@ -664,7 +672,7 @@ export class M3ESubSheet extends LitElement {
           min-width: 0;
           min-height: 0;
           height: 100%;
-          max-height: min(86dvh, 740px, calc(100vh - 48px));
+          max-height: 100%;
           overflow: hidden;
           background: var(--m3e-sub-sheet-bg, var(--md-sys-color-surface, #131316));
           box-sizing: border-box;
@@ -688,7 +696,7 @@ export class M3ESubSheet extends LitElement {
           max-width: 100%;
           min-width: 0;
           min-height: 0;
-          max-height: min(86dvh, 740px, calc(100vh - 48px));
+          max-height: 100%;
           height: 100%;
           border-radius: 0;
           box-shadow: none;
@@ -713,8 +721,9 @@ export class M3ESubSheet extends LitElement {
 
         .sub-sheet-body.is-list {
           flex: 1 1 0;
-          min-height: 240px;
+          min-height: 0;
           overflow-y: auto;
+          overscroll-behavior-y: contain;
         }
 
         .sub-sheet-body.is-hero {
@@ -732,43 +741,10 @@ export class M3ESubSheet extends LitElement {
         }
       }
 
-      @keyframes m3eSubSheetDesktopFadeOut {
-        from {
-          opacity: 1;
-          transform: translateX(0);
-        }
-        to {
-          opacity: 0;
-          transform: translateX(16px);
-        }
-      }
-
-      @keyframes m3eSubSheetContentIn {
-        from {
-          opacity: 0;
-          transform: translateX(12px);
-        }
-        to {
-          opacity: 1;
-          transform: translateX(0);
-        }
-      }
-
       @media (prefers-reduced-motion: reduce) {
         :host([data-rendered][closing]),
         .sheet {
           animation: none !important;
-        }
-      }
-
-      @keyframes m3eSubSheetContentOut {
-        from {
-          opacity: 1;
-          transform: translateX(0);
-        }
-        to {
-          opacity: 0;
-          transform: translateX(12px);
         }
       }
     `,

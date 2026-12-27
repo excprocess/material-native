@@ -380,6 +380,31 @@ export const m3eDialogStyles = css`
     background: color-mix(in srgb, var(--md-sys-color-scrim, #000000) 56%, transparent);
   }
 
+  dialog.m3e-dialog[open]::backdrop {
+    animation: m3eBackdropIn 240ms cubic-bezier(0.2, 0, 0, 1) both;
+  }
+
+  dialog.m3e-dialog.is-closing::backdrop {
+    animation: m3eBackdropOut 180ms cubic-bezier(0.3, 0, 0.8, 0.15) forwards;
+  }
+
+  @keyframes m3eBackdropIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes m3eBackdropOut {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    dialog.m3e-dialog[open]::backdrop,
+    dialog.m3e-dialog.is-closing::backdrop {
+      animation: none !important;
+    }
+  }
+
   .m3e-dialog-surface {
     position: relative;
     isolation: isolate;

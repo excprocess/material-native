@@ -2756,7 +2756,8 @@ export class M3eTransitCard extends LitElement {
 
     return html`
       <m3e-dialog
-        archetype="side-sheet"
+        archetype="single"
+        style="--m3e-dialog-max-width: 460px;"
         .open=${this._popupOpen}
         @m3e-close=${() => {
           this._isClosing = true;

@@ -466,6 +466,14 @@ export class M3ELightGroupCard extends LitElement {
 
   private _closePicker(): void {
     if (!this._pickerTarget || this._pickerClosing) return;
+    if (
+      this._pickerTarget.source === 'child' &&
+      typeof window !== 'undefined' &&
+      window.matchMedia('(min-width: 768px)').matches
+    ) {
+      this._resetPicker();
+      return;
+    }
     this._pickerClosing = true;
   }
 
@@ -503,13 +511,21 @@ export class M3ELightGroupCard extends LitElement {
                 String(item.value ?? '').toLowerCase()
               : this._activePickerOption === item.id,
         )?.id ?? '';
+      const pickerTitle =
+        picker.target.mode === 'entity_effects'
+          ? isIt
+            ? 'Effetti'
+            : 'Effects'
+          : isIt
+            ? 'Scene'
+            : 'Scenes';
       return html`
         <m3e-option-selector
           variant="standard"
           .headless=${headless}
           .showHandle=${false}
           .backMode=${backMode}
-          sheetTitle=${isIt ? 'Scene' : 'Scenes'}
+          sheetTitle=${pickerTitle}
           .caseInsensitive=${false}
           .options=${picker.target.options.map((item) => ({
             value: item.id,
@@ -521,7 +537,6 @@ export class M3ELightGroupCard extends LitElement {
             if (hit && this.hass) {
               this._activePickerOption = hit.id;
               activateLightPickerOption(this.hass, picker.entityId, hit);
-              this._closePicker();
             }
           }}
           @m3e-close=${() => this._closePicker()}
@@ -572,13 +587,27 @@ export class M3ELightGroupCard extends LitElement {
     const isChildSource = this._pickerTarget.source === 'child';
     const isColor = this._pickerTarget.target.mode === 'color';
     const lang = String(this.hass?.language ?? 'it').toLowerCase();
-    const title = lang.startsWith('it') ? 'Scene' : 'Scenes';
+    const isIt = lang.startsWith('it');
+    const title =
+      this._pickerTarget.target.mode === 'entity_effects'
+        ? isIt
+          ? 'Effetti'
+          : 'Effects'
+        : isIt
+          ? 'Scene'
+          : 'Scenes';
+    const targetEnt = this.hass?.states[this._pickerTarget.entityId];
+    const targetName = targetEnt
+      ? resolveEntityName(this.hass, targetEnt, undefined, targetEnt.entity_id)
+      : '';
     return html`
       <m3e-sub-sheet
         slot="side-pane"
         class=${isChildSource ? 'mobile-only-sheet' : ''}
         .open=${!this._pickerClosing}
         .sheetTitle=${isColor ? '' : title}
+        .subtitle=${isColor ? '' : targetName}
+        .backIcon=${isChildSource}
         .hideHeader=${isColor}
         .zIndex=${55}
         body-mode="list"
@@ -607,16 +636,37 @@ export class M3ELightGroupCard extends LitElement {
         ? `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`
         : 'var(--m3e-group-accent, #ffe066)';
     const isChildPickerOpen = this._pickerTarget?.source === 'child';
+    const isDesktopViewport =
+      typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches;
+    const isDesktopChildPicker = isChildPickerOpen && isDesktopViewport;
+    const isColorPicker = this._pickerTarget?.target.mode === 'color';
+    const isIt = String(this.hass?.language ?? 'it').toLowerCase().startsWith('it');
+    const pickerTitle =
+      this._pickerTarget?.target.mode === 'entity_effects'
+        ? isIt
+          ? 'Effetti'
+          : 'Effects'
+        : isIt
+          ? 'Scene'
+          : 'Scenes';
     const canDim = supportsLightDimming(child);
 
     return html`
       <m3e-sub-sheet
         slot="side-pane"
         .open=${!this._childPaneClosing}
-        .sheetTitle=${name}
-        .subtitle=${sub}
-        body-mode="hero"
-        style="--m3e-child-accent: ${childAccent}; --m3e-side-pane-width: 380px;"
+        .sheetTitle=${isDesktopChildPicker && !isColorPicker ? pickerTitle : name}
+        .subtitle=${isDesktopChildPicker && !isColorPicker ? name : sub}
+        .backIcon=${isDesktopChildPicker && !isColorPicker}
+        .hideHeader=${isDesktopChildPicker && isColorPicker}
+        .bodyMode=${isDesktopChildPicker ? 'list' : 'hero'}
+        style="--m3e-child-accent: ${childAccent};"
+        @m3e-back=${(e: Event) => {
+          if (isDesktopChildPicker) {
+            e.preventDefault();
+            this._closePicker();
+          }
+        }}
         @m3e-close=${() => {
           this._childPaneClosing = true;
         }}
@@ -624,50 +674,54 @@ export class M3ELightGroupCard extends LitElement {
           this._resetChildPane();
         }}
       >
-        <button
-          slot="header-actions"
-          type="button"
-          class="child-icon-btn"
-          aria-label="History"
-          @click=${() => {
-            const eid = child.entity_id;
-            this._dialogEl?.handoffToNative(
-              () => {
-                this._resetChildPane();
-                this._resetPicker();
-                this._popupOpen = false;
-              },
-              () => {
-                this.dispatchEvent(
-                  new CustomEvent('hass-more-info', {
-                    bubbles: true,
-                    composed: true,
-                    detail: { entityId: eid, view: 'history' },
-                  }),
-                );
-              },
-            );
-          }}
-        >
-          <ha-icon icon="mdi:history"></ha-icon>
-        </button>
-        ${canDim
-          ? html`
+        ${isDesktopChildPicker
+          ? nothing
+          : html`
               <button
                 slot="header-actions"
                 type="button"
-                class="child-power-btn ${isOn ? 'is-on' : ''}"
-                aria-label=${isOn ? 'Turn off' : 'Turn on'}
+                class="child-icon-btn"
+                aria-label="History"
                 @click=${() => {
-                  this.hass?.callService('light', isOn ? 'turn_off' : 'turn_on', {
-                    entity_id: child.entity_id,
-                  });
+                  const eid = child.entity_id;
+                  this._dialogEl?.handoffToNative(
+                    () => {
+                      this._resetChildPane();
+                      this._resetPicker();
+                      this._popupOpen = false;
+                    },
+                    () => {
+                      this.dispatchEvent(
+                        new CustomEvent('hass-more-info', {
+                          bubbles: true,
+                          composed: true,
+                          detail: { entityId: eid, view: 'history' },
+                        }),
+                      );
+                    },
+                  );
                 }}
               >
-                <ha-icon icon="mdi:power"></ha-icon>
+                <ha-icon icon="mdi:history"></ha-icon>
               </button>
-            `
-          : nothing}
+              ${canDim
+                ? html`
+                    <button
+                      slot="header-actions"
+                      type="button"
+                      class="child-power-btn ${isOn ? 'is-on' : ''}"
+                      aria-label=${isOn ? 'Turn off' : 'Turn on'}
+                      @click=${() => {
+                        this.hass?.callService('light', isOn ? 'turn_off' : 'turn_on', {
+                          entity_id: child.entity_id,
+                        });
+                      }}
+                    >
+                      <ha-icon icon="mdi:power"></ha-icon>
+                    </button>
+                  `
+                : nothing}
+            `}
 
         <div class="child-main-view ${isChildPickerOpen ? 'hide-on-desktop' : ''}">
           <m3e-light-control
@@ -688,7 +742,7 @@ export class M3ELightGroupCard extends LitElement {
         ${isChildPickerOpen
           ? html`
               <div class="child-desktop-picker-view">
-                ${this._renderPickerContent(this._pickerTarget!, true)}
+                ${this._renderPickerContent(this._pickerTarget!, true, !isColorPicker)}
               </div>
             `
           : nothing}
@@ -1488,6 +1542,8 @@ export class M3ELightGroupCard extends LitElement {
           display: flex;
           flex-direction: column;
           width: 100%;
+          min-width: 0;
+          box-sizing: border-box;
           animation: m3e-pane-swap-in 200ms cubic-bezier(0.2, 0, 0, 1);
         }
 

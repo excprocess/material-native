@@ -89,12 +89,25 @@ export class M3EMediaPopup extends LitElement {
   }
 
   private _openCastSheet(): void {
-    if (this.hideCastToggle) return;
-    this._castSheetOpen = true;
+    if (this.hideCastToggle || this._castSheetOpen) return;
+    if (this._dialogEl) {
+      void this._dialogEl.morphDesktopLayout(() => {
+        this._castSheetOpen = true;
+      });
+    } else {
+      this._castSheetOpen = true;
+    }
   }
 
   private _closeCastSheet(): void {
-    this._castSheetOpen = false;
+    if (!this._castSheetOpen) return;
+    if (this._dialogEl) {
+      void this._dialogEl.morphDesktopLayout(() => {
+        this._castSheetOpen = false;
+      });
+    } else {
+      this._castSheetOpen = false;
+    }
   }
 
   public open(originRect?: DOMRect, openCastSheet = false): void {
@@ -942,7 +955,7 @@ export class M3EMediaPopup extends LitElement {
                       sheet-title="Cast"
                       body-mode="list"
                       @m3e-close=${() => {
-                        this._castSheetOpen = false;
+                        this._closeCastSheet();
                       }}
                       @m3e-sub-closed=${() => {
                         // Guard against stale close event firing after a rapid reopen
@@ -1536,26 +1549,6 @@ export class M3EMediaPopup extends LitElement {
         .cast-sheet-header .icon-btn .icon-desktop {
           display: block;
         }
-      }
-
-      @keyframes m3eMediaSidePaneIn {
-        from { width: 0; flex-basis: 0; max-width: 0; padding-left: 0; padding-right: 0; opacity: 0; }
-        to { width: 360px; flex-basis: 360px; max-width: 360px; padding-left: 20px; padding-right: 24px; opacity: 1; }
-      }
-
-      @keyframes m3eMediaSidePaneOut {
-        from { width: 360px; flex-basis: 360px; max-width: 360px; padding-left: 20px; padding-right: 24px; opacity: 1; }
-        to { width: 0; flex-basis: 0; max-width: 0; padding-left: 0; padding-right: 0; opacity: 0; }
-      }
-
-      @keyframes m3eMediaSidePaneContentIn {
-        from { opacity: 0; transform: translateX(16px); }
-        to { opacity: 1; transform: translateX(0); }
-      }
-
-      @keyframes m3eMediaSidePaneContentOut {
-        from { opacity: 1; transform: translateX(0); }
-        to { opacity: 0; transform: translateX(12px); }
       }
 
       .cast-pill-btn {

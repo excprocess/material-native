@@ -1378,7 +1378,17 @@ export class M3ELightCard extends LitElement {
                       <m3e-sub-sheet
                         slot="side-pane"
                         .open=${this._scenesSheetOpen}
-                        .sheetTitle=${pickerTarget.mode !== 'color' ? (isIt ? 'Scene' : 'Scenes') : ''}
+                        .sheetTitle=${pickerTarget.mode === 'color'
+                          ? ''
+                          : pickerTarget.mode === 'entity_effects'
+                            ? isIt
+                              ? 'Effetti'
+                              : 'Effects'
+                            : isIt
+                              ? 'Scene'
+                              : 'Scenes'}
+                        .subtitle=${pickerTarget.mode !== 'color' ? name : ''}
+                        .backIcon=${pickerTarget.mode !== 'color'}
                         .hideHeader=${pickerTarget.mode === 'color'}
                         body-mode="list"
                         @m3e-close=${() => {
@@ -1406,7 +1416,6 @@ export class M3ELightCard extends LitElement {
                                   if (hit && this.hass && this._config) {
                                     this._activeSceneId = hit.id;
                                     activateLightPickerOption(this.hass, this._config.entity, hit);
-                                    this._closeScenesSheet();
                                   }
                                 }}
                                 @m3e-close=${() => this._closeScenesSheet()}

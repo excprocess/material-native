@@ -314,6 +314,20 @@ function installGlobalDialogListeners(): void {
   );
 }
 
+function getMotionTarget(
+  dialog: HTMLDialogElement | null | undefined,
+  surface: HTMLElement | null | undefined,
+  isMobile: boolean,
+  isSideSheet: boolean,
+): HTMLElement | null {
+  if (!surface) return null;
+  if (!isMobile && !isSideSheet && dialog) {
+    const stage = dialog.querySelector('.m3e-dialog-stage') as HTMLElement | null;
+    if (stage) return stage;
+  }
+  return surface;
+}
+
 export function animateDialogOpen(
   surface: HTMLElement | undefined | null,
   _originRect?: DOMRect | null,
@@ -324,8 +338,19 @@ export function animateDialogOpen(
   surface.style.pointerEvents = '';
   surface.style.transform = '';
   surface.style.transition = '';
-  for (const a of surface.getAnimations()) {
-    a.cancel();
+
+  const isMobile = window.matchMedia('(max-width: 600px)').matches;
+  const isSideSheet =
+    !isMobile &&
+    Boolean(dialog?.classList.contains('is-side-sheet')) &&
+    !dialog?.classList.contains('is-fullscreen');
+  const target = getMotionTarget(dialog, surface, isMobile, isSideSheet) ?? surface;
+
+  for (const el of [dialog, target, surface]) {
+    if (!el || typeof el.getAnimations !== 'function') continue;
+    for (const a of el.getAnimations()) {
+      a.cancel();
+    }
   }
 
   if (
@@ -335,12 +360,6 @@ export function animateDialogOpen(
   ) {
     return;
   }
-
-  const isMobile = window.matchMedia('(max-width: 600px)').matches;
-  const isSideSheet =
-    !isMobile &&
-    Boolean(dialog?.classList.contains('is-side-sheet')) &&
-    !dialog?.classList.contains('is-fullscreen');
 
   if (isSideSheet) {
     surface.animate(
@@ -356,7 +375,7 @@ export function animateDialogOpen(
     return;
   }
 
-  surface.animate(
+  target.animate(
     isMobile
       ? [
           { transform: 'translate3d(0, 100%, 0)' },
@@ -367,8 +386,8 @@ export function animateDialogOpen(
           { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
         ],
     {
-      duration: isMobile ? 300 : 220,
-      easing: isMobile ? M3_EMPHASIZED_DECEL : 'cubic-bezier(0.2, 0, 0, 1)',
+      duration: isMobile ? 260 : 240,
+      easing: 'cubic-bezier(0.2, 0, 0, 1)',
     },
   );
 }
@@ -405,20 +424,29 @@ export function animateDialogClose(
   }
 
   dialog.classList.add('is-closing');
+  dialog.style.pointerEvents = 'none';
   surface.style.pointerEvents = 'none';
-  for (const a of surface.getAnimations()) {
-    a.cancel();
-  }
 
   const isMobile = window.matchMedia('(max-width: 600px)').matches;
-  const hasDesktopSidePane = !isMobile && dialog.classList.contains('has-side-pane');
   const isSideSheet =
     !isMobile &&
     dialog.classList.contains('is-side-sheet') &&
     !dialog.classList.contains('is-fullscreen');
+  const stage = !isMobile && !isSideSheet
+    ? (dialog.querySelector('.m3e-dialog-stage') as HTMLElement | null)
+    : null;
+  const hasLegacySidePane = !isMobile && !stage && dialog.classList.contains('has-side-pane');
+  const target: HTMLElement = stage ?? (hasLegacySidePane ? dialog : surface);
+
+  for (const el of [dialog, stage, surface]) {
+    if (!el || typeof el.getAnimations !== 'function') continue;
+    for (const a of el.getAnimations()) {
+      a.cancel();
+    }
+  }
 
   let startY = 0;
-  if (isMobile && !hasDesktopSidePane && !isSideSheet) {
+  if (isMobile && !isSideSheet) {
     if (typeof options?.fromY === 'number' && options.fromY > 0) {
       startY = options.fromY;
     } else {
@@ -437,13 +465,6 @@ export function animateDialogClose(
   const surfaceH = Math.max(1, surface.getBoundingClientRect().height || 360);
   const mobileDuration =
     startY > 0 ? Math.max(110, Math.round(220 * (1 - Math.min(startY / surfaceH, 0.9)))) : 220;
-
-  if (hasDesktopSidePane) {
-    dialog.style.pointerEvents = 'none';
-    for (const a of dialog.getAnimations()) {
-      a.cancel();
-    }
-  }
 
   const reducedMotion =
     typeof window !== 'undefined' &&
@@ -468,39 +489,27 @@ export function animateDialogClose(
     return;
   }
 
-  const anim = hasDesktopSidePane
-    ? dialog.animate(
-        [
-          { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
-          { transform: 'translate3d(0, 6px, 0) scale(0.96)', opacity: 0 },
-        ],
-        {
-          duration: 180,
-          easing: M3_EMPHASIZED_ACCEL,
-          fill: 'forwards',
-        },
-      )
-    : surface.animate(
-        isSideSheet
-          ? [
-              { transform: 'translate3d(0, 0, 0)' },
-              { transform: 'translate3d(100%, 0, 0)' },
-            ]
-          : isMobile
-            ? [
-                { transform: `translate3d(0, ${startY}px, 0)` },
-                { transform: 'translate3d(0, 100%, 0)' },
-              ]
-            : [
-                { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
-                { transform: 'translate3d(0, 6px, 0) scale(0.96)', opacity: 0 },
-              ],
-        {
-          duration: isSideSheet ? 220 : isMobile ? mobileDuration : 180,
-          easing: M3_EMPHASIZED_ACCEL,
-          fill: 'forwards',
-        },
-      );
+  const anim = target.animate(
+    isSideSheet
+      ? [
+          { transform: 'translate3d(0, 0, 0)' },
+          { transform: 'translate3d(100%, 0, 0)' },
+        ]
+      : isMobile
+        ? [
+            { transform: `translate3d(0, ${startY}px, 0)` },
+            { transform: 'translate3d(0, 100%, 0)' },
+          ]
+        : [
+            { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
+            { transform: 'translate3d(0, 8px, 0) scale(0.95)', opacity: 0 },
+          ],
+    {
+      duration: isSideSheet ? 220 : isMobile ? mobileDuration : 180,
+      easing: M3_EMPHASIZED_ACCEL,
+      fill: 'forwards',
+    },
+  );
 
   let finished = false;
   const finish = () => {

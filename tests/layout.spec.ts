@@ -688,7 +688,7 @@ test('selector popup on 390x844 scrolls vertically to last option and does not b
   await openCardPopup(page, 'card-select');
   await page.waitForTimeout(350);
 
-  const initial = await page.evaluate(() => {
+  const initial = await page.evaluate(async () => {
     const card = document.querySelector('[data-testid="card-select"]');
     const dlg = card?.shadowRoot?.querySelector('m3e-dialog');
     const body = dlg?.shadowRoot?.querySelector('.m3e-dialog-body') as HTMLElement | null;
@@ -697,7 +697,12 @@ test('selector popup on 390x844 scrolls vertically to last option and does not b
     const lastRow = rows[rows.length - 1] as HTMLElement | undefined;
     const style = body ? getComputedStyle(body) : null;
 
-    // Simulate touchstart -> touchmove (upward swipe at scrollTop === 0) on last visible row
+    // Expand sheet to fullscreen detent (select.* opens as 78dvh bottom sheet since v0.1.0-alpha.133)
+    const handle = dlg?.shadowRoot?.querySelector('.m3e-sheet-handle-zone') as HTMLElement | null;
+    handle?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await new Promise((r) => setTimeout(r, 480));
+
+    // Simulate touchstart -> touchmove (upward swipe at scrollTop === 0) on first visible row
     const firstRow = rows[0] as HTMLElement | undefined;
     let movePrevented = false;
     if (firstRow && typeof Touch !== 'undefined' && typeof TouchEvent !== 'undefined') {
@@ -2151,23 +2156,32 @@ test('symmetric close/back button inset (12px, 40x40) across desktop, mobile ful
   });
   await page.waitForTimeout(350);
 
-  // 3. Mobile bottom sheets with drag handle (card-select draggable dialog + card-media Cast sub-sheet)
+  // 3. Mobile bottom sheets with drag handle (card-select draggable sheet + card-media Cast sub-sheet)
   await openCardPopup(page, 'card-select');
-  const fullSheetDlgM = await page.evaluate(() => (window as any).__m3eMeasurePopup('card-select', 'dialog'));
-  expect(fullSheetDlgM).not.toBeNull();
-  expect(Math.abs(fullSheetDlgM.insetLeft - 12)).toBeLessThanOrEqual(2);
-  expect(Math.abs(fullSheetDlgM.insetTop - (24 + 28))).toBeLessThanOrEqual(2);
-  if (fullSheetDlgM.handleBottom !== null) {
-    expect(fullSheetDlgM.closeTop).toBeGreaterThanOrEqual(fullSheetDlgM.handleBottom);
+  const sheetDlgM = await page.evaluate(() => (window as any).__m3eMeasurePopup('card-select', 'dialog'));
+  expect(sheetDlgM).not.toBeNull();
+  expect(Math.abs(sheetDlgM.insetLeft - 12)).toBeLessThanOrEqual(2);
+  expect(Math.abs(sheetDlgM.insetTop - 28)).toBeLessThanOrEqual(2);
+  if (sheetDlgM.handleBottom !== null) {
+    expect(sheetDlgM.closeTop).toBeGreaterThanOrEqual(sheetDlgM.handleBottom);
   }
 
+  // Simulate expanded fullscreen detent -> safe-area padding (28px) applies smoothly
   await page.evaluate(() => {
     const dlg = document.querySelector('[data-testid="card-select"]')?.shadowRoot?.querySelector('m3e-dialog');
-    const native = dlg?.shadowRoot?.querySelector('dialog.m3e-dialog');
-    native?.classList.remove('is-fullscreen-sheet', 'is-mobile-fullscreen');
-    native?.removeAttribute('data-fullscreen-sheet');
+    const surf = dlg?.shadowRoot?.querySelector('.m3e-dialog-surface') as HTMLElement | null;
+    surf?.style.setProperty('--m3e-sheet-corner-p', '1');
+    surf?.classList.add('is-detent-expanded');
   });
-  const sheetDlgM = await page.evaluate(() => (window as any).__m3eMeasurePopup('card-select', 'dialog'));
+  const fullSheetDlgM = await page.evaluate(() => (window as any).__m3eMeasurePopup('card-select', 'dialog'));
+  expect(fullSheetDlgM).not.toBeNull();
+  expect(Math.abs(fullSheetDlgM.insetTop - (28 + 28))).toBeLessThanOrEqual(2);
+  await page.evaluate(() => {
+    const dlg = document.querySelector('[data-testid="card-select"]')?.shadowRoot?.querySelector('m3e-dialog');
+    const surf = dlg?.shadowRoot?.querySelector('.m3e-dialog-surface') as HTMLElement | null;
+    surf?.style.removeProperty('--m3e-sheet-corner-p');
+    surf?.classList.remove('is-detent-expanded');
+  });
   expect(sheetDlgM).not.toBeNull();
   expect(Math.abs(sheetDlgM.insetLeft - 12)).toBeLessThanOrEqual(2);
   expect(Math.abs(sheetDlgM.insetTop - 28)).toBeLessThanOrEqual(2);
@@ -2240,6 +2254,9 @@ test('desktop 1280x800: long-press on light-group tile opening side-pane does no
     const subSheet = card?.shadowRoot?.querySelector('m3e-sub-sheet');
     return Boolean(nativeDlg?.classList.contains('has-side-pane') && subSheet?.hasAttribute('open'));
   }, null, { timeout: 1500 });
+
+  // Wait for smooth 280ms side-pane expansion to shift the centered dialog left
+  await page.waitForTimeout(320);
 
   const shiftedLeft = await page.evaluate(() => {
     const card = document.querySelector('[data-testid="card-light-group"]');
@@ -3950,7 +3967,7 @@ test('auto mobileMode keeps Alarmo & binary_sensor compact sheets, Media fullscr
         },
       },
     };
-    reused.setConfig({ type: 'custom:m3e-status-card', entity: 'select.long_scenes' });
+    reused.setConfig({ type: 'custom:m3e-status-card', entity: 'select.long_scenes', popup_fullscreen: true });
     document.body.appendChild(reused);
     await reused.updateComplete;
     reused.openPopup();
@@ -3958,12 +3975,13 @@ test('auto mobileMode keeps Alarmo & binary_sensor compact sheets, Media fullscr
     await new Promise((r) => setTimeout(r, 420));
     const rDlg1 = reused.shadowRoot?.querySelector('m3e-dialog');
     const rNative1 = rDlg1?.shadowRoot?.querySelector('dialog.m3e-dialog') as HTMLElement;
-    const rFirstWasFull = rNative1.classList.contains('is-mobile-fullscreen');
+    const rFirstWasFull =
+      rNative1.classList.contains('is-mobile-fullscreen') || rNative1.classList.contains('is-fullscreen');
     reused.closePopup();
     await reused.updateComplete;
     await new Promise((r) => setTimeout(r, 400));
 
-    reused.setConfig({ type: 'custom:m3e-status-card', entity: 'binary_sensor.door' });
+    reused.setConfig({ type: 'custom:m3e-status-card', entity: 'binary_sensor.door', popup_fullscreen: false });
     await reused.updateComplete;
     reused.openPopup();
     await reused.updateComplete;
