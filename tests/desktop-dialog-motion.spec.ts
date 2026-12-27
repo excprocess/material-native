@@ -552,3 +552,134 @@ test('3 & 4. Zero overlap during Swing & Cast close + rapid Echo spot Cast open 
   expect(castRes.afterReopenRapid.subRendered).toBe(true);
   expect(castRes.afterReopenRapid.slotLeft).toBeGreaterThanOrEqual(castRes.afterReopenRapid.primaryRight - 2);
 });
+
+test('5. Two-pane desktop (1280x800): zero divider, rounded corners intact after settle, smooth height growth/return for tall History, and reliable reopen after <-', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${baseUrl}/desktop-dialog-motion.html`, { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => Boolean((window as unknown as { __MOTION_READY__?: boolean }).__MOTION_READY__));
+
+  const res = await page.evaluate(async () => {
+    const mount = document.getElementById('mount')!;
+    const card = document.createElement('m3e-toggle-card') as HTMLElement & {
+      hass: unknown;
+      setConfig: (c: unknown) => void;
+      openPopup: () => void;
+      updateComplete: Promise<boolean>;
+    };
+    const now = new Date().toISOString();
+    const nowSec = Math.floor(Date.now() / 1000);
+    // 16 history entries -> tall History side-pane (> primary toggle column height)
+    const entries = Array.from({ length: 16 }, (_, i) => ({
+      s: i % 2 === 0 ? 'on' : 'off',
+      lu: nowSec - (16 - i) * 1800,
+    }));
+    card.setConfig({
+      type: 'custom:m3e-toggle-card',
+      entity: 'input_boolean.modalita_vacanza',
+    });
+    card.hass = {
+      language: 'it',
+      callService: async () => {},
+      callWS: async () => ({ 'input_boolean.modalita_vacanza': entries }),
+      states: {
+        'input_boolean.modalita_vacanza': {
+          entity_id: 'input_boolean.modalita_vacanza',
+          state: 'off',
+          attributes: { friendly_name: 'Termometro cameretta' },
+          last_changed: now,
+          last_updated: now,
+        },
+      },
+    };
+    mount.appendChild(card);
+    await card.updateComplete;
+    card.openPopup();
+    await new Promise((r) => setTimeout(r, 280));
+
+    const m3eDlg = card.shadowRoot!.querySelector('m3e-dialog')!;
+    const dialog = m3eDlg.shadowRoot!.querySelector('dialog.m3e-dialog') as HTMLElement;
+    const stage = m3eDlg.shadowRoot!.querySelector('.m3e-dialog-stage') as HTMLElement;
+    const surface = m3eDlg.shadowRoot!.querySelector('.m3e-dialog-surface') as HTMLElement;
+    const slot = m3eDlg.shadowRoot!.querySelector('.m3e-dialog-side-slot') as HTMLElement;
+    const hdr = card.shadowRoot!.querySelector('m3e-popup-header')!;
+    const histBtn = hdr.shadowRoot!.querySelector(
+      'button[aria-label="Cronologia"], button[aria-label="History"]',
+    ) as HTMLElement;
+
+    const initialStageH = stage.getBoundingClientRect().height;
+
+    // 1. Open History -> check divider, height growth
+    histBtn.click();
+    await new Promise((r) => setTimeout(r, 420));
+
+    const borderLeftWhileOpen = getComputedStyle(slot).borderLeftWidth;
+    const openStageH = stage.getBoundingClientRect().height;
+    const openSlotW = slot.getBoundingClientRect().width;
+
+    // 2. Close History via <- button inside m3e-header-action-sheet -> m3e-sub-sheet
+    const actionSheet = m3eDlg.shadowRoot!.querySelector('m3e-header-action-sheet')!;
+    const subSheet = actionSheet.shadowRoot!.querySelector('m3e-sub-sheet')!;
+    const backBtn = subSheet.shadowRoot!.querySelector('.close-btn') as HTMLElement;
+    backBtn.click();
+
+    // Sample intermediate height during close
+    await new Promise((r) => setTimeout(r, 100));
+    const closeMidH = stage.getBoundingClientRect().height;
+
+    // Wait 500ms after settle and inspect corners + overflow + height return
+    await new Promise((r) => setTimeout(r, 420));
+    const settledStageH = stage.getBoundingClientRect().height;
+    const dlgCs = getComputedStyle(dialog);
+    const surfCs = getComputedStyle(surface);
+    const settledCorners = {
+      dlgTopRight: parseFloat(dlgCs.borderTopRightRadius),
+      dlgBottomRight: parseFloat(dlgCs.borderBottomRightRadius),
+      surfTopRight: parseFloat(surfCs.borderTopRightRadius),
+      surfBottomRight: parseFloat(surfCs.borderBottomRightRadius),
+      surfOverflow: surfCs.overflow,
+    };
+
+    // 3. Reopen History immediately after settle -> must reopen cleanly!
+    histBtn.click();
+    await new Promise((r) => setTimeout(r, 420));
+    const reopened = {
+      width: slot.getBoundingClientRect().width,
+      opacity: getComputedStyle(slot).opacity,
+      hasDataSideOpen: slot.hasAttribute('data-side-open'),
+    };
+
+    card.remove();
+    return {
+      initialStageH,
+      openStageH,
+      openSlotW,
+      closeMidH,
+      settledStageH,
+      borderLeftWhileOpen,
+      settledCorners,
+      reopened,
+    };
+  });
+
+  // 1. Zero vertical divider
+  expect(res.borderLeftWhileOpen).toBe('0px');
+  expect(res.openSlotW).toBeGreaterThanOrEqual(320);
+
+  // 2. Rounded corners intact after settle (zero 0px square snap!)
+  expect(res.settledCorners.dlgTopRight).toBeGreaterThanOrEqual(24);
+  expect(res.settledCorners.dlgBottomRight).toBeGreaterThanOrEqual(24);
+  expect(res.settledCorners.surfTopRight).toBeGreaterThanOrEqual(24);
+  expect(res.settledCorners.surfBottomRight).toBeGreaterThanOrEqual(24);
+  expect(['hidden', 'clip']).toContain(res.settledCorners.surfOverflow);
+
+  // 3. Height adapted smoothly and returned to initial primary height within +-2px
+  expect(res.openStageH).toBeGreaterThanOrEqual(res.initialStageH);
+  expect(Math.abs(res.settledStageH - res.initialStageH)).toBeLessThanOrEqual(2);
+
+  // 4. Reopen after <- works reliably
+  expect(res.reopened.hasDataSideOpen).toBe(true);
+  expect(res.reopened.width).toBeGreaterThanOrEqual(280);
+  expect(res.reopened.opacity).toBe('1');
+});

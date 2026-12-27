@@ -55,8 +55,10 @@ export class M3EDialog extends LitElement {
   @state() private _headerSubOpen = false;
 
   @query('dialog.m3e-dialog') private _dialogEl?: HTMLDialogElement;
+  @query('.m3e-dialog-stage') private _stageEl?: HTMLElement;
   @query('.m3e-dialog-surface') private _surfaceEl?: HTMLElement;
   @query('.m3e-dialog-side-slot') private _sideSlotEl?: HTMLElement;
+  @query('.m3e-dialog-side-inner') private _sideInnerEl?: HTMLElement;
 
   @property({ type: Boolean, reflect: true }) public closing = false;
   @state() private _sideSlotOpen = false;
@@ -69,6 +71,8 @@ export class M3EDialog extends LitElement {
   private _autoPromoteRaf: number | null = null;
   private _sideSlotOpenRaf: number | null = null;
   private _sideSlotCloseTimer: number | null = null;
+  private _stageHeightTimer: number | null = null;
+  private _stageStartHeight: number | null = null;
   private _pendingSideSlotExpand = false;
   private _prevWantSideOpen = false;
 
@@ -89,7 +93,39 @@ export class M3EDialog extends LitElement {
       window.clearTimeout(this._sideSlotCloseTimer);
       this._sideSlotCloseTimer = null;
     }
+    if (this._stageHeightTimer !== null) {
+      window.clearTimeout(this._stageHeightTimer);
+      this._stageHeightTimer = null;
+    }
+    this._stageStartHeight = null;
     this._pendingSideSlotExpand = false;
+  }
+
+  private _maxDesktopHeight(): number {
+    if (typeof window === 'undefined') return 740;
+    return Math.floor(Math.min(window.innerHeight * 0.86, 740, window.innerHeight - 48));
+  }
+
+  private _animateStageHeight(fromH: number, toH: number): void {
+    const stage = this._stageEl;
+    if (!stage) return;
+    if (this._stageHeightTimer !== null) {
+      window.clearTimeout(this._stageHeightTimer);
+      this._stageHeightTimer = null;
+    }
+    if (this._prefersReducedMotion() || Math.abs(toH - fromH) <= 2) {
+      stage.style.height = '';
+      return;
+    }
+    stage.style.height = `${Math.round(fromH)}px`;
+    void stage.offsetHeight;
+    stage.style.height = `${Math.round(toH)}px`;
+    this._stageHeightTimer = window.setTimeout(() => {
+      this._stageHeightTimer = null;
+      if (this._stageEl) {
+        this._stageEl.style.height = '';
+      }
+    }, 300);
   }
 
   private _detents = new SheetDetentController({
@@ -221,6 +257,9 @@ export class M3EDialog extends LitElement {
     this._detachAutoPromote();
     this._detents.reset();
     this._cancelSideSlotTimers();
+    if (this._stageEl) {
+      this._stageEl.style.height = '';
+    }
     if (this._dialogEl) {
       this._dialogEl.style.width = '';
       this._dialogEl.style.removeProperty('--m3e-dialog-primary-width');
@@ -286,9 +325,13 @@ export class M3EDialog extends LitElement {
       this._prevWantSideOpen = wantSideOpen;
 
       if (wantSideOpen && !wasWant) {
+        const curStageH = this._stageEl?.getBoundingClientRect().height ?? 0;
         this._cancelSideSlotTimers();
         this._sideSlotClosing = false;
         if (isDesktop && this._dialogEl?.open && !this.closing && this.archetype !== 'fullscreen') {
+          if (curStageH > 40) {
+            this._stageStartHeight = curStageH;
+          }
           if (this.archetype !== 'two-pane' && !this._dialogEl.style.getPropertyValue('--m3e-dialog-primary-width')) {
             const w = this._surfaceEl?.getBoundingClientRect().width ?? 0;
             if (w > 120) {
@@ -305,9 +348,16 @@ export class M3EDialog extends LitElement {
           this._sideSlotOpen = true;
         }
       } else if (!wantSideOpen && wasWant) {
+        const curStageH = this._stageEl?.getBoundingClientRect().height ?? 0;
+        const primaryH = this._surfaceEl
+          ? Math.min(this._maxDesktopHeight(), Math.ceil(this._surfaceEl.getBoundingClientRect().height))
+          : 0;
         this._cancelSideSlotTimers();
         this._sideSlotOpen = false;
         if (isDesktop && this._dialogEl?.open && !this.closing && this.archetype !== 'fullscreen') {
+          if (curStageH > 40 && primaryH > 40 && Math.abs(curStageH - primaryH) > 2) {
+            this._animateStageHeight(curStageH, primaryH);
+          }
           const ms = this._prefersReducedMotion() ? 0 : 290;
           if (ms === 0) {
             this._sideSlotClosing = false;
@@ -331,12 +381,21 @@ export class M3EDialog extends LitElement {
   protected updated(changedProps: PropertyValues): void {
     if (this._pendingSideSlotExpand && this._dialogEl?.open && !this.closing) {
       this._pendingSideSlotExpand = false;
+      const startH = this._stageStartHeight ?? this._stageEl?.getBoundingClientRect().height ?? 0;
+      this._stageStartHeight = null;
       // Force browser paint of width: 0px frame before expanding side-slot -> 360px
       void this._sideSlotEl?.offsetWidth;
       this._sideSlotOpenRaf = requestAnimationFrame(() => {
         this._sideSlotOpenRaf = null;
         if (this._prevWantSideOpen && this._dialogEl?.open && !this.closing) {
           this._sideSlotOpen = true;
+          const maxH = this._maxDesktopHeight();
+          const primaryH = Math.ceil(this._surfaceEl?.getBoundingClientRect().height ?? 0);
+          const sideH = Math.ceil(this._sideInnerEl?.scrollHeight ?? 0);
+          const targetH = Math.min(maxH, Math.max(primaryH, sideH));
+          if (startH > 40 && targetH > 40 && Math.abs(targetH - startH) > 2) {
+            this._animateStageHeight(startH, targetH);
+          }
         }
       });
     }
@@ -532,7 +591,9 @@ export class M3EDialog extends LitElement {
     if (!e.detail?.entityId) return;
     e.preventDefault();
     e.stopPropagation();
-    this._headerSubAction = e.detail;
+    this._cancelSideSlotTimers();
+    this._sideSlotClosing = false;
+    this._headerSubAction = { ...e.detail };
     this._headerSubOpen = true;
   };
 
@@ -646,8 +707,10 @@ export class M3EDialog extends LitElement {
                               this._headerSubOpen = false;
                             }}
                             @m3e-sub-closed=${() => {
-                              this._headerSubAction = null;
-                              this._headerSubOpen = false;
+                              // Only unmount if user did not already reopen another/same header sub-action
+                              if (!this._headerSubOpen) {
+                                this._headerSubAction = null;
+                              }
                             }}
                           ></m3e-header-action-sheet>
                         `
@@ -930,7 +993,17 @@ export class M3EDialog extends LitElement {
       }
 
       @media (min-width: 768px) {
-        dialog.m3e-dialog[open]:not(.is-fullscreen) {
+        dialog.m3e-dialog[open]:not(.is-fullscreen):not(.is-side-sheet) {
+          width: fit-content;
+          max-width: calc(100vw - 48px);
+          max-height: min(86dvh, 740px, calc(100vh - 48px));
+          background: var(--md-sys-color-surface, #131316);
+          border-radius: var(--md-sys-shape-corner-dialog, 32px);
+          box-shadow: 0 24px 48px rgba(0, 0, 0, 0.36);
+          overflow: hidden;
+        }
+
+        dialog.m3e-dialog[open].is-side-sheet:not(.is-fullscreen) {
           width: fit-content;
           max-width: calc(100vw - 48px);
           overflow: hidden;
@@ -943,20 +1016,26 @@ export class M3EDialog extends LitElement {
           flex: 0 0 auto;
           width: auto;
           min-width: 0;
-          max-height: inherit;
+          max-height: min(86dvh, 740px, calc(100vh - 48px));
           background: var(--md-sys-color-surface, #131316);
           border-radius: inherit;
           overflow: hidden;
+          transition: height 280ms cubic-bezier(0.2, 0, 0, 1);
         }
 
         dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-stage {
           flex: 1 1 auto;
+          align-items: stretch;
           width: 100%;
         }
 
         dialog.m3e-dialog[open] .m3e-dialog-surface {
           flex: 0 0 auto;
           flex-shrink: 0;
+          align-self: flex-start;
+          border-radius: inherit;
+          overflow: hidden;
+          box-shadow: none;
         }
 
         dialog.m3e-dialog[open]:not(.is-fullscreen):not(.is-wide-2pane):not(.is-wide-grid) .m3e-dialog-surface {
@@ -980,13 +1059,14 @@ export class M3EDialog extends LitElement {
           display: flex;
           flex-direction: column;
           flex: 0 0 auto;
+          align-self: stretch;
           width: 0px;
           min-width: 0;
-          max-height: inherit;
+          max-height: min(86dvh, 740px, calc(100vh - 48px));
           overflow: hidden;
           opacity: 0;
           pointer-events: none;
-          border-left: 0 solid transparent;
+          border-left: 0;
           box-sizing: border-box;
           transition:
             width 280ms cubic-bezier(0.2, 0, 0, 1),
@@ -997,21 +1077,24 @@ export class M3EDialog extends LitElement {
           width: var(--m3e-side-pane-width, 360px);
           opacity: 1;
           pointer-events: auto;
-          border-left: 1px solid var(--md-sys-color-outline-variant, rgba(255, 255, 255, 0.12));
+          border-left: 0;
         }
 
         dialog.m3e-dialog[open] .m3e-dialog-side-inner {
           display: flex;
           flex-direction: column;
+          flex: 1 1 auto;
           width: var(--m3e-side-pane-width, 360px);
           min-width: var(--m3e-side-pane-width, 360px);
           height: 100%;
-          max-height: inherit;
+          max-height: min(86dvh, 740px, calc(100vh - 48px));
           min-height: 0;
+          overflow: hidden;
           box-sizing: border-box;
         }
 
         @media (prefers-reduced-motion: reduce) {
+          dialog.m3e-dialog[open] .m3e-dialog-stage,
           dialog.m3e-dialog[open] .m3e-dialog-side-slot {
             transition: none;
           }

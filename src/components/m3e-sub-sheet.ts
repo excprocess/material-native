@@ -664,7 +664,7 @@ export class M3ESubSheet extends LitElement {
           min-width: 0;
           min-height: 0;
           height: 100%;
-          max-height: 100%;
+          max-height: min(86dvh, 740px, calc(100vh - 48px));
           overflow: hidden;
           background: var(--m3e-sub-sheet-bg, var(--md-sys-color-surface, #131316));
           box-sizing: border-box;
@@ -688,7 +688,7 @@ export class M3ESubSheet extends LitElement {
           max-width: 100%;
           min-width: 0;
           min-height: 0;
-          max-height: 100%;
+          max-height: min(86dvh, 740px, calc(100vh - 48px));
           height: 100%;
           border-radius: 0;
           box-shadow: none;

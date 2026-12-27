@@ -665,3 +665,106 @@ test('5. 1:1 drag tracking (6 steps x 20px upward = 120px, error <= 6px, zero CS
   }
   console.log(`[Stress#5] 1:1 tracking maxErr=${maxErr.toFixed(2)}px across 6x20px steps (limit <= 6px)`);
 });
+
+test('6. Android Companion discrepancy (portalHeight > innerHeight by +36px): 0px pre-settle vs post-settle delta on normal/flick expand & smooth 15px pull-down detach', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${baseUrl}/detent-stress-sandbox.html`, { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => Boolean((window as unknown as { __STRESS_READY__?: boolean }).__STRESS_READY__));
+
+  // Simulate Android Companion App where window.innerHeight is 36px shorter than the fixed;inset:0 portal (844px)
+  const result = await page.evaluate(async () => {
+    const originalInnerH = window.innerHeight;
+    Object.defineProperty(window, 'innerHeight', {
+      configurable: true,
+      get: () => originalInnerH - 36, // 808px vs 844px real portal overlay
+    });
+
+    const mount = document.getElementById('mount')!;
+    const sheet = document.createElement('m3e-sub-sheet') as HTMLElement & {
+      open: boolean;
+      sheetTitle: string;
+      updateComplete: Promise<boolean>;
+    };
+    sheet.sheetTitle = 'Android Portal';
+    sheet.open = true;
+    for (let i = 1; i <= 18; i++) {
+      const r = document.createElement('div');
+      r.className = 'row';
+      r.textContent = `Row ${i}`;
+      sheet.appendChild(r);
+    }
+    mount.appendChild(sheet);
+    await sheet.updateComplete;
+    await new Promise((r) => setTimeout(r, 260));
+
+    const root = sheet.shadowRoot!;
+    const surface = root.querySelector('.sheet') as HTMLElement;
+    const zone = root.querySelector('.m3e-sheet-handle-zone') as HTMLElement;
+    const handle = root.querySelector('.m3e-sheet-handle') as HTMLElement;
+    const header = root.querySelector('.sheet-header') as HTMLElement;
+
+    const readGeom = () => ({
+      sheetTop: surface.getBoundingClientRect().top,
+      handleTop: handle.getBoundingClientRect().top,
+      headerTop: header.getBoundingClientRect().top,
+      detent: surface.getAttribute('data-detent'),
+      isExpanded: surface.classList.contains('is-detent-expanded'),
+    });
+
+    // Fast upward flick (resting -> expanded), sampling pre-settle right before settle & post-settle 50ms after
+    const r = zone.getBoundingClientRect();
+    const x = r.left + r.width / 2;
+    const startY = r.top + r.height / 2;
+    const mk = (y: number) => new Touch({ identifier: 9, target: zone, clientX: x, clientY: y });
+    zone.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, composed: true, cancelable: true, touches: [mk(startY)], targetTouches: [mk(startY)], changedTouches: [mk(startY)] }));
+    for (let i = 1; i <= 4; i++) {
+      const y = startY - i * 28; // fast 112px upward flick (spring travels remaining ~74px to 844px)
+      window.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, composed: true, cancelable: true, touches: [mk(y)], targetTouches: [mk(y)], changedTouches: [mk(y)] }));
+      await new Promise((res) => setTimeout(res, 8));
+    }
+    const endT = mk(startY - 112);
+    window.dispatchEvent(new TouchEvent('touchend', { bubbles: true, composed: true, cancelable: true, touches: [], targetTouches: [], changedTouches: [endT] }));
+
+    // Observe rAF frames until settle to capture last pre-settle apex frame
+    let preSettle = readGeom();
+    const t0 = performance.now();
+    while (!surface.classList.contains('is-detent-expanded') && performance.now() - t0 < 800) {
+      const cur = readGeom();
+      if (cur.sheetTop <= preSettle.sheetTop) preSettle = cur;
+      await new Promise((res) => requestAnimationFrame(res));
+    }
+    await new Promise((res) => setTimeout(res, 60));
+    const postSettle = readGeom();
+
+    // Pull-down from expanded by dy = 15px -> sheetTop must move ~15px (no +36px jump!)
+    const z2 = zone.getBoundingClientRect();
+    const startY2 = z2.top + z2.height / 2;
+    const mk2 = (y: number) => new Touch({ identifier: 10, target: zone, clientX: x, clientY: y });
+    zone.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, composed: true, cancelable: true, touches: [mk2(startY2)], targetTouches: [mk2(startY2)], changedTouches: [mk2(startY2)] }));
+    window.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, composed: true, cancelable: true, touches: [mk2(startY2 + 15)], targetTouches: [mk2(startY2 + 15)], changedTouches: [mk2(startY2 + 15)] }));
+    await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+    const pullDownTop = surface.getBoundingClientRect().top;
+    window.dispatchEvent(new TouchEvent('touchcancel', { bubbles: true, composed: true, cancelable: true, touches: [], targetTouches: [], changedTouches: [mk2(startY2 + 15)] }));
+
+    sheet.remove();
+    return { preSettle, postSettle, pullDownTop };
+  });
+
+  const dSheet = Math.abs(result.postSettle.sheetTop - result.preSettle.sheetTop);
+  const dHandle = Math.abs(result.postSettle.handleTop - result.preSettle.handleTop);
+  const dHeader = Math.abs(result.postSettle.headerTop - result.preSettle.headerTop);
+  console.log(
+    `[Stress#6 Android] pre=${JSON.stringify(result.preSettle)} post=${JSON.stringify(result.postSettle)} | deltas: sheet=${dSheet.toFixed(2)}px handle=${dHandle.toFixed(2)}px header=${dHeader.toFixed(2)}px | pullDown15px.top=${result.pullDownTop.toFixed(2)}px`,
+  );
+
+  expect(result.preSettle.sheetTop).toBeLessThanOrEqual(1);
+  expect(result.postSettle.isExpanded).toBe(true);
+  expect(dSheet).toBeLessThanOrEqual(1);
+  expect(dHandle).toBeLessThanOrEqual(1);
+  expect(dHeader).toBeLessThanOrEqual(1);
+  // First 15px pull-down moves top ~15px (between 10px and 21px — never a +36px jump to ~51px!)
+  expect(result.pullDownTop).toBeGreaterThanOrEqual(10);
+  expect(result.pullDownTop).toBeLessThanOrEqual(21);
+});

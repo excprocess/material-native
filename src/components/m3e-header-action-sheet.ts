@@ -300,7 +300,9 @@ export class M3EHeaderActionSheet extends LitElement {
         }}
         @m3e-sub-closed=${(e: Event) => {
           e.stopPropagation();
-          this._renderedDetail = null;
+          if (!this.open) {
+            this._renderedDetail = null;
+          }
           this.dispatchEvent(new CustomEvent('m3e-sub-closed', { bubbles: false, composed: false }));
         }}
       >
