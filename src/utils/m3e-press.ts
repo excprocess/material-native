@@ -75,37 +75,59 @@ export function triggerM3EPress(target: HTMLElement | null, e: PointerEvent): vo
   }
 
   const startTime = performance.now();
-  target.classList.add('is-pressed');
-  target.setAttribute('data-pressed', 'true');
-  activePressedTargets.add(target);
-
-  // Spawn radial ripple only when target both positions and clips it,
-  // preventing unclipped ripples from leaking over the surrounding dialog/card.
   const cs = window.getComputedStyle(target);
   const canClipRipple =
     cs.position !== 'static' &&
     (cs.overflowX === 'hidden' || cs.overflowX === 'clip') &&
     (cs.overflowY === 'hidden' || cs.overflowY === 'clip');
 
-  let ripple: HTMLSpanElement | null = null;
-  if (canClipRipple) {
-    const rect = target.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const maxDist = Math.hypot(
-      Math.max(x, rect.width - x),
-      Math.max(y, rect.height - y),
-    );
-    const size = Math.max(16, Math.ceil(maxDist * 2));
+  // Defer visual press/ripple slightly on touch scrollable list items so starting
+  // a vertical drag over an option row never flashes a phantom ripple.
+  const shouldDeferTouch =
+    e.pointerType === 'touch' &&
+    (target.matches('.opt-row, [role="radio"], [role="option"]') ||
+      cs.touchAction.includes('pan-y'));
 
-    ripple = document.createElement('span');
-    ripple.className = 'm3e-ripple';
-    ripple.setAttribute('aria-hidden', 'true');
-    ripple.style.left = `${x.toFixed(1)}px`;
-    ripple.style.top = `${y.toFixed(1)}px`;
-    ripple.style.width = `${size}px`;
-    ripple.style.height = `${size}px`;
-    target.appendChild(ripple);
+  let ripple: HTMLSpanElement | null = null;
+  let activated = false;
+  let deferTimer: number | null = null;
+
+  const activateVisual = () => {
+    if (activated) return;
+    activated = true;
+    target.classList.add('is-pressed');
+    target.setAttribute('data-pressed', 'true');
+    activePressedTargets.add(target);
+
+    if (canClipRipple) {
+      const rect = target.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const maxDist = Math.hypot(
+        Math.max(x, rect.width - x),
+        Math.max(y, rect.height - y),
+      );
+      const size = Math.max(16, Math.ceil(maxDist * 2));
+
+      ripple = document.createElement('span');
+      ripple.className = 'm3e-ripple';
+      ripple.setAttribute('aria-hidden', 'true');
+      ripple.style.left = `${x.toFixed(1)}px`;
+      ripple.style.top = `${y.toFixed(1)}px`;
+      ripple.style.width = `${size}px`;
+      ripple.style.height = `${size}px`;
+      target.appendChild(ripple);
+    }
+  };
+
+  if (shouldDeferTouch) {
+    activePressedTargets.add(target);
+    deferTimer = window.setTimeout(() => {
+      deferTimer = null;
+      if (!ended) activateVisual();
+    }, 70);
+  } else {
+    activateVisual();
   }
 
   let ended = false;
@@ -116,6 +138,10 @@ export function triggerM3EPress(target: HTMLElement | null, e: PointerEvent): vo
   };
 
   const doRelease = () => {
+    if (deferTimer !== null) {
+      window.clearTimeout(deferTimer);
+      deferTimer = null;
+    }
     if (state.releaseTimer !== null) {
       window.clearTimeout(state.releaseTimer);
       state.releaseTimer = null;
@@ -142,6 +168,13 @@ export function triggerM3EPress(target: HTMLElement | null, e: PointerEvent): vo
       return;
     }
 
+    // Real quick tap released before touch deferral elapsed: flash ripple cleanly
+    if (deferTimer !== null) {
+      window.clearTimeout(deferTimer);
+      deferTimer = null;
+      activateVisual();
+    }
+
     const elapsed = performance.now() - startTime;
     const remaining = Math.max(0, MIN_PRESS_MS - elapsed);
     if (remaining > 0) {
@@ -159,17 +192,19 @@ export function triggerM3EPress(target: HTMLElement | null, e: PointerEvent): vo
 
   const startX = e.clientX;
   const startY = e.clientY;
+  const moveCancelY = shouldDeferTouch ? 6 : 8;
+  const moveCancelX = shouldDeferTouch ? 10 : 12;
   const onUp = () => finish(false);
   const onCancel = () => finish(true);
   const onPointerMove = (mv: PointerEvent) => {
-    if (Math.abs(mv.clientY - startY) > 8 || Math.abs(mv.clientX - startX) > 12) {
+    if (Math.abs(mv.clientY - startY) > moveCancelY || Math.abs(mv.clientX - startX) > moveCancelX) {
       finish(true);
     }
   };
   const onTouchMove = (mv: TouchEvent) => {
     const t = mv.touches[0];
     if (!t) return;
-    if (Math.abs(t.clientY - startY) > 8 || Math.abs(t.clientX - startX) > 12) {
+    if (Math.abs(t.clientY - startY) > moveCancelY || Math.abs(t.clientX - startX) > moveCancelX) {
       finish(true);
     }
   };

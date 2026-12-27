@@ -1017,3 +1017,161 @@ test('8. <m3e-dialog> Multi-Option Selector (Scena luci, 10 options): clean rest
   expect(res.dismissRes.dismissed).toBe(true);
   expect(res.dismissRes.open).toBe(false);
 });
+
+test('9. Mobile render continuity (390x844, Android portal 36px status bar): zero 36px step, zero list jump, continuous drag handle, zero ghost ripple on drag', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${baseUrl}/detent-stress-sandbox.html`, { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => Boolean((window as unknown as { __STRESS_READY__?: boolean }).__STRESS_READY__));
+
+  const res = await page.evaluate(async () => {
+    const mount = document.getElementById('mount')!;
+    mount.innerHTML = '';
+
+    const dlg = document.createElement('m3e-dialog') as HTMLElement & {
+      open: boolean;
+      draggable: boolean;
+      mobileMode: 'auto' | 'fullscreen' | 'sheet';
+      updateComplete: Promise<unknown>;
+    };
+    dlg.draggable = true;
+    dlg.mobileMode = 'sheet';
+    dlg.innerHTML = `<m3e-popup-header slot="header" default-title="Scena luci" default-subtitle="Soggiorno"></m3e-popup-header>`;
+
+    const optSel = document.createElement('m3e-option-selector') as HTMLElement & {
+      variant: string;
+      headless: boolean;
+      options: Array<{ value: string; label: string }>;
+      selectedValue: string;
+    };
+    optSel.slot = 'primary';
+    optSel.variant = 'standard';
+    optSel.headless = true;
+    optSel.options = ['none', 'lettura', 'relax', 'cinema', 'cena', 'notte', 'aurora', 'oceano', 'tramonto', 'festa'].map((s) => ({
+      value: s,
+      label: s,
+    }));
+    optSel.selectedValue = 'none';
+    dlg.appendChild(optSel);
+
+    mount.appendChild(dlg);
+    await dlg.updateComplete;
+    dlg.open = true;
+    await dlg.updateComplete;
+    await new Promise((r) => setTimeout(r, 380));
+
+    const surface = dlg.shadowRoot!.querySelector('.m3e-dialog-surface') as HTMLElement;
+    const zone = dlg.shadowRoot!.querySelector('.m3e-sheet-handle-zone') as HTMLElement;
+    const pill = dlg.shadowRoot!.querySelector('.m3e-sheet-handle') as HTMLElement;
+    const rows = Array.from(optSel.shadowRoot!.querySelectorAll('.opt-row')) as HTMLElement[];
+    const firstRow = rows[0];
+    const secondRow = rows[1]; // "lettura"
+
+    // A. Start vertical touch drag (-30px in 40ms) over "lettura" -> must NOT trigger .is-pressed or .m3e-ripple
+    const r2 = secondRow.getBoundingClientRect();
+    const rx = r2.left + r2.width / 2;
+    const ry = r2.top + r2.height / 2;
+    secondRow.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        composed: true,
+        button: 0,
+        pointerId: 51,
+        pointerType: 'touch',
+        clientX: rx,
+        clientY: ry,
+      }),
+    );
+    await new Promise((r) => setTimeout(r, 20));
+    window.dispatchEvent(
+      new PointerEvent('pointermove', {
+        bubbles: true,
+        composed: true,
+        pointerId: 51,
+        pointerType: 'touch',
+        clientX: rx,
+        clientY: ry - 15,
+      }),
+    );
+    await new Promise((r) => setTimeout(r, 20));
+    window.dispatchEvent(
+      new PointerEvent('pointermove', {
+        bubbles: true,
+        composed: true,
+        pointerId: 51,
+        pointerType: 'touch',
+        clientX: rx,
+        clientY: ry - 30,
+      }),
+    );
+    const ghostPressed = secondRow.classList.contains('is-pressed') || secondRow.hasAttribute('data-pressed');
+    const ghostRipple = Boolean(secondRow.querySelector('.m3e-ripple'));
+    window.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, composed: true, pointerId: 51, pointerType: 'touch' }));
+    await new Promise((r) => setTimeout(r, 120));
+
+    // B. Drag up from handle to expand -> sample handle visibility & pre-settle vs post-settle geometry
+    const zr = zone.getBoundingClientRect();
+    const x = zr.left + zr.width / 2;
+    const startY = zr.top + zr.height / 2;
+    const mk = (y: number) => new Touch({ identifier: 61, target: zone, clientX: x, clientY: y });
+    zone.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, composed: true, cancelable: true, touches: [mk(startY)], targetTouches: [mk(startY)], changedTouches: [mk(startY)] }));
+
+    const handleSamples: Array<{ op: string; h: number; top: number }> = [];
+    const sampleHandle = () => {
+      const pr = pill.getBoundingClientRect();
+      handleSamples.push({
+        op: getComputedStyle(pill).opacity,
+        h: pr.height,
+        top: pr.top,
+      });
+    };
+
+    const steps = 10;
+    for (let i = 1; i <= steps; i++) {
+      const y = startY - (startY * i) / steps;
+      window.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, composed: true, cancelable: true, touches: [mk(y)], targetTouches: [mk(y)], changedTouches: [mk(y)] }));
+      await new Promise((r) => requestAnimationFrame(r));
+      sampleHandle();
+    }
+
+    const preSettle = {
+      sheetTop: surface.getBoundingClientRect().top,
+      firstRowTop: firstRow.getBoundingClientRect().top,
+    };
+
+    window.dispatchEvent(new TouchEvent('touchend', { bubbles: true, composed: true, cancelable: true, touches: [], targetTouches: [], changedTouches: [mk(0)] }));
+
+    // Sample handle continuously for 400ms after release/settle
+    for (let i = 0; i < 12; i++) {
+      await new Promise((r) => setTimeout(r, 34));
+      sampleHandle();
+    }
+
+    const postSettle = {
+      isExpanded: surface.classList.contains('is-detent-expanded'),
+      sheetTop: surface.getBoundingClientRect().top,
+      firstRowTop: firstRow.getBoundingClientRect().top,
+    };
+
+    dlg.remove();
+    return { ghostPressed, ghostRipple, preSettle, postSettle, handleSamples };
+  });
+
+  // 1. Zero ghost ripple on touch drag start over option row
+  expect(res.ghostPressed).toBe(false);
+  expect(res.ghostRipple).toBe(false);
+
+  // 2. Zero 36px step & zero list jump between p=0.99 pre-settle and settled expanded state
+  expect(res.preSettle.sheetTop).toBeLessThanOrEqual(1);
+  expect(res.postSettle.isExpanded).toBe(true);
+  expect(res.postSettle.sheetTop).toBeLessThanOrEqual(1);
+  expect(Math.abs(res.postSettle.firstRowTop - res.preSettle.firstRowTop)).toBeLessThanOrEqual(2);
+
+  // 3. Drag handle continuously visible in EVERY frame (no disappear / 300ms pop-in)
+  for (const h of res.handleSamples) {
+    expect(h.op).toBe('1');
+    expect(h.h).toBeGreaterThan(0);
+    expect(h.top).toBeGreaterThanOrEqual(0);
+  }
+});

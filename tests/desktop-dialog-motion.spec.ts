@@ -1381,3 +1381,119 @@ test('10. Synced backdrop fade on close (no 1-frame snap) & Train/Transit center
 
   expect(closeShift.delta).toBeLessThanOrEqual(14);
 });
+
+test('11. Desktop Fullscreen (1280x800) with Collapsing Large Top App Bar: 100% coverage, header collapses on scroll & reverts at top, HA scrollbar locked', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${baseUrl}/desktop-dialog-motion.html`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => Boolean((window as unknown as { __MOTION_READY__?: boolean }).__MOTION_READY__));
+
+  await page.evaluate(async () => {
+    document.body.style.height = '2600px';
+    window.scrollTo(0, 0);
+    const mount = document.getElementById('mount')!;
+    mount.innerHTML = '';
+
+    const dlg = document.createElement('m3e-dialog') as HTMLElement & {
+      open: boolean;
+      fullscreen: boolean;
+      updateComplete: Promise<unknown>;
+    };
+    dlg.id = 'fs-collapse-dlg';
+    dlg.fullscreen = true;
+
+    const hdr = document.createElement('m3e-popup-header') as HTMLElement & {
+      config: Record<string, unknown>;
+      fullscreen: boolean;
+      defaultTitle: string;
+      defaultSubtitle: string;
+    };
+    hdr.slot = 'header';
+    hdr.fullscreen = true;
+    hdr.config = { format: 'large' };
+    hdr.defaultTitle = 'Next Alarm';
+    hdr.defaultSubtitle = 'Unknown';
+    dlg.appendChild(hdr);
+
+    const body = document.createElement('div');
+    body.slot = 'primary';
+    body.innerHTML = `<div style="height:1400px;background:linear-gradient(#262834,#181922);border-radius:20px;padding:24px;">Alarm Cards</div>`;
+    dlg.appendChild(body);
+
+    mount.appendChild(dlg);
+    await dlg.updateComplete;
+    dlg.open = true;
+    await dlg.updateComplete;
+    await new Promise((r) => setTimeout(r, 300));
+  });
+
+  const atTop = await page.evaluate(() => {
+    const dlg = document.getElementById('fs-collapse-dlg')!;
+    const surface = dlg.shadowRoot!.querySelector('.m3e-dialog-surface') as HTMLElement;
+    const hdr = dlg.querySelector('m3e-popup-header')!;
+    const compactTitle = hdr.shadowRoot!.querySelector('.m3e-ph-compact-title') as HTMLElement;
+    const largeBlock = hdr.shadowRoot!.querySelector('.m3e-ph-large-block') as HTMLElement;
+    const r = surface.getBoundingClientRect();
+    return {
+      left: r.left,
+      top: r.top,
+      width: r.width,
+      height: r.height,
+      docOverflow: document.documentElement.style.overflow,
+      compactOp: parseFloat(getComputedStyle(compactTitle).opacity),
+      largeOp: parseFloat(getComputedStyle(largeBlock).opacity),
+      scrollHeight: surface.scrollHeight,
+      clientHeight: surface.clientHeight,
+    };
+  });
+
+  expect(Math.abs(atTop.left)).toBeLessThanOrEqual(1);
+  expect(Math.abs(atTop.top)).toBeLessThanOrEqual(1);
+  expect(Math.abs(atTop.width - 1280)).toBeLessThanOrEqual(1);
+  expect(Math.abs(atTop.height - 800)).toBeLessThanOrEqual(1);
+  expect(atTop.docOverflow).toBe('hidden');
+  expect(atTop.compactOp).toBeLessThanOrEqual(0.05);
+  expect(atTop.largeOp).toBeGreaterThanOrEqual(0.95);
+  expect(atTop.scrollHeight).toBeGreaterThan(atTop.clientHeight + 200);
+
+  // Scroll down via mouse wheel -> compact title appears, top bar stays pinned at top=0, HA page scrollY=0
+  await page.mouse.move(640, 420);
+  await page.mouse.wheel(0, 350);
+  await page.waitForTimeout(160);
+
+  const scrolled = await page.evaluate(() => {
+    const dlg = document.getElementById('fs-collapse-dlg')!;
+    const surface = dlg.shadowRoot!.querySelector('.m3e-dialog-surface') as HTMLElement;
+    const hdr = dlg.querySelector('m3e-popup-header')!;
+    const topBar = hdr.shadowRoot!.querySelector('.m3e-ph-sticky-bar') as HTMLElement;
+    const compactTitle = hdr.shadowRoot!.querySelector('.m3e-ph-compact-title') as HTMLElement;
+    return {
+      scrollTop: surface.scrollTop,
+      compactOp: parseFloat(getComputedStyle(compactTitle).opacity),
+      topBarTop: topBar.getBoundingClientRect().top,
+      pageScrollY: window.scrollY,
+    };
+  });
+
+  expect(scrolled.scrollTop).toBeGreaterThan(150);
+  expect(scrolled.compactOp).toBeGreaterThanOrEqual(0.95);
+  expect(Math.abs(scrolled.topBarTop)).toBeLessThanOrEqual(2);
+  expect(scrolled.pageScrollY).toBe(0);
+
+  // Scroll back to 0 -> compact title hides again
+  await page.evaluate(async () => {
+    const dlg = document.getElementById('fs-collapse-dlg')!;
+    const surface = dlg.shadowRoot!.querySelector('.m3e-dialog-surface') as HTMLElement;
+    surface.scrollTop = 0;
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  });
+
+  const backTopOp = await page.evaluate(() => {
+    const dlg = document.getElementById('fs-collapse-dlg')!;
+    const hdr = dlg.querySelector('m3e-popup-header')!;
+    const compactTitle = hdr.shadowRoot!.querySelector('.m3e-ph-compact-title') as HTMLElement;
+    return parseFloat(getComputedStyle(compactTitle).opacity);
+  });
+  expect(backTopOp).toBeLessThanOrEqual(0.05);
+});

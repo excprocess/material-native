@@ -37,6 +37,27 @@ export function guardDialogTouchMove(e: TouchEvent, dialogEl?: HTMLDialogElement
 
 const activeWheelDialogs: HTMLDialogElement[] = [];
 let wheelListenerInstalled = false;
+let savedDocOverflow: string | null = null;
+let savedBodyOverflow: string | null = null;
+let docOverflowLocked = false;
+
+function lockDocumentScrollbar(): void {
+  if (docOverflowLocked || typeof document === 'undefined') return;
+  savedDocOverflow = document.documentElement.style.overflow;
+  savedBodyOverflow = document.body?.style.overflow ?? '';
+  document.documentElement.style.overflow = 'hidden';
+  if (document.body) document.body.style.overflow = 'hidden';
+  docOverflowLocked = true;
+}
+
+function unlockDocumentScrollbar(): void {
+  if (!docOverflowLocked || typeof document === 'undefined') return;
+  document.documentElement.style.overflow = savedDocOverflow ?? '';
+  if (document.body) document.body.style.overflow = savedBodyOverflow ?? '';
+  savedDocOverflow = null;
+  savedBodyOverflow = null;
+  docOverflowLocked = false;
+}
 
 function onWindowWheel(e: WheelEvent): void {
   // Prune disconnected or closed dialogs defensively
@@ -96,9 +117,11 @@ function onWindowWheel(e: WheelEvent): void {
 }
 
 function uninstallWheelLock(): void {
-  if (!wheelListenerInstalled || typeof window === 'undefined') return;
-  window.removeEventListener('wheel', onWindowWheel, true);
-  wheelListenerInstalled = false;
+  if (wheelListenerInstalled && typeof window !== 'undefined') {
+    window.removeEventListener('wheel', onWindowWheel, true);
+    wheelListenerInstalled = false;
+  }
+  unlockDocumentScrollbar();
 }
 
 /**
@@ -112,6 +135,7 @@ export function acquireDialogWheelLock(dialogEl: HTMLDialogElement | null | unde
   const idx = activeWheelDialogs.indexOf(dialogEl);
   if (idx !== -1) activeWheelDialogs.splice(idx, 1);
   activeWheelDialogs.push(dialogEl);
+  lockDocumentScrollbar();
   if (!wheelListenerInstalled) {
     window.addEventListener('wheel', onWindowWheel, { passive: false, capture: true });
     wheelListenerInstalled = true;

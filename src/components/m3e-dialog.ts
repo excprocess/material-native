@@ -209,6 +209,8 @@ export class M3EDialog extends LitElement {
 
   private _detents = new SheetDetentController({
     getSurface: () => this._surfaceEl ?? null,
+    getBackdrop: () =>
+      (this.shadowRoot?.querySelector('.m3e-dialog-backdrop') as HTMLElement | null) ?? null,
     getScroller: () =>
       (this._surfaceEl?.querySelector('.m3e-dialog-body') as HTMLElement | null) ?? null,
     isExpandable: () =>
@@ -1073,7 +1075,9 @@ export class M3EDialog extends LitElement {
           max-height: min(78dvh, calc(100dvh - var(--m3e-safe-top, 0px) - 56px));
         }
 
-        dialog.m3e-dialog[open] .m3e-dialog-surface.is-draggable {
+        dialog.m3e-dialog[open] .m3e-dialog-surface.is-draggable,
+        dialog.m3e-dialog[open].is-fullscreen-sheet .m3e-dialog-surface.is-draggable,
+        dialog.m3e-dialog[open][data-fullscreen-sheet] .m3e-dialog-surface.is-draggable {
           clip-path: none;
           border-top-left-radius: calc(var(--m3e-sheet-radius, 28px) * (1 - var(--m3e-sheet-corner-p, 0)));
           border-top-right-radius: calc(var(--m3e-sheet-radius, 28px) * (1 - var(--m3e-sheet-corner-p, 0)));
@@ -1184,7 +1188,9 @@ export class M3EDialog extends LitElement {
           inset: 0;
           margin: 0;
           padding: 0;
+          border: 0;
           width: 100vw;
+          height: 100vh;
           height: 100dvh;
           max-width: none;
           max-height: none;
@@ -1229,21 +1235,38 @@ export class M3EDialog extends LitElement {
           max-width: none;
           max-height: none;
           min-height: 0;
+          box-sizing: border-box;
           border-radius: 0;
           clip-path: none;
           box-shadow: none;
           display: flex;
           flex-direction: column;
+        }
+
+        dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface:not(.has-collapsing-header) {
           overflow: hidden;
         }
 
-        dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface > .m3e-dialog-body {
+        dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface.has-collapsing-header {
+          overflow-y: auto;
+          overflow-x: hidden;
+          overscroll-behavior: contain;
+        }
+
+        dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface:not(.has-collapsing-header) > .m3e-dialog-body {
           flex: 1 1 auto;
           min-height: 0;
           width: 100%;
           max-width: none;
           overflow-y: auto;
           overscroll-behavior: contain;
+        }
+
+        dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface.has-collapsing-header > .m3e-dialog-body {
+          flex: 1 0 auto;
+          width: 100%;
+          max-width: none;
+          overflow: visible;
         }
 
         dialog.m3e-dialog[open]:not(.is-fullscreen):not(.is-wide-2pane):not(.is-wide-grid) .m3e-dialog-surface {
