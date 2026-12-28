@@ -719,6 +719,418 @@ async function runThermostat(ctx: Parameters<QAScenario['run']>[0]) {
   return { sheets, videos, metrics, autoAnomalies };
 }
 
+async function runTimer(ctx: QARunContext): Promise<QARunResult> {
+  const { browser, baseUrl, outDir, registerRoute } = ctx;
+  const sheets: QARunResult['sheets'] = [];
+  const videos: string[] = [];
+  const metrics: Record<string, unknown> = {};
+  const autoAnomalies: MotionAnomaly[] = [];
+
+  const imports = ['/src/cards/m3e-timer-card.ts', '/src/editors/m3e-timer-card-editor.ts'];
+  registerRoute('/qa-timer-desk-light.html', buildSandboxHtml('light', imports, 0));
+  registerRoute('/qa-timer-desk-dark.html', buildSandboxHtml('dark', imports, 0));
+  registerRoute('/qa-timer-mob-light.html', buildSandboxHtml('light', imports, 36));
+  registerRoute('/qa-timer-mob-dark.html', buildSandboxHtml('dark', imports, 36));
+
+  // --- Sheet 1: 2x2 Static Matrix (Light/Dark x Desktop/Mobile) ---
+  // Shows the 4-timer large strip + paused / idle / unavailable states
+  {
+    const combos: Array<{ label: string; profile: typeof PROFILES.DESKTOP; theme: 'light' | 'dark'; pageFile: string }> = [
+      { label: 'DESKTOP LIGHT (4-timer large strip + states)', profile: PROFILES.DESKTOP, theme: 'light', pageFile: 'qa-timer-desk-light.html' },
+      { label: 'DESKTOP DARK (4-timer large strip + states)', profile: PROFILES.DESKTOP, theme: 'dark', pageFile: 'qa-timer-desk-dark.html' },
+      { label: 'MOBILE LIGHT (390px large strip + states)', profile: PROFILES.MOBILE, theme: 'light', pageFile: 'qa-timer-mob-light.html' },
+      { label: 'MOBILE DARK (390px large strip + states)', profile: PROFILES.MOBILE, theme: 'dark', pageFile: 'qa-timer-mob-dark.html' },
+    ];
+    const tiles: QATile[] = [];
+    const widthsSummary: Record<string, Array<{ title: string; width: number }>> = {};
+
+    for (const c of combos) {
+      const { context, page } = await createQAContext(browser, c.profile, c.theme);
+      await page.goto(`${baseUrl}/${c.pageFile}`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => Boolean((window as unknown as { __QA_READY__?: boolean }).__QA_READY__));
+      const measured = await page.evaluate(async () => {
+        const now = Date.now();
+        const mount = document.getElementById('mount')!;
+        const states: Record<string, unknown> = {
+          'timer.echo_1': {
+            entity_id: 'timer.echo_1',
+            state: 'active',
+            attributes: {
+              friendly_name: 'Echo Dot',
+              duration: '0:15:00',
+              finishes_at: new Date(now + (9 * 60 + 19) * 1000).toISOString(),
+            },
+          },
+          'timer.echo_2': {
+            entity_id: 'timer.echo_2',
+            state: 'active',
+            attributes: {
+              friendly_name: 'Echo Dot',
+              duration: '0:20:00',
+              finishes_at: new Date(now + (14 * 60 + 12) * 1000).toISOString(),
+            },
+          },
+          'timer.forno': {
+            entity_id: 'timer.forno',
+            state: 'active',
+            attributes: {
+              friendly_name: 'Forno ventilato',
+              duration: '2:00:00',
+              finishes_at: new Date(now + (1 * 3600 + 24 * 60 + 8) * 1000).toISOString(),
+            },
+          },
+          'timer.lavatrice': {
+            entity_id: 'timer.lavatrice',
+            state: 'active',
+            attributes: {
+              friendly_name: 'Lavatrice cotone eco 60°',
+              duration: '3:00:00',
+              finishes_at: new Date(now + (2 * 3600 + 5 * 60 + 40) * 1000).toISOString(),
+            },
+          },
+          'timer.paused_one': {
+            entity_id: 'timer.paused_one',
+            state: 'paused',
+            attributes: { friendly_name: 'Pasta', duration: '0:10:00', remaining: '0:04:30' },
+          },
+          'timer.idle_one': {
+            entity_id: 'timer.idle_one',
+            state: 'idle',
+            attributes: { friendly_name: 'Tisana', duration: '0:05:00' },
+          },
+          'timer.offline_one': {
+            entity_id: 'timer.offline_one',
+            state: 'unavailable',
+            attributes: { friendly_name: 'Studio', duration: '0:10:00' },
+          },
+        };
+        const hass = { language: 'en', callService: () => {}, states };
+
+        const strip = document.createElement('m3e-timer-card') as HTMLElement & {
+          hass: unknown;
+          setConfig: (cfg: Record<string, unknown>) => void;
+          updateComplete: Promise<unknown>;
+        };
+        strip.setConfig({
+          type: 'custom:m3e-timer-card',
+          size: 'large',
+          entities: ['timer.echo_1', 'timer.echo_2', 'timer.forno', 'timer.lavatrice'],
+        });
+        strip.hass = hass;
+        mount.appendChild(strip);
+
+        const statesStrip = document.createElement('m3e-timer-card') as HTMLElement & {
+          hass: unknown;
+          setConfig: (cfg: Record<string, unknown>) => void;
+          updateComplete: Promise<unknown>;
+        };
+        statesStrip.setConfig({
+          type: 'custom:m3e-timer-card',
+          size: 'large',
+          entities: ['timer.paused_one', 'timer.idle_one', 'timer.offline_one'],
+        });
+        statesStrip.hass = hass;
+        mount.appendChild(statesStrip);
+
+        await strip.updateComplete;
+        await statesStrip.updateComplete;
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+        const slides = Array.from(
+          strip.shadowRoot!.querySelectorAll('.carousel-slide:not(.is-add-slot)'),
+        ) as HTMLElement[];
+        return slides.map((s) => ({
+          title: (s.querySelector('.title')?.textContent || '').trim(),
+          width: Math.round(s.querySelector('ha-card')!.getBoundingClientRect().width),
+        }));
+      });
+      widthsSummary[c.label] = measured;
+      await page.waitForTimeout(160);
+      tiles.push({ label: c.label, pngBuffer: await page.screenshot({ type: 'png' }) });
+      await context.close();
+    }
+    metrics.stripWidths = widthsSummary;
+
+    const outFile = path.join(outDir, '01-static-matrix.png');
+    const composed = await composeContactSheet(browser, tiles, outFile, {
+      cols: 2,
+      title: 'timer · 01 Static Matrix (Large 4-Timer Strip + Paused/Idle/Offline)',
+    });
+    sheets.push({ file: '01-static-matrix.png', ...composed });
+  }
+
+  // --- Sheet 2: Popup + Visual Editor (IT Light / EN Dark) ---
+  {
+    const tiles: QATile[] = [];
+
+    // Mobile popup dark
+    {
+      const { context, page } = await createQAContext(browser, PROFILES.MOBILE, 'dark');
+      await page.goto(`${baseUrl}/qa-timer-mob-dark.html`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => Boolean((window as unknown as { __QA_READY__?: boolean }).__QA_READY__));
+      await page.evaluate(async () => {
+        const now = Date.now();
+        const mount = document.getElementById('mount')!;
+        const card = document.createElement('m3e-timer-card') as HTMLElement & {
+          hass: unknown;
+          setConfig: (cfg: Record<string, unknown>) => void;
+          updateComplete: Promise<unknown>;
+        };
+        card.setConfig({ type: 'custom:m3e-timer-card', size: 'large', entity: 'timer.forno' });
+        card.hass = {
+          language: 'it',
+          callService: () => {},
+          states: {
+            'timer.forno': {
+              entity_id: 'timer.forno',
+              state: 'active',
+              attributes: {
+                friendly_name: 'Forno ventilato',
+                duration: '2:00:00',
+                finishes_at: new Date(now + (1 * 3600 + 24 * 60 + 8) * 1000).toISOString(),
+              },
+            },
+          },
+        };
+        mount.appendChild(card);
+        await card.updateComplete;
+        (card.shadowRoot!.querySelector('ha-card') as HTMLElement).click();
+        await new Promise((r) => setTimeout(r, 380));
+      });
+      tiles.push({ label: 'MOBILE POPUP DARK', pngBuffer: await page.screenshot({ type: 'png' }) });
+      await context.close();
+    }
+
+    // Visual Editor IT Light + EN Dark
+    for (const ed of [
+      { label: 'EDITOR IT LIGHT', theme: 'light' as const, pageFile: 'qa-timer-desk-light.html', lang: 'it' },
+      { label: 'EDITOR EN DARK', theme: 'dark' as const, pageFile: 'qa-timer-desk-dark.html', lang: 'en' },
+    ]) {
+      const { context, page } = await createQAContext(browser, { width: 520, height: 760, hasTouch: false }, ed.theme);
+      await page.goto(`${baseUrl}/${ed.pageFile}`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => Boolean((window as unknown as { __QA_READY__?: boolean }).__QA_READY__));
+      await page.evaluate(async (lang) => {
+        const mount = document.getElementById('mount')!;
+        const editor = document.createElement('m3e-timer-card-editor') as HTMLElement & {
+          hass: unknown;
+          setConfig: (c: Record<string, unknown>) => void;
+        };
+        editor.hass = {
+          language: lang,
+          states: {
+            'timer.forno': {
+              entity_id: 'timer.forno',
+              state: 'active',
+              attributes: { friendly_name: 'Forno ventilato', duration: '2:00:00' },
+            },
+          },
+        };
+        editor.setConfig({ type: 'custom:m3e-timer-card', size: 'large', entity: 'timer.forno' });
+        mount.appendChild(editor);
+      }, ed.lang);
+      await page.waitForTimeout(220);
+      tiles.push({ label: ed.label, pngBuffer: await page.screenshot({ type: 'png' }) });
+      await context.close();
+    }
+
+    const outFile = path.join(outDir, '02-popup-and-editor.png');
+    const composed = await composeContactSheet(browser, tiles, outFile, {
+      cols: 3,
+      title: 'timer · 02 Mobile Popup & Visual Editor (IT Light / EN Dark)',
+    });
+    sheets.push({ file: '02-popup-and-editor.png', ...composed });
+  }
+
+  return { sheets, videos, metrics, autoAnomalies };
+}
+
+const PLANT_IMPORTS = [
+  '/src/cards/m3e-plant-card.ts',
+  '/src/components/m3e-plant-popup.ts',
+  '/src/components/m3e-slider.ts',
+  '/src/editors/m3e-plant-card-editor.ts',
+];
+
+async function runPlant(ctx: Parameters<QAScenario['run']>[0]) {
+  const { browser, baseUrl, outDir, registerRoute } = ctx;
+  const sheets: QASheetMeta[] = [];
+  const videos: string[] = [];
+  const autoAnomalies: QAAnomaly[] = [];
+  const metrics: Record<string, unknown> = {};
+
+  registerRoute('/qa-plant-desk-dark.html', buildSandboxHtml('dark', PLANT_IMPORTS, 0));
+  registerRoute('/qa-plant-desk-light.html', buildSandboxHtml('light', PLANT_IMPORTS, 0));
+  registerRoute('/qa-plant-mob-dark.html', buildSandboxHtml('dark', PLANT_IMPORTS, 36));
+  registerRoute('/qa-plant-mob-light.html', buildSandboxHtml('light', PLANT_IMPORTS, 36));
+
+  // --- Sheet 1: 2x2 Static Matrix (Desktop 2-col + Mobile 1-col, Dark & Light) ---
+  {
+    const tiles: QATile[] = [];
+    const setups = [
+      { label: 'DESKTOP DARK (2-COL)', profile: { width: 820, height: 680, hasTouch: false }, theme: 'dark' as const, pageFile: 'qa-plant-desk-dark.html' },
+      { label: 'DESKTOP LIGHT (2-COL)', profile: { width: 820, height: 680, hasTouch: false }, theme: 'light' as const, pageFile: 'qa-plant-desk-light.html' },
+      { label: 'MOBILE DARK (390px)', profile: { width: 390, height: 844, hasTouch: true }, theme: 'dark' as const, pageFile: 'qa-plant-mob-dark.html' },
+      { label: 'MOBILE LIGHT (390px)', profile: { width: 390, height: 844, hasTouch: true }, theme: 'light' as const, pageFile: 'qa-plant-mob-light.html' },
+    ];
+
+    for (const s of setups) {
+      const { context, page } = await createQAContext(browser, s.profile, s.theme);
+      await page.goto(`${baseUrl}/${s.pageFile}`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => Boolean((window as unknown as { __QA_READY__?: boolean }).__QA_READY__));
+      await page.evaluate(async () => {
+        const mount = document.getElementById('mount')!;
+        mount.style.width = '100%';
+        const todayIso = new Date().toISOString().slice(0, 10);
+        const yestIso = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+        const in3Iso = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+
+        const card = document.createElement('m3e-plant-card') as HTMLElement & {
+          hass: unknown;
+          setConfig: (c: Record<string, unknown>) => void;
+          updateComplete: Promise<unknown>;
+        };
+        card.setConfig({
+          type: 'custom:m3e-plant-card',
+          title: 'Cura piante',
+          todo_entity: 'todo.plant_care',
+          entities: ['plant.monstera', 'plant.pothos', 'plant.ficus'],
+        });
+        card.hass = {
+          language: 'it',
+          areas: {
+            soggiorno: { area_id: 'soggiorno', name: 'Soggiorno' },
+            camera: { area_id: 'camera', name: 'Camera' },
+          },
+          entities: {
+            'plant.monstera': { entity_id: 'plant.monstera', area_id: 'soggiorno' },
+            'plant.pothos': { entity_id: 'plant.pothos', area_id: 'soggiorno' },
+            'plant.ficus': { entity_id: 'plant.ficus', area_id: 'camera' },
+          },
+          callService: async () => {},
+          callWS: async () => ({ result: {} }),
+          connection: {
+            subscribeMessage: async (cb: (ev: unknown) => void, msg: { type: string }) => {
+              if (msg.type === 'todo/item/subscribe') {
+                cb({
+                  items: [
+                    { uid: 't1', summary: 'Annaffia Monstera', status: 'needs_action', due: yestIso },
+                    { uid: 't2', summary: 'Annaffia Pothos', status: 'needs_action', due: todayIso },
+                    { uid: 't3', summary: 'Concima Ficus', status: 'needs_action', due: in3Iso },
+                  ],
+                });
+              }
+              return () => {};
+            },
+          },
+          states: {
+            'plant.monstera': { entity_id: 'plant.monstera', state: 'problem', attributes: { friendly_name: 'Monstera', species: 'Monstera deliciosa', moisture_status: 'Low' } },
+            'plant.pothos': { entity_id: 'plant.pothos', state: 'ok', attributes: { friendly_name: 'Pothos', species: 'Epipremnum aureum', moisture_status: 'ok' } },
+            'plant.ficus': { entity_id: 'plant.ficus', state: 'ok', attributes: { friendly_name: 'Ficus', species: 'Ficus lyrata', moisture_status: 'ok' } },
+            'todo.plant_care': { entity_id: 'todo.plant_care', state: '3', attributes: { friendly_name: 'Plant Care' } },
+          },
+        };
+        mount.appendChild(card);
+        await card.updateComplete;
+        await new Promise((r) => setTimeout(r, 120));
+      });
+      tiles.push({ label: s.label, pngBuffer: await page.screenshot({ type: 'png' }) });
+      await context.close();
+    }
+
+    const outFile = path.join(outDir, '01-plant-matrix.png');
+    const composed = await composeContactSheet(browser, tiles, outFile, {
+      cols: 2,
+      title: 'plant · 01 Multi-Plant Agenda (Desktop 2-col / Mobile 390px · Dark & Light)',
+    });
+    sheets.push({ file: '01-plant-matrix.png', ...composed });
+  }
+
+  // --- Sheet 2: Shared <m3e-plant-popup> (Desktop Dark) + Visual Editor (IT Light / EN Dark) ---
+  {
+    const tiles: QATile[] = [];
+
+    {
+      const { context, page } = await createQAContext(browser, PROFILES.DESKTOP, 'dark');
+      await page.goto(`${baseUrl}/qa-plant-desk-dark.html`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => Boolean((window as unknown as { __QA_READY__?: boolean }).__QA_READY__));
+      await page.evaluate(async () => {
+        const mount = document.getElementById('mount')!;
+        const card = document.createElement('m3e-plant-card') as HTMLElement & {
+          hass: unknown;
+          setConfig: (c: Record<string, unknown>) => void;
+          updateComplete: Promise<unknown>;
+        };
+        card.setConfig({ type: 'custom:m3e-plant-card', entity: 'plant.pothos', mode: 'single' });
+        card.hass = {
+          language: 'it',
+          callService: async () => {},
+          callWS: async (msg: { type: string }) => {
+            if (msg.type === 'plant/get_info') {
+              return {
+                result: {
+                  species: 'Epipremnum aureum',
+                  moisture: { current: 48, min: 30, max: 80, unit_of_measurement: '%', entity_id: 'sensor.pothos_moisture' },
+                  temperature: { current: 21.5, min: 14, max: 32, unit_of_measurement: '°C', entity_id: 'sensor.pothos_temp' },
+                },
+              };
+            }
+            return {};
+          },
+          states: {
+            'plant.pothos': { entity_id: 'plant.pothos', state: 'ok', attributes: { friendly_name: 'Pothos', species: 'Epipremnum aureum', moisture_status: 'ok', temperature_status: 'ok', moisture: 48, temperature: 21.5 } },
+            'sensor.pothos_moisture': { entity_id: 'sensor.pothos_moisture', state: '48', attributes: { unit_of_measurement: '%' } },
+            'sensor.pothos_temp': { entity_id: 'sensor.pothos_temp', state: '21.5', attributes: { unit_of_measurement: '°C' } },
+          },
+        };
+        mount.appendChild(card);
+        await card.updateComplete;
+        await new Promise((r) => setTimeout(r, 80));
+        (card.shadowRoot!.querySelector('.pg-top') as HTMLElement).click();
+        await new Promise((r) => setTimeout(r, 340));
+      });
+      tiles.push({ label: 'PLANT POPUP DARK (CLEAN BANNER)', pngBuffer: await page.screenshot({ type: 'png' }) });
+      await context.close();
+    }
+
+    for (const ed of [
+      { label: 'EDITOR IT LIGHT', theme: 'light' as const, pageFile: 'qa-plant-desk-light.html', lang: 'it' },
+      { label: 'EDITOR EN DARK', theme: 'dark' as const, pageFile: 'qa-plant-desk-dark.html', lang: 'en' },
+    ]) {
+      const { context, page } = await createQAContext(browser, { width: 520, height: 760, hasTouch: false }, ed.theme);
+      await page.goto(`${baseUrl}/${ed.pageFile}`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => Boolean((window as unknown as { __QA_READY__?: boolean }).__QA_READY__));
+      await page.evaluate(async (lang) => {
+        const mount = document.getElementById('mount')!;
+        const editor = document.createElement('m3e-plant-card-editor') as HTMLElement & {
+          hass: unknown;
+          setConfig: (c: Record<string, unknown>) => void;
+        };
+        editor.hass = {
+          language: lang,
+          states: {
+            'plant.pothos': { entity_id: 'plant.pothos', state: 'ok', attributes: { friendly_name: 'Pothos' } },
+            'todo.plant_care': { entity_id: 'todo.plant_care', state: '2', attributes: { friendly_name: 'Plant Care' } },
+          },
+        };
+        editor.setConfig({ type: 'custom:m3e-plant-card', entities: ['plant.pothos'], todo_entity: 'todo.plant_care' });
+        mount.appendChild(editor);
+      }, ed.lang);
+      await page.waitForTimeout(220);
+      tiles.push({ label: ed.label, pngBuffer: await page.screenshot({ type: 'png' }) });
+      await context.close();
+    }
+
+    const outFile = path.join(outDir, '02-popup-and-editor.png');
+    const composed = await composeContactSheet(browser, tiles, outFile, {
+      cols: 3,
+      title: 'plant · 02 Shared <m3e-plant-popup> & Visual Editor (IT Light / EN Dark)',
+    });
+    sheets.push({ file: '02-popup-and-editor.png', ...composed });
+  }
+
+  return { sheets, videos, metrics, autoAnomalies };
+}
+
 export const QA_SCENARIOS: Record<string, QAScenario> = {
   'dialogs-core': {
     id: 'dialogs-core',
@@ -729,5 +1141,15 @@ export const QA_SCENARIOS: Record<string, QAScenario> = {
     id: 'thermostat',
     description: 'm3e-thermostat-card 2x2 static matrix, desktop dial/dual-pane motion, mobile popup & IT/EN editor',
     run: runThermostat,
+  },
+  timer: {
+    id: 'timer',
+    description: 'm3e-timer-card large 4-timer dynamic strip, states, mobile popup & IT/EN editor',
+    run: runTimer,
+  },
+  plant: {
+    id: 'plant',
+    description: 'm3e-plant-card multi-plant agenda (desktop 2-col / mobile 390px), shared <m3e-plant-popup> & IT/EN editor',
+    run: runPlant,
   },
 };

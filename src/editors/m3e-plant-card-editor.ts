@@ -4,10 +4,8 @@ import type { HomeAssistant } from '../types/home-assistant';
 import type { M3EPlantCardConfig } from '../cards/m3e-plant-card';
 import { getLocale } from '../utils/i18n';
 import './m3e-popup-header-editor';
-import './m3e-dynamic-icon-editor';
 import './m3e-optional-settings-editor';
 import type { M3eOptionalSettingsConfig } from './m3e-optional-settings-editor';
-import type { M3eDynamicIconConfig } from '../utils/dynamic-icon-paths';
 
 @customElement('m3e-plant-card-editor')
 export class M3EPlantCardEditor extends LitElement {
@@ -16,7 +14,13 @@ export class M3EPlantCardEditor extends LitElement {
 
   public setConfig(config: M3EPlantCardConfig): void {
     this._config = {
-      expanded: false,
+      mode: 'auto',
+      days: 7,
+      show_filters: true,
+      show_predictions: true,
+      show_tasks: true,
+      confirm_early: true,
+      expanded: true,
       show_history: true,
       tap_action: 'popup',
       ...config,
@@ -27,6 +31,17 @@ export class M3EPlantCardEditor extends LitElement {
     return getLocale(this.hass) === 'it';
   }
 
+  private _emit(next: M3EPlantCardConfig): void {
+    this._config = next;
+    this.dispatchEvent(
+      new CustomEvent('config-changed', {
+        detail: { config: next },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
   private _onChanged = (e: CustomEvent<{ value: Record<string, unknown> }>): void => {
     if (!this._config) return;
     const next: M3EPlantCardConfig = {
@@ -35,9 +50,15 @@ export class M3EPlantCardEditor extends LitElement {
     };
     const optionalKeys = [
       'entity',
+      'title',
       'species',
       'icon',
       'image',
+      'area',
+      'floor',
+      'label',
+      'exclude_label',
+      'todo_entity',
       'moisture_entity',
       'illuminance_entity',
       'temperature_entity',
@@ -51,28 +72,34 @@ export class M3EPlantCardEditor extends LitElement {
     for (const k of optionalKeys) {
       if (!next[k]) delete next[k];
     }
-    this._config = next;
-    this.dispatchEvent(
-      new CustomEvent('config-changed', {
-        detail: { config: next },
-        bubbles: true,
-        composed: true,
-      }),
-    );
+    this._emit(next);
   };
 
   private _computeLabel = (schema: { name: string }): string => {
     const it = this._isIt;
     const labels: Record<string, string> = it
       ? {
-          entity: 'Entità pianta (Olen / HA) — lascia vuoto per sensori singoli',
+          mode: 'Modalità card',
+          entity: 'Entità pianta',
+          entities: 'Piante da mostrare',
+          title: 'Titolo card',
           name: 'Nome',
-          species: 'Specie / Sottotitolo personalizzato',
-          icon: 'Icona personalizzata (vuoto = foglia M3)',
-          image: 'URL foto personalizzata (opzionale)',
+          species: 'Specie personalizzata',
+          icon: 'Icona',
+          image: 'URL foto',
+          area: 'Filtra per area',
+          floor: 'Filtra per piano',
+          label: 'Filtra per etichetta',
+          exclude_label: 'Escludi etichetta',
+          todo_entity: 'Lista attività cure',
+          days: 'Orizzonte giorni',
+          show_filters: 'Mostra filtri area',
+          show_predictions: 'Mostra previsioni annaffiatura',
+          show_tasks: 'Mostra attività extra',
+          confirm_early: 'Conferma completamento anticipato',
           expanded: 'Espansa di default',
           show_history: 'Mostra grafico storico nel popup',
-          tap_action: 'Azione al tap sulla card',
+          tap_action: 'Azione al tap',
           moisture_entity: 'Sensore umidità terreno',
           illuminance_entity: 'Sensore illuminazione',
           temperature_entity: 'Sensore temperatura',
@@ -84,14 +111,27 @@ export class M3EPlantCardEditor extends LitElement {
           next_watering_entity: 'Sensore prossima irrigazione',
         }
       : {
-          entity: 'Plant entity (Olen / HA) — leave empty for individual sensors',
+          mode: 'Card mode',
+          entity: 'Plant entity',
+          entities: 'Plants to show',
+          title: 'Card title',
           name: 'Name',
-          species: 'Custom species / subtitle',
-          icon: 'Custom icon (empty = M3 leaf)',
-          image: 'Custom photo URL (optional)',
+          species: 'Custom species',
+          icon: 'Icon',
+          image: 'Photo URL',
+          area: 'Filter by area',
+          floor: 'Filter by floor',
+          label: 'Filter by label',
+          exclude_label: 'Exclude label',
+          todo_entity: 'Care to-do list',
+          days: 'Days horizon',
+          show_filters: 'Show area filters',
+          show_predictions: 'Show watering predictions',
+          show_tasks: 'Show extra tasks',
+          confirm_early: 'Confirm early completion',
           expanded: 'Expanded by default',
-          show_history: 'Show inline history chart in popup',
-          tap_action: 'Card tap action',
+          show_history: 'Show history chart in popup',
+          tap_action: 'Tap action',
           moisture_entity: 'Soil moisture sensor',
           illuminance_entity: 'Illuminance sensor',
           temperature_entity: 'Temperature sensor',
@@ -108,118 +148,80 @@ export class M3EPlantCardEditor extends LitElement {
   protected render() {
     if (!this.hass || !this._config) return nothing;
     const it = this._isIt;
-    const isPlantDomain = Boolean(this._config.entity?.startsWith('plant.'));
+    const isAgenda =
+      this._config.mode === 'agenda' ||
+      (this._config.mode !== 'single' &&
+        ((Array.isArray(this._config.entities) && this._config.entities.length > 1) ||
+          Boolean(this._config.area || this._config.floor || this._config.label || this._config.exclude_label)));
 
-    const mainSchema = [
+    const modeSchema = [
       {
-        name: 'entity',
-        selector: { entity: { domain: ['plant', 'sensor'] } },
+        name: 'mode',
+        selector: {
+          select: {
+            mode: 'dropdown',
+            options: [
+              { value: 'auto', label: it ? 'Automatico' : 'Automatic' },
+              { value: 'single', label: it ? 'Singola pianta' : 'Single plant' },
+              { value: 'agenda', label: it ? 'Agenda multi-pianta' : 'Multi-plant agenda' },
+            ],
+          },
+        },
+      },
+      ...(isAgenda
+        ? [
+            { name: 'title', selector: { text: {} } },
+            { name: 'entities', selector: { entity: { domain: 'plant', multiple: true } } },
+            { name: 'todo_entity', selector: { entity: { domain: 'todo' } } },
+            { name: 'days', selector: { number: { min: 1, max: 60, mode: 'box' } } },
+          ]
+        : [
+            { name: 'entity', selector: { entity: { domain: ['plant', 'sensor'] } } },
+            { name: 'name', selector: { entity_name: {} }, context: { entity: 'entity' } },
+            { name: 'species', selector: { text: {} } },
+            { name: 'icon', selector: { icon: {} } },
+            { name: 'image', selector: { text: {} } },
+          ]),
+    ];
+
+    const filtersSchema = [
+      { name: 'area', selector: { area: { multiple: true } } },
+      { name: 'floor', selector: { floor: { multiple: true } } },
+      { name: 'label', selector: { label: { multiple: true } } },
+      { name: 'exclude_label', selector: { label: { multiple: true } } },
+    ];
+
+    const togglesSchema = [
+      { name: 'expanded', selector: { boolean: {} } },
+      ...(isAgenda ? [{ name: 'show_filters', selector: { boolean: {} } }] : []),
+      { name: 'show_predictions', selector: { boolean: {} } },
+      { name: 'show_tasks', selector: { boolean: {} } },
+      { name: 'confirm_early', selector: { boolean: {} } },
+      { name: 'show_history', selector: { boolean: {} } },
+      {
+        name: 'tap_action',
+        selector: {
+          select: {
+            mode: 'dropdown',
+            options: [
+              { value: 'popup', label: it ? 'Apri popup Pianta M3E' : 'Open M3E Plant Popup' },
+              { value: 'more-info', label: it ? 'Dettagli HA' : 'More info' },
+              { value: 'none', label: it ? 'Nessuna azione' : 'None' },
+            ],
+          },
+        },
       },
     ];
 
-    const contentSchema = isPlantDomain
-      ? [
-          {
-            name: 'name',
-            selector: { entity_name: {} },
-            context: { entity: 'entity' },
-          },
-          {
-            type: 'grid',
-            name: '',
-            schema: [
-              { name: 'species', selector: { text: {} } },
-              { name: 'icon', selector: { icon: {} } },
-            ],
-          },
-          { name: 'image', selector: { text: {} } },
-          {
-            type: 'grid',
-            name: '',
-            schema: [
-              { name: 'expanded', selector: { boolean: {} } },
-              { name: 'show_history', selector: { boolean: {} } },
-            ],
-          },
-          {
-            name: 'tap_action',
-            selector: {
-              select: {
-                mode: 'dropdown',
-                options: [
-                  { value: 'popup', label: it ? 'Apri popup Pianta M3E' : 'Open M3E Plant Popup' },
-                  { value: 'more-info', label: it ? 'Dettagli HA (More-info)' : 'More info' },
-                  { value: 'none', label: it ? 'Nessuna azione' : 'None' },
-                ],
-              },
-            },
-          },
-        ]
-      : [
-          {
-            type: 'grid',
-            name: '',
-            schema: [
-              { name: 'name', selector: { text: {} } },
-              { name: 'icon', selector: { icon: {} } },
-            ],
-          },
-          {
-            type: 'grid',
-            name: '',
-            schema: [
-              { name: 'expanded', selector: { boolean: {} } },
-              { name: 'show_history', selector: { boolean: {} } },
-            ],
-          },
-          {
-            name: 'tap_action',
-            selector: {
-              select: {
-                mode: 'dropdown',
-                options: [
-                  { value: 'popup', label: it ? 'Apri popup Pianta M3E' : 'Open M3E Plant Popup' },
-                  { value: 'more-info', label: it ? 'Dettagli HA (More-info)' : 'More info' },
-                  { value: 'none', label: it ? 'Nessuna azione' : 'None' },
-                ],
-              },
-            },
-          },
-        ];
-
-    const sensorsSchema: unknown[] = [
-      {
-        type: 'grid',
-        name: '',
-        schema: [
-          { name: 'moisture_entity', selector: { entity: { domain: 'sensor' } } },
-          { name: 'illuminance_entity', selector: { entity: { domain: 'sensor' } } },
-        ],
-      },
-      {
-        type: 'grid',
-        name: '',
-        schema: [
-          { name: 'temperature_entity', selector: { entity: { domain: 'sensor' } } },
-          { name: 'humidity_entity', selector: { entity: { domain: 'sensor' } } },
-        ],
-      },
-      {
-        type: 'grid',
-        name: '',
-        schema: [
-          { name: 'conductivity_entity', selector: { entity: { domain: 'sensor' } } },
-          { name: 'battery_entity', selector: { entity: { domain: 'sensor' } } },
-        ],
-      },
-      {
-        type: 'grid',
-        name: '',
-        schema: [
-          { name: 'dli_entity', selector: { entity: { domain: 'sensor' } } },
-          { name: 'vpd_entity', selector: { entity: { domain: 'sensor' } } },
-        ],
-      },
+    const sensorsSchema = [
+      { name: 'moisture_entity', selector: { entity: { domain: 'sensor' } } },
+      { name: 'illuminance_entity', selector: { entity: { domain: 'sensor' } } },
+      { name: 'temperature_entity', selector: { entity: { domain: 'sensor' } } },
+      { name: 'humidity_entity', selector: { entity: { domain: 'sensor' } } },
+      { name: 'conductivity_entity', selector: { entity: { domain: 'sensor' } } },
+      { name: 'battery_entity', selector: { entity: { domain: 'sensor' } } },
+      { name: 'dli_entity', selector: { entity: { domain: 'sensor' } } },
+      { name: 'vpd_entity', selector: { entity: { domain: 'sensor' } } },
       { name: 'next_watering_entity', selector: { entity: { domain: 'sensor' } } },
     ];
 
@@ -228,84 +230,72 @@ export class M3EPlantCardEditor extends LitElement {
         <ha-form
           .hass=${this.hass}
           .data=${this._config}
-          .schema=${mainSchema}
+          .schema=${modeSchema}
           .computeLabel=${this._computeLabel}
           @value-changed=${this._onChanged}
         ></ha-form>
 
-        <ha-expansion-panel outlined ?expanded=${!isPlantDomain}>
-          <ha-icon slot="leading-icon" icon="mdi:sprout-outline"></ha-icon>
-          <span slot="header">
-            ${isPlantDomain
-              ? it
-                ? 'Sensori (Override opzionale)'
-                : 'Sensors (Optional override)'
-              : it
-                ? 'Sensori singoli'
-                : 'Individual sensors'}
-          </span>
+        ${isAgenda
+          ? html`
+              <ha-expansion-panel outlined>
+                <ha-icon slot="leading-icon" icon="mdi:filter-variant"></ha-icon>
+                <span slot="header">${it ? 'Filtri auto-discovery' : 'Auto-discovery filters'}</span>
+                <div class="panel-body">
+                  <ha-form
+                    .hass=${this.hass}
+                    .data=${this._config}
+                    .schema=${filtersSchema}
+                    .computeLabel=${this._computeLabel}
+                    @value-changed=${this._onChanged}
+                  ></ha-form>
+                </div>
+              </ha-expansion-panel>
+            `
+          : nothing}
+
+        <ha-expansion-panel outlined expanded>
+          <ha-icon slot="leading-icon" icon="mdi:tune"></ha-icon>
+          <span slot="header">${it ? 'Comportamento e opzioni' : 'Behavior & options'}</span>
           <div class="panel-body">
             <ha-form
               .hass=${this.hass}
               .data=${this._config}
-              .schema=${sensorsSchema}
+              .schema=${togglesSchema}
               .computeLabel=${this._computeLabel}
               @value-changed=${this._onChanged}
             ></ha-form>
           </div>
         </ha-expansion-panel>
 
-        <ha-expansion-panel outlined ?expanded=${isPlantDomain}>
-          <ha-icon slot="leading-icon" icon="mdi:text-short"></ha-icon>
-          <span slot="header">${it ? 'Contenuto e Aspetto' : 'Content & Appearance'}</span>
-          <div class="panel-body">
-            <ha-form
-              .hass=${this.hass}
-              .data=${this._config}
-              .schema=${contentSchema}
-              .computeLabel=${this._computeLabel}
-              @value-changed=${this._onChanged}
-            ></ha-form>
-          </div>
-        </ha-expansion-panel>
+        ${!isAgenda
+          ? html`
+              <ha-expansion-panel outlined>
+                <ha-icon slot="leading-icon" icon="mdi:sprout-outline"></ha-icon>
+                <span slot="header">${it ? 'Override sensori' : 'Sensor overrides'}</span>
+                <div class="panel-body">
+                  <ha-form
+                    .hass=${this.hass}
+                    .data=${this._config}
+                    .schema=${sensorsSchema}
+                    .computeLabel=${this._computeLabel}
+                    @value-changed=${this._onChanged}
+                  ></ha-form>
+                </div>
+              </ha-expansion-panel>
+            `
+          : nothing}
 
         <m3e-popup-header-editor
           .hass=${this.hass}
           .entityId=${this._config.entity}
-          .value=${(this._config as { header?: import('../types/popup-header').M3EPopupHeaderConfig }).header}
-          @m3e-header-changed=${(e: CustomEvent<{ value: import('../types/popup-header').M3EPopupHeaderConfig }>) => {
+          .value=${this._config.header}
+          .fullscreen=${Boolean(this._config.popup_fullscreen)}
+          @m3e-header-changed=${(e: CustomEvent<{ value: M3EPlantCardConfig['header'] }>) => {
             e.stopPropagation();
             if (!this._config) return;
-            const next = { ...this._config, header: e.detail.value };
-            this._config = next;
-            this.dispatchEvent(
-              new CustomEvent('config-changed', {
-                detail: { config: next },
-                bubbles: true,
-                composed: true,
-              }),
-            );
+            this._emit({ ...this._config, header: e.detail.value });
           }}
         ></m3e-popup-header-editor>
-
-        <m3e-dynamic-icon-editor
-          .hass=${this.hass}
-          .entityId=${this._config.entity}
-          .value=${(this._config as { dynamic_icon?: M3eDynamicIconConfig }).dynamic_icon}
-          @m3e-dynamic-icon-changed=${(e: CustomEvent<{ value: M3eDynamicIconConfig }>) => {
-            e.stopPropagation();
-            if (!this._config) return;
-            const next = { ...this._config, dynamic_icon: e.detail.value };
-            this._config = next;
-            this.dispatchEvent(
-              new CustomEvent('config-changed', {
-                detail: { config: next },
-                bubbles: true,
-                composed: true,
-              }),
-            );
-          }}
-        ></m3e-dynamic-icon-editor>
 
         <m3e-optional-settings-editor
           .hass=${this.hass}
@@ -318,15 +308,7 @@ export class M3EPlantCardEditor extends LitElement {
           @m3e-optional-changed=${(e: CustomEvent<{ value: M3eOptionalSettingsConfig }>) => {
             e.stopPropagation();
             if (!this._config) return;
-            const next = { ...this._config, ...e.detail.value };
-            this._config = next;
-            this.dispatchEvent(
-              new CustomEvent('config-changed', {
-                detail: { config: next },
-                bubbles: true,
-                composed: true,
-              }),
-            );
+            this._emit({ ...this._config, ...e.detail.value });
           }}
         ></m3e-optional-settings-editor>
       </div>
@@ -334,23 +316,14 @@ export class M3EPlantCardEditor extends LitElement {
   }
 
   static styles = css`
-    :host {
-      display: block;
-    }
-
     .editor-root {
       display: flex;
       flex-direction: column;
       gap: 12px;
     }
 
-    ha-expansion-panel {
-      display: block;
-      --expansion-panel-content-padding: 0;
-    }
-
     .panel-body {
-      padding: 12px 16px 16px;
+      padding: 12px;
     }
   `;
 }

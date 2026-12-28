@@ -41,10 +41,15 @@ function resolveEntityId(cfg?: SchemaHeaderConfig): string | undefined {
  * Defines a lightweight schema-based visual editor combining `<ha-form>`
  * (reusing a card's `getConfigForm()` definition) with `<m3e-popup-header-editor>`.
  */
+export interface SchemaHeaderEditorOptions {
+  hideDynamicIcon?: boolean;
+}
+
 export function defineSchemaHeaderEditor(
   tagName: string,
   getForm: (config?: SchemaHeaderConfig, hass?: HomeAssistant) => SchemaHeaderFormDef,
   optionalKeys?: OptionalSettingKey[],
+  options?: SchemaHeaderEditorOptions,
 ): void {
   if (customElements.get(tagName)) return;
 
@@ -107,19 +112,23 @@ export function defineSchemaHeaderEditor(
               this._emitConfig({ ...this._config, header: e.detail.value });
             }}
           ></m3e-popup-header-editor>
-          <m3e-dynamic-icon-editor
-            .hass=${this.hass}
-            .entityId=${entityId}
-            .entityIds=${Array.isArray(this._config.entities)
-              ? this._config.entities.filter((x): x is string => typeof x === 'string')
-              : undefined}
-            .value=${this._config.dynamic_icon}
-            @m3e-dynamic-icon-changed=${(e: CustomEvent<{ value: M3eDynamicIconConfig }>) => {
-              e.stopPropagation();
-              if (!this._config) return;
-              this._emitConfig({ ...this._config, dynamic_icon: e.detail.value });
-            }}
-          ></m3e-dynamic-icon-editor>
+          ${options?.hideDynamicIcon
+            ? ''
+            : html`
+                <m3e-dynamic-icon-editor
+                  .hass=${this.hass}
+                  .entityId=${entityId}
+                  .entityIds=${Array.isArray(this._config.entities)
+                    ? this._config.entities.filter((x): x is string => typeof x === 'string')
+                    : undefined}
+                  .value=${this._config.dynamic_icon}
+                  @m3e-dynamic-icon-changed=${(e: CustomEvent<{ value: M3eDynamicIconConfig }>) => {
+                    e.stopPropagation();
+                    if (!this._config) return;
+                    this._emitConfig({ ...this._config, dynamic_icon: e.detail.value });
+                  }}
+                ></m3e-dynamic-icon-editor>
+              `}
           ${optionalKeys && optionalKeys.length > 0
             ? html`
                 <m3e-optional-settings-editor

@@ -14,10 +14,45 @@ import '../components/m3e-linear-progress';
 import '../components/m3e-loading-indicator';
 import { PENDING_PROP, PendingActionController } from '../utils/pending-action';
 import { defineSchemaHeaderEditor } from '../editors/m3e-schema-header-editor';
+import { m3ePress } from '../utils/m3e-press';
+import {
+  clamp,
+  resolveIndicatorColors,
+  type M3EPageIndicator,
+} from '../utils/indicator-core';
+import { LiquidBubbleIndicator } from '../utils/liquid-bubble-indicator';
 
 const SUPPORT_SEEK = 2;
 const SUPPORT_PREVIOUS = 16;
 const SUPPORT_NEXT = 32;
+
+const PLAY_LEFT_D = 'M 7.5 5.2 L 13.5 8.6 L 13.5 15.4 L 7.5 18.8 Z';
+const PLAY_RIGHT_D = 'M 13.5 8.6 L 19.5 12 L 19.5 12 L 13.5 15.4 Z';
+const PAUSE_LEFT_D = 'M 6.5 5.5 L 10.2 5.5 L 10.2 18.5 L 6.5 18.5 Z';
+const PAUSE_RIGHT_D = 'M 13.8 5.5 L 17.5 5.5 L 17.5 18.5 L 13.8 18.5 Z';
+
+const SWIPE_INTERACTIVE_TAGS = new Set([
+  'INPUT',
+  'TEXTAREA',
+  'SELECT',
+  'BUTTON',
+  'M3E-LINEAR-PROGRESS',
+  'M3E-SLIDER',
+]);
+
+function isInteractiveMediaTarget(e: Event): boolean {
+  const path = typeof e.composedPath === 'function' ? e.composedPath() : [];
+  for (const node of path) {
+    if (!(node instanceof Element)) continue;
+    if (SWIPE_INTERACTIVE_TAGS.has(node.tagName)) return true;
+    const role = node.getAttribute('role');
+    if (role === 'slider' || role === 'progressbar') return true;
+    if (node.classList?.contains('mp-progress-wrap') || node.classList?.contains('mp-indicator-mount')) {
+      return true;
+    }
+  }
+  return false;
+}
 
 function formatClock(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
@@ -37,20 +72,32 @@ function formatClock(seconds: number): string {
 export class M3EMediaPlayerCard extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
   @state() private _config?: M3EMediaPlayerCardConfig;
-  @state() private _palette: ArtworkPalette | null = null;
   @state() private _nowTick = Date.now();
   @state() private _scrubbing = false;
   @state() private _scrubPct: number | null = null;
   @state() private _activeEntityId?: string;
+  @state() private _activeSlideIdx = 0;
   @state() private _pressed = false;
 
   @query('.media-player-card') private _cardEl?: HTMLElement;
+  @query('.mp-swipe-track') private _trackEl?: HTMLElement;
+  @query('.mp-indicator-mount') private _indicatorMountEl?: HTMLElement;
   @query('m3e-media-popup') private _popupEl?: M3EMediaPopup;
   private readonly _pending = new PendingActionController(this);
 
-  private _lastArtworkUrl = '';
+  private _palettes = new Map<string, ArtworkPalette | null>();
+  private _paletteInFlight = new Set<string>();
   private _tickTimer: number | null = null;
-  private _prevEntity?: HassEntity;
+  private _prevWatchedStates = new Map<string, HassEntity | undefined>();
+  private _indicator: M3EPageIndicator | null = null;
+  private _indicatorSig = '';
+  private _stride = 0;
+  private _scrollEndTimer: number | null = null;
+  private _programmaticTarget: number | null = null;
+  private _mouseDragging = false;
+  private _mouseStartX = 0;
+  private _mouseStartScroll = 0;
+  private _mouseMoved = false;
 
   @property({ attribute: false })
   public set config(cfg: M3EMediaPlayerCardConfig | undefined) {
@@ -110,7 +157,12 @@ export class M3EMediaPlayerCard extends LitElement {
   }
 
   public static getConfigElement(): HTMLElement {
-    defineSchemaHeaderEditor('m3e-media-player-card-editor', () => M3EMediaPlayerCard.getConfigForm());
+    defineSchemaHeaderEditor(
+      'm3e-media-player-card-editor',
+      () => M3EMediaPlayerCard.getConfigForm(),
+      undefined,
+      { hideDynamicIcon: true },
+    );
     return document.createElement('m3e-media-player-card-editor');
   }
 
@@ -197,11 +249,11 @@ export class M3EMediaPlayerCard extends LitElement {
     if (!this._config) return false;
     if (
       changedProps.has('_config') ||
-      changedProps.has('_palette') ||
       changedProps.has('_nowTick') ||
       changedProps.has('_scrubbing') ||
       changedProps.has('_scrubPct') ||
       changedProps.has('_activeEntityId') ||
+      changedProps.has('_activeSlideIdx') ||
       changedProps.has('_pressed') ||
       changedProps.has(PENDING_PROP)
     ) {
@@ -209,11 +261,26 @@ export class M3EMediaPlayerCard extends LitElement {
     }
 
     if (changedProps.has('hass') && this.hass) {
-      const next = this.hass.states[this._currentEntityId];
-      this._pending.sync('play', String(next?.state ?? ''));
+      const watched = this._allConfiguredEntityIds();
+      let changed = false;
+      if (watched.length !== this._prevWatchedStates.size) {
+        changed = true;
+      } else {
+        for (const eid of watched) {
+          if (this.hass.states[eid] !== this._prevWatchedStates.get(eid)) {
+            changed = true;
+            break;
+          }
+        }
+      }
+      const nextCur = this.hass.states[this._currentEntityId];
+      this._pending.sync('play', String(nextCur?.state ?? ''));
       const oldHass = changedProps.get('hass') as HomeAssistant | undefined;
-      if (next !== this._prevEntity || oldHass?.themes?.darkMode !== this.hass.themes?.darkMode) {
-        this._prevEntity = next;
+      if (changed || oldHass?.themes?.darkMode !== this.hass.themes?.darkMode) {
+        this._prevWatchedStates.clear();
+        for (const eid of watched) {
+          this._prevWatchedStates.set(eid, this.hass.states[eid]);
+        }
         return true;
       }
       return false;
@@ -224,17 +291,245 @@ export class M3EMediaPlayerCard extends LitElement {
   public disconnectedCallback(): void {
     super.disconnectedCallback();
     this._stopTicker();
+    this._destroyIndicator();
     if (this._seekPendingTimer !== null) {
       window.clearTimeout(this._seekPendingTimer);
       this._seekPendingTimer = null;
     }
+    if (this._scrollEndTimer !== null) {
+      window.clearTimeout(this._scrollEndTimer);
+      this._scrollEndTimer = null;
+    }
+    window.removeEventListener('pointermove', this._onMouseMove);
+    window.removeEventListener('pointerup', this._onMouseUp);
+    window.removeEventListener('pointercancel', this._onMouseUp);
     this._popupEl?.forceClose();
   }
 
   private _seekPendingTimer: number | null = null;
   private _seekBaseline = '';
 
+  private _allConfiguredEntityIds(): string[] {
+    if (!this._config) return [];
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const raw of [this._config.entity, ...(this._config.entities ?? [])]) {
+      const eid = typeof raw === 'string' ? raw.trim() : '';
+      if (eid && !seen.has(eid)) {
+        seen.add(eid);
+        out.push(eid);
+      }
+    }
+    return out;
+  }
+
+  private _resolveActivePlayers(): string[] {
+    const all = this._allConfiguredEntityIds();
+    if (!this.hass) return [];
+    return all.filter((eid) => {
+      const st = String(this.hass?.states[eid]?.state ?? '').toLowerCase();
+      return st === 'playing' || st === 'paused' || st === 'buffering';
+    });
+  }
+
+  private _getArtworkUrlFor(entity?: HassEntity): string {
+    const st = String(entity?.state ?? '').toLowerCase();
+    if (!entity || st === 'off' || st === 'idle' || st === 'unavailable' || st === 'unknown') {
+      return '';
+    }
+    return String(
+      entity.attributes.entity_picture_local || entity.attributes.entity_picture || '',
+    ).trim();
+  }
+
+  private _ensurePalette(artwork: string): void {
+    if (!artwork || this._config?.dynamic_color === false) return;
+    if (this._palettes.has(artwork) || this._paletteInFlight.has(artwork)) return;
+    this._paletteInFlight.add(artwork);
+    void extractArtworkPalette(artwork).then((pal) => {
+      this._paletteInFlight.delete(artwork);
+      this._palettes.set(artwork, pal);
+      this.requestUpdate();
+    });
+  }
+
+  private _destroyIndicator(): void {
+    if (this._indicator) {
+      this._indicator.destroy();
+      this._indicator = null;
+    }
+    this._indicatorSig = '';
+  }
+
+  private _resolveMultiIndicatorColors(hasArtwork: boolean): { activeColor: string; inactiveColor: string } {
+    if (hasArtwork) {
+      return {
+        activeColor: '#ffffff',
+        inactiveColor: 'rgba(255, 255, 255, 0.44)',
+      };
+    }
+    return resolveIndicatorColors(this);
+  }
+
+  private _syncIndicator(activeCount: number, clampedIdx: number, hasArtwork: boolean): void {
+    const mount = this._indicatorMountEl;
+    if (activeCount <= 1 || !mount) {
+      this._destroyIndicator();
+      return;
+    }
+    const { activeColor, inactiveColor } = this._resolveMultiIndicatorColors(hasArtwork);
+    const sig = `liquid:${activeCount}`;
+    if (this._indicator && this._indicatorSig === sig) {
+      this._indicator.updateColors(activeColor, inactiveColor);
+      return;
+    }
+    this._destroyIndicator();
+    this._indicator = new LiquidBubbleIndicator(mount, {
+      count: activeCount,
+      initialIndex: clampedIdx,
+      dotRadius: 3.5,
+      activeRadius: 5.5,
+      gap: 14,
+      activeColor,
+      inactiveColor,
+      onSelect: (index) => this.goToSlide(index, false),
+    });
+    this._indicatorSig = sig;
+  }
+
+  private _measureStride(): void {
+    const track = this._trackEl;
+    if (!track) return;
+    const firstSlide = track.querySelector<HTMLElement>('.mp-swipe-slide');
+    const w = firstSlide?.getBoundingClientRect().width || track.clientWidth;
+    if (w > 0) this._stride = w;
+  }
+
+  public goToSlide(index: number, immediate = false): void {
+    const activePlayers = this._resolveActivePlayers();
+    const count = activePlayers.length;
+    if (count <= 1) return;
+    const clamped = clamp(Math.round(index), 0, count - 1);
+    this._activeSlideIdx = clamped;
+    this._activeEntityId = activePlayers[clamped];
+
+    const track = this._trackEl;
+    if (track) {
+      this._measureStride();
+      const targetLeft = clamped * this._stride;
+      if (immediate) {
+        this._programmaticTarget = null;
+        track.scrollLeft = targetLeft;
+        this._indicator?.setProgress(clamped, true);
+      } else {
+        this._programmaticTarget = clamped;
+        track.scrollTo({ left: targetLeft, behavior: 'smooth' });
+        this._indicator?.goTo(clamped);
+      }
+    } else {
+      this._indicator?.setProgress(clamped, immediate);
+    }
+  }
+
+  private _onTrackScroll = (): void => {
+    const track = this._trackEl;
+    const activePlayers = this._resolveActivePlayers();
+    const count = activePlayers.length;
+    if (!track || count <= 1) return;
+    if (this._stride <= 0) this._measureStride();
+    if (this._stride <= 0) return;
+
+    const progress = clamp(track.scrollLeft / this._stride, 0, count - 1);
+    if (this._programmaticTarget === null) {
+      this._indicator?.setProgress(progress, false);
+    }
+    const nearest = clamp(Math.round(progress), 0, count - 1);
+    if (this._programmaticTarget === null && nearest !== this._activeSlideIdx) {
+      this._activeSlideIdx = nearest;
+      this._activeEntityId = activePlayers[nearest];
+    }
+
+    if (this._scrollEndTimer !== null) {
+      window.clearTimeout(this._scrollEndTimer);
+    }
+    this._scrollEndTimer = window.setTimeout(() => {
+      this._scrollEndTimer = null;
+      this._programmaticTarget = null;
+      const curActive = this._resolveActivePlayers();
+      if (curActive.length <= 1) return;
+      const settled = clamp(Math.round(track.scrollLeft / Math.max(1, this._stride)), 0, curActive.length - 1);
+      if (settled !== this._activeSlideIdx) {
+        this._activeSlideIdx = settled;
+        this._activeEntityId = curActive[settled];
+      }
+    }, 120);
+  };
+
+  private _onTrackPointerDown = (e: PointerEvent): void => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    if (isInteractiveMediaTarget(e)) return;
+    const track = this._trackEl;
+    if (!track) return;
+
+    this._mouseDragging = true;
+    this._mouseMoved = false;
+    this._mouseStartX = e.clientX;
+    this._mouseStartScroll = track.scrollLeft;
+    track.classList.add('is-mouse-dragging');
+
+    window.addEventListener('pointermove', this._onMouseMove, { passive: true });
+    window.addEventListener('pointerup', this._onMouseUp, { passive: true });
+    window.addEventListener('pointercancel', this._onMouseUp, { passive: true });
+  };
+
+  private _onMouseMove = (e: PointerEvent): void => {
+    if (!this._mouseDragging || !this._trackEl) return;
+    const dx = e.clientX - this._mouseStartX;
+    if (Math.abs(dx) > 6) this._mouseMoved = true;
+    if (this._mouseMoved) {
+      this._trackEl.scrollLeft = this._mouseStartScroll - dx;
+    }
+  };
+
+  private _onMouseUp = (): void => {
+    if (!this._mouseDragging) return;
+    this._mouseDragging = false;
+    window.removeEventListener('pointermove', this._onMouseMove);
+    window.removeEventListener('pointerup', this._onMouseUp);
+    window.removeEventListener('pointercancel', this._onMouseUp);
+
+    const track = this._trackEl;
+    if (!track) return;
+    track.classList.remove('is-mouse-dragging');
+
+    if (this._mouseMoved) {
+      this._measureStride();
+      const count = this._resolveActivePlayers().length;
+      if (this._stride > 0 && count > 1) {
+        const targetIdx = clamp(Math.round(track.scrollLeft / this._stride), 0, count - 1);
+        this.goToSlide(targetIdx, false);
+      }
+      const blockClick = (ev: MouseEvent) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+      };
+      track.addEventListener('click', blockClick, { capture: true, once: true });
+      window.setTimeout(() => {
+        track.removeEventListener('click', blockClick, { capture: true });
+      }, 60);
+    }
+  };
+
   protected updated(): void {
+    const activePlayers = this._resolveActivePlayers();
+    const isMulti = activePlayers.length > 1;
+    if (isMulti && this._activeSlideIdx >= activePlayers.length) {
+      const clamped = Math.max(0, activePlayers.length - 1);
+      this._activeSlideIdx = clamped;
+      this._activeEntityId = activePlayers[clamped];
+      requestAnimationFrame(() => this.goToSlide(clamped, true));
+    }
+
     const entity = this._entity;
     if (entity && !this._scrubbing && this._scrubPct !== null) {
       const curPos = `${entity.attributes.media_position ?? ''}|${entity.attributes.media_position_updated_at ?? ''}`;
@@ -246,29 +541,28 @@ export class M3EMediaPlayerCard extends LitElement {
         this._scrubPct = null;
       }
     }
-    const isPlaying = entity?.state === 'playing';
-    const hasDuration = typeof entity?.attributes.media_duration === 'number' &&
-      (entity.attributes.media_duration as number) > 0;
 
-    if (isPlaying && hasDuration && !this._scrubbing) {
+    const slideIds = isMulti ? activePlayers : [this._currentEntityId].filter(Boolean);
+    const anyPlayingWithDuration = slideIds.some((eid) => {
+      const ent = this.hass?.states[eid];
+      const dur = ent?.attributes.media_duration;
+      return ent?.state === 'playing' && typeof dur === 'number' && dur > 0;
+    });
+
+    if (anyPlayingWithDuration && !this._scrubbing) {
       this._startTicker();
     } else {
       this._stopTicker();
     }
 
-    const artwork = this._artworkUrl;
-    if (artwork !== this._lastArtworkUrl) {
-      this._lastArtworkUrl = artwork;
-      if (artwork && this._config?.dynamic_color !== false) {
-        void extractArtworkPalette(artwork).then((pal) => {
-          if (this._lastArtworkUrl === artwork) {
-            this._palette = pal;
-          }
-        });
-      } else {
-        this._palette = null;
-      }
+    for (const eid of slideIds) {
+      const art = this._getArtworkUrlFor(this.hass?.states[eid]);
+      if (art) this._ensurePalette(art);
     }
+
+    const clampedIdx = isMulti ? clamp(this._activeSlideIdx, 0, activePlayers.length - 1) : 0;
+    const curArt = this._getArtworkUrlFor(this._entity);
+    this._syncIndicator(activePlayers.length, clampedIdx, Boolean(curArt));
   }
 
   private _startTicker(): void {
@@ -286,6 +580,11 @@ export class M3EMediaPlayerCard extends LitElement {
   }
 
   private get _currentEntityId(): string {
+    const activePlayers = this._resolveActivePlayers();
+    if (activePlayers.length > 1) {
+      const idx = clamp(this._activeSlideIdx, 0, activePlayers.length - 1);
+      return activePlayers[idx];
+    }
     return this._activeEntityId || this._config?.entity || '';
   }
 
@@ -294,25 +593,13 @@ export class M3EMediaPlayerCard extends LitElement {
     return this.hass.states[this._currentEntityId];
   }
 
-  private get _artworkUrl(): string {
-    const entity = this._entity;
-    const st = String(entity?.state ?? '').toLowerCase();
-    if (!entity || st === 'off' || st === 'idle' || st === 'unavailable' || st === 'unknown') {
-      return '';
-    }
-    return String(
-      entity.attributes.entity_picture_local || entity.attributes.entity_picture || '',
-    ).trim();
-  }
-
-  private get _duration(): number {
-    const d = this._entity?.attributes.media_duration;
+  private _durationFor(entity?: HassEntity): number {
+    const d = entity?.attributes.media_duration;
     return typeof d === 'number' && d > 0 ? d : 0;
   }
 
-  private get _currentPosition(): number {
-    const entity = this._entity;
-    const duration = this._duration;
+  private _positionFor(entity?: HassEntity): number {
+    const duration = this._durationFor(entity);
     if (!entity || duration <= 0) return 0;
 
     const basePos =
@@ -332,40 +619,41 @@ export class M3EMediaPlayerCard extends LitElement {
     return Math.max(0, Math.min(duration, basePos));
   }
 
-  private get _progressPct(): number {
-    if (this._scrubPct !== null) return this._scrubPct;
-    const dur = this._duration;
-    if (dur <= 0) return 0;
-    return Math.max(0, Math.min(100, (this._currentPosition / dur) * 100));
-  }
-
-  private _callService(service: string, data: Record<string, unknown> = {}, e?: Event): void {
+  private _callServiceFor(
+    entityId: string,
+    service: string,
+    data: Record<string, unknown> = {},
+    e?: Event,
+  ): void {
     e?.stopPropagation();
-    if (!this.hass || !this._currentEntityId) return;
+    if (!this.hass || !entityId) return;
     this.hass.callService('media_player', service, {
-      entity_id: this._currentEntityId,
+      entity_id: entityId,
       ...data,
     });
   }
 
-  private _onCardClick(): void {
+  private _onCardClickFor(entityId: string, cardEl?: HTMLElement | null): void {
     if (!this._config || this._config.tap_action === 'none') return;
+    this._activeEntityId = entityId;
     if (this._config.tap_action === 'more-info') {
       this.dispatchEvent(
         new CustomEvent('hass-more-info', {
-          detail: { entityId: this._currentEntityId },
+          detail: { entityId },
           bubbles: true,
           composed: true,
         }),
       );
       return;
     }
-    void this._popupEl?.open(this._cardEl?.getBoundingClientRect(), false);
+    void this._popupEl?.open((cardEl ?? this._cardEl)?.getBoundingClientRect(), false);
   }
 
-  private _onDeviceChipClick(e: Event): void {
+  private _onDeviceChipClickFor(entityId: string, e: Event): void {
     e.stopPropagation();
-    void this._popupEl?.open(this._cardEl?.getBoundingClientRect(), true);
+    this._activeEntityId = entityId;
+    const cardEl = (e.currentTarget as HTMLElement | null)?.closest('.media-player-card') as HTMLElement | null;
+    void this._popupEl?.open((cardEl ?? this._cardEl)?.getBoundingClientRect(), true);
   }
 
   /* Scrubbing handled natively by <m3e-linear-progress> */
@@ -374,18 +662,19 @@ export class M3EMediaPlayerCard extends LitElement {
     return renderMediaBrandBadge(this.hass, entity);
   }
 
-  protected render() {
+  private _renderPlayerCard(entityId: string, isMulti: boolean) {
     if (!this._config) return nothing;
-    const entity = this._entity;
+    const entity = this.hass?.states[entityId];
     const stateStr = String(entity?.state ?? 'unavailable').toLowerCase();
     const isUnavailable = !entity || stateStr === 'unavailable' || stateStr === 'unknown';
     const isPlaying = stateStr === 'playing';
     const isInactive = isUnavailable || stateStr === 'off' || stateStr === 'idle';
+    const isPrimaryEntity = entityId === this._config.entity;
 
     const deviceName =
-      this._config.name?.trim() ||
+      (isPrimaryEntity ? this._config.name?.trim() : '') ||
       (entity?.attributes.friendly_name as string | undefined) ||
-      this._config.entity;
+      entityId;
     const activeSource = String(entity?.attributes.source ?? '').trim();
     const chipLabel = activeSource || deviceName;
     const mediaTitle =
@@ -396,43 +685,52 @@ export class M3EMediaPlayerCard extends LitElement {
       String(entity?.attributes.media_album_name ?? '').trim() ||
       (isUnavailable ? 'Non disponibile' : isInactive ? 'Nessuna riproduzione' : deviceName);
 
-    const artwork = this._artworkUrl;
-    const pct = this._progressPct;
-    const duration = this._duration;
+    const artwork = this._getArtworkUrlFor(entity);
+    const duration = this._durationFor(entity);
+    const curPos = this._positionFor(entity);
+    const isCurrentSlide = entityId === this._currentEntityId;
+    const scrubPct = isCurrentSlide ? this._scrubPct : null;
+    const isScrubbingThis = isCurrentSlide && this._scrubbing;
+    const pct =
+      scrubPct !== null
+        ? scrubPct
+        : duration > 0
+          ? Math.max(0, Math.min(100, (curPos / duration) * 100))
+          : 0;
     const features = Number(entity?.attributes.supported_features ?? 0);
     const canPrev = !isUnavailable && (features === 0 || (features & SUPPORT_PREVIOUS) !== 0);
     const canNext = !isUnavailable && (features === 0 || (features & SUPPORT_NEXT) !== 0);
     const canSeek = !isUnavailable && duration > 0 && (features === 0 || (features & SUPPORT_SEEK) !== 0);
 
-    // Wavy active indicator flows only during playing and flattens smoothly when paused or scrubbing
-    const isWavy = isPlaying && !this._scrubbing && duration > 0;
-    const displaySec =
-      this._scrubPct !== null ? (this._scrubPct / 100) * duration : this._currentPosition;
+    const isWavy = isPlaying && !isScrubbingThis && duration > 0;
+    const displaySec = scrubPct !== null ? (scrubPct / 100) * duration : curPos;
 
-    const paletteStyle = this._palette
-      ? `--mp-scrim: ${this._palette.scrim}; --mp-accent: ${this._palette.accent}; --mp-on-accent: ${this._palette.onAccent};`
+    const pal = artwork ? this._palettes.get(artwork) ?? null : null;
+    const paletteStyle = pal
+      ? `--mp-scrim: ${pal.scrim}; --mp-accent: ${pal.accent}; --mp-on-accent: ${pal.onAccent};`
       : '';
 
     return html`
       <ha-card
-        class="media-player-card is-wide-card ${isPlaying ? 'is-playing' : 'is-paused'} ${artwork ? 'has-artwork' : 'no-artwork'} ${this._pressed ? 'is-pressed' : ''} ${isUnavailable ? 'is-unavailable' : ''}"
+        class="media-player-card is-wide-card ${isPlaying ? 'is-playing' : 'is-paused'} ${artwork ? 'has-artwork' : 'no-artwork'} ${this._pressed && isCurrentSlide ? 'is-pressed' : ''} ${isUnavailable ? 'is-unavailable' : ''} ${isMulti ? 'is-multi-slide' : ''}"
+        data-entity-id=${entityId}
         style=${paletteStyle}
         role="button"
         tabindex="0"
         aria-label="${mediaTitle}, ${mediaArtist}"
         @pointerdown=${(e: PointerEvent) => {
           if (isUnavailable || (e.pointerType === 'mouse' && e.button !== 0)) return;
-          if ((e.target as HTMLElement | null)?.closest('button, [role="slider"]')) return;
+          if ((e.target as HTMLElement | null)?.closest('button, [role="slider"], .mp-progress-wrap')) return;
           this._pressed = true;
         }}
         @pointerup=${() => (this._pressed = false)}
         @pointerleave=${() => (this._pressed = false)}
         @pointercancel=${() => (this._pressed = false)}
-        @click=${() => this._onCardClick()}
+        @click=${(e: MouseEvent) => this._onCardClickFor(entityId, e.currentTarget as HTMLElement)}
         @keydown=${(e: KeyboardEvent) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            this._onCardClick();
+            this._onCardClickFor(entityId, e.currentTarget as HTMLElement);
           }
         }}
       >
@@ -443,14 +741,14 @@ export class M3EMediaPlayerCard extends LitElement {
         <div class="bg-scrim" aria-hidden="true"></div>
 
         <div class="card-content">
-          <!-- Top Row: Output Device Chip with Integration Badge -->
-          <div class="top-row">
+          <!-- Top Row: Output Device Chip with Integration Badge (top-left reserved for dots when multi) -->
+          <div class="top-row ${isMulti ? 'has-multi-dots' : ''}">
             ${this._config.show_device_chip !== false
               ? html`
                   <button
                     type="button"
                     class="device-chip"
-                    @click=${(e: Event) => this._onDeviceChipClick(e)}
+                    @click=${(e: Event) => this._onDeviceChipClickFor(entityId, e)}
                   >
                     ${this._renderAppBadge(entity)}
                     <span>${chipLabel}</span>
@@ -459,7 +757,7 @@ export class M3EMediaPlayerCard extends LitElement {
               : nothing}
           </div>
 
-          <!-- Middle Row: Bold Typography + Shape-Morphing Play/Pause -->
+          <!-- Middle Row: Bold Typography + Shape & Icon Morphing Play/Pause -->
           <div class="mid-row">
             <div class="track-meta">
               <div class="track-title">${mediaTitle}</div>
@@ -470,29 +768,26 @@ export class M3EMediaPlayerCard extends LitElement {
               type="button"
               class="play-fab ${isPlaying ? 'is-playing' : 'is-paused'}"
               aria-label=${isPlaying ? 'Pausa' : 'Riproduci'}
+              aria-pressed=${String(isPlaying)}
               ?disabled=${isUnavailable}
+              @pointerdown=${m3ePress}
               @click=${(e: Event) => {
                 this._pending.start('play', String(entity?.state ?? ''));
-                this._callService('media_play_pause', {}, e);
+                this._callServiceFor(entityId, 'media_play_pause', {}, e);
               }}
             >
-              ${this._pending.isPending('play')
+              ${this._pending.isPending('play') && isCurrentSlide
                 ? html`<m3e-loading-indicator size="24"></m3e-loading-indicator>`
-                : isPlaying
-                  ? html`
-                      <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <rect x="6.5" y="5" width="3.8" height="14" rx="1.6" fill="currentColor" />
-                        <rect x="13.7" y="5" width="3.8" height="14" rx="1.6" fill="currentColor" />
-                      </svg>
-                    `
-                  : html`
-                      <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path
-                          fill="currentColor"
-                          d="M8 5.8v12.4c0 .86.94 1.38 1.66.92l9.7-6.2a1.09 1.09 0 0 0 0-1.84l-9.7-6.2C8.94 4.42 8 4.94 8 5.8Z"
-                        />
-                      </svg>
-                    `}
+                : html`
+                    <svg
+                      class="play-pause-svg ${isPlaying ? 'is-playing' : 'is-paused'}"
+                      viewBox="0 0 24 24"
+                      aria-hidden="true"
+                    >
+                      <path class="pp-half is-left" d=${isPlaying ? PAUSE_LEFT_D : PLAY_LEFT_D}></path>
+                      <path class="pp-half is-right" d=${isPlaying ? PAUSE_RIGHT_D : PLAY_RIGHT_D}></path>
+                    </svg>
+                  `}
             </button>
           </div>
 
@@ -503,15 +798,20 @@ export class M3EMediaPlayerCard extends LitElement {
               class="transport-btn is-prev"
               aria-label="Traccia precedente"
               ?disabled=${!canPrev}
-              @click=${(e: Event) => this._callService('media_previous_track', {}, e)}
+              @click=${(e: Event) => this._callServiceFor(entityId, 'media_previous_track', {}, e)}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path fill="currentColor" d="M6 6h2v12H6V6Zm3.5 6 8.5 6V6l-8.5 6Z" />
               </svg>
             </button>
 
-            <div class="mp-progress-wrap" @click=${(e: Event) => e.stopPropagation()}>
-              ${this._scrubbing && duration > 0
+            <div
+              class="mp-progress-wrap"
+              @click=${(e: Event) => e.stopPropagation()}
+              @pointerdown=${(e: Event) => e.stopPropagation()}
+              @touchstart=${(e: Event) => e.stopPropagation()}
+            >
+              ${isScrubbingThis && duration > 0
                 ? html`
                     <span class="scrub-badge" style="left: ${pct}%;">
                       ${formatClock(displaySec)} / ${formatClock(duration)}
@@ -528,6 +828,7 @@ export class M3EMediaPlayerCard extends LitElement {
                 .showStopIndicator=${true}
                 @m3e-progress-input=${(e: CustomEvent<{ ratio: number }>) => {
                   if (!canSeek) return;
+                  this._activeEntityId = entityId;
                   this._scrubbing = true;
                   this._scrubPct = e.detail.ratio * 100;
                 }}
@@ -536,7 +837,7 @@ export class M3EMediaPlayerCard extends LitElement {
                   this._scrubPct = null;
                   if (!canSeek) return;
                   const targetSec = Math.max(0, Math.min(duration, e.detail.value));
-                  this._callService('media_seek', { seek_position: targetSec });
+                  this._callServiceFor(entityId, 'media_seek', { seek_position: targetSec });
                 }}
               ></m3e-linear-progress>
             </div>
@@ -546,7 +847,7 @@ export class M3EMediaPlayerCard extends LitElement {
               class="transport-btn is-next"
               aria-label="Traccia successiva"
               ?disabled=${!canNext}
-              @click=${(e: Event) => this._callService('media_next_track', {}, e)}
+              @click=${(e: Event) => this._callServiceFor(entityId, 'media_next_track', {}, e)}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path fill="currentColor" d="M16 6h2v12h-2V6ZM6 18l8.5-6L6 6v12Z" />
@@ -555,16 +856,58 @@ export class M3EMediaPlayerCard extends LitElement {
           </div>
         </div>
       </ha-card>
+    `;
+  }
+
+  protected render() {
+    if (!this._config) return nothing;
+    const activePlayers = this._resolveActivePlayers();
+    const isMulti = activePlayers.length > 1;
+    const singleEntityId =
+      activePlayers.length === 1 ? activePlayers[0] : this._activeEntityId || this._config.entity;
+
+    return html`
+      ${isMulti
+        ? html`
+            <div class="mp-carousel-shell">
+              <div
+                class="mp-indicator-mount"
+                aria-label="Selezione media player attivo"
+                @click=${(e: Event) => e.stopPropagation()}
+                @pointerdown=${(e: Event) => e.stopPropagation()}
+              ></div>
+              <div
+                class="mp-swipe-track"
+                @scroll=${this._onTrackScroll}
+                @pointerdown=${this._onTrackPointerDown}
+              >
+                ${activePlayers.map(
+                  (eid) => html`
+                    <div class="mp-swipe-slide" data-entity-id=${eid}>
+                      ${this._renderPlayerCard(eid, true)}
+                    </div>
+                  `,
+                )}
+              </div>
+            </div>
+          `
+        : this._renderPlayerCard(singleEntityId, false)}
 
       <m3e-media-popup
         .hass=${this.hass}
         .entityId=${this._currentEntityId}
-        .playerIds=${[this._config.entity, ...(this._config.entities ?? [])].filter(Boolean)}
+        .playerIds=${this._allConfiguredEntityIds()}
         .progressStyle=${this._config.progress_style === 'flat' ? 'flat' : 'wavy'}
         .headerConfig=${this._config.header}
         .fullscreen=${Boolean(this._config.popup_fullscreen)}
         @m3e-player-selected=${(e: CustomEvent<{ entityId: string }>) => {
-          this._activeEntityId = e.detail.entityId;
+          const nextId = e.detail.entityId;
+          this._activeEntityId = nextId;
+          const curActive = this._resolveActivePlayers();
+          const idx = curActive.indexOf(nextId);
+          if (curActive.length > 1 && idx >= 0) {
+            this.goToSlide(idx, true);
+          }
         }}
       ></m3e-media-popup>
     `;
@@ -583,8 +926,59 @@ export class M3EMediaPlayerCard extends LitElement {
       }
 
       /* =====================================================================
-         1. FULL-BLEED EXPRESSIVE MEDIA CARD
+         1. FULL-BLEED EXPRESSIVE MEDIA CARD + MULTI-PLAYER SWIPE CAROUSEL
          ===================================================================== */
+      .mp-carousel-shell {
+        position: relative;
+        width: 100%;
+        border-radius: 28px;
+        overflow: hidden;
+      }
+
+      .mp-indicator-mount {
+        position: absolute;
+        top: 14px;
+        left: 14px;
+        z-index: 4;
+        display: inline-flex;
+        align-items: center;
+        min-height: 26px;
+        padding: 0 4px;
+        border-radius: 9999px;
+        pointer-events: auto;
+      }
+
+      .mp-swipe-track {
+        display: flex;
+        flex-direction: row;
+        width: 100%;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scroll-snap-type: x mandatory;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+        touch-action: pan-y;
+      }
+
+      .mp-swipe-track::-webkit-scrollbar {
+        display: none;
+      }
+
+      .mp-swipe-track.is-mouse-dragging {
+        scroll-snap-type: none;
+        user-select: none;
+        cursor: grabbing;
+      }
+
+      .mp-swipe-slide {
+        flex: 0 0 100%;
+        width: 100%;
+        min-width: 100%;
+        scroll-snap-align: start;
+        scroll-snap-stop: always;
+        box-sizing: border-box;
+      }
+
       .media-player-card {
         --mp-scrim: #181920;
         --mp-accent: var(--md-sys-color-primary-container, #e4e0de);
@@ -710,7 +1104,12 @@ export class M3EMediaPlayerCard extends LitElement {
         display: flex;
         align-items: center;
         justify-content: flex-end;
+        min-height: 28px;
         gap: 12px;
+      }
+
+      .top-row.has-multi-dots .device-chip {
+        max-width: calc(100% - 92px);
       }
 
       .app-badge {
@@ -851,8 +1250,10 @@ export class M3EMediaPlayerCard extends LitElement {
         text-overflow: ellipsis;
       }
 
-      /* M3 Expressive Shape Morphing: Playing = Squircle (18px), Paused = Full Circle (50%) */
+      /* M3 Expressive Shape & Icon Morphing: Playing = Squircle (16px), Paused = Full Circle (50%) */
       .play-fab {
+        position: relative;
+        overflow: hidden;
         flex: 0 0 58px;
         width: 58px;
         height: 58px;
@@ -865,15 +1266,15 @@ export class M3EMediaPlayerCard extends LitElement {
         cursor: pointer;
         padding: 0;
         transition:
-          border-radius var(--m3e-spring-bouncy),
-          background-color 360ms cubic-bezier(0.2, 0, 0, 1),
-          color 360ms cubic-bezier(0.2, 0, 0, 1),
+          border-radius 280ms cubic-bezier(0.34, 1.56, 0.64, 1),
+          background-color 300ms cubic-bezier(0.2, 0, 0, 1),
+          color 300ms cubic-bezier(0.2, 0, 0, 1),
           transform var(--m3e-spring-spatial-fast);
         -webkit-tap-highlight-color: transparent;
       }
 
       .play-fab.is-playing {
-        border-radius: 18px;
+        border-radius: 16px;
       }
 
       .play-fab:active:not(:disabled) {
@@ -894,6 +1295,37 @@ export class M3EMediaPlayerCard extends LitElement {
       .play-fab svg {
         width: 26px;
         height: 26px;
+      }
+
+      .play-pause-svg .pp-half {
+        fill: currentColor;
+        stroke: currentColor;
+        stroke-width: 1.2;
+        stroke-linejoin: round;
+        transition: d 280ms cubic-bezier(0.2, 0, 0, 1);
+      }
+
+      .play-pause-svg.is-paused .pp-half.is-left {
+        d: path("M 7.5 5.2 L 13.5 8.6 L 13.5 15.4 L 7.5 18.8 Z");
+      }
+
+      .play-pause-svg.is-paused .pp-half.is-right {
+        d: path("M 13.5 8.6 L 19.5 12 L 19.5 12 L 13.5 15.4 Z");
+      }
+
+      .play-pause-svg.is-playing .pp-half.is-left {
+        d: path("M 6.5 5.5 L 10.2 5.5 L 10.2 18.5 L 6.5 18.5 Z");
+      }
+
+      .play-pause-svg.is-playing .pp-half.is-right {
+        d: path("M 13.8 5.5 L 17.5 5.5 L 17.5 18.5 L 13.8 18.5 Z");
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .play-fab,
+        .play-pause-svg .pp-half {
+          transition: none;
+        }
       }
 
       /* =====================================================================

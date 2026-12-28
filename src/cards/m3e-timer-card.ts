@@ -1559,11 +1559,17 @@ export class M3eTimerCard extends LitElement {
 
     const remainingText = isUnavailable ? '--:--' : formatTimerDisplay(timer.remainingSec);
     const isLongTime = remainingText.length > 5;
+    const isLarge = cardSize === 'large';
+    const isCompactViewport =
+      typeof window !== 'undefined' && window.matchMedia('(max-width: 600px)').matches;
+    const largeRingSize = isCompactViewport ? 54 : 60;
     const slideWidthClass = isSingleFull
       ? 'is-full'
-      : isLongTime || title.length > 12
-        ? 'is-slide-wide'
-        : 'is-slide-compact';
+      : isLarge
+        ? 'is-large-dynamic'
+        : isLongTime || title.length > 12
+          ? 'is-slide-wide'
+          : 'is-slide-compact';
 
     return html`
       <div class="carousel-slide ${slideWidthClass}">
@@ -1586,52 +1592,99 @@ export class M3eTimerCard extends LitElement {
         >
           <div class="state-layer" aria-hidden="true"></div>
 
-          <div class="pasta-layout">
-            <div class="pasta-left">
-              <div class="title-wrap">
-                ${this._renderLeadingIcon(timer, isSingleFull)}
-                <span class="title">${title}</span>
-              </div>
-              <div class="time-value ${isLongTime ? 'is-long' : ''}">
-                ${remainingText}
-              </div>
-              ${footerText ? html`<div class="footer">${footerText}</div>` : nothing}
-            </div>
+          ${isLarge
+            ? html`
+                <div class="large-layout">
+                  <div class="large-header">
+                    ${this._renderLeadingIcon(timer, isSingleFull)}
+                    <span class="title">${title}</span>
+                  </div>
 
-            <div class="pasta-right">
-              <div class="m3-progress-ring">
-                <svg class="ring-svg" viewBox="0 0 100 100" aria-hidden="true">
-                  ${trackPath
-                    ? svg`<path class="ring-track" d=${trackPath}></path>`
-                    : nothing}
-                  ${activePath
-                    ? svg`<path
-                        class="ring-progress ${useWavy ? 'ring-progress-wavy' : ''}"
-                        d=${activePath}
-                        data-active=${useWavy && isActive ? '1' : '0'}
-                        data-sweep=${sweepDeg.toFixed(2)}
-                      ></path>`
-                    : nothing}
-                </svg>
+                  <div class="large-body">
+                    <div class="large-left">
+                      <div class="time-value ${isLongTime ? 'is-long' : ''}">
+                        ${remainingText}
+                      </div>
+                      ${footerText ? html`<div class="footer">${footerText}</div>` : nothing}
+                    </div>
 
-                ${canAct
-                  ? html`
-                      <button
-                        type="button"
-                        class="ring-center-btn"
-                        ?disabled=${isUnavailable}
-                        aria-label=${actionLabel}
-                        @click=${(e: Event) => this._handlePrimaryAction(e, timer)}
+                    <div class="large-right">
+                      <m3e-circular-progress
+                        class="large-ring-progress"
+                        .value=${Math.round(progress * 1000) / 10}
+                        .max=${100}
+                        .size=${largeRingSize}
+                        thickness="medium"
+                        .strokeWidth=${5.5}
                       >
-                        ${isPending
-                          ? html`<m3e-loading-indicator size="20" variant="default"></m3e-loading-indicator>`
-                          : html`<ha-icon .icon=${actionIcon}></ha-icon>`}
-                      </button>
-                    `
-                  : nothing}
-              </div>
-            </div>
-          </div>
+                        ${canAct
+                          ? html`
+                              <button
+                                type="button"
+                                class="ring-center-btn"
+                                ?disabled=${isUnavailable}
+                                aria-label=${actionLabel}
+                                @click=${(e: Event) => this._handlePrimaryAction(e, timer)}
+                              >
+                                ${isPending
+                                  ? html`<m3e-loading-indicator size="18" variant="default"></m3e-loading-indicator>`
+                                  : html`<ha-icon .icon=${actionIcon}></ha-icon>`}
+                              </button>
+                            `
+                          : nothing}
+                      </m3e-circular-progress>
+                    </div>
+                  </div>
+                </div>
+              `
+            : html`
+                <div class="pasta-layout">
+                  <div class="pasta-left">
+                    <div class="title-wrap">
+                      ${this._renderLeadingIcon(timer, isSingleFull)}
+                      <span class="title">${title}</span>
+                    </div>
+                    <div class="time-value ${isLongTime ? 'is-long' : ''}">
+                      ${remainingText}
+                    </div>
+                    ${footerText ? html`<div class="footer">${footerText}</div>` : nothing}
+                  </div>
+
+                  <div class="pasta-right">
+                    <div class="m3-progress-ring">
+                      <svg class="ring-svg" viewBox="0 0 100 100" aria-hidden="true">
+                        ${trackPath
+                          ? svg`<path class="ring-track" d=${trackPath}></path>`
+                          : nothing}
+                        ${activePath
+                          ? svg`<path
+                              class="ring-progress ${useWavy ? 'ring-progress-wavy' : ''}"
+                              d=${activePath}
+                              data-active=${useWavy && isActive ? '1' : '0'}
+                              data-sweep=${sweepDeg.toFixed(2)}
+                            ></path>`
+                          : nothing}
+                      </svg>
+
+                      ${canAct
+                        ? html`
+                            <button
+                              type="button"
+                              class="ring-center-btn"
+                              ?disabled=${isUnavailable}
+                              aria-label=${actionLabel}
+                              @click=${(e: Event) => this._handlePrimaryAction(e, timer)}
+                            >
+                              ${isPending
+                                ? html`<m3e-loading-indicator size="20" variant="default"></m3e-loading-indicator>`
+                                : html`<ha-icon .icon=${actionIcon}></ha-icon>`}
+                            </button>
+                          `
+                        : nothing}
+                    </div>
+                  </div>
+                </div>
+              `}
         </ha-card>
       </div>
     `;
@@ -2086,6 +2139,20 @@ export class M3eTimerCard extends LitElement {
         width: clamp(256px, 80%, 320px);
       }
 
+      .carousel-slide.is-large-dynamic {
+        flex: 0 0 auto;
+        width: max-content;
+        min-width: 204px;
+        max-width: 340px;
+      }
+
+      @media (max-width: 600px) {
+        .carousel-slide.is-large-dynamic {
+          min-width: 184px;
+          max-width: min(308px, calc(100vw - 44px));
+        }
+      }
+
       .carousel-slide.is-add-slot {
         width: 58px;
         flex: 0 0 58px;
@@ -2410,39 +2477,157 @@ export class M3eTimerCard extends LitElement {
       }
 
       ha-card.timer-root.size-large {
-        padding: 20px 22px;
-        min-height: 152px;
+        container-type: normal;
+        padding: 18px 20px;
+        min-height: 124px;
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+      }
+
+      ha-card.timer-root.size-large .large-layout {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 10px;
+        width: 100%;
+        min-width: 0;
+      }
+
+      ha-card.timer-root.size-large .large-header {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        width: 100%;
+        min-width: 0;
       }
 
       ha-card.timer-root.size-large .leading-icon {
-        --mdc-icon-size: 22px;
+        flex: 0 0 auto;
+        --mdc-icon-size: 20px;
       }
 
       ha-card.timer-root.size-large .title {
-        font-size: 17px;
+        flex: 1 1 auto;
+        min-width: 0;
+        font-size: 15px;
+        font-weight: 500;
+        line-height: 20px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      ha-card.timer-root.size-large .large-body {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        width: 100%;
+        min-width: 0;
+      }
+
+      ha-card.timer-root.size-large .large-left {
+        flex: 0 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
       }
 
       ha-card.timer-root.size-large .time-value {
-        font-size: clamp(36px, 20cqi, 60px);
+        font-size: 38px;
+        font-weight: 600;
+        line-height: 1.05;
+        letter-spacing: -0.025em;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        overflow: visible;
       }
 
       ha-card.timer-root.size-large .time-value.is-long {
-        font-size: clamp(28px, 15cqi, 44px);
+        font-size: 34px;
+        letter-spacing: -0.03em;
       }
 
-      ha-card.timer-root.size-large .m3-progress-ring {
-        width: 88px;
-        height: 88px;
+      ha-card.timer-root.size-large .footer {
+        font-size: 13px;
+        line-height: 1.25;
+        white-space: nowrap;
+        overflow: visible;
+        text-overflow: clip;
       }
 
-      ha-card.timer-root.size-large .ring-track,
-      ha-card.timer-root.size-large .ring-progress {
-        stroke-width: 8;
+      ha-card.timer-root.size-large .large-right {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
       }
 
-      ha-card.timer-root.size-large .ring-center-btn ha-icon,
-      ha-card.timer-root.size-large .ring-center-icon ha-icon {
-        --mdc-icon-size: 32px;
+      ha-card.timer-root.size-large .large-ring-progress {
+        --m3e-circular-progress-color: var(--md-sys-color-primary);
+        --m3e-circular-progress-track: var(--md-sys-color-surface-container-highest);
+      }
+
+      ha-card.timer-root.size-large.is-active .large-ring-progress {
+        --m3e-circular-progress-color: var(--md-sys-color-on-primary-container);
+        --m3e-circular-progress-track: color-mix(
+          in srgb,
+          var(--md-sys-color-on-primary-container) 18%,
+          transparent
+        );
+      }
+
+      ha-card.timer-root.size-large.is-paused .large-ring-progress {
+        --m3e-circular-progress-color: var(--md-sys-color-tertiary);
+      }
+
+      ha-card.timer-root.size-large.is-ringing .large-ring-progress {
+        --m3e-circular-progress-color: var(--md-sys-color-error);
+      }
+
+      ha-card.timer-root.size-large .ring-center-btn {
+        position: static;
+        width: 34px;
+        height: 34px;
+      }
+
+      ha-card.timer-root.size-large .ring-center-btn ha-icon {
+        --mdc-icon-size: 20px;
+      }
+
+      @media (max-width: 600px) {
+        ha-card.timer-root.size-large {
+          padding: 15px 16px;
+          min-height: 112px;
+        }
+
+        ha-card.timer-root.size-large .large-body {
+          gap: 14px;
+        }
+
+        ha-card.timer-root.size-large .time-value {
+          font-size: 32px;
+        }
+
+        ha-card.timer-root.size-large .time-value.is-long {
+          font-size: 28px;
+        }
+
+        ha-card.timer-root.size-large .footer {
+          font-size: 12.5px;
+        }
+
+        ha-card.timer-root.size-large .ring-center-btn {
+          width: 30px;
+          height: 30px;
+        }
+
+        ha-card.timer-root.size-large .ring-center-btn ha-icon {
+          --mdc-icon-size: 18px;
+        }
       }
 
       .reset-mini-btn {

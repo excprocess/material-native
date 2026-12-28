@@ -392,7 +392,7 @@ test('Plant Popup Thresholds uses single range m3e-slider & editor exposes slide
 
   const plantCheck = await page.evaluate(() => {
     const popup = document.getElementById('plant-pop')!;
-    const sliders = Array.from(popup.shadowRoot!.querySelectorAll('.sub-sheet m3e-slider'));
+    const sliders = Array.from(popup.shadowRoot!.querySelectorAll('m3e-sub-sheet m3e-slider, .sub-sheet m3e-slider'));
     const first = sliders[0] as (HTMLElement & {
       mode: string;
       valueStart: number;

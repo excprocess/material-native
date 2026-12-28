@@ -70,6 +70,7 @@ export class M3ESlider extends LitElement {
   private _gestureDecided = false;
   private _gestureAborted = false;
   private _lastEdgeHit: 'min' | 'max' | null = null;
+  private _lastBubbleThumb: 'single' | 'start' | 'end' = 'single';
 
   private readonly _optimistic = new OptimisticStateController<number>(this);
   private readonly _optimisticStart = new OptimisticStateController<number>(this);
@@ -603,13 +604,23 @@ export class M3ESlider extends LitElement {
       : this._keyboardFocus
         ? this._focusedThumb
         : null;
+    if (activeBubbleThumb) {
+      this._lastBubbleThumb = activeBubbleThumb;
+    }
     const bubbleVisible = Boolean(activeBubbleThumb);
+    const displayThumb =
+      activeBubbleThumb ??
+      (isRange
+        ? this._lastBubbleThumb === 'start' || this._lastBubbleThumb === 'end'
+          ? this._lastBubbleThumb
+          : 'start'
+        : 'single');
     const bubblePct =
-      activeBubbleThumb === 'start' ? p1 : activeBubbleThumb === 'end' ? p2 : p;
+      displayThumb === 'start' ? p1 : displayThumb === 'end' ? p2 : p;
     const bubbleVal =
-      activeBubbleThumb === 'start'
+      displayThumb === 'start'
         ? startVal
-        : activeBubbleThumb === 'end'
+        : displayThumb === 'end'
           ? endVal
           : val;
     const bubbleText =

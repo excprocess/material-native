@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
-import { m3eBaseStyles, m3eDialogStyles } from '../styles/m3e-tokens';
+import { m3eBaseStyles } from '../styles/m3e-tokens';
 import type {
   HassEntity,
   HomeAssistant,
@@ -8,17 +8,6 @@ import type {
 } from '../types/home-assistant';
 import { formatLastChanged } from '../utils/time';
 import { getLocale } from '../utils/i18n';
-import {
-  clearSubSheet,
-  closeModalDialog,
-  forceCloseDialog,
-  handoffToNativeDialog,
-  openModalDialog,
-  popSubSheet,
-  pushSubSheet,
-} from '../utils/dialog-motion';
-import { guardDialogTouchMove } from '../utils/scroll-lock';
-import { startSheetDrag } from '../utils/sheet-drag';
 import { onM3ESwitchPointerDown } from '../utils/m3e-switch-drag';
 import {
   clampRangePct,
@@ -29,6 +18,9 @@ import {
   type PlantMetricKey,
   type PlantSensorOverrides,
 } from '../utils/plant-data';
+import './m3e-dialog';
+import type { M3EDialog } from './m3e-dialog';
+import './m3e-sub-sheet';
 import './m3e-history-chart';
 import './m3e-popup-header';
 import './m3e-slider';
@@ -36,8 +28,7 @@ import './m3e-slider';
 /**
  * Reusable Material 3 Expressive Plant Popup (`<m3e-plant-popup>`).
  *
- * Shared by both `m3e-plant-card` (coplanar at-a-glance card)
- * and `m3e-status-card` (`popup_type: 'plant'`).
+ * Shared by `m3e-plant-card`, `m3e-status-card`, and `m3e-status-badge`.
  */
 @customElement('m3e-plant-popup')
 export class M3EPlantPopup extends LitElement {
@@ -49,20 +40,16 @@ export class M3EPlantPopup extends LitElement {
   @property({ type: Boolean }) public fullscreen = false;
 
   @state() private _open = false;
-  @state() private _isClosing = false;
+  @state() private _originRect: DOMRect | null = null;
   @state() private _selectedMetricKey: PlantMetricKey = 'moisture';
   @state() private _subSheetKey: PlantMetricKey | null = null;
-  @state() private _subSheetClosing = false;
+  @state() private _subSheetOpen = false;
   @state() private _dragMinVal: number | null = null;
   @state() private _dragMaxVal: number | null = null;
   @state() private _pendingMin: { entityId: string; value: number; expiresAt: number } | null = null;
   @state() private _pendingMax: { entityId: string; value: number; expiresAt: number } | null = null;
 
-  @query('dialog.m3e-dialog') private _dialogEl?: HTMLDialogElement;
-  @query('.m3e-dialog-surface') private _surfaceEl?: HTMLElement;
-
-  private _subSheetTimer: number | null = null;
-  private _subSheetToken: number | null = null;
+  @query('m3e-dialog') private _dialogEl?: M3EDialog;
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
@@ -71,17 +58,6 @@ export class M3EPlantPopup extends LitElement {
 
   public async open(originRect?: DOMRect | null, initialMetric?: PlantMetricKey): Promise<void> {
     if (!this.plantConfig) return;
-    if (this._open && this._dialogEl?.open) {
-      let isModal = true;
-      try {
-        isModal = this._dialogEl.matches(':modal');
-      } catch {
-        // ignore
-      }
-      if (isModal) return;
-      this._open = false;
-    }
-
     const data = discoverPlantData(this.hass, this.plantConfig);
     if (data.isOffline) return;
 
@@ -89,47 +65,25 @@ export class M3EPlantPopup extends LitElement {
     this._selectedMetricKey =
       initialMetric ?? firstProblem?.key ?? data.metrics[0]?.key ?? 'moisture';
     this._subSheetKey = null;
-    this._subSheetClosing = false;
+    this._subSheetOpen = false;
+    this._originRect = originRect ?? null;
     this._open = true;
-    this._isClosing = false;
-    await this.updateComplete;
-
-    if (this._dialogEl) {
-      openModalDialog(this._dialogEl, this._surfaceEl ?? null, {
-        originRect: originRect ?? null,
-        onRequestClose: () => this.close(),
-        onForceReset: () => this._resetState(),
-      });
-    }
   }
 
   public close(): void {
-    if (!this._dialogEl || this._isClosing) return;
-    this._isClosing = true;
-    clearSubSheet(this._subSheetToken);
-    this._subSheetToken = null;
-    closeModalDialog(this._dialogEl, this._surfaceEl ?? null, () => {
-      this._resetState();
-    });
+    this._open = false;
   }
 
   public forceClose(): void {
-    if (this._subSheetTimer !== null) {
-      window.clearTimeout(this._subSheetTimer);
-      this._subSheetTimer = null;
-    }
-    clearSubSheet(this._subSheetToken);
-    this._subSheetToken = null;
-    forceCloseDialog(this._dialogEl, this._surfaceEl ?? null, () => {
-      this._resetState();
-    });
+    this._dialogEl?.forceClose(() => this._resetState());
+    this._resetState();
   }
 
   private _resetState(): void {
     this._open = false;
-    this._isClosing = false;
+    this._originRect = null;
     this._subSheetKey = null;
-    this._subSheetClosing = false;
+    this._subSheetOpen = false;
     this._dragMinVal = null;
     this._dragMaxVal = null;
     this._pendingMin = null;
@@ -137,51 +91,42 @@ export class M3EPlantPopup extends LitElement {
   }
 
   private _openSubSheet(key: PlantMetricKey): void {
-    if (this._subSheetTimer !== null) {
-      window.clearTimeout(this._subSheetTimer);
-      this._subSheetTimer = null;
-    }
-    this._subSheetClosing = false;
     this._dragMinVal = null;
     this._dragMaxVal = null;
     this._pendingMin = null;
     this._pendingMax = null;
-    if (!this._subSheetKey) {
-      clearSubSheet(this._subSheetToken);
-      this._subSheetToken = pushSubSheet(() => this._closeSubSheet(true));
-    }
     this._subSheetKey = key;
+    this._subSheetOpen = true;
   }
 
-  private _closeSubSheet(fromBack = false): void {
-    if (!this._subSheetKey || this._subSheetClosing) return;
-    if (!fromBack) popSubSheet(this._subSheetToken);
-    this._subSheetToken = null;
-    this._subSheetClosing = true;
-    this._subSheetTimer = window.setTimeout(() => {
-      this._subSheetTimer = null;
-      this._subSheetClosing = false;
-      this._subSheetKey = null;
-    }, 280);
+  private _closeSubSheet(): void {
+    this._subSheetOpen = false;
   }
 
   private _openMoreInfo(entityId: string): void {
     if (!entityId) return;
-    handoffToNativeDialog(
-      this._dialogEl,
-      this._surfaceEl ?? null,
-      () => {
-        this.forceClose();
-      },
-      () => {
-        this.dispatchEvent(
-          new CustomEvent('hass-more-info', {
-            bubbles: true,
-            composed: true,
-            detail: { entityId },
-          }),
-        );
-      },
+    if (this._dialogEl) {
+      this._dialogEl.handoffToNative(
+        () => this._resetState(),
+        () => {
+          this.dispatchEvent(
+            new CustomEvent('hass-more-info', {
+              bubbles: true,
+              composed: true,
+              detail: { entityId },
+            }),
+          );
+        },
+      );
+      return;
+    }
+    this._resetState();
+    this.dispatchEvent(
+      new CustomEvent('hass-more-info', {
+        bubbles: true,
+        composed: true,
+        detail: { entityId },
+      }),
     );
   }
 
@@ -360,7 +305,7 @@ export class M3EPlantPopup extends LitElement {
   }
 
   protected render() {
-    if (!this._open || !this.plantConfig) return nothing;
+    if (!this.plantConfig) return nothing;
     const isIt = getLocale(this.hass) === 'it';
     const plant = discoverPlantData(this.hass, this.plantConfig);
     const isGeneric = plant.backend === 'generic';
@@ -376,51 +321,42 @@ export class M3EPlantPopup extends LitElement {
       ? plant.metrics.find((m) => m.key === this._subSheetKey)
       : undefined;
 
-    const sourceFooter =
-      plant.backend === 'olen'
-        ? 'Olen Plant Monitor'
-        : plant.backend === 'native'
-          ? 'Home Assistant Plant'
-          : isIt
-            ? 'Sensori dedicati'
-            : 'Dedicated sensors';
-
     const showEnvCharts = Boolean(this.plantConfig?.show_env_charts);
     const hasHistoryPane = Boolean(this.showHistory && showEnvCharts && activeMetric?.historyKind);
 
     return html`
-      <dialog
-        class="m3e-dialog ${this.fullscreen ? 'is-fullscreen' : ''} ${hasHistoryPane ? 'is-wide-2pane' : ''} ${subMetric ? 'has-side-pane' : ''}"
-        @click=${(e: MouseEvent) => {
-          if (e.target === this._dialogEl) this.close();
+      <m3e-dialog
+        .open=${this._open}
+        .originRect=${this._originRect}
+        .archetype=${this.fullscreen ? 'fullscreen' : hasHistoryPane ? 'two-pane' : 'single'}
+        .hasSidePane=${this._subSheetOpen}
+        .draggable=${true}
+        @m3e-close=${() => {
+          this._open = false;
         }}
-        @cancel=${(e: Event) => {
-          e.preventDefault();
-          if (this._subSheetKey) this._closeSubSheet();
-          else this.close();
+        @m3e-closed=${() => {
+          this._resetState();
         }}
-        @touchmove=${(e: TouchEvent) => guardDialogTouchMove(e, this._dialogEl)}
       >
-        <div class="m3e-dialog-surface plant-sheet">
-          <m3e-popup-header
-            .hass=${this.hass}
-            .config=${this.headerConfig}
-            .fullscreen=${this.fullscreen}
-            .defaultTitle=${title}
-            .defaultSubtitle=${subParts.join(' · ')}
-            .entityId=${plant.primaryEntityId}
-            @m3e-close=${() => this.close()}
-            @m3e-header-card-action=${(e: CustomEvent<{ action: string }>) => {
-              if (e.detail.action === 'more_info' && plant.primaryEntityId) {
-                this._openMoreInfo(plant.primaryEntityId);
-              }
-            }}
-          ></m3e-popup-header>
+        <m3e-popup-header
+          slot="header"
+          .hass=${this.hass}
+          .config=${this.headerConfig}
+          .fullscreen=${this.fullscreen}
+          .defaultTitle=${title}
+          .defaultSubtitle=${subParts.join(' · ')}
+          .entityId=${plant.primaryEntityId}
+          @m3e-close=${() => this.close()}
+          @m3e-header-card-action=${(e: CustomEvent<{ action: string }>) => {
+            if (e.detail.action === 'more_info' && plant.primaryEntityId) {
+              this._openMoreInfo(plant.primaryEntityId);
+            }
+          }}
+        ></m3e-popup-header>
 
-          <div class="m3e-adaptive-panes">
-            <div class="m3e-pane">
-              <!-- 1. Botanical Health Banner -->
-              <div class="plant-banner ${plant.hasProblem ? 'is-problem' : ''}">
+        <div slot="primary" class="plant-primary-col">
+          <!-- 1. Minimal Botanical Health Summary (no pill container, no checkmark badge) -->
+          <div class="plant-banner ${plant.hasProblem ? 'is-problem' : ''}">
             <div class="banner-photo">
               ${!isGeneric && plant.pictureUrl
                 ? html`<img src=${plant.pictureUrl} alt="" />`
@@ -450,13 +386,6 @@ export class M3EPlantPopup extends LitElement {
                       : 'All readings within optimal range'}
               </span>
             </div>
-            ${!isGeneric
-              ? html`
-                  <div class="banner-badge" aria-hidden="true">
-                    <ha-icon icon=${plant.hasProblem ? 'mdi:alert-outline' : 'mdi:check'}></ha-icon>
-                  </div>
-                `
-              : nothing}
           </div>
 
           <!-- 2. Segmented Sensor List (Range tracks shown only when Olen/HA thresholds exist) -->
@@ -564,72 +493,38 @@ export class M3EPlantPopup extends LitElement {
                 `
               : nothing;
           })()}
-
-          <!-- 4. Compact Shared M3E History Chart -->
-            </div>
-            ${hasHistoryPane && activeMetric?.historyKind
-              ? html`
-                  <div class="m3e-pane">
-                    <m3e-history-chart
-                      .hass=${this.hass}
-                      .entityIds=${[activeMetric.entity.entity_id]}
-                      .metricKind=${activeMetric.historyKind}
-                      .unit=${activeMetric.unit}
-                      .headerTitle=${activeMetric.label}
-                      .compact=${true}
-                    ></m3e-history-chart>
-                  </div>
-                `
-              : nothing}
-          </div>
-
-          <footer class="c-footer">${sourceFooter}</footer>
         </div>
 
-        <!-- Threshold Sub-Sheet (Direct sibling of .m3e-dialog-surface, functional drag handle) -->
-        ${subMetric
+        ${hasHistoryPane && activeMetric?.historyKind
           ? html`
-              <div
-                class="sub-sheet-backdrop m3e-side-pane-backdrop ${this._subSheetClosing ? 'is-closing' : ''}"
-                @click=${() => this._closeSubSheet()}
-              >
-                <div
-                  class="sub-sheet m3e-side-pane ${this._subSheetClosing ? 'is-closing' : ''}"
-                  @click=${(e: Event) => e.stopPropagation()}
-                >
-                  <div
-                    class="sheet-handle-zone"
-                    role="button"
-                    tabindex="0"
-                    aria-label=${isIt ? 'Chiudi' : 'Close'}
-                    @pointerdown=${(e: PointerEvent) => {
-                      const sheet = (e.currentTarget as HTMLElement).closest('.sub-sheet') as HTMLElement | null;
-                      startSheetDrag(e, sheet, () => this._closeSubSheet());
-                    }}
-                    @keydown=${(e: KeyboardEvent) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        this._closeSubSheet();
-                      }
-                    }}
-                  >
-                    <div class="sheet-handle" aria-hidden="true"></div>
-                  </div>
+              <div slot="secondary" class="plant-history-col">
+                <m3e-history-chart
+                  .hass=${this.hass}
+                  .entityIds=${[activeMetric.entity.entity_id]}
+                  .metricKind=${activeMetric.historyKind}
+                  .unit=${activeMetric.unit}
+                  .headerTitle=${activeMetric.label}
+                  .compact=${true}
+                ></m3e-history-chart>
+              </div>
+            `
+          : nothing}
 
-                  <div class="sub-header">
-                    <button
-                      type="button"
-                      class="icon-btn"
-                      aria-label=${isIt ? 'Chiudi' : 'Close'}
-                      @click=${() => this._closeSubSheet()}
-                    >
-                      <ha-icon icon="mdi:close"></ha-icon>
-                    </button>
-                    <span class="sub-title">
-                      ${isIt ? 'Soglie' : 'Thresholds'} · ${subMetric.label}
-                    </span>
-                  </div>
-
+        <!-- Threshold Sub-Sheet (Native <m3e-sub-sheet> inside side-pane slot) -->
+        <m3e-sub-sheet
+          slot="side-pane"
+          .open=${this._subSheetOpen}
+          .sheetTitle=${subMetric ? `${isIt ? 'Soglie' : 'Thresholds'} · ${subMetric.label}` : ''}
+          @m3e-close=${() => this._closeSubSheet()}
+          @m3e-sub-closed=${() => {
+            if (!this._subSheetOpen) {
+              this._subSheetKey = null;
+            }
+          }}
+        >
+          ${subMetric
+            ? html`
+                <div class="sub-thresholds-body">
                   ${(() => {
                     if (
                       subMetric.minEntity &&
@@ -719,25 +614,27 @@ export class M3EPlantPopup extends LitElement {
                       `
                     : nothing}
                 </div>
-              </div>
-            `
-          : nothing}
-      </dialog>
+              `
+            : nothing}
+        </m3e-sub-sheet>
+      </m3e-dialog>
     `;
   }
 
   static styles = [
     m3eBaseStyles,
-    m3eDialogStyles,
     css`
       :host {
         display: contents;
       }
 
-      .dialog-header {
+      .plant-primary-col,
+      .plant-history-col,
+      .sub-thresholds-body {
         display: flex;
-        align-items: center;
-        gap: 12px;
+        flex-direction: column;
+        gap: 14px;
+        min-width: 0;
       }
 
       .icon-btn {
@@ -797,20 +694,18 @@ export class M3EPlantPopup extends LitElement {
         text-overflow: ellipsis;
       }
 
-      /* 1. Botanical Health Banner */
+      /* 1. Minimal Botanical Health Summary (sits directly on dialog surface, no pill container) */
       .plant-banner {
         display: flex;
         align-items: center;
         gap: 14px;
-        padding: 14px;
-        border-radius: 24px;
-        background: var(--md-sys-color-primary-container);
-        color: var(--md-sys-color-on-primary-container);
+        padding: 2px 0;
+        background: transparent;
+        color: var(--md-sys-color-on-surface);
       }
 
-      .plant-banner.is-problem {
-        background: var(--md-sys-color-error-container);
-        color: var(--md-sys-color-on-error-container);
+      .plant-banner.is-problem .banner-state {
+        color: var(--md-sys-color-error);
       }
 
       .banner-photo {
@@ -819,9 +714,15 @@ export class M3EPlantPopup extends LitElement {
         height: 54px;
         border-radius: 16px;
         overflow: hidden;
-        background: color-mix(in srgb, currentColor 12%, transparent);
+        background: var(--md-sys-color-secondary-container);
+        color: var(--md-sys-color-on-secondary-container);
         display: grid;
         place-items: center;
+      }
+
+      .plant-banner.is-problem .banner-photo {
+        background: var(--md-sys-color-error-container);
+        color: var(--md-sys-color-on-error-container);
       }
 
       .banner-photo img {
@@ -852,22 +753,8 @@ export class M3EPlantPopup extends LitElement {
       .banner-detail {
         font-size: 13px;
         line-height: 18px;
-        opacity: 0.88;
+        color: var(--md-sys-color-on-surface-variant);
         font-variant-numeric: tabular-nums;
-      }
-
-      .banner-badge {
-        flex: 0 0 32px;
-        width: 32px;
-        height: 32px;
-        border-radius: 50%;
-        background: color-mix(in srgb, currentColor 14%, transparent);
-        display: grid;
-        place-items: center;
-      }
-
-      .banner-badge ha-icon {
-        --mdc-icon-size: 18px;
       }
 
       /* 2. Segmented Optimal Range List */
