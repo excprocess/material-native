@@ -231,6 +231,93 @@ export function buildSandboxHtml(theme: QATheme, imports: string[], safeTop = 0)
     ${statusOverlay}
     <div id="mount"></div>
     <script type="module">
+      if (!customElements.get('ha-icon')) {
+        class QAHaIconStub extends HTMLElement {
+          static get observedAttributes() { return ['icon']; }
+          connectedCallback() { this._render(); }
+          attributeChangedCallback() { this._render(); }
+          set icon(v) { this.setAttribute('icon', v || ''); }
+          get icon() { return this.getAttribute('icon') || ''; }
+          _render() {
+            const raw = (this.getAttribute('icon') || '').replace(/^mdi:/, '');
+            const short = raw ? raw.slice(0, 2).toUpperCase() : '•';
+            this.style.display = 'inline-flex';
+            this.style.alignItems = 'center';
+            this.style.justifyContent = 'center';
+            this.style.width = 'var(--mdc-icon-size, 20px)';
+            this.style.height = 'var(--mdc-icon-size, 20px)';
+            this.style.borderRadius = '6px';
+            this.style.border = '1px solid currentColor';
+            this.style.opacity = '0.85';
+            this.style.fontSize = '9px';
+            this.style.fontWeight = '700';
+            this.style.lineHeight = '1';
+            this.style.boxSizing = 'border-box';
+            this.title = raw;
+            this.textContent = short;
+          }
+        }
+        customElements.define('ha-icon', QAHaIconStub);
+      }
+
+      if (!customElements.get('ha-form')) {
+        class QAHaFormStub extends HTMLElement {
+          constructor() {
+            super();
+            this._schema = [];
+            this._data = {};
+            this._computeLabel = null;
+            this._computeHelper = null;
+          }
+          set schema(v) { this._schema = Array.isArray(v) ? v : []; this._render(); }
+          get schema() { return this._schema; }
+          set data(v) { this._data = v || {}; this._render(); }
+          get data() { return this._data; }
+          set computeLabel(fn) { this._computeLabel = fn; this._render(); }
+          set computeHelper(fn) { this._computeHelper = fn; this._render(); }
+          connectedCallback() { this._render(); }
+          _renderItem(item) {
+            if (!item) return '';
+            if (item.type === 'grid' && Array.isArray(item.schema)) {
+              return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;">' +
+                item.schema.map((s) => this._renderItem(s)).join('') + '</div>';
+            }
+            if (item.type === 'expandable' && Array.isArray(item.schema)) {
+              const title = item.title || item.name || 'Section';
+              return '<div style="border:1px solid var(--md-sys-color-outline-variant,#44474f);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;">' +
+                '<div style="font-size:12px;font-weight:600;opacity:0.9;">' + title + '</div>' +
+                item.schema.map((s) => this._renderItem(s)).join('') + '</div>';
+            }
+            const name = item.name || '';
+            const label = (typeof this._computeLabel === 'function' ? this._computeLabel(item) : '') || item.label || name;
+            const helper = typeof this._computeHelper === 'function' ? this._computeHelper(item) : '';
+            const val = this._data ? this._data[name] : undefined;
+            const sel = item.selector || {};
+            const isBool = 'boolean' in sel || item.type === 'boolean';
+            const control = isBool
+              ? '<span style="display:inline-flex;align-items:center;width:34px;height:20px;border-radius:999px;padding:2px;box-sizing:border-box;background:' +
+                  (val ? 'var(--md-sys-color-primary,#1a56c4)' : 'var(--md-sys-color-surface-container-highest,#33353b)') +
+                  ';justify-content:' + (val ? 'flex-end' : 'flex-start') +
+                  ';"><span style="width:16px;height:16px;border-radius:50%;background:var(--md-sys-color-on-primary,#fff);"></span></span>'
+              : '<span style="font-size:12px;padding:4px 8px;border-radius:8px;border:1px solid var(--md-sys-color-outline-variant,#44474f);background:var(--md-sys-color-surface-container-high,#29292f);max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' +
+                  (val !== undefined && val !== '' ? String(val) : ('select' in sel ? 'Select…' : 'entity' in sel ? 'Entity…' : '—')) + '</span>';
+            return '<div style="display:flex;flex-direction:column;gap:2px;padding:6px 8px;border-radius:10px;background:var(--md-sys-color-surface-container-low,#1b1b1f);">' +
+              '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:24px;">' +
+              '<span style="font-size:12.5px;font-weight:500;line-height:1.25;">' + label + '</span>' + control + '</div>' +
+              (helper ? '<div style="font-size:11px;opacity:0.72;line-height:1.25;">' + helper + '</div>' : '') +
+              '</div>';
+          }
+          _render() {
+            this.style.display = 'flex';
+            this.style.flexDirection = 'column';
+            this.style.gap = '6px';
+            this.style.width = '100%';
+            this.innerHTML = this._schema.map((item) => this._renderItem(item)).join('');
+          }
+        }
+        customElements.define('ha-form', QAHaFormStub);
+      }
+
       ${imports.map((imp) => `import '${imp}';`).join('\n      ')}
       window.__QA_READY__ = true;
     </script>

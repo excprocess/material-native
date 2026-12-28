@@ -598,6 +598,88 @@ for (const file of walkTs(SRC_DIR)) {
   }
 }
 
+// Check 22: Universal card & editor contract guards
+const EDITORS_DIR = path.join(SRC_DIR, 'editors');
+const COMPONENTS_DIR = path.join(SRC_DIR, 'components');
+const legacyFillForwardsCards = new Set(['m3e-history-card.ts']);
+
+// 22a: Forbid document.documentElement/body.style.overflow outside src/utils/scroll-lock.ts
+for (const file of walkTs(SRC_DIR)) {
+  if (path.resolve(file) === scrollLockFile) continue;
+  const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+  lines.forEach((line, idx) => {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('//') || trimmed.startsWith('*')) return;
+    if (/document\.(?:documentElement|body)\.style\.overflow\b/.test(line)) {
+      violations.push(
+        `[no-direct-body-overflow] ${rel(file)}:${idx + 1} -> do not mutate documentElement/body.style.overflow outside src/utils/scroll-lock.ts`,
+      );
+    }
+  });
+}
+
+// 22b: Forbid archetype="side-sheet" and fill: 'forwards' in .animate() inside src/cards/
+if (fs.existsSync(CARDS_DIR)) {
+  for (const file of walkTs(CARDS_DIR)) {
+    const base = path.basename(file);
+    const content = fs.readFileSync(file, 'utf8');
+    const lines = content.split(/\r?\n/);
+    lines.forEach((line, idx) => {
+      const trimmed = line.trim();
+      if (trimmed.startsWith('//') || trimmed.startsWith('*')) return;
+      if (/archetype\s*=\s*["']side-sheet["']/.test(line)) {
+        violations.push(
+          `[no-side-sheet-archetype] ${rel(file)}:${idx + 1} -> archetype="side-sheet" is forbidden in cards (use archetype="single" or "fullscreen")`,
+        );
+      }
+      if (/fill\s*:\s*['"]forwards['"]/.test(line)) {
+        if (legacyFillForwardsCards.has(base)) {
+          warnings.push(
+            `[no-waapi-fill-forwards] ${rel(file)}:${idx + 1} -> legacy WAAPI fill: 'forwards' (remove when revising this card)`,
+          );
+        } else {
+          violations.push(
+            `[no-waapi-fill-forwards] ${rel(file)}:${idx + 1} -> WAAPI fill: 'forwards' is forbidden in src/cards/`,
+          );
+        }
+      }
+    });
+  }
+}
+
+// 22c: Forbid native window.confirm() / confirm() in src/cards/ and src/editors/
+for (const dir of [CARDS_DIR, EDITORS_DIR]) {
+  for (const file of walkTs(dir)) {
+    const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+    lines.forEach((line, idx) => {
+      const trimmed = line.trim();
+      if (trimmed.startsWith('//') || trimmed.startsWith('*')) return;
+      if (/(?:^|[^\w.$])(?:window\.)?confirm\s*\(/.test(line)) {
+        violations.push(
+          `[no-native-confirm] ${rel(file)}:${idx + 1} -> use <m3e-confirm-dialog> instead of native confirm()`,
+        );
+      }
+    });
+  }
+}
+
+// 22d: Portal-safety warning for ResizeObserver in src/components/ and src/cards/ without connectedCallback handling
+for (const dir of [COMPONENTS_DIR, CARDS_DIR]) {
+  for (const file of walkTs(dir)) {
+    const content = fs.readFileSync(file, 'utf8');
+    if (!/\bnew\s+ResizeObserver\b/.test(content)) continue;
+    const hasConnectedReattach =
+      /connectedCallback\s*\(\s*\)[^{]*\{[\s\S]{0,600}(?:ResizeObserver|_attachResizeObserver|_setupResizeObserver|_observe|_ro\b|_initRo)/m.test(
+        content,
+      );
+    if (!hasConnectedReattach) {
+      warnings.push(
+        `[resize-observer-portal-safety] ${rel(file)} -> instantiates ResizeObserver without explicit connectedCallback() re-attach (verify portal safety when inside <m3e-dialog>)`,
+      );
+    }
+  }
+}
+
 // Check 6: Bundle budget summary
 if (fs.existsSync(DIST_DIR)) {
   const files = fs.readdirSync(DIST_DIR).filter((f) => f.endsWith('.js'));

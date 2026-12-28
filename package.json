@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "audit:m3e": "node scripts/audit-m3e.mjs",
+    "check:frozen": "node scripts/check-frozen.mjs",
     "test:ui": "playwright test",
     "qa:capture": "node scripts/qa-capture.mjs"
   },
