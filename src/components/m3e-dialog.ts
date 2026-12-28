@@ -41,6 +41,7 @@ export class M3EDialog extends LitElement {
   @property({ type: Boolean, attribute: 'disable-detent-collapse' }) public disableDetentCollapse = false;
   @property({ type: Boolean, attribute: 'has-side-pane' }) public hasSidePane = false;
   @property({ type: Boolean, attribute: 'keep-2pane-with-side' }) public keepTwoPaneWithSide = false;
+  @property({ type: Boolean, attribute: 'unified-side-morph' }) public unifiedSideMorph = false;
   @property({ type: Boolean, attribute: 'split-scroll' }) public splitScroll = false;
   @property({ type: Boolean, attribute: 'mobile-fullscreen' }) public mobileFullscreen = false;
   @property({ type: String, attribute: 'mobile-mode' }) public mobileMode: 'auto' | 'fullscreen' | 'sheet' = 'auto';
@@ -166,8 +167,38 @@ export class M3EDialog extends LitElement {
     anim.oncancel = clear;
   }
 
+  public clearHeaderSubAction(): void {
+    this._headerSubOpen = false;
+    this._headerSubAction = null;
+    this._emitHeaderSubChange(false);
+  }
+
+  private _emitHeaderSubChange(open: boolean): void {
+    this.dispatchEvent(
+      new CustomEvent<{ open: boolean }>('m3e-header-sub-change', {
+        detail: { open },
+        bubbles: false,
+        composed: false,
+      }),
+    );
+  }
+
+  private _closeHeaderSubAction(): void {
+    const isDesktop =
+      typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches;
+    if (this.unifiedSideMorph && isDesktop && this._dialogEl?.open && !this.closing) {
+      void this.morphDesktopLayout(() => {
+        this._headerSubOpen = false;
+        this._headerSubAction = null;
+        this._emitHeaderSubChange(false);
+      });
+    } else {
+      this._headerSubOpen = false;
+    }
+  }
+
   /**
-   * Scoped desktop layout morph for multi-layout dialogs (e.g. Media Player Horizontal <-> Split + Cast).
+   * Scoped desktop layout morph for multi-layout dialogs (e.g. Media Player Horizontal <-> Split + Cast/History).
    * Measures firstRect -> applies mutation with instant side-slot switch -> measures lastRect -> runs
    * a single WAAPI width/height transition on `.m3e-dialog-stage` (zero fill: 'forwards', zero narrow phase).
    */
@@ -180,6 +211,7 @@ export class M3EDialog extends LitElement {
       return;
     }
     const seq = ++this._morphSeq;
+    const wasAnySideOpen = Boolean(this.hasSidePane || this._headerSubOpen);
     this._cancelStageMorph();
     this._cancelSideSlotTimers();
     const firstRect = stage.getBoundingClientRect();
@@ -193,16 +225,55 @@ export class M3EDialog extends LitElement {
     const lastRect = stage.getBoundingClientRect();
     stage.removeAttribute('data-morph-measure');
     this._instantSideSlotToggle = false;
-    if (
-      this._prefersReducedMotion() ||
-      typeof stage.animate !== 'function' ||
-      firstRect.width < 40 ||
-      lastRect.width < 40 ||
-      (Math.abs(lastRect.width - firstRect.width) <= 2 && Math.abs(lastRect.height - firstRect.height) <= 2)
-    ) {
+    const isAnySideOpen = Boolean(this.hasSidePane || this._headerSubOpen);
+    const isSwitchBetweenSides = wasAnySideOpen && isAnySideOpen;
+    if (this._prefersReducedMotion() || typeof stage.animate !== 'function') {
       return;
     }
-    const isOpeningSide = Boolean(this.hasSidePane || this._headerSubOpen);
+
+    const sizeChanged =
+      firstRect.width >= 40 &&
+      lastRect.width >= 40 &&
+      (Math.abs(lastRect.width - firstRect.width) > 2 || Math.abs(lastRect.height - firstRect.height) > 2);
+
+    if (isSwitchBetweenSides) {
+      if (sizeChanged) {
+        const anim = stage.animate(
+          [
+            { width: `${Math.round(firstRect.width)}px`, height: `${Math.round(firstRect.height)}px` },
+            { width: `${Math.round(lastRect.width)}px`, height: `${Math.round(lastRect.height)}px` },
+          ],
+          { duration: 240, easing: 'cubic-bezier(0.2, 0, 0, 1)' },
+        );
+        this._stageMorphAnim = anim;
+        const clear = () => {
+          if (this._stageMorphAnim === anim) {
+            this._stageMorphAnim = null;
+            this._morphChildAnims = [];
+          }
+        };
+        anim.onfinish = clear;
+        anim.oncancel = clear;
+      }
+      if (this._sideInnerEl && typeof this._sideInnerEl.animate === 'function') {
+        this._morphChildAnims.push(
+          this._sideInnerEl.animate(
+            [
+              { opacity: 0, transform: 'translateX(6px)' },
+              { opacity: 1, transform: 'translateX(0px)' },
+            ],
+            { duration: 160, easing: 'cubic-bezier(0.2, 0, 0, 1)' },
+          ),
+        );
+      }
+      return;
+    }
+
+    if (!sizeChanged) {
+      return;
+    }
+
+    const isOpeningSide = isAnySideOpen;
     stage.setAttribute('data-morphing', isOpeningSide ? 'open-side' : 'close-side');
 
     const anim = stage.animate(
@@ -765,10 +836,34 @@ export class M3EDialog extends LitElement {
     if (!e.detail?.entityId) return;
     e.preventDefault();
     e.stopPropagation();
+    const isDesktop =
+      typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches;
+    if (this.unifiedSideMorph && isDesktop && this._dialogEl?.open && !this.closing) {
+      const sameAction =
+        this._headerSubOpen &&
+        this._headerSubAction?.action === e.detail.action &&
+        this._headerSubAction?.entityId === e.detail.entityId;
+      if (sameAction) {
+        this._closeHeaderSubAction();
+        return;
+      }
+      const nextDetail = { ...e.detail };
+      void this.morphDesktopLayout(async () => {
+        if (this.hasSidePane) {
+          this.dispatchEvent(new CustomEvent('m3e-side-pane-yield', { bubbles: false, composed: false }));
+        }
+        this._headerSubAction = nextDetail;
+        this._headerSubOpen = true;
+        this._emitHeaderSubChange(true);
+        await Promise.resolve();
+      });
+      return;
+    }
     this._cancelSideSlotTimers();
     this._sideSlotClosing = false;
     this._headerSubAction = { ...e.detail };
     this._headerSubOpen = true;
+    this._emitHeaderSubChange(true);
   };
 
   protected render() {
@@ -884,12 +979,13 @@ export class M3EDialog extends LitElement {
                             .open=${this._headerSubOpen}
                             .actionDetail=${this._headerSubAction}
                             @m3e-close=${() => {
-                              this._headerSubOpen = false;
+                              this._closeHeaderSubAction();
                             }}
                             @m3e-sub-closed=${() => {
                               // Only unmount if user did not already reopen another/same header sub-action
                               if (!this._headerSubOpen) {
                                 this._headerSubAction = null;
+                                this._emitHeaderSubChange(false);
                               }
                             }}
                           ></m3e-header-action-sheet>

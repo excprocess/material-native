@@ -54,6 +54,7 @@ export class M3EMediaPopup extends LitElement {
 
   @state() private _open = false;
   @state() private _castSheetOpen = false;
+  @state() private _headerSubPaneActive = false;
   @state() private _pendingSource: string | null = null;
   @state() private _nowTick = Date.now();
   @state() private _scrubbing = false;
@@ -92,6 +93,8 @@ export class M3EMediaPopup extends LitElement {
     if (this.hideCastToggle || this._castSheetOpen) return;
     if (this._dialogEl) {
       void this._dialogEl.morphDesktopLayout(async () => {
+        this._dialogEl?.clearHeaderSubAction();
+        this._headerSubPaneActive = false;
         this._castSheetOpen = true;
         await this.updateComplete;
       });
@@ -137,6 +140,7 @@ export class M3EMediaPopup extends LitElement {
     this._dialogEl?.forceClose(() => {
       this._open = false;
       this._castSheetOpen = false;
+      this._headerSubPaneActive = false;
     });
   }
 
@@ -658,16 +662,24 @@ export class M3EMediaPopup extends LitElement {
     }
 
     const isSplitOpen = !this.hideCastToggle && this._castSheetOpen;
+    const hasAnySidePane = isSplitOpen || this._headerSubPaneActive;
 
     return html`
       <m3e-dialog
-        class="is-media-2pane ${isSplitOpen ? 'has-cast-pane' : ''}"
+        class="is-media-2pane ${hasAnySidePane ? 'has-cast-pane' : ''}"
         data-progress-style=${this.progressStyle === 'flat' ? 'flat' : 'wavy'}
         .open=${this._open}
         .originRect=${this._originRect}
         .archetype=${this.fullscreen ? 'fullscreen' : 'two-pane'}
         .hasSidePane=${isSplitOpen}
+        .unifiedSideMorph=${true}
         style="--m3e-pane-cols: 300px 1fr; --m3e-pane-gap: 32px; --m3e-dialog-wide-width: 820px; --m3e-side-pane-max-height: min(86dvh, 740px, calc(100dvh - 48px)); ${paletteVars}"
+        @m3e-side-pane-yield=${() => {
+          this._castSheetOpen = false;
+        }}
+        @m3e-header-sub-change=${(e: CustomEvent<{ open: boolean }>) => {
+          this._headerSubPaneActive = Boolean(e.detail?.open);
+        }}
         @m3e-close=${(e: Event) => {
           if (e.target !== e.currentTarget) return;
           this._stopTicker();
@@ -680,6 +692,7 @@ export class M3EMediaPopup extends LitElement {
           this._clearPendingSource();
           this._open = false;
           this._castSheetOpen = false;
+          this._headerSubPaneActive = false;
         }}
       >
                 <m3e-popup-header
@@ -1158,6 +1171,15 @@ export class M3EMediaPopup extends LitElement {
         flex-direction: column;
         gap: 6px;
         margin-top: 2px;
+        width: 100%;
+        min-width: 0;
+      }
+
+      .mp-popup-progress {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
       }
 
       .wavy-slider {

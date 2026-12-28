@@ -1934,3 +1934,229 @@ test('13. Desktop side-pane ergonomic height: compact primary (a letto -> Histor
   });
   expect(scrolledTop).toBeGreaterThan(0);
 });
+
+test('14. Media Player unified morph for History + Cast<->History switch + 100% seekbar width (horizontal & vertical)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${baseUrl}/desktop-dialog-motion.html`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => Boolean((window as unknown as { __MOTION_READY__?: boolean }).__MOTION_READY__));
+
+  const res = await page.evaluate(async () => {
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const mount = document.getElementById('mount')!;
+    mount.innerHTML = '';
+
+    const now = Date.now();
+    const mp = document.createElement('m3e-media-popup') as HTMLElement & {
+      hass: unknown;
+      entityId: string;
+      playerIds: string[];
+      headerConfig: unknown;
+      open: (origin?: DOMRect, openCast?: boolean) => void;
+      close: () => void;
+      updateComplete: Promise<unknown>;
+    };
+    mp.hass = {
+      language: 'en',
+      callService: () => {},
+      callApi: async () => [
+        [
+          { entity_id: 'media_player.echo_spot', state: 'playing', last_changed: new Date(now - 600_000).toISOString() },
+          { entity_id: 'media_player.echo_spot', state: 'paused', last_changed: new Date(now - 3_600_000).toISOString() },
+          { entity_id: 'media_player.echo_spot', state: 'idle', last_changed: new Date(now - 7_200_000).toISOString() },
+        ],
+      ],
+      states: {
+        'media_player.echo_spot': {
+          entity_id: 'media_player.echo_spot',
+          state: 'playing',
+          attributes: {
+            friendly_name: 'Echo dot',
+            media_title: 'Future Coda',
+            media_artist: 'Sevdaliza',
+            media_duration: 313,
+            media_position: 42,
+            media_position_updated_at: new Date(now).toISOString(),
+            volume_level: 0.45,
+            source: 'Spotify',
+            source_list: ['Spotify', 'Bluetooth', 'Radio'],
+            supported_features: 152511,
+          },
+        },
+        'media_player.living_room': {
+          entity_id: 'media_player.living_room',
+          state: 'idle',
+          attributes: { friendly_name: 'Living Room', volume_level: 0.3 },
+        },
+      },
+    };
+    mp.entityId = 'media_player.echo_spot';
+    mp.playerIds = ['media_player.echo_spot', 'media_player.living_room'];
+    mp.headerConfig = {
+      actions: [
+        {
+          id: 'm3e_history',
+          shape: 'icon_transparent',
+          icon: 'mdi:history',
+          aria_label: 'History',
+          tap_action: { action: 'm3e-history' },
+        },
+      ],
+    };
+    mount.appendChild(mp);
+    await mp.updateComplete;
+
+    // 1. Open in Horizontal mode & verify 100% seekbar width
+    mp.open(undefined, false);
+    await mp.updateComplete;
+    await wait(340);
+
+    const dlg = mp.shadowRoot!.querySelector('m3e-dialog')!;
+    const stage = dlg.shadowRoot!.querySelector('.m3e-dialog-stage') as HTMLElement;
+    const surface = dlg.shadowRoot!.querySelector('.m3e-dialog-surface') as HTMLElement;
+    const bodyEl = surface.querySelector('.m3e-dialog-body') as HTMLElement;
+
+    const measureSeekbar = () => {
+      const prog = mp.shadowRoot!.querySelector('m3e-linear-progress') as HTMLElement;
+      const svg = prog.shadowRoot!.querySelector('svg.lin-svg') as SVGSVGElement;
+      const times = Array.from(mp.shadowRoot!.querySelectorAll('.time-row span')) as HTMLElement[];
+      const controls = mp.shadowRoot!.querySelector('.transport-row') as HTMLElement;
+      const pr = prog.getBoundingClientRect();
+      const sr = svg.getBoundingClientRect();
+      const t0 = times[0].getBoundingClientRect();
+      const t1 = times[1].getBoundingClientRect();
+      const cr = controls.getBoundingClientRect();
+      const vb = (svg.getAttribute('viewBox') || '').split(/\s+/).map(Number);
+      return {
+        progW: Math.round(pr.width),
+        svgW: Math.round(sr.width),
+        vbW: Math.round(vb[2] || 0),
+        controlsW: Math.round(cr.width),
+        leftDiff: Math.round(Math.abs(pr.left - t0.left)),
+        rightDiff: Math.round(Math.abs(pr.right - t1.right)),
+      };
+    };
+
+    const seekHorizontal = measureSeekbar();
+
+    // 2. Open History from header button -> unified morph (zero narrow vertical phase)
+    const header = mp.shadowRoot!.querySelector('m3e-popup-header')!;
+    const histBtn = header.shadowRoot!.querySelector('button[aria-label="History"]') as HTMLElement;
+    const beforeHistStageW = Math.round(stage.getBoundingClientRect().width);
+    histBtn.click();
+
+    const histOpenSamples: Array<{ t: number; w: number; h: number }> = [];
+    let prev = 0;
+    for (const t of [40, 100, 160, 320]) {
+      await wait(t - prev);
+      prev = t;
+      const r = stage.getBoundingClientRect();
+      histOpenSamples.push({ t, w: Math.round(r.width), h: Math.round(r.height) });
+    }
+    const afterHistOpen = histOpenSamples[histOpenSamples.length - 1];
+    const seekVertical = measureSeekbar();
+
+    // 3. Direct switch History -> Cast -> History (stays split without narrow collapse)
+    const castPill = mp.shadowRoot!.querySelector('.cast-pill-btn') as HTMLElement;
+    castPill.click();
+    await wait(80);
+    const midSwitchCastW = Math.round(stage.getBoundingClientRect().width);
+    await wait(240);
+    const afterSwitchCastW = Math.round(stage.getBoundingClientRect().width);
+
+    histBtn.click();
+    await wait(320);
+
+    // 4. Close History via <- / close button inside m3e-header-action-sheet
+    const beforeCloseStage = stage.getBoundingClientRect();
+    const beforeCloseSurface = surface.getBoundingClientRect();
+    const actionSheet = dlg.shadowRoot!.querySelector('m3e-header-action-sheet')!;
+    const subSheet = actionSheet.shadowRoot!.querySelector('m3e-sub-sheet')!;
+    const closeHistBtn = subSheet.shadowRoot!.querySelector('.close-btn') as HTMLElement;
+    closeHistBtn.click();
+
+    const histCloseSamples: Array<{ t: number; stageW: number; h: number; bodyOp: number }> = [];
+    prev = 0;
+    for (const t of [20, 40, 90, 150, 200, 340]) {
+      await wait(t - prev);
+      prev = t;
+      const stR = stage.getBoundingClientRect();
+      const sfR = surface.getBoundingClientRect();
+      histCloseSamples.push({
+        t,
+        stageW: Math.round(stR.width),
+        h: Math.round(sfR.height),
+        bodyOp: Number(parseFloat(getComputedStyle(bodyEl).opacity).toFixed(3)),
+      });
+    }
+    const afterClose = histCloseSamples[histCloseSamples.length - 1];
+    const stageCs = getComputedStyle(stage);
+    const closedCorners = [
+      parseFloat(stageCs.borderTopLeftRadius),
+      parseFloat(stageCs.borderTopRightRadius),
+      parseFloat(stageCs.borderBottomRightRadius),
+      parseFloat(stageCs.borderBottomLeftRadius),
+    ];
+
+    mp.close();
+    await wait(280);
+
+    return {
+      seekHorizontal,
+      seekVertical,
+      beforeHistStageW,
+      afterHistOpen,
+      histOpenSamples,
+      midSwitchCastW,
+      afterSwitchCastW,
+      beforeCloseStageW: Math.round(beforeCloseStage.width),
+      hBefore: Math.round(beforeCloseSurface.height),
+      hAfter: afterClose.h,
+      afterCloseStageW: afterClose.stageW,
+      histCloseSamples,
+      closedCorners,
+    };
+  });
+
+  console.log('[Motion#14] Media History morph + seekbar:', JSON.stringify(res));
+
+  // Seekbar 100% width in BOTH horizontal and vertical layouts
+  for (const [label, s] of [
+    ['horizontal', res.seekHorizontal],
+    ['vertical', res.seekVertical],
+  ] as const) {
+    expect(s.leftDiff, `${label} seekbar left aligned with elapsed time`).toBeLessThanOrEqual(4);
+    expect(s.rightDiff, `${label} seekbar right aligned with duration time`).toBeLessThanOrEqual(4);
+    expect(s.progW, `${label} seekbar >= 92% of controls row`).toBeGreaterThanOrEqual(s.controlsW * 0.92);
+    expect(Math.abs(s.vbW - s.progW), `${label} SVG viewBox matches real width (not frozen at 240)`).toBeLessThanOrEqual(4);
+  }
+
+  // History open: no narrow vertical phase
+  const minOpenW = Math.min(res.beforeHistStageW, res.afterHistOpen.w) - 10;
+  for (const s of res.histOpenSamples) {
+    expect(s.w, `History open width at t=${s.t}ms must not drop`).toBeGreaterThanOrEqual(minOpenW);
+  }
+
+  // Direct switch History -> Cast stays split (no narrow drop)
+  expect(res.midSwitchCastW).toBeGreaterThanOrEqual(Math.min(res.afterHistOpen.w, res.afterSwitchCastW) - 10);
+
+  // History close: no narrow vertical phase, zero white flash, continuous height drop, zero snap
+  const minCloseW = Math.min(res.beforeCloseStageW, res.afterCloseStageW) - 10;
+  for (const s of res.histCloseSamples) {
+    expect(s.stageW, `History close width at t=${s.t}ms must not drop`).toBeGreaterThanOrEqual(minCloseW);
+    expect(s.bodyOp, `History close bodyOp at t=${s.t}ms must not flash`).toBeGreaterThanOrEqual(0.7);
+  }
+  const totalDelta = res.hBefore - res.hAfter;
+  expect(totalDelta).toBeGreaterThanOrEqual(120);
+  const h90 = res.histCloseSamples.find((s) => s.t === 90)!.h;
+  const h150 = res.histCloseSamples.find((s) => s.t === 150)!.h;
+  const h200 = res.histCloseSamples.find((s) => s.t === 200)!.h;
+  expect(h90).toBeLessThan(res.hBefore - totalDelta * 0.25);
+  expect(h150).toBeLessThan(h90 - 15);
+  expect(h200 - res.hAfter).toBeLessThanOrEqual(totalDelta * 0.4);
+
+  for (const r of res.closedCorners) {
+    expect(r).toBeGreaterThanOrEqual(24);
+  }
+});

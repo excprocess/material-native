@@ -36,8 +36,43 @@ export class M3ELinearProgress extends LitElement {
     );
   }
 
+  private _widthRaf: number | null = null;
+
+  private _measureWidth(): void {
+    const el = this._rootEl;
+    if (!el) return;
+    const w = el.clientWidth || el.getBoundingClientRect().width;
+    if (w > 0 && Math.abs(w - this._width) > 0.5) {
+      this._width = w;
+    }
+  }
+
+  private _attachResizeObserver(): void {
+    const el = this._rootEl;
+    if (!el) return;
+    if (!this._ro && typeof ResizeObserver !== 'undefined') {
+      this._ro = new ResizeObserver((entries) => {
+        const w = entries[0]?.contentRect?.width || el.clientWidth || el.getBoundingClientRect().width;
+        if (w > 0 && Math.abs(w - this._width) > 0.5) {
+          this._width = w;
+        }
+      });
+      this._ro.observe(el);
+    }
+    this._measureWidth();
+    if (this._widthRaf === null && typeof requestAnimationFrame !== 'undefined') {
+      this._widthRaf = requestAnimationFrame(() => {
+        this._widthRaf = null;
+        this._measureWidth();
+      });
+    }
+  }
+
   public connectedCallback(): void {
     super.connectedCallback();
+    if (this._rootEl) {
+      this._attachResizeObserver();
+    }
     this._syncWaveLoop();
   }
 
@@ -45,26 +80,23 @@ export class M3ELinearProgress extends LitElement {
     super.disconnectedCallback();
     this._ro?.disconnect();
     this._ro = null;
+    if (this._widthRaf !== null && typeof cancelAnimationFrame !== 'undefined') {
+      cancelAnimationFrame(this._widthRaf);
+      this._widthRaf = null;
+    }
     this._stopWaveLoop();
   }
 
   protected override firstUpdated(): void {
-    if (this._rootEl && typeof ResizeObserver !== 'undefined') {
-      this._ro = new ResizeObserver((entries) => {
-        const w = entries[0]?.contentRect?.width;
-        if (w && w > 0 && Math.abs(w - this._width) > 0.5) {
-          this._width = w;
-        }
-      });
-      this._ro.observe(this._rootEl);
-      const rectW = this._rootEl.getBoundingClientRect().width;
-      if (rectW > 0) this._width = rectW;
-    }
+    this._attachResizeObserver();
     this._syncWaveLoop();
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (!this._ro && this._rootEl) {
+      this._attachResizeObserver();
+    }
     if (
       changed.has('variant') ||
       changed.has('animated') ||
@@ -344,6 +376,8 @@ export class M3ELinearProgress extends LitElement {
     :host {
       display: block;
       width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
     }
 
     .lin-root {
@@ -351,6 +385,8 @@ export class M3ELinearProgress extends LitElement {
       display: flex;
       align-items: center;
       width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
       min-height: 18px;
       user-select: none;
     }
