@@ -176,7 +176,14 @@ export class M3EDynamicIcon extends LitElement {
     if (domain === 'timer') {
       if (rawState === 'idle' || rawState === 'off') return 0;
       const dur = parseDurationSecs(attrs.duration);
-      const rem = parseDurationSecs(attrs.remaining);
+      let rem: number | null = null;
+      if (rawState === 'active' && typeof attrs.finishes_at === 'string') {
+        const endMs = Date.parse(attrs.finishes_at);
+        if (Number.isFinite(endMs)) {
+          rem = Math.max(0, (endMs - Date.now()) / 1000);
+        }
+      }
+      if (rem === null) rem = parseDurationSecs(attrs.remaining);
       if (dur && dur > 0 && rem !== null) return clamp01(rem / dur);
       return rawState === 'active' ? 1 : 0;
     }

@@ -171,13 +171,18 @@ for (const vp of [
 
       const items = slides.map((slide) => {
         const card = slide.querySelector('ha-card') as HTMLElement;
+        const layout = card.querySelector('.large-layout') as HTMLElement;
         const nameEl = card.querySelector('.title') as HTMLElement;
         const timeEl = card.querySelector('.time-value') as HTMLElement;
         const footerEl = card.querySelector('.footer') as HTMLElement;
         const leftCol = card.querySelector('.large-left') as HTMLElement;
-        const ringEl = card.querySelector('m3e-circular-progress') as HTMLElement;
+        const ringEl = (card.querySelector('.large-wavy-ring') ||
+          card.querySelector('m3e-circular-progress')) as HTMLElement;
+        const wavyPath = card.querySelector('path.ring-progress-wavy[data-active="1"]') as SVGPathElement | null;
+        const dynIcon = card.querySelector('m3e-dynamic-icon') as (HTMLElement & { level?: number }) | null;
 
         const cardR = card.getBoundingClientRect();
+        const layoutR = layout.getBoundingClientRect();
         const leftR = leftCol.getBoundingClientRect();
         const ringR = ringEl.getBoundingClientRect();
 
@@ -186,6 +191,11 @@ for (const vp of [
           timeText: (timeEl.textContent || '').trim(),
           footerText: (footerEl.textContent || '').trim(),
           cardW: Math.round(cardR.width),
+          topGap: Math.round(layoutR.top - cardR.top),
+          bottomGap: Math.round(cardR.bottom - layoutR.bottom),
+          hasWavyActive: Boolean(wavyPath),
+          hasDynIcon: Boolean(dynIcon),
+          dynIconLevel: dynIcon?.level ?? -1,
           nameScrollW: Math.round(nameEl.scrollWidth),
           nameClientW: Math.round(nameEl.clientWidth),
           timeScrollW: Math.round(timeEl.scrollWidth),
@@ -220,6 +230,14 @@ for (const vp of [
       expect(item.leftRight, `left column overlaps ring on "${item.title}"`).toBeLessThanOrEqual(item.ringLeft - 4);
       // 1:1 circular progress integrity
       expect(Math.abs(item.ringW - item.ringH), `ring not 1:1 on "${item.title}"`).toBeLessThanOrEqual(1);
+      // Wavy active in Large mode
+      expect(item.hasWavyActive, `wavy ring missing in Large mode on "${item.title}"`).toBe(true);
+      // Dynamic timer icon mounted with live progress level
+      expect(item.hasDynIcon, `m3e-dynamic-icon missing on "${item.title}"`).toBe(true);
+      expect(item.dynIconLevel, `m3e-dynamic-icon level not live on "${item.title}"`).toBeGreaterThan(0);
+      expect(item.dynIconLevel, `m3e-dynamic-icon level stuck at 1 on "${item.title}"`).toBeLessThan(1);
+      // Symmetrical vertical padding/distribution
+      expect(Math.abs(item.topGap - item.bottomGap), `asymmetric vertical gap on "${item.title}" (${item.topGap} vs ${item.bottomGap})`).toBeLessThanOrEqual(4);
       // Respects ergonomic max-width
       expect(item.cardW, `card exceeds maxWidth on "${item.title}"`).toBeLessThanOrEqual(vp.maxAllowedW);
     }

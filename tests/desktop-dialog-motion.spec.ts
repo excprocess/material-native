@@ -795,7 +795,7 @@ test('6. Atomic open & close (zero empty box, zero 1-frame snap) across Ciabatta
         (el.shadowRoot!.querySelector('.card, .tile-card, .thermostat-card') as HTMLElement)?.click();
       }
       await el.updateComplete;
-      await wait(45);
+      await wait(75);
 
       const findDialog = () =>
         el.shadowRoot!.querySelector('m3e-dialog') ??

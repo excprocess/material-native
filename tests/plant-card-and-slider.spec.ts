@@ -324,6 +324,7 @@ test('m3e-plant-card: multi-plant agenda, 2-col/1-col responsive, area filter, c
       const todayIso = new Date().toISOString().slice(0, 10);
       const yestIso = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
       const nextWeekIso = new Date(Date.now() + 4 * 86400000).toISOString().slice(0, 10);
+      const laterIso = new Date(Date.now() + 12 * 86400000).toISOString().slice(0, 10);
 
       const card = document.createElement('m3e-plant-card') as HTMLElement & {
         hass: unknown;
@@ -363,6 +364,7 @@ test('m3e-plant-card: multi-plant agenda, 2-col/1-col responsive, area filter, c
                   { uid: 't1', summary: 'Annaffia Monstera', status: 'needs_action', due: yestIso },
                   { uid: 't2', summary: 'Annaffia Pothos', status: 'needs_action', due: todayIso },
                   { uid: 't3', summary: 'Concima Ficus', status: 'needs_action', due: nextWeekIso },
+                  { uid: 't4', summary: 'Rinvasa Ficus', status: 'needs_action', due: laterIso },
                 ],
               });
             }
@@ -408,26 +410,60 @@ test('m3e-plant-card: multi-plant agenda, 2-col/1-col responsive, area filter, c
       const tasksPerPlant = Array.from(sr.querySelectorAll('.plant-block')).map(
         (el) => el.querySelectorAll('.care-row').length,
       );
-      const chipLabels = Array.from(sr.querySelectorAll('.m3e-chip')).map((el) => el.textContent?.trim());
+
+      // Native M3E filter chips
+      const chipEls = Array.from(sr.querySelectorAll('.m3e-filter-chip')) as HTMLElement[];
+      const chipLabels = chipEls.map((el) => el.textContent?.trim());
+      const chipRadius = chipEls[0] ? getComputedStyle(chipEls[0]).borderRadius : '';
+      const hasChipCheckWrap = Boolean(chipEls[0]?.querySelector('.m3e-chip-check-wrap'));
+
+      // Expanded care row must NOT have a red banner background (same clean bg as normal care-row)
+      const overdueRow = sr.querySelector('.care-row.is-overdue') as HTMLElement;
+      const normalRow = sr.querySelector('.care-row:not(.is-overdue)') as HTMLElement;
+      const overdueRowBg = overdueRow ? getComputedStyle(overdueRow).backgroundColor : '';
+      const normalRowBg = normalRow ? getComputedStyle(normalRow).backgroundColor : '';
+
+      // Small red pill next to chevron must stay visible even when plant is expanded
+      const firstCard = sr.querySelector('.plant-block') as HTMLElement;
+      const badgeWhenExpanded = Boolean(firstCard.querySelector('.pg-right-badge.is-overdue'));
 
       // Test area filter: click "Camera"
-      const cameraChip = Array.from(sr.querySelectorAll('.m3e-chip')).find((el) => el.textContent?.includes('Camera')) as HTMLElement;
+      const cameraChip = chipEls.find((el) => el.textContent?.includes('Camera')) as HTMLElement;
       cameraChip?.click();
       await card.updateComplete;
       const cameraCount = sr.querySelectorAll('.plant-block').length;
+      const cameraSelected = cameraChip.classList.contains('selected');
 
       // Toggle off "Camera" to show all again
       cameraChip?.click();
       await card.updateComplete;
 
-      // Test collapse on first plant card
-      const firstCard = sr.querySelector('.plant-block') as HTMLElement;
-      const beforeRows = firstCard.querySelectorAll('.care-row').length;
+      // Test m3e-collapsible smooth collapse/expand on first plant card
+      const collapsible = firstCard.querySelector('.plant-care-collapsible') as HTMLElement;
+      const openH = collapsible.getBoundingClientRect().height;
       (firstCard.querySelector('.pg-expand-btn') as HTMLElement).click();
       await card.updateComplete;
-      const afterCollapseRows = firstCard.querySelectorAll('.care-row').length;
+      await wait(80);
+      const midCollapseH = collapsible.getBoundingClientRect().height;
+      await wait(240);
+      const closedH = collapsible.getBoundingClientRect().height;
+      const isClosedClass = !collapsible.classList.contains('is-open');
       (firstCard.querySelector('.pg-expand-btn') as HTMLElement).click();
       await card.updateComplete;
+      await wait(280);
+
+      // Test Upcoming ("1 altre più avanti") m3e-collapsible + persistent left label
+      const upcomingToggle = sr.querySelector('.footer-section .footer-toggle') as HTMLElement;
+      const upcomingLabelBefore = upcomingToggle.querySelector('.footer-toggle-label')?.textContent?.trim() ?? '';
+      const upcomingCollapsible = sr.querySelector('.footer-section .footer-collapsible') as HTMLElement;
+      upcomingToggle.click();
+      await card.updateComplete;
+      await wait(80);
+      const upcomingMidH = upcomingCollapsible.getBoundingClientRect().height;
+      await wait(240);
+      const upcomingOpenH = upcomingCollapsible.getBoundingClientRect().height;
+      const upcomingLabelAfter = upcomingToggle.querySelector('.footer-toggle-label')?.textContent?.trim() ?? '';
+      const upcomingLabelVisible = (upcomingToggle.querySelector('.footer-toggle-label') as HTMLElement).getBoundingClientRect().width > 20;
 
       // Test Snooze inline bar
       const snoozeBtn = sr.querySelector('.snooze-btn') as HTMLElement;
@@ -443,7 +479,6 @@ test('m3e-plant-card: multi-plant agenda, 2-col/1-col responsive, area filter, c
       await card.updateComplete;
       const confirmDlg = sr.querySelector('m3e-confirm-dialog') as HTMLElement & { open: boolean };
       const confirmOpened = Boolean(confirmDlg?.open);
-      // Confirm it
       confirmDlg.dispatchEvent(new CustomEvent('m3e-confirm', { bubbles: true, composed: true }));
       await card.updateComplete;
       await wait(80);
@@ -458,9 +493,22 @@ test('m3e-plant-card: multi-plant agenda, 2-col/1-col responsive, area filter, c
         waterAllText,
         tasksPerPlant,
         chipLabels,
+        chipRadius,
+        hasChipCheckWrap,
+        cameraSelected,
+        overdueRowBg,
+        normalRowBg,
+        badgeWhenExpanded,
         cameraCount,
-        beforeRows,
-        afterCollapseRows,
+        openH,
+        midCollapseH,
+        closedH,
+        isClosedClass,
+        upcomingLabelBefore,
+        upcomingLabelAfter,
+        upcomingLabelVisible,
+        upcomingMidH,
+        upcomingOpenH,
         snoozeBarOpen,
         confirmOpened,
         doneFooterVisible,
@@ -476,9 +524,26 @@ test('m3e-plant-card: multi-plant agenda, 2-col/1-col responsive, area filter, c
   expect(desktop.waterAllText).toContain('(2)');
   expect(desktop.tasksPerPlant).toEqual([1, 1, 1]);
   expect(desktop.chipLabels).toEqual(['Soggiorno', 'Camera']);
+  expect(desktop.chipRadius).toBe('8px');
+  expect(desktop.hasChipCheckWrap).toBe(true);
+  expect(desktop.cameraSelected).toBe(true);
   expect(desktop.cameraCount).toBe(1);
-  expect(desktop.beforeRows).toBeGreaterThan(0);
-  expect(desktop.afterCollapseRows).toBe(0);
+  // Zero red banner on overdue row; pill stays visible when expanded
+  expect(desktop.overdueRowBg).toBe(desktop.normalRowBg);
+  expect(desktop.badgeWhenExpanded).toBe(true);
+  // Smooth m3e-collapsible animation on plant chevron (intermediate height > 0 and < openH)
+  expect(desktop.openH).toBeGreaterThan(40);
+  expect(desktop.midCollapseH).toBeGreaterThan(0);
+  expect(desktop.midCollapseH).toBeLessThan(desktop.openH);
+  expect(desktop.closedH).toBeLessThanOrEqual(1);
+  expect(desktop.isClosedClass).toBe(true);
+  // Smooth m3e-collapsible animation on upcoming footer + persistent left label
+  expect(desktop.upcomingLabelBefore).toContain('1 altre');
+  expect(desktop.upcomingLabelAfter).toBe(desktop.upcomingLabelBefore);
+  expect(desktop.upcomingLabelVisible).toBe(true);
+  expect(desktop.upcomingOpenH).toBeGreaterThan(40);
+  expect(desktop.upcomingMidH).toBeGreaterThan(0);
+  expect(desktop.upcomingMidH).toBeLessThanOrEqual(desktop.upcomingOpenH);
   expect(desktop.snoozeBarOpen).toBe(true);
   expect(desktop.confirmOpened).toBe(true);
   expect(desktop.doneFooterVisible).toBe(true);

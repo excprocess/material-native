@@ -6,6 +6,7 @@ import type { EntityNameConfig } from '../utils/entity-display';
 import { resolveEntityName } from '../utils/entity-display';
 import { getLocale } from '../utils/i18n';
 import { m3ePress } from '../utils/m3e-press';
+import { m3eCollapsibleStyles } from '../utils/m3e-collapsible';
 import {
   discoverPlantData,
   resolvePrimaryPlantEntityId,
@@ -1182,19 +1183,15 @@ export class M3EPlantCard extends LitElement {
             <span class="pg-sub ${subCls}">${entry.statusText}</span>
           </div>
 
-          ${collapsed
-            ? html`
-                <span class="pg-right-badge ${entry.status === 'overdue' || entry.status === 'today' ? 'is-overdue' : ''}">
-                  ${entry.compactBadge}
-                </span>
-              `
-            : nothing}
+          <span class="pg-right-badge ${entry.status === 'overdue' || entry.status === 'today' ? 'is-overdue' : ''}">
+            ${entry.compactBadge}
+          </span>
 
           ${hasCareRows
             ? html`
                 <button
                   type="button"
-                  class="pg-expand-btn ${collapsed ? '' : 'is-expanded'}"
+                  class="pg-expand-btn m3e-collapsible-trigger ${collapsed ? '' : 'is-expanded'}"
                   aria-expanded=${String(!collapsed)}
                   aria-label=${collapsed
                     ? isIt
@@ -1205,16 +1202,23 @@ export class M3EPlantCard extends LitElement {
                       : 'Collapse care'}
                   @click=${(e: Event) => this._togglePlantCollapsed(entry.entityId, e)}
                 >
-                  <ha-icon icon="mdi:chevron-down"></ha-icon>
+                  <ha-icon
+                    class="m3e-collapsible-chevron ${collapsed ? '' : 'is-open'}"
+                    icon="mdi:chevron-down"
+                  ></ha-icon>
                 </button>
               `
             : nothing}
         </div>
 
-        ${!collapsed && hasCareRows
+        ${hasCareRows
           ? html`
-              <div class="care-stack">
-                ${entry.tasks.map((t) => this._renderCareRow(t, isIt))}
+              <div class="m3e-collapsible plant-care-collapsible ${collapsed ? '' : 'is-open'}">
+                <div class="m3e-collapsible-inner">
+                  <div class="care-stack">
+                    ${entry.tasks.map((t) => this._renderCareRow(t, isIt))}
+                  </div>
+                </div>
               </div>
             `
           : nothing}
@@ -1287,21 +1291,26 @@ export class M3EPlantCard extends LitElement {
 
                 ${this._config.show_filters !== false && areas.length >= 2
                   ? html`
-                      <div class="chips-bar" role="group" aria-label=${isIt ? 'Filtra per area' : 'Filter by area'}>
-                        ${areas.map(
-                          (area) => html`
+                      <div class="m3e-chips-row plant-filter-chips" role="group" aria-label=${isIt ? 'Filtra per area' : 'Filter by area'}>
+                        ${areas.map((area) => {
+                          const selected = this._areaFilter === area;
+                          return html`
                             <button
                               type="button"
-                              class="m3e-chip ${this._areaFilter === area ? 'is-active' : ''}"
-                              aria-pressed=${String(this._areaFilter === area)}
+                              class="m3e-filter-chip ${selected ? 'selected' : ''}"
+                              aria-pressed=${String(selected)}
+                              @pointerdown=${m3ePress}
                               @click=${() => {
-                                this._areaFilter = this._areaFilter === area ? null : area;
+                                this._areaFilter = selected ? null : area;
                               }}
                             >
-                              ${area}
+                              <span class="m3e-chip-check-wrap ${selected ? 'is-shown' : ''}">
+                                <ha-icon class="m3e-chip-icon" icon="mdi:check"></ha-icon>
+                              </span>
+                              <span>${area}</span>
                             </button>
-                          `,
-                        )}
+                          `;
+                        })}
                       </div>
                     `
                   : nothing}
@@ -1328,48 +1337,59 @@ export class M3EPlantCard extends LitElement {
                       <div class="card-footers">
                         ${allLater.length > 0
                           ? html`
-                              <button
-                                type="button"
-                                class="footer-toggle"
-                                @click=${() => {
-                                  this._showLater = !this._showLater;
-                                }}
-                              >
-                                <span>
-                                  ${isIt
-                                    ? `${allLater.length} altre più avanti`
-                                    : `${allLater.length} more upcoming`}
-                                </span>
-                                <strong>${this._showLater ? (isIt ? 'Nascondi' : 'Hide') : isIt ? 'Mostra' : 'Show'}</strong>
-                              </button>
-                              ${this._showLater
-                                ? html`
+                              <div class="footer-section">
+                                <button
+                                  type="button"
+                                  class="footer-toggle"
+                                  aria-expanded=${String(this._showLater)}
+                                  @pointerdown=${m3ePress}
+                                  @click=${() => {
+                                    this._showLater = !this._showLater;
+                                  }}
+                                >
+                                  <span class="footer-toggle-label">
+                                    ${isIt
+                                      ? `${allLater.length} altre più avanti`
+                                      : `${allLater.length} more upcoming`}
+                                  </span>
+                                  <strong class="footer-toggle-action">
+                                    ${this._showLater ? (isIt ? 'Nascondi' : 'Hide') : isIt ? 'Mostra' : 'Show'}
+                                  </strong>
+                                </button>
+                                <div class="m3e-collapsible footer-collapsible ${this._showLater ? 'is-open' : ''}">
+                                  <div class="m3e-collapsible-inner">
                                     <div class="care-stack">
                                       ${allLater.map((t) => this._renderCareRow(t, isIt))}
                                     </div>
-                                  `
-                                : nothing}
+                                  </div>
+                                </div>
+                              </div>
                             `
                           : nothing}
 
                         ${allCompleted.length > 0
                           ? html`
-                              <button
-                                type="button"
-                                class="footer-toggle"
-                                @click=${() => {
-                                  this._showCompleted = !this._showCompleted;
-                                }}
-                              >
-                                <span>
-                                  ${isIt
-                                    ? `Completate oggi (${allCompleted.length})`
-                                    : `Completed today (${allCompleted.length})`}
-                                </span>
-                                <strong>${this._showCompleted ? (isIt ? 'Nascondi' : 'Hide') : isIt ? 'Mostra' : 'Show'}</strong>
-                              </button>
-                              ${this._showCompleted
-                                ? html`
+                              <div class="footer-section">
+                                <button
+                                  type="button"
+                                  class="footer-toggle"
+                                  aria-expanded=${String(this._showCompleted)}
+                                  @pointerdown=${m3ePress}
+                                  @click=${() => {
+                                    this._showCompleted = !this._showCompleted;
+                                  }}
+                                >
+                                  <span class="footer-toggle-label">
+                                    ${isIt
+                                      ? `Completate oggi (${allCompleted.length})`
+                                      : `Completed today (${allCompleted.length})`}
+                                  </span>
+                                  <strong class="footer-toggle-action">
+                                    ${this._showCompleted ? (isIt ? 'Nascondi' : 'Hide') : isIt ? 'Mostra' : 'Show'}
+                                  </strong>
+                                </button>
+                                <div class="m3e-collapsible footer-collapsible ${this._showCompleted ? 'is-open' : ''}">
+                                  <div class="m3e-collapsible-inner">
                                     <div class="care-stack">
                                       ${allCompleted.map(
                                         (t) => html`
@@ -1392,8 +1412,9 @@ export class M3EPlantCard extends LitElement {
                                         `,
                                       )}
                                     </div>
-                                  `
-                                : nothing}
+                                  </div>
+                                </div>
+                              </div>
                             `
                           : nothing}
                       </div>
@@ -1445,6 +1466,7 @@ export class M3EPlantCard extends LitElement {
 
   static styles = [
     m3eBaseStyles,
+    m3eCollapsibleStyles,
     css`
       :host {
         display: block;
@@ -1526,43 +1548,19 @@ export class M3EPlantCard extends LitElement {
         --mdc-icon-size: 15px;
       }
 
-      /* Area filter chips */
-      .chips-bar {
-        display: flex;
-        gap: 6px;
+      /* Area filter chips (uses native .m3e-chips-row + .m3e-filter-chip from m3eBaseStyles) */
+      .plant-filter-chips {
+        flex-wrap: nowrap;
         overflow-x: auto;
         scrollbar-width: none;
       }
 
-      .chips-bar::-webkit-scrollbar {
+      .plant-filter-chips::-webkit-scrollbar {
         display: none;
       }
 
-      .m3e-chip {
-        appearance: none;
-        border: 1px solid var(--md-sys-color-outline-variant);
-        background: transparent;
-        color: var(--md-sys-color-on-surface-variant);
-        font: inherit;
-        font-size: 12px;
-        font-weight: 500;
-        height: 30px;
-        padding: 0 12px;
-        border-radius: 10px;
-        display: inline-flex;
-        align-items: center;
+      .plant-filter-chips .m3e-filter-chip {
         flex-shrink: 0;
-        cursor: pointer;
-        transition:
-          border-radius var(--m3e-spring-spatial-fast),
-          background-color var(--m3e-spring-effects-fast);
-      }
-
-      .m3e-chip.is-active {
-        border-color: transparent;
-        border-radius: 9999px;
-        background: var(--md-sys-color-secondary-container);
-        color: var(--md-sys-color-on-secondary-container);
       }
 
       /* Responsive Grid: 1 col mobile, 2 cols >= 620px */
@@ -1583,12 +1581,15 @@ export class M3EPlantCard extends LitElement {
       .plant-block {
         display: flex;
         flex-direction: column;
-        gap: 10px;
         padding: 12px;
         border-radius: 22px;
         background: var(--md-sys-color-surface-container);
         min-width: 0;
         overflow: hidden;
+      }
+
+      .plant-care-collapsible .care-stack {
+        padding-top: 10px;
       }
 
       .plant-card-shell.is-single .plant-block {
@@ -1752,20 +1753,9 @@ export class M3EPlantCard extends LitElement {
         border-bottom-right-radius: 15px;
       }
 
-      .care-row.is-overdue {
-        background: color-mix(
-          in srgb,
-          var(--md-sys-color-error-container) 36%,
-          var(--md-sys-color-surface-container-high)
-        );
-      }
-
+      .care-row.is-overdue,
       .care-row.is-snoozed {
-        background: color-mix(
-          in srgb,
-          var(--md-sys-color-tertiary-container) 34%,
-          var(--md-sys-color-surface-container-high)
-        );
+        background: var(--md-sys-color-surface-container-high);
       }
 
       .care-row.is-completed {
@@ -1954,7 +1944,18 @@ export class M3EPlantCard extends LitElement {
         gap: 6px;
       }
 
+      .footer-section {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .footer-collapsible .care-stack {
+        padding-top: 6px;
+      }
+
       .footer-toggle {
+        position: relative;
+        overflow: hidden;
         appearance: none;
         border: 0;
         width: 100%;
@@ -1968,12 +1969,24 @@ export class M3EPlantCard extends LitElement {
         display: flex;
         align-items: center;
         justify-content: space-between;
+        gap: 12px;
         cursor: pointer;
       }
 
-      .footer-toggle strong {
+      .footer-toggle-label {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        text-align: left;
+      }
+
+      .footer-toggle strong,
+      .footer-toggle-action {
+        flex: 0 0 auto;
         color: var(--md-sys-color-primary);
         font-weight: 600;
+        white-space: nowrap;
       }
 
       .empty-state {

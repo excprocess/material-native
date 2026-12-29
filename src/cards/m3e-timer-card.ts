@@ -1374,13 +1374,21 @@ export class M3eTimerCard extends LitElement {
 
   private _renderLeadingIcon(timer: ResolvedTimer, isSingleFull: boolean) {
     const dynCfg = (this._config as { dynamic_icon?: import('../utils/dynamic-icon-paths').M3eDynamicIconConfig } | undefined)?.dynamic_icon;
+    const iconSize = this._config?.size === 'small' ? 18 : 20;
+    const timerInfo = normalizeTimerIconLevel(timer.state, timer.remainingSec, timer.durationSec);
+
     if (dynCfg?.enabled) {
+      const explicitDynIcon =
+        dynCfg.icon && dynCfg.icon !== 'auto' ? dynCfg.icon : ('timer' as const);
       return html`
         <m3e-dynamic-icon
           class="leading-icon"
           .hass=${this.hass}
           .entityId=${timer.entityId}
           .config=${dynCfg}
+          .icon=${explicitDynIcon}
+          .level=${timerInfo.level}
+          .size=${iconSize}
           .fallbackIcon=${this._config?.icon || 'mdi:timer-outline'}
         ></m3e-dynamic-icon>
       `;
@@ -1390,7 +1398,15 @@ export class M3eTimerCard extends LitElement {
     }
     const entObj = this.hass?.states[timer.entityId];
     const entAttrIcon = String(entObj?.attributes.icon ?? '').trim();
-    if (entAttrIcon) {
+    const isGenericTimerIcon =
+      !entAttrIcon ||
+      entAttrIcon === 'mdi:timer' ||
+      entAttrIcon === 'mdi:timer-outline' ||
+      entAttrIcon === 'mdi:timer-sand' ||
+      entAttrIcon === 'mdi:timer-sand-empty' ||
+      entAttrIcon === 'mdi:timer-sand-complete' ||
+      entAttrIcon === 'mdi:av-timer';
+    if (entAttrIcon && !isGenericTimerIcon) {
       return html`<ha-icon class="leading-icon" .icon=${entAttrIcon}></ha-icon>`;
     }
 
@@ -1412,13 +1428,12 @@ export class M3eTimerCard extends LitElement {
     const isRinging = timer.state === 'ringing';
     const isActive = timer.state === 'active';
     if (!isRinging && timer.source !== 'voice_assist') {
-      const timerInfo = normalizeTimerIconLevel(timer.state, timer.remainingSec, timer.durationSec);
       return html`
         <m3e-dynamic-icon
           class="leading-icon"
           icon="timer"
           .level=${timerInfo.level}
-          .size=${24}
+          .size=${iconSize}
         ></m3e-dynamic-icon>
       `;
     }
@@ -1609,30 +1624,68 @@ export class M3eTimerCard extends LitElement {
                     </div>
 
                     <div class="large-right">
-                      <m3e-circular-progress
-                        class="large-ring-progress"
-                        .value=${Math.round(progress * 1000) / 10}
-                        .max=${100}
-                        .size=${largeRingSize}
-                        thickness="medium"
-                        .strokeWidth=${5.5}
-                      >
-                        ${canAct
-                          ? html`
-                              <button
-                                type="button"
-                                class="ring-center-btn"
-                                ?disabled=${isUnavailable}
-                                aria-label=${actionLabel}
-                                @click=${(e: Event) => this._handlePrimaryAction(e, timer)}
-                              >
-                                ${isPending
-                                  ? html`<m3e-loading-indicator size="18" variant="default"></m3e-loading-indicator>`
-                                  : html`<ha-icon .icon=${actionIcon}></ha-icon>`}
-                              </button>
-                            `
-                          : nothing}
-                      </m3e-circular-progress>
+                      ${useWavy
+                        ? html`
+                            <div
+                              class="m3-progress-ring large-wavy-ring"
+                              style="width: ${largeRingSize}px; height: ${largeRingSize}px;"
+                            >
+                              <svg class="ring-svg" viewBox="0 0 100 100" aria-hidden="true">
+                                ${trackPath
+                                  ? svg`<path class="ring-track" d=${trackPath}></path>`
+                                  : nothing}
+                                ${activePath
+                                  ? svg`<path
+                                      class="ring-progress ring-progress-wavy"
+                                      d=${activePath}
+                                      data-active=${isActive ? '1' : '0'}
+                                      data-sweep=${sweepDeg.toFixed(2)}
+                                    ></path>`
+                                  : nothing}
+                              </svg>
+                              ${canAct
+                                ? html`
+                                    <button
+                                      type="button"
+                                      class="ring-center-btn"
+                                      ?disabled=${isUnavailable}
+                                      aria-label=${actionLabel}
+                                      @click=${(e: Event) => this._handlePrimaryAction(e, timer)}
+                                    >
+                                      ${isPending
+                                        ? html`<m3e-loading-indicator size="18" variant="default"></m3e-loading-indicator>`
+                                        : html`<ha-icon .icon=${actionIcon}></ha-icon>`}
+                                    </button>
+                                  `
+                                : nothing}
+                            </div>
+                          `
+                        : html`
+                            <m3e-circular-progress
+                              class="large-ring-progress"
+                              .value=${Math.round(progress * 1000) / 10}
+                              .max=${100}
+                              .size=${largeRingSize}
+                              thickness="medium"
+                              .strokeWidth=${5.5}
+                            >
+                              ${canAct
+                                ? html`
+                                    <button
+                                      type="button"
+                                      class="ring-center-btn"
+                                      ?disabled=${isUnavailable}
+                                      aria-label=${actionLabel}
+                                      @click=${(e: Event) => this._handlePrimaryAction(e, timer)}
+                                    >
+                                      ${isPending
+                                        ? html`<m3e-loading-indicator size="18" variant="default"></m3e-loading-indicator>`
+                                        : html`<ha-icon .icon=${actionIcon}></ha-icon>`}
+                                    </button>
+                                  `
+                                : nothing}
+                            </m3e-circular-progress>
+                          `}
                     </div>
                   </div>
                 </div>
@@ -2478,11 +2531,19 @@ export class M3eTimerCard extends LitElement {
 
       ha-card.timer-root.size-large {
         container-type: normal;
-        padding: 18px 20px;
-        min-height: 124px;
+        justify-content: center;
+        padding: 15px 18px;
+        min-height: 0;
+        height: auto;
         width: 100%;
         max-width: 100%;
         box-sizing: border-box;
+      }
+
+      @media (max-width: 600px) {
+        ha-card.timer-root.size-large {
+          padding: 14px 16px;
+        }
       }
 
       ha-card.timer-root.size-large .large-layout {
@@ -2490,8 +2551,8 @@ export class M3eTimerCard extends LitElement {
         z-index: 1;
         display: flex;
         flex-direction: column;
-        justify-content: space-between;
-        gap: 10px;
+        justify-content: center;
+        gap: 8px;
         width: 100%;
         min-width: 0;
       }
@@ -2588,10 +2649,19 @@ export class M3eTimerCard extends LitElement {
         --m3e-circular-progress-color: var(--md-sys-color-error);
       }
 
-      ha-card.timer-root.size-large .ring-center-btn {
+      ha-card.timer-root.size-large .large-ring-progress .ring-center-btn {
         position: static;
         width: 34px;
         height: 34px;
+      }
+
+      ha-card.timer-root.size-large .large-wavy-ring .ring-center-btn {
+        position: absolute;
+        inset: 18%;
+      }
+
+      ha-card.timer-root.size-large.is-active .large-wavy-ring .ring-progress {
+        stroke: var(--md-sys-color-on-primary-container);
       }
 
       ha-card.timer-root.size-large .ring-center-btn ha-icon {
