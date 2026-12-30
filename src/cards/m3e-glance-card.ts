@@ -285,6 +285,14 @@ export class M3EGlanceCard extends LitElement {
       type: 'custom:m3e-status-card',
       entity: item.entity,
       ...(item.name ? { name: item.name } : {}),
+      ...(item.popup_type ? { popup_type: item.popup_type } : {}),
+      ...(item.popup_fullscreen ? { popup_fullscreen: true } : {}),
+      ...(item.header ? { header: item.header } : {}),
+      ...(item.show_device_selectors ? { show_device_selectors: true } : {}),
+      ...(item.show_device_entities ? { show_device_entities: true } : {}),
+      ...(item.show_env_charts ? { show_env_charts: true } : {}),
+      ...(item.show_battery_chart ? { show_battery_chart: true } : {}),
+      ...(item.show_history_bar ? { show_history_bar: true } : {}),
     });
     await host.updateComplete;
     await host.openPopup(originRect);
@@ -461,7 +469,9 @@ export class M3EGlanceCard extends LitElement {
       }
 
       .glance-strip.is-card {
-        padding: 14px 18px;
+        padding: 16px 20px;
+        scroll-padding-inline: 20px;
+        --m3e-scroll-fade-size: 16px;
       }
 
       .glance-item {

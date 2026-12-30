@@ -271,14 +271,14 @@ export class M3EPeopleCardEditor extends LitElement {
       ? {
           layout: 'Layout visualizzazione',
           size: 'Dimensione',
-          transparent: 'Sfondo trasparente (stile At a Glance)',
-          show_presence_indicator: 'Indicatore presenza (pallino quando in casa)',
+          transparent: 'Sfondo trasparente',
+          show_presence_indicator: 'Indicatore presenza',
         }
       : {
           layout: 'Display layout',
           size: 'Size',
-          transparent: 'Transparent background (At a Glance style)',
-          show_presence_indicator: 'Presence indicator dot when Home',
+          transparent: 'Transparent background',
+          show_presence_indicator: 'Presence indicator',
         };
     return labels[schema.name] ?? schema.name;
   };
@@ -287,30 +287,30 @@ export class M3EPeopleCardEditor extends LitElement {
     const isIt = this._isIt;
     const labels: Record<string, string> = isIt
       ? {
-          entity: 'Persona (person.* o device_tracker.*)',
+          entity: 'Persona',
           name: 'Nome personalizzato',
-          icon: 'Icona personalizzata (sostituisce la foto)',
-          image: 'URL immagine personalizzata (opzionale)',
+          icon: 'Icona personalizzata',
+          image: 'URL immagine personalizzata',
           tap_action: 'Azione al tap',
-          navigation_path: 'Percorso (/lovelace/..., #popup, script.*)',
+          navigation_path: 'Percorso di navigazione',
           popup_action_label: 'Nome pulsante',
           popup_action_icon: 'Icona pulsante',
-          popup_action_entity: 'Entità azione (button, script, scene, switch...)',
-          popup_action_service: 'Servizio personalizzato (es. notify.mobile_app_...)',
-          popup_action_navigation: 'Oppure percorso di navigazione (/lovelace/..., #hash)',
+          popup_action_entity: 'Entità azione',
+          popup_action_service: 'Servizio personalizzato',
+          popup_action_navigation: 'Percorso di navigazione',
         }
       : {
-          entity: 'Person (person.* or device_tracker.*)',
+          entity: 'Person',
           name: 'Custom name',
-          icon: 'Custom icon (replaces photo)',
-          image: 'Custom image URL (optional)',
+          icon: 'Custom icon',
+          image: 'Custom image URL',
           tap_action: 'Tap action',
-          navigation_path: 'Navigation path (/lovelace/..., #popup, script.*)',
+          navigation_path: 'Navigation path',
           popup_action_label: 'Button label',
           popup_action_icon: 'Button icon',
-          popup_action_entity: 'Action entity (button, script, scene, switch...)',
-          popup_action_service: 'Custom service (e.g. notify.mobile_app_...)',
-          popup_action_navigation: 'Or navigation path (/lovelace/..., #hash)',
+          popup_action_entity: 'Action entity',
+          popup_action_service: 'Custom service',
+          popup_action_navigation: 'Navigation path',
         };
     return labels[schema.name] ?? schema.name;
   };

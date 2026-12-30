@@ -7,7 +7,16 @@ import type {
 } from '../types/home-assistant';
 import { getLocale } from '../utils/i18n';
 import type { M3eBadgeConfig } from '../utils/badge-engine';
+import {
+  STATUS_POPUP_TYPE_FIELD,
+  computeOptionalCapabilities,
+  extractOptionalValue,
+  renderSharedPopupHeaderControls,
+} from '../utils/status-popup-shared';
+import type { M3eOptionalSettingsConfig } from './m3e-optional-settings-editor';
 import './m3e-badge-config-editor';
+import './m3e-optional-settings-editor';
+import './m3e-popup-header-editor';
 
 @customElement('m3e-glance-card-editor')
 export class M3EGlanceCardEditor extends LitElement {
@@ -65,6 +74,17 @@ export class M3EGlanceCardEditor extends LitElement {
     if (!updated.icon) delete updated.icon;
     if (!updated.unit) delete updated.unit;
     if (!updated.navigation_path) delete updated.navigation_path;
+    if (!updated.popup_type || updated.popup_type === 'auto') delete updated.popup_type;
+    if (updated.tap_action !== 'popup') {
+      delete updated.popup_type;
+      delete updated.popup_fullscreen;
+      delete updated.header;
+      delete updated.show_device_selectors;
+      delete updated.show_device_entities;
+      delete updated.show_env_charts;
+      delete updated.show_battery_chart;
+      delete updated.show_history_bar;
+    }
 
     items[index] = updated;
     this._emitConfig({ ...this._config, items });
@@ -179,6 +199,10 @@ export class M3EGlanceCardEditor extends LitElement {
       interactionFields.push({ name: 'navigation_path', selector: { navigation: {} } });
     }
 
+    if (item.tap_action === 'popup') {
+      interactionFields.push(STATUS_POPUP_TYPE_FIELD);
+    }
+
     return [
       { name: 'entity', required: true, selector: { entity: {} } },
       {
@@ -210,32 +234,32 @@ export class M3EGlanceCardEditor extends LitElement {
     const labels: Record<string, string> = this._isIt
       ? {
           entity: 'Entità',
-          attribute: 'Attributo valore (vuoto = stato)',
-          secondary_attribute: 'Attributo extra etichetta (es. AQI • Valore)',
+          attribute: 'Attributo valore',
+          secondary_attribute: 'Attributo extra etichetta',
           name: 'Nome personalizzato',
-          unit: 'Unità / Suffisso (es. °)',
-          icon: 'Icona personalizzata (vuoto = M3 auto)',
+          unit: 'Unità o suffisso',
+          icon: 'Icona personalizzata',
           tap_action: 'Azione al tap',
-          navigation_path: 'Percorso (/lovelace/..., #popup, script.*)',
+          popup_type: 'Tipo di popup M3E',
+          navigation_path: 'Percorso di navigazione',
         }
       : {
           entity: 'Entity',
-          attribute: 'Value attribute (empty = state)',
-          secondary_attribute: 'Secondary label attribute (e.g. AQI • Value)',
+          attribute: 'Value attribute',
+          secondary_attribute: 'Secondary label attribute',
           name: 'Custom name',
-          unit: 'Unit / Suffix (e.g. °)',
-          icon: 'Custom icon (empty = M3 auto)',
+          unit: 'Unit or suffix',
+          icon: 'Custom icon',
           tap_action: 'Tap action',
-          navigation_path: 'Navigation path (/lovelace/..., #popup, script.*)',
+          popup_type: 'M3E popup type',
+          navigation_path: 'Navigation path',
         };
     return labels[schema.name] ?? schema.name;
   };
 
   private _computeAppearanceLabel = (schema: { name: string }): string => {
     if (schema.name === 'transparent') {
-      return this._isIt
-        ? 'Sfondo trasparente (integrato nella dashboard)'
-        : 'Transparent background (blend into dashboard)';
+      return this._isIt ? 'Sfondo trasparente' : 'Transparent background';
     }
     return schema.name;
   };
@@ -280,8 +304,18 @@ export class M3EGlanceCardEditor extends LitElement {
                           unit: item.unit ?? '',
                           icon: item.icon ?? '',
                           tap_action: item.tap_action ?? 'more-info',
+                          popup_type: item.popup_type ?? 'auto',
                           navigation_path: item.navigation_path ?? '',
                         };
+                        const optionalKeys =
+                          item.tap_action === 'popup'
+                            ? computeOptionalCapabilities(
+                                this.hass,
+                                item.entity,
+                                item.popup_type,
+                                item,
+                              )
+                            : [];
 
                         return html`
                           <div class="item-row ${expanded ? 'is-expanded' : ''}">
@@ -362,6 +396,76 @@ export class M3EGlanceCardEditor extends LitElement {
                                         e: CustomEvent<{ value: Record<string, unknown> }>,
                                       ) => this._onItemChanged(idx, e)}
                                     ></ha-form>
+                                    ${item.tap_action === 'popup' && optionalKeys.length > 0
+                                      ? html`
+                                          <m3e-optional-settings-editor
+                                            .hass=${this.hass}
+                                            .entityId=${item.entity}
+                                            .value=${extractOptionalValue(item)}
+                                            .options=${optionalKeys}
+                                            @m3e-optional-changed=${(
+                                              e: CustomEvent<{ value: M3eOptionalSettingsConfig }>,
+                                            ) => {
+                                              e.stopPropagation();
+                                              if (!this._config) return;
+                                              const nextItems = [...(this._config.items ?? [])];
+                                              const upd = { ...nextItems[idx] };
+                                              const v = e.detail.value;
+                                              for (const key of [
+                                                'show_device_selectors',
+                                                'show_device_entities',
+                                                'show_env_charts',
+                                                'show_battery_chart',
+                                                'show_history_bar',
+                                              ] as const) {
+                                                if (v[key]) upd[key] = true;
+                                                else delete upd[key];
+                                              }
+                                              nextItems[idx] = upd;
+                                              this._emitConfig({ ...this._config, items: nextItems });
+                                            }}
+                                          ></m3e-optional-settings-editor>
+                                        `
+                                      : nothing}
+                                    ${item.tap_action === 'popup'
+                                      ? html`
+                                          <ha-expansion-panel outlined class="sub-panel">
+                                            <ha-icon
+                                              slot="leading-icon"
+                                              icon="mdi:page-layout-header"
+                                            ></ha-icon>
+                                            <span slot="header">
+                                              ${isIt ? 'Intestazione popup' : 'Popup header'}
+                                            </span>
+                                            <div class="sub-panel-body">
+                                              ${renderSharedPopupHeaderControls({
+                                                hass: this.hass,
+                                                entityId: item.entity,
+                                                header: item.header,
+                                                fullscreen: item.popup_fullscreen,
+                                                onFullscreenChanged: (fs) => {
+                                                  if (!this._config) return;
+                                                  const nextItems = [...(this._config.items ?? [])];
+                                                  const upd = { ...nextItems[idx] };
+                                                  if (fs) upd.popup_fullscreen = true;
+                                                  else delete upd.popup_fullscreen;
+                                                  nextItems[idx] = upd;
+                                                  this._emitConfig({ ...this._config, items: nextItems });
+                                                },
+                                                onHeaderChanged: (hdr) => {
+                                                  if (!this._config) return;
+                                                  const nextItems = [...(this._config.items ?? [])];
+                                                  const upd = { ...nextItems[idx] };
+                                                  if (hdr) upd.header = hdr;
+                                                  else delete upd.header;
+                                                  nextItems[idx] = upd;
+                                                  this._emitConfig({ ...this._config, items: nextItems });
+                                                },
+                                              })}
+                                            </div>
+                                          </ha-expansion-panel>
+                                        `
+                                      : nothing}
                                     <m3e-badge-config-editor
                                       context="glance"
                                       .hass=${this.hass}

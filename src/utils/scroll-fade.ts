@@ -18,8 +18,11 @@ export function updateScrollFade(el: HTMLElement | null | undefined): void {
     el.removeAttribute('data-fade-right');
     return;
   }
-  const pL = Math.max(0, Math.min(1, el.scrollLeft / FADE_RAMP_PX));
-  const pR = Math.max(0, Math.min(1, (maxScroll - el.scrollLeft) / FADE_RAMP_PX));
+  const pL = el.scrollLeft <= 1 ? 0 : Math.max(0, Math.min(1, el.scrollLeft / FADE_RAMP_PX));
+  const pR =
+    maxScroll - el.scrollLeft <= 1
+      ? 0
+      : Math.max(0, Math.min(1, (maxScroll - el.scrollLeft) / FADE_RAMP_PX));
   const eL = 1 - (1 - pL) * (1 - pL);
   const eR = 1 - (1 - pR) * (1 - pR);
   el.style.setProperty('--_m3e-fade-l', eL.toFixed(3));

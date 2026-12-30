@@ -1,9 +1,7 @@
 import { LitElement, css, html, nothing } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import type { HassEntity, HomeAssistant, M3ECalendarCardConfig } from '../types/home-assistant';
-import { m3eBaseStyles, m3eDialogStyles } from '../styles/m3e-tokens';
-import { openModalDialog, closeModalDialog, forceCloseDialog } from '../utils/dialog-motion';
-import { guardDialogTouchMove } from '../utils/scroll-lock';
+import { m3eBaseStyles } from '../styles/m3e-tokens';
 import { getLocale } from '../utils/i18n';
 import { m3ePress } from '../utils/m3e-press';
 import { onM3ESwitchPointerDown } from '../utils/m3e-switch-drag';
@@ -12,6 +10,7 @@ import { m3eCollapsibleStyles } from '../utils/m3e-collapsible';
 import '../components/m3e-popup-header';
 import '../components/m3e-dialog';
 import '../components/m3e-confirm-dialog';
+import '../components/m3e-checkbox';
 
 // HA CalendarEntityFeature bitmask
 const CAL_FEATURE_CREATE = 1;
@@ -44,12 +43,26 @@ interface RawHaCalendarEvent {
   readonly?: boolean;
 }
 
+type CalendarSourceType = 'calendar' | 'todo' | 'reminder' | 'sensor';
+
+interface RawTodoItem {
+  uid?: string;
+  summary?: string;
+  status?: string;
+  due?: string;
+  description?: string;
+}
+
 interface CalendarEventItem {
   key: string;
   uid?: string;
   recurrenceId?: string;
   rrule?: string;
   entityId: string;
+  sourceType?: CalendarSourceType;
+  todoUid?: string;
+  todoCompleted?: boolean;
+  deviceName?: string;
   title: string;
   location: string;
   description: string;
@@ -104,7 +117,7 @@ function checkCalendarEventCapability(
   if (!uid) return false;
 
   const entityId = (event.entity_id || event.entityId || calendarEntityId || '').trim();
-  if (!entityId) return false;
+  if (!entityId || !entityId.startsWith('calendar.')) return false;
 
   const stateObj = hass.states[entityId];
   if (!stateObj) return false;
@@ -162,6 +175,7 @@ export function canDeleteCalendarEvent(
 
 interface CalendarMeta {
   entityId: string;
+  sourceType: CalendarSourceType;
   name: string;
   color: string;
   canCreate: boolean;
@@ -171,7 +185,11 @@ interface CalendarMeta {
 
 interface PopupDraft {
   mode: 'create' | 'edit';
+  createKind?: 'event' | 'task';
   entityId: string;
+  todoEntityId?: string;
+  taskHasTime?: boolean;
+  taskTime?: string;
   uid?: string;
   recurrenceId?: string;
   title: string;
@@ -226,10 +244,13 @@ export class M3ECalendarCard extends LitElement {
   @state() private _expandedCalendars: Record<string, boolean> = {};
 
   @state() private _eventsByDate: Record<string, CalendarEventItem[]> = {};
+  @state() private _todoItemsByEntity: Record<string, RawTodoItem[]> = {};
+  @state() private _todoCompletedLocal: Record<string, boolean> = {};
   @state() private _loading = false;
 
   @state() private _popupOpen = false;
-  @state() private _isClosing = false;
+  @state() private _popupMounted = false;
+  @state() private _popupOriginRect: DOMRect | null = null;
   @state() private _draft: PopupDraft | null = null;
   @state() private _saving = false;
   @state() private _confirmDelete = false;
@@ -241,11 +262,13 @@ export class M3ECalendarCard extends LitElement {
   @state() private _detailEvent: CalendarEventItem | null = null;
   @state() private _detailConfirmDelete = false;
 
-  @query('dialog.m3e-dialog') private _dialogEl?: HTMLDialogElement;
-  @query('.m3e-dialog-surface') private _surfaceEl?: HTMLElement;
+  @query('.cal-compact-body') private _compactBodyEl?: HTMLElement;
 
   private _fetchedWindowKey = '';
   private _fetchPromise: Promise<void> | null = null;
+  private _todoUnsubs = new Map<string, () => void>();
+  private _todoSubSig = '';
+  private _compactAnim: Animation | null = null;
   private readonly _swipe = new SwipeRowController(this);
 
   public static async getConfigElement(): Promise<HTMLElement> {
@@ -304,16 +327,33 @@ export class M3ECalendarCard extends LitElement {
     };
   }
 
+  public connectedCallback(): void {
+    super.connectedCallback();
+    this._syncTodoSubscriptions();
+  }
+
   public disconnectedCallback(): void {
     super.disconnectedCallback();
-    forceCloseDialog(this._dialogEl, this._surfaceEl ?? null, () => {
-      this._popupOpen = false;
-      this._isClosing = false;
-    });
+    this._teardownTodoSubscriptions();
+    if (this._compactAnim) {
+      try {
+        this._compactAnim.cancel();
+      } catch {
+        // ignore
+      }
+      this._compactAnim = null;
+    }
+    this._popupOpen = false;
+    this._popupMounted = false;
+    this._detailOpen = false;
+    this._detailMounted = false;
   }
 
   protected updated(changed: Map<string, unknown>): void {
     super.updated(changed);
+    if (changed.has('hass') || changed.has('_config')) {
+      this._syncTodoSubscriptions();
+    }
     if (
       changed.has('hass') ||
       changed.has('_config') ||
@@ -329,6 +369,125 @@ export class M3ECalendarCard extends LitElement {
     return getLocale(this.hass) === 'it';
   }
 
+  private _getTodoEntityIds(): string[] {
+    const raw = [
+      ...(Array.isArray(this._config?.todo_entities) ? this._config!.todo_entities : []),
+      ...(Array.isArray(this._config?.entities)
+        ? this._config!.entities.filter((id) => id.startsWith('todo.'))
+        : []),
+    ];
+    return Array.from(new Set(raw.map((s) => String(s).trim()).filter((id) => id.startsWith('todo.'))));
+  }
+
+  private _getSensorEntityIds(): string[] {
+    const raw = [
+      ...(Array.isArray(this._config?.sensor_entities) ? this._config!.sensor_entities : []),
+      ...(Array.isArray(this._config?.entities)
+        ? this._config!.entities.filter(
+            (id) => id.startsWith('sensor.') || id.startsWith('input_datetime.'),
+          )
+        : []),
+    ];
+    return Array.from(
+      new Set(
+        raw
+          .map((s) => String(s).trim())
+          .filter((id) => id.startsWith('sensor.') || id.startsWith('input_datetime.')),
+      ),
+    );
+  }
+
+  private _teardownTodoSubscriptions(): void {
+    for (const unsub of this._todoUnsubs.values()) {
+      try {
+        unsub();
+      } catch {
+        // ignore
+      }
+    }
+    this._todoUnsubs.clear();
+    this._todoSubSig = '';
+  }
+
+  private _syncTodoSubscriptions(): void {
+    if (!this.isConnected || !this.hass) return;
+    const todoIds = this._getTodoEntityIds();
+    const sig = todoIds.join(',');
+    if (sig === this._todoSubSig) return;
+    this._teardownTodoSubscriptions();
+    this._todoSubSig = sig;
+    if (todoIds.length === 0) {
+      if (Object.keys(this._todoItemsByEntity).length > 0) this._todoItemsByEntity = {};
+      return;
+    }
+
+    for (const tid of todoIds) {
+      const subFn = this.hass.connection?.subscribeMessage;
+      if (typeof subFn === 'function') {
+        void Promise.resolve(
+          subFn.call(
+            this.hass.connection,
+            (ev: unknown) => {
+              const items = Array.isArray((ev as { items?: RawTodoItem[] })?.items)
+                ? (ev as { items: RawTodoItem[] }).items
+                : [];
+              this._todoItemsByEntity = { ...this._todoItemsByEntity, [tid]: items };
+            },
+            { type: 'todo/item/subscribe', entity_id: tid },
+          ),
+        )
+          .then((unsub) => {
+            if (typeof unsub === 'function') {
+              if (this.isConnected && this._todoSubSig === sig) {
+                this._todoUnsubs.set(tid, unsub);
+              } else {
+                unsub();
+              }
+            }
+          })
+          .catch(() => {
+            void this._fetchTodoItemsFallback(tid);
+          });
+      } else {
+        void this._fetchTodoItemsFallback(tid);
+      }
+    }
+  }
+
+  private async _fetchTodoItemsFallback(tid: string): Promise<void> {
+    if (!this.hass) return;
+    try {
+      if (typeof this.hass.callWS === 'function') {
+        const res = await this.hass.callWS<{ items?: RawTodoItem[] }>({
+          type: 'todo/item/list',
+          entity_id: tid,
+        });
+        if (Array.isArray(res?.items)) {
+          this._todoItemsByEntity = { ...this._todoItemsByEntity, [tid]: res.items };
+          return;
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  private async _completeTodoItem(ev: CalendarEventItem): Promise<void> {
+    if (!this.hass || ev.sourceType !== 'todo') return;
+    const itemKey = ev.key;
+    const nextDone = !this._todoCompletedLocal[itemKey];
+    this._todoCompletedLocal = { ...this._todoCompletedLocal, [itemKey]: nextDone };
+    try {
+      await this.hass.callService('todo', 'update_item', {
+        entity_id: ev.entityId,
+        item: ev.todoUid || ev.title,
+        status: nextDone ? 'completed' : 'needs_action',
+      });
+    } catch {
+      // keep optimistic UI clean or revert on error
+    }
+  }
+
   private _getCalendarMetas(): CalendarMeta[] {
     if (!this.hass) return [];
     const configured = [
@@ -336,18 +495,24 @@ export class M3ECalendarCard extends LitElement {
       ...(this._config?.entity ? [this._config.entity] : []),
     ].filter((id) => Boolean(id) && id.startsWith('calendar.'));
 
+    const hasExplicitExtra =
+      this._getTodoEntityIds().length > 0 || this._getSensorEntityIds().length > 0;
+
     const ids =
       configured.length > 0
         ? Array.from(new Set(configured))
-        : Object.keys(this.hass.states)
-            .filter((id) => id.startsWith('calendar.'))
-            .sort();
+        : hasExplicitExtra
+          ? []
+          : Object.keys(this.hass.states)
+              .filter((id) => id.startsWith('calendar.'))
+              .sort();
 
     return ids.map((entityId, index) => {
       const stateObj: HassEntity | undefined = this.hass?.states[entityId];
       const features = Number(stateObj?.attributes?.supported_features ?? 0);
       return {
         entityId,
+        sourceType: 'calendar' as const,
         name: String(stateObj?.attributes?.friendly_name || entityId.replace(/^calendar\./, '')),
         color: CALENDAR_DOT_COLORS[index % CALENDAR_DOT_COLORS.length],
         canCreate: (features & CAL_FEATURE_CREATE) !== 0,
@@ -355,6 +520,307 @@ export class M3ECalendarCard extends LitElement {
         canDelete: (features & CAL_FEATURE_DELETE) !== 0,
       };
     });
+  }
+
+  private _getAllSourceMetas(): CalendarMeta[] {
+    const calMetas = this._getCalendarMetas();
+    if (!this.hass) return calMetas;
+    const out: CalendarMeta[] = [...calMetas];
+    let colorIdx = out.length;
+
+    for (const tid of this._getTodoEntityIds()) {
+      const st = this.hass.states[tid];
+      out.push({
+        entityId: tid,
+        sourceType: 'todo',
+        name: String(st?.attributes?.friendly_name || tid.replace(/^todo\./, '')),
+        color: CALENDAR_DOT_COLORS[colorIdx++ % CALENDAR_DOT_COLORS.length],
+        canCreate: false,
+        canUpdate: false,
+        canDelete: false,
+      });
+    }
+
+    for (const sid of this._getSensorEntityIds()) {
+      const st = this.hass.states[sid];
+      const attrs = (st?.attributes ?? {}) as Record<string, unknown>;
+      const isAlexa =
+        attrs.sorted_active !== undefined ||
+        attrs.sorted_all !== undefined ||
+        sid.endsWith('_next_reminder');
+      out.push({
+        entityId: sid,
+        sourceType: isAlexa ? 'reminder' : 'sensor',
+        name: String(
+          attrs.friendly_name || sid.replace(/^(sensor|input_datetime)\./, ''),
+        ),
+        color: CALENDAR_DOT_COLORS[colorIdx++ % CALENDAR_DOT_COLORS.length],
+        canCreate: false,
+        canUpdate: false,
+        canDelete: false,
+      });
+    }
+    return out;
+  }
+
+  private _parseLooseDate(raw: unknown): { date: Date; allDay: boolean } | null {
+    if (typeof raw === 'number' && Number.isFinite(raw)) {
+      const ms = raw > 1e11 ? raw : raw * 1000;
+      const d = new Date(ms);
+      return Number.isNaN(d.getTime()) ? null : { date: d, allDay: false };
+    }
+    if (typeof raw !== 'string') return null;
+    const s = raw.trim();
+    if (!s || /^(unknown|unavailable|none|null)$/i.test(s)) return null;
+    if (/^\d{10,13}$/.test(s)) {
+      const num = Number(s);
+      const ms = num > 1e11 ? num : num * 1000;
+      const d = new Date(ms);
+      return Number.isNaN(d.getTime()) ? null : { date: d, allDay: false };
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+      return { date: parseDateKey(s), allDay: true };
+    }
+    const normalized = s.includes('T') ? s : s.replace(' ', 'T');
+    const d = new Date(normalized);
+    return Number.isNaN(d.getTime()) ? null : { date: d, allDay: false };
+  }
+
+  private _buildExtraSourceEvents(): CalendarEventItem[] {
+    if (!this.hass) return [];
+    const it = this._isIt;
+    const items: CalendarEventItem[] = [];
+
+    // 1. To-do entities (needs_action items with due date/datetime)
+    for (const tid of this._getTodoEntityIds()) {
+      const rows = this._todoItemsByEntity[tid] ?? [];
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        if (row.status && row.status !== 'needs_action') continue;
+        if (!row.due) continue;
+        const parsed = this._parseLooseDate(row.due);
+        if (!parsed) continue;
+        const dateKey = toDateKey(parsed.date);
+        const title = String(row.summary || '').trim() || (it ? '(Attività)' : '(Task)');
+        const key = `todo::${tid}::${row.uid || `${dateKey}-${title}-${i}`}`;
+        items.push({
+          key,
+          uid: row.uid,
+          todoUid: row.uid,
+          todoCompleted: Boolean(this._todoCompletedLocal[key]),
+          entityId: tid,
+          sourceType: 'todo',
+          title,
+          location: '',
+          description: String(row.description || ''),
+          allDay: parsed.allDay,
+          startRaw: parsed.allDay ? dateKey : parsed.date.toISOString(),
+          endRaw: '',
+          startDateKey: dateKey,
+          endDateKey: dateKey,
+          timeLabel: parsed.allDay
+            ? it
+              ? 'Tutto il g.'
+              : 'All day'
+            : `${pad2(parsed.date.getHours())}:${pad2(parsed.date.getMinutes())}`,
+          endTimeLabel: '',
+          sortMinutes: parsed.allDay ? -1 : parsed.date.getHours() * 60 + parsed.date.getMinutes(),
+          editable: false,
+          readOnly: true,
+        });
+      }
+    }
+
+    // 2. Sensor / input_datetime entities (Alexa Media Player multi-reminder + generic template/datetime)
+    const seenReminders = new Set<string>();
+    for (const sid of this._getSensorEntityIds()) {
+      const stateObj = this.hass.states[sid];
+      if (!stateObj) continue;
+      const attrs = (stateObj.attributes ?? {}) as Record<string, unknown>;
+      const friendly = String(
+        attrs.friendly_name || sid.replace(/^(sensor|input_datetime)\./, ''),
+      );
+      const deviceClean = friendly
+        .replace(/\s*(next reminder|prossimo promemoria|reminders?)\s*$/i, '')
+        .trim();
+
+      // 2a. Alexa Media Player (`sorted_active` prioritized over `sorted_all`)
+      const rawAlexa = attrs.sorted_active ?? attrs.sorted_all;
+      if (rawAlexa !== undefined && rawAlexa !== null && rawAlexa !== '') {
+        let arr: unknown[] = [];
+        if (Array.isArray(rawAlexa)) {
+          arr = rawAlexa;
+        } else if (typeof rawAlexa === 'string') {
+          try {
+            const parsed = JSON.parse(rawAlexa);
+            if (Array.isArray(parsed)) arr = parsed;
+          } catch {
+            arr = [];
+          }
+        }
+
+        for (let idx = 0; idx < arr.length; idx++) {
+          const entry = arr[idx];
+          let rawId = '';
+          let obj: Record<string, unknown> | null = null;
+          if (Array.isArray(entry) && entry.length >= 2 && entry[1] && typeof entry[1] === 'object') {
+            rawId = String(entry[0] ?? '').trim();
+            obj = entry[1] as Record<string, unknown>;
+          } else if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+            obj = entry as Record<string, unknown>;
+            rawId = String(obj.id ?? obj.notificationIndex ?? '').trim();
+          }
+          if (!obj) continue;
+
+          const status = String(obj.status ?? 'ON').toUpperCase();
+          if (status !== 'ON') continue;
+
+          let dt: Date | null = null;
+          const tsCandidate = obj.alarmTime ?? obj.triggerTime;
+          const parsedTs = this._parseLooseDate(tsCandidate);
+          if (parsedTs) {
+            dt = parsedTs.date;
+          } else if (typeof obj.originalDate === 'string' && obj.originalDate.trim()) {
+            const tPart =
+              typeof obj.originalTime === 'string' && obj.originalTime.trim()
+                ? obj.originalTime.trim().slice(0, 8)
+                : '09:00:00';
+            const combined = this._parseLooseDate(`${obj.originalDate.trim()}T${tPart}`);
+            if (combined) dt = combined.date;
+          }
+          if (!dt) continue;
+
+          const title =
+            String(obj.reminderLabel ?? obj.label ?? obj.title ?? obj.summary ?? '').trim() ||
+            friendly;
+          const dedupKey = rawId
+            ? `id:${rawId}`
+            : `lbl:${title.toLowerCase()}::${Math.floor(dt.getTime() / 60000)}`;
+          if (seenReminders.has(dedupKey)) continue;
+          seenReminders.add(dedupKey);
+
+          const dateKey = toDateKey(dt);
+          const recurRaw =
+            typeof obj.recurringPattern === 'string' && obj.recurringPattern.trim()
+              ? obj.recurringPattern.trim()
+              : obj.rRuleData && typeof obj.rRuleData === 'object'
+                ? JSON.stringify(obj.rRuleData)
+                : undefined;
+
+          items.push({
+            key: `alexa::${sid}::${rawId || `${dt.getTime()}-${idx}`}`,
+            entityId: sid,
+            sourceType: 'reminder',
+            deviceName: deviceClean || friendly,
+            rrule: recurRaw,
+            title,
+            location: '',
+            description: '',
+            allDay: false,
+            startRaw: dt.toISOString(),
+            endRaw: '',
+            startDateKey: dateKey,
+            endDateKey: dateKey,
+            timeLabel: `${pad2(dt.getHours())}:${pad2(dt.getMinutes())}`,
+            endTimeLabel: '',
+            sortMinutes: dt.getHours() * 60 + dt.getMinutes(),
+            editable: false,
+            readOnly: true,
+          });
+        }
+        continue;
+      }
+
+      // 2b. Structured list attribute (`events`, `reminders`, `items`)
+      const listAttr = attrs.events ?? attrs.reminders ?? attrs.items;
+      if (Array.isArray(listAttr)) {
+        for (let idx = 0; idx < listAttr.length; idx++) {
+          const item = listAttr[idx];
+          if (!item || typeof item !== 'object') continue;
+          const rec = item as Record<string, unknown>;
+          const dtRaw = rec.start ?? rec.datetime ?? rec.time ?? rec.date ?? rec.due;
+          const parsed = this._parseLooseDate(dtRaw);
+          if (!parsed) continue;
+          const title =
+            String(rec.summary ?? rec.title ?? rec.label ?? rec.name ?? '').trim() || friendly;
+          const dateKey = toDateKey(parsed.date);
+          items.push({
+            key: `sensor-list::${sid}::${dateKey}-${idx}-${title}`,
+            entityId: sid,
+            sourceType: 'sensor',
+            title,
+            location: String(rec.location ?? ''),
+            description: String(rec.description ?? ''),
+            allDay: parsed.allDay,
+            startRaw: parsed.allDay ? dateKey : parsed.date.toISOString(),
+            endRaw: '',
+            startDateKey: dateKey,
+            endDateKey: dateKey,
+            timeLabel: parsed.allDay
+              ? it
+                ? 'Tutto il g.'
+                : 'All day'
+              : `${pad2(parsed.date.getHours())}:${pad2(parsed.date.getMinutes())}`,
+            endTimeLabel: '',
+            sortMinutes: parsed.allDay
+              ? -1
+              : parsed.date.getHours() * 60 + parsed.date.getMinutes(),
+            editable: false,
+            readOnly: true,
+          });
+        }
+        continue;
+      }
+
+      // 2c. Single datetime / timestamp sensor or input_datetime
+      const parsedState = this._parseLooseDate(stateObj.state);
+      if (parsedState) {
+        const title =
+          String(attrs.message ?? attrs.label ?? attrs.title ?? '').trim() || friendly;
+        const dateKey = toDateKey(parsedState.date);
+        items.push({
+          key: `sensor::${sid}::${dateKey}`,
+          entityId: sid,
+          sourceType: 'sensor',
+          title,
+          location: '',
+          description: '',
+          allDay: parsedState.allDay,
+          startRaw: parsedState.allDay ? dateKey : parsedState.date.toISOString(),
+          endRaw: '',
+          startDateKey: dateKey,
+          endDateKey: dateKey,
+          timeLabel: parsedState.allDay
+            ? it
+              ? 'Tutto il g.'
+              : 'All day'
+            : `${pad2(parsedState.date.getHours())}:${pad2(parsedState.date.getMinutes())}`,
+          endTimeLabel: '',
+          sortMinutes: parsedState.allDay
+            ? -1
+            : parsedState.date.getHours() * 60 + parsedState.date.getMinutes(),
+          editable: false,
+          readOnly: true,
+        });
+      }
+    }
+
+    return items;
+  }
+
+  private _getMergedEventsByDate(): Record<string, CalendarEventItem[]> {
+    const merged: Record<string, CalendarEventItem[]> = {};
+    for (const [k, arr] of Object.entries(this._eventsByDate)) {
+      merged[k] = [...arr];
+    }
+    for (const ev of this._buildExtraSourceEvents()) {
+      if (!merged[ev.startDateKey]) merged[ev.startDateKey] = [];
+      merged[ev.startDateKey].push(ev);
+    }
+    for (const key of Object.keys(merged)) {
+      merged[key].sort((a, b) => a.sortMinutes - b.sortMinutes);
+    }
+    return merged;
   }
 
   private _computeFetchWindow(): { startIso: string; endIso: string; cacheKey: string } {
@@ -523,7 +989,9 @@ export class M3ECalendarCard extends LitElement {
     return `${months[month]} ${year}`;
   }
 
-  private _collectRangeEvents(): Array<CalendarEventItem & { dateKey: string }> {
+  private _collectRangeEvents(
+    eventsByDate: Record<string, CalendarEventItem[]>,
+  ): Array<CalendarEventItem & { dateKey: string }> {
     const start = this._rangeStart;
     const end = this._rangeEnd || this._rangeStart;
     const result: Array<CalendarEventItem & { dateKey: string }> = [];
@@ -532,7 +1000,7 @@ export class M3ECalendarCard extends LitElement {
     let cursor = start;
     let guard = 0;
     while (cursor <= end && guard < 62) {
-      const items = this._eventsByDate[cursor] || [];
+      const items = eventsByDate[cursor] || [];
       for (const ev of items) {
         if (seen.has(ev.key)) continue;
         seen.add(ev.key);
@@ -720,12 +1188,17 @@ export class M3ECalendarCard extends LitElement {
   private async _openCreatePopup(originRect?: DOMRect): Promise<void> {
     const metas = this._getCalendarMetas();
     const writable = metas.find((m) => m.canCreate) ?? metas[0];
-    if (!writable) return;
+    const todoIds = this._getTodoEntityIds();
+    if (!writable && todoIds.length === 0) return;
 
     const baseDate = this._rangeStart || toDateKey(new Date());
     this._draft = {
       mode: 'create',
-      entityId: writable.entityId,
+      createKind: writable ? 'event' : 'task',
+      entityId: writable?.entityId ?? '',
+      todoEntityId: todoIds[0],
+      taskHasTime: false,
+      taskTime: '09:00',
       title: '',
       location: '',
       description: '',
@@ -741,30 +1214,57 @@ export class M3ECalendarCard extends LitElement {
   }
 
   private async _showDialog(originRect?: DOMRect): Promise<void> {
+    this._popupOriginRect = originRect ?? null;
+    this._popupMounted = true;
     this._popupOpen = true;
-    this._isClosing = false;
     await this.updateComplete;
-    if (this._dialogEl && this._surfaceEl) {
-      openModalDialog(this._dialogEl, this._surfaceEl, {
-        originRect,
-        onRequestClose: () => this._closePopup(),
-        onForceReset: () => {
-          this._popupOpen = false;
-          this._isClosing = false;
-        },
-      });
-    }
   }
 
   private _closePopup(): void {
-    if (!this._dialogEl || this._isClosing) return;
-    this._isClosing = true;
     this._confirmDelete = false;
-    closeModalDialog(this._dialogEl, this._surfaceEl ?? null, () => {
-      this._popupOpen = false;
-      this._isClosing = false;
-      this._draft = null;
-    });
+    this._popupOpen = false;
+  }
+
+  private async _toggleCompactExpanded(): Promise<void> {
+    const bodyEl = this._compactBodyEl;
+    const reduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (this._compactAnim) {
+      try {
+        this._compactAnim.cancel();
+      } catch {
+        // ignore
+      }
+      this._compactAnim = null;
+    }
+    const fromH = bodyEl ? bodyEl.getBoundingClientRect().height : 0;
+    this._compactExpanded = !this._compactExpanded;
+    await this.updateComplete;
+    if (!bodyEl || reduced || fromH <= 0 || typeof bodyEl.animate !== 'function') return;
+    const toH = bodyEl.getBoundingClientRect().height;
+    if (Math.abs(toH - fromH) <= 2) return;
+    bodyEl.style.overflow = 'hidden';
+    const anim = bodyEl.animate(
+      [
+        { height: `${Math.round(fromH)}px`, opacity: 0.88 },
+        { height: `${Math.round(toH)}px`, opacity: 1 },
+      ],
+      {
+        duration: 260,
+        easing: 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    );
+    this._compactAnim = anim;
+    const cleanup = () => {
+      if (this._compactAnim === anim) {
+        this._compactAnim = null;
+        bodyEl.style.overflow = '';
+      }
+    };
+    anim.onfinish = cleanup;
+    anim.oncancel = cleanup;
   }
 
   // --- Save & Delete Event ---
@@ -774,7 +1274,14 @@ export class M3ECalendarCard extends LitElement {
     const it = this._isIt;
     const summary = this._draft.title.trim();
     if (!summary) {
-      this._popupError = it ? 'Inserisci un titolo per l’evento' : 'Enter an event title';
+      this._popupError =
+        this._draft.createKind === 'task'
+          ? it
+            ? 'Inserisci un titolo per l’attività'
+            : 'Enter a task title'
+          : it
+            ? 'Inserisci un titolo per l’evento'
+            : 'Enter an event title';
       return;
     }
 
@@ -782,6 +1289,49 @@ export class M3ECalendarCard extends LitElement {
     this._popupError = '';
 
     try {
+      if (this._draft.mode === 'create' && this._draft.createKind === 'task') {
+        const tid = this._draft.todoEntityId || this._getTodoEntityIds()[0];
+        if (!tid) throw new Error(it ? 'Nessuna lista attività configurata' : 'No to-do list configured');
+        const st = this.hass.states[tid];
+        const features = Number(st?.attributes?.supported_features ?? 0);
+        const allowDue = features === 0 || (features & 48) !== 0;
+        const allowDesc = features === 0 || (features & 64) !== 0;
+        const dueDate = this._draft.startDate || toDateKey(new Date());
+        const dueIso = this._draft.taskHasTime
+          ? `${dueDate}T${(this._draft.taskTime || '09:00').slice(0, 5)}:00`
+          : dueDate;
+
+        const payload: Record<string, unknown> = {
+          entity_id: tid,
+          item: summary,
+        };
+        if (allowDue && dueDate) {
+          if (this._draft.taskHasTime) payload.due_datetime = dueIso;
+          else payload.due_date = dueDate;
+        }
+        if (allowDesc && this._draft.description.trim()) {
+          payload.description = this._draft.description.trim();
+        }
+        await this.hass.callService('todo', 'add_item', payload);
+
+        const existing = this._todoItemsByEntity[tid] ?? [];
+        this._todoItemsByEntity = {
+          ...this._todoItemsByEntity,
+          [tid]: [
+            ...existing,
+            {
+              uid: `local-${Date.now()}`,
+              summary,
+              status: 'needs_action',
+              due: dueIso,
+              description: this._draft.description.trim() || undefined,
+            },
+          ],
+        };
+        this._closePopup();
+        return;
+      }
+
       const dtstart = this._draft.allDay
         ? this._draft.startDate
         : haDatetimeToIso(this._draft.startDatetime);
@@ -884,17 +1434,20 @@ export class M3ECalendarCard extends LitElement {
   protected render() {
     if (!this.hass || !this._config) return nothing;
     const it = this._isIt;
-    const metas = this._getCalendarMetas();
+    const calMetas = this._getCalendarMetas();
+    const metas = this._getAllSourceMetas();
     const metaMap = new Map(metas.map((m) => [m.entityId, m]));
     const canAnyCreate =
-      this._config.show_create_button !== false && metas.some((m) => m.canCreate);
+      this._config.show_create_button !== false &&
+      (calMetas.some((m) => m.canCreate) || this._getTodoEntityIds().length > 0);
 
     const rangeLabel =
       this._rangeEnd && this._rangeEnd !== this._rangeStart
         ? `${this._formatShortDate(this._rangeStart)} – ${this._formatShortDate(this._rangeEnd)}`
         : this._formatShortDate(this._rangeStart);
 
-    const events = this._collectRangeEvents();
+    const allEventsByDate = this._getMergedEventsByDate();
+    const events = this._collectRangeEvents(allEventsByDate);
     const countLabel = it
       ? events.length === 1
         ? '1 impegno'
@@ -966,12 +1519,12 @@ export class M3ECalendarCard extends LitElement {
                   )}
                 </div>
                 <div class="cal-days-grid" role="grid">
-                  ${this._renderMonthDays(metaMap)}
+                  ${this._renderMonthDays(metaMap, allEventsByDate)}
                 </div>
               </section>
             `
           : pickerMode === 'compact'
-            ? this._renderCompactDatePicker(metaMap, canAnyCreate)
+            ? this._renderCompactDatePicker(metaMap, allEventsByDate, canAnyCreate)
             : nothing}
 
         <section class="events-section" aria-label=${it ? 'Impegni nel periodo' : 'Events in range'}>
@@ -1034,12 +1587,16 @@ export class M3ECalendarCard extends LitElement {
         </section>
       </ha-card>
 
-      ${this._renderPopup(metas)}
+      ${this._renderPopup(calMetas)}
       ${this._renderDetailPopup(metaMap)}
     `;
   }
 
-  private _renderCompactDatePicker(metaMap: Map<string, CalendarMeta>, canAnyCreate: boolean) {
+  private _renderCompactDatePicker(
+    metaMap: Map<string, CalendarMeta>,
+    eventsByDate: Record<string, CalendarEventItem[]>,
+    canAnyCreate: boolean,
+  ) {
     const it = this._isIt;
     const todayKey = toDateKey(new Date());
     const weekKeys = this._getWeekKeys(this._weekAnchor || this._rangeStart);
@@ -1116,11 +1673,11 @@ export class M3ECalendarCard extends LitElement {
                 : it
                   ? 'Espandi vista mensile'
                   : 'Expand month view'}
-              @click=${() => {
-                this._compactExpanded = !this._compactExpanded;
-              }}
+              @click=${() => void this._toggleCompactExpanded()}
             >
-              <ha-icon icon="mdi:chevron-down"></ha-icon>
+              <svg class="compact-chevron-svg" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                <path fill="currentColor" d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"></path>
+              </svg>
             </button>
             ${canAnyCreate
               ? html`
@@ -1141,26 +1698,27 @@ export class M3ECalendarCard extends LitElement {
           </div>
         </header>
 
-        ${this._compactExpanded
-          ? html`
-              <div class="cal-grid-wrap">
-                <div class="cal-weekdays">
-                  ${weekdays.map((d) => html`<span class="cal-weekday">${d}</span>`)}
+        <div class="cal-compact-body">
+          ${this._compactExpanded
+            ? html`
+                <div class="cal-grid-wrap">
+                  <div class="cal-weekdays">
+                    ${weekdays.map((d) => html`<span class="cal-weekday">${d}</span>`)}
+                  </div>
+                  <div class="cal-days-grid" role="grid">
+                    ${this._renderMonthDays(metaMap, eventsByDate)}
+                  </div>
                 </div>
-                <div class="cal-days-grid" role="grid">
-                  ${this._renderMonthDays(metaMap)}
-                </div>
-              </div>
-            `
-          : html`
-              <div class="cal-week-strip" role="grid">
-                ${weekKeys.map((key, colIndex) => {
-                  const dayNum = Number(key.slice(8, 10));
-                  const isStart = key === this._rangeStart;
-                  const isEnd = key === endKey;
-                  const isInRange = key > this._rangeStart && key < endKey;
-                  const isToday = key === todayKey;
-                  const dayEvents = this._eventsByDate[key] || [];
+              `
+            : html`
+                <div class="cal-week-strip" role="grid">
+                  ${weekKeys.map((key, colIndex) => {
+                    const dayNum = Number(key.slice(8, 10));
+                    const isStart = key === this._rangeStart;
+                    const isEnd = key === endKey;
+                    const isInRange = key > this._rangeStart && key < endKey;
+                    const isToday = key === todayKey;
+                    const dayEvents = eventsByDate[key] || [];
                   const uniqueCals = Array.from(new Set(dayEvents.map((e) => e.entityId))).slice(
                     0,
                     3,
@@ -1225,32 +1783,36 @@ export class M3ECalendarCard extends LitElement {
                 })}
               </div>
             `}
+        </div>
       </section>
     `;
   }
 
-  private _renderMonthDays(metaMap: Map<string, CalendarMeta>) {
+  private _renderMonthDays(
+    metaMap: Map<string, CalendarMeta>,
+    eventsByDate: Record<string, CalendarEventItem[]>,
+  ) {
     const firstDay = new Date(this._viewYear, this._viewMonth, 1);
     const startOffset = (firstDay.getDay() + 6) % 7;
     const daysInMonth = new Date(this._viewYear, this._viewMonth + 1, 0).getDate();
+    const totalCells = Math.ceil((startOffset + daysInMonth) / 7) * 7;
     const todayKey = toDateKey(new Date());
     const endKey = this._rangeEnd || this._rangeStart;
+    const hasRange = endKey !== this._rangeStart;
     const cells = [];
 
-    for (let i = 0; i < startOffset; i++) {
-      cells.push(html`<div class="day-spacer"></div>`);
-    }
-
-    for (let day = 1; day <= daysInMonth; day++) {
-      const key = `${this._viewYear}-${pad2(this._viewMonth + 1)}-${pad2(day)}`;
+    for (let i = 0; i < totalCells; i++) {
+      const cellDate = new Date(this._viewYear, this._viewMonth, 1 - startOffset + i);
+      const key = toDateKey(cellDate);
+      const day = cellDate.getDate();
+      const isOutside = cellDate.getMonth() !== this._viewMonth;
       const isStart = key === this._rangeStart;
       const isEnd = key === endKey;
       const isInRange = key > this._rangeStart && key < endKey;
-      const hasRange = endKey !== this._rangeStart;
       const isToday = key === todayKey;
-      const colIndex = (startOffset + day - 1) % 7;
+      const colIndex = i % 7;
 
-      const dayEvents = this._eventsByDate[key] || [];
+      const dayEvents = eventsByDate[key] || [];
       const uniqueCals = Array.from(new Set(dayEvents.map((e) => e.entityId))).slice(0, 3);
 
       let bandClass = '';
@@ -1263,17 +1825,16 @@ export class M3ECalendarCard extends LitElement {
         }
       }
 
-      const btnClass =
-        isStart || isEnd
-          ? 'day-btn selected'
-          : isInRange
-            ? 'day-btn in-range'
-            : isToday
-              ? 'day-btn today'
-              : 'day-btn';
+      const btnClass = [
+        'day-btn',
+        isOutside ? 'outside-month' : '',
+        isStart || isEnd ? 'selected' : isInRange ? 'in-range' : isToday ? 'today' : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
 
       cells.push(html`
-        <div class="day-cell">
+        <div class="day-cell ${isOutside ? 'outside-month' : ''}" data-date=${key}>
           ${bandClass ? html`<div class="range-band ${bandClass}"></div>` : nothing}
           <button
             type="button"
@@ -1478,9 +2039,33 @@ export class M3ECalendarCard extends LitElement {
             style="background:${meta?.color || 'var(--md-sys-color-primary)'}"
             aria-hidden="true"
           ></span>
-          <ha-icon class="event-icon" icon=${ev.allDay ? 'mdi:calendar-today' : 'mdi:calendar-clock'}></ha-icon>
+          ${ev.sourceType === 'todo'
+            ? html`
+                <m3e-checkbox
+                  class="event-todo-check"
+                  .checked=${Boolean(ev.todoCompleted)}
+                  aria-label=${it ? `Completa ${ev.title}` : `Complete ${ev.title}`}
+                  @click=${(e: Event) => {
+                    e.stopPropagation();
+                  }}
+                  @change=${(e: Event) => {
+                    e.stopPropagation();
+                    void this._completeTodoItem(ev);
+                  }}
+                ></m3e-checkbox>
+              `
+            : html`
+                <ha-icon
+                  class="event-icon"
+                  icon=${ev.sourceType === 'reminder'
+                    ? 'mdi:bell-ring-outline'
+                    : ev.allDay
+                      ? 'mdi:calendar-today'
+                      : 'mdi:calendar-clock'}
+                ></ha-icon>
+              `}
           <div class="event-content">
-            <span class="event-title">${ev.title}</span>
+            <span class="event-title ${ev.todoCompleted ? 'is-completed' : ''}">${ev.title}</span>
             <span class="event-time">${timeText}</span>
           </div>
         </div>
@@ -1489,10 +2074,13 @@ export class M3ECalendarCard extends LitElement {
   }
 
   private _renderPopup(metas: CalendarMeta[]) {
-    if (!this._popupOpen || !this._draft) return nothing;
+    if (!this._popupMounted || !this._draft) return nothing;
     const it = this._isIt;
     const draft = this._draft;
     const writableMetas = metas.filter((m) => m.canCreate);
+    const todoIds = this._getTodoEntityIds();
+    const isTaskCreate = draft.mode === 'create' && draft.createKind === 'task';
+    const showKindSwitcher = draft.mode === 'create' && todoIds.length > 0 && writableMetas.length > 0;
     const cfgFlags = this._config as CalendarReadOnlyConfig | undefined;
     const canEdit =
       draft.mode === 'create' || canEditCalendarEvent(this.hass, draft, draft.entityId, cfgFlags);
@@ -1557,52 +2145,213 @@ export class M3ECalendarCard extends LitElement {
     };
 
     return html`
-      <dialog
-        class="m3e-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''}"
-        @cancel=${(e: Event) => {
-          e.preventDefault();
-          this._closePopup();
-        }}
-        @click=${(e: MouseEvent) => {
-          if (e.target === this._dialogEl) this._closePopup();
+      <m3e-dialog
+        class="cal-edit-dialog"
+        archetype="single"
+        .open=${this._popupOpen}
+        .fullscreen=${Boolean(this._config?.popup_fullscreen)}
+        .draggable=${!this._config?.popup_fullscreen}
+        .originRect=${this._popupOriginRect}
+        @m3e-close=${() => this._closePopup()}
+        @m3e-closed=${() => {
+          this._popupMounted = false;
+          this._draft = null;
+          this._confirmDelete = false;
+          this._popupError = '';
         }}
       >
-        <div
-          class="m3e-dialog-surface cal-dialog-surface"
-          @touchmove=${(e: TouchEvent) => guardDialogTouchMove(e, this._dialogEl)}
-        >
-          <m3e-popup-header
-            .hass=${this.hass}
-            .config=${this._config?.header}
-            .fullscreen=${Boolean(this._config?.popup_fullscreen)}
-            .defaultTitle=${draft.mode === 'create'
+        <m3e-popup-header
+          slot="header"
+          .hass=${this.hass}
+          .config=${this._config?.header}
+          .fullscreen=${Boolean(this._config?.popup_fullscreen)}
+          .defaultTitle=${draft.mode === 'create'
+            ? isTaskCreate
               ? it
+                ? 'Nuova attività'
+                : 'New task'
+              : it
                 ? 'Nuovo evento'
                 : 'New event'
-              : canEdit
-                ? it
-                  ? 'Modifica evento'
-                  : 'Edit event'
-                : it
-                  ? 'Dettagli evento'
-                  : 'Event details'}
-            .defaultActions=${canEdit
-              ? [
-                  {
-                    id: 'save',
-                    shape: 'pill_text',
-                    label: this._saving ? (it ? 'Salvo...' : 'Saving...') : it ? 'Salva' : 'Save',
-                    tap_action: { action: 'card-action', card_action: 'save' },
-                  },
-                ]
-              : []}
-            @m3e-close=${() => this._closePopup()}
-            @m3e-header-card-action=${(e: CustomEvent<{ action: string }>) => {
-              if (e.detail.action === 'save' && canEdit && !this._saving) this._saveDraft();
-            }}
-          ></m3e-popup-header>
+            : canEdit
+              ? it
+                ? 'Modifica evento'
+                : 'Edit event'
+              : it
+                ? 'Dettagli evento'
+                : 'Event details'}
+          .defaultActions=${canEdit
+            ? [
+                {
+                  id: 'save',
+                  shape: 'pill_text',
+                  label: this._saving ? (it ? 'Salvo...' : 'Saving...') : it ? 'Salva' : 'Save',
+                  tap_action: { action: 'card-action', card_action: 'save' },
+                },
+              ]
+            : []}
+          @m3e-close=${() => this._closePopup()}
+          @m3e-header-card-action=${(e: CustomEvent<{ action: string }>) => {
+            if (e.detail.action === 'save' && canEdit && !this._saving) this._saveDraft();
+          }}
+        ></m3e-popup-header>
 
-          ${draft.mode === 'create' && writableMetas.length > 1
+        <div slot="primary" class="cal-edit-body">
+          ${showKindSwitcher
+            ? html`
+                <div class="m3e-segmented-btn cal-create-seg" role="group" aria-label=${it ? 'Tipo elemento' : 'Item type'}>
+                  <button
+                    type="button"
+                    class="m3e-seg-option ${!isTaskCreate ? 'active' : ''}"
+                    aria-pressed=${String(!isTaskCreate)}
+                    @pointerdown=${m3ePress}
+                    @click=${() => {
+                      this._draft = { ...draft, createKind: 'event' };
+                      this._popupError = '';
+                    }}
+                  >
+                    <span class="m3e-seg-check-wrap ${!isTaskCreate ? 'is-shown' : ''}">
+                      <ha-icon class="m3e-seg-check" icon="mdi:check"></ha-icon>
+                    </span>
+                    <span>${it ? 'Evento' : 'Event'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="m3e-seg-option ${isTaskCreate ? 'active' : ''}"
+                    aria-pressed=${String(isTaskCreate)}
+                    @pointerdown=${m3ePress}
+                    @click=${() => {
+                      this._draft = {
+                        ...draft,
+                        createKind: 'task',
+                        todoEntityId: draft.todoEntityId || todoIds[0],
+                      };
+                      this._popupError = '';
+                    }}
+                  >
+                    <span class="m3e-seg-check-wrap ${isTaskCreate ? 'is-shown' : ''}">
+                      <ha-icon class="m3e-seg-check" icon="mdi:check"></ha-icon>
+                    </span>
+                    <span>${it ? 'Attività' : 'Task'}</span>
+                  </button>
+                </div>
+              `
+            : nothing}
+
+          ${isTaskCreate
+            ? html`
+                ${todoIds.length > 1
+                  ? html`
+                      <div class="cal-pills-row">
+                        ${todoIds.map((tid) => {
+                          const tName = String(
+                            this.hass?.states[tid]?.attributes?.friendly_name || tid.replace(/^todo\./, ''),
+                          );
+                          return html`
+                            <button
+                              type="button"
+                              class="cal-select-pill ${draft.todoEntityId === tid ? 'active' : ''}"
+                              @pointerdown=${m3ePress}
+                              @click=${() => {
+                                this._draft = { ...draft, todoEntityId: tid };
+                              }}
+                            >
+                              <ha-icon icon="mdi:format-list-checks"></ha-icon>
+                              <span>${tName}</span>
+                            </button>
+                          `;
+                        })}
+                      </div>
+                    `
+                  : nothing}
+
+                <label class="m3-filled-field">
+                  <span class="m3-field-label">${it ? 'Titolo attività' : 'Task title'}</span>
+                  <input
+                    type="text"
+                    .value=${draft.title}
+                    placeholder=${it ? 'Aggiungi attività' : 'Add task'}
+                    @input=${(e: InputEvent) => {
+                      this._draft = { ...draft, title: (e.target as HTMLInputElement).value };
+                    }}
+                  />
+                </label>
+
+                <section class="datetime-segmented">
+                  <div class="allday-row">
+                    <span class="allday-label-wrap">
+                      <ha-icon icon="mdi:clock-outline"></ha-icon>
+                      <span>${it ? 'Includi orario' : 'Include time'}</span>
+                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      class="m3e-switch ${draft.taskHasTime ? 'is-on' : ''}"
+                      aria-checked=${String(Boolean(draft.taskHasTime))}
+                      aria-label=${it ? 'Includi orario' : 'Include time'}
+                      @pointerdown=${(e: PointerEvent) => {
+                        onM3ESwitchPointerDown(e, Boolean(draft.taskHasTime), (next) => {
+                          this._draft = { ...draft, taskHasTime: next };
+                        });
+                      }}
+                      @click=${() => {
+                        this._draft = { ...draft, taskHasTime: !draft.taskHasTime };
+                      }}
+                    >
+                      <span class="m3e-switch-thumb"></span>
+                    </button>
+                  </div>
+                  <div class="native-datetime-box">
+                    <div class="cal-dt-grid">
+                      <label class="cal-dt-field">
+                        <span class="cal-dt-label">${it ? 'Scadenza' : 'Due date'}</span>
+                        <input
+                          type="date"
+                          class="cal-dt-input"
+                          .value=${draft.startDate}
+                          @change=${(e: Event) => {
+                            this._draft = { ...draft, startDate: (e.target as HTMLInputElement).value };
+                          }}
+                        />
+                      </label>
+                      ${draft.taskHasTime
+                        ? html`
+                            <label class="cal-dt-field">
+                              <span class="cal-dt-label">${it ? 'Orario' : 'Time'}</span>
+                              <input
+                                type="time"
+                                step="60"
+                                class="cal-dt-input"
+                                .value=${draft.taskTime || '09:00'}
+                                @change=${(e: Event) => {
+                                  this._draft = { ...draft, taskTime: (e.target as HTMLInputElement).value };
+                                }}
+                              />
+                            </label>
+                          `
+                        : nothing}
+                    </div>
+                  </div>
+                </section>
+
+                <label class="m3-filled-field">
+                  <span class="m3-field-label">${it ? 'Descrizione' : 'Description'}</span>
+                  <input
+                    type="text"
+                    .value=${draft.description}
+                    placeholder=${it ? 'Note opzionali' : 'Optional notes'}
+                    @input=${(e: InputEvent) => {
+                      this._draft = { ...draft, description: (e.target as HTMLInputElement).value };
+                    }}
+                  />
+                </label>
+
+                ${this._popupError
+                  ? html`<div class="popup-error">${this._popupError}</div>`
+                  : nothing}
+              `
+            : html`
+                ${draft.mode === 'create' && writableMetas.length > 1
             ? html`
                 <div class="cal-pills-row">
                   ${writableMetas.map(
@@ -1756,33 +2505,43 @@ export class M3ECalendarCard extends LitElement {
                     ?disabled=${this._saving}
                     @pointerdown=${m3ePress}
                     @click=${() => {
-                      if (!this._confirmDelete) {
-                        this._confirmDelete = true;
-                        return;
-                      }
-                      this._deleteEvent({
-                        entityId: draft.entityId,
-                        uid: draft.uid,
-                        recurrenceId: draft.recurrenceId,
-                      });
+                      this._confirmDelete = true;
                     }}
                   >
                     <ha-icon icon="mdi:delete-outline"></ha-icon>
-                    <span>
-                      ${this._confirmDelete
-                        ? it
-                          ? 'Conferma eliminazione'
-                          : 'Confirm delete'
-                        : it
-                          ? 'Elimina evento'
-                          : 'Delete event'}
-                    </span>
+                    <span>${it ? 'Elimina evento' : 'Delete event'}</span>
                   </button>
                 </footer>
               `
             : nothing}
+              `}
         </div>
-      </dialog>
+      </m3e-dialog>
+
+      <m3e-confirm-dialog
+        .hass=${this.hass}
+        .open=${this._confirmDelete}
+        .headerTitle=${it ? 'Elimina evento' : 'Delete event'}
+        .title=${draft.title || (it ? 'Evento' : 'Event')}
+        .message=${it
+          ? 'Questa azione rimuoverà definitivamente l’evento.'
+          : 'This action will permanently delete the event.'}
+        icon="mdi:delete-outline"
+        .confirmLabel=${it ? 'Elimina' : 'Delete'}
+        tone="destructive"
+        .busy=${this._saving}
+        @m3e-confirm=${async () => {
+          await this._deleteEvent({
+            entityId: draft.entityId,
+            uid: draft.uid,
+            recurrenceId: draft.recurrenceId,
+          });
+          this._confirmDelete = false;
+        }}
+        @m3e-cancel=${() => {
+          this._confirmDelete = false;
+        }}
+      ></m3e-confirm-dialog>
     `;
   }
 
@@ -1806,7 +2565,7 @@ export class M3ECalendarCard extends LitElement {
         ? [
             {
               id: 'edit',
-              shape: 'circle' as const,
+              shape: 'icon_transparent' as const,
               icon: 'mdi:pencil',
               label: it ? 'Modifica' : 'Edit',
               tap_action: { action: 'card-action' as const, card_action: 'edit' },
@@ -1817,15 +2576,9 @@ export class M3ECalendarCard extends LitElement {
         ? [
             {
               id: 'delete',
-              shape: 'circle' as const,
-              icon: this._detailConfirmDelete ? 'mdi:check' : 'mdi:delete-outline',
-              label: this._detailConfirmDelete
-                ? it
-                  ? 'Conferma eliminazione'
-                  : 'Confirm delete'
-                : it
-                  ? 'Elimina'
-                  : 'Delete',
+              shape: 'icon_transparent' as const,
+              icon: 'mdi:delete-outline',
+              label: it ? 'Elimina' : 'Delete',
               tap_action: { action: 'card-action' as const, card_action: 'delete' },
             },
           ]
@@ -1836,7 +2589,7 @@ export class M3ECalendarCard extends LitElement {
       <m3e-dialog
         class="event-detail-dialog"
         .open=${this._detailOpen}
-        archetype="compact"
+        archetype="single"
         .draggable=${true}
         @m3e-close=${() => {
           this._detailOpen = false;
@@ -1897,6 +2650,17 @@ export class M3ECalendarCard extends LitElement {
               `
             : nothing}
 
+          ${ev.deviceName
+            ? html`
+                <div class="event-detail-row">
+                  <ha-icon class="event-detail-icon" icon="mdi:bell-ring-outline"></ha-icon>
+                  <div class="event-detail-col">
+                    <span class="event-detail-text">${ev.deviceName}</span>
+                  </div>
+                </div>
+              `
+            : nothing}
+
           ${hasRecurrence
             ? html`
                 <div class="event-detail-row">
@@ -1952,7 +2716,6 @@ export class M3ECalendarCard extends LitElement {
 
   static styles = [
     m3eBaseStyles,
-    m3eDialogStyles,
     m3eCollapsibleStyles,
     css`
       ha-card.m3e-card {
@@ -2190,14 +2953,30 @@ export class M3ECalendarCard extends LitElement {
         color: var(--md-sys-color-primary, #b5c4ff);
       }
 
+      .day-btn.outside-month {
+        color: color-mix(in srgb, var(--md-sys-color-on-surface-variant, #c5c6d1) 42%, transparent);
+      }
+
+      .day-btn.outside-month .day-dots {
+        opacity: 0.45;
+      }
+
       .day-btn.in-range {
         color: var(--md-sys-color-on-secondary-container, #afb4ce);
+      }
+
+      .day-btn.outside-month.in-range {
+        color: color-mix(in srgb, var(--md-sys-color-on-secondary-container, #afb4ce) 68%, transparent);
       }
 
       .day-btn.selected,
       .day-btn.selected:hover {
         background: var(--md-sys-color-primary, #b5c4ff);
         color: var(--md-sys-color-on-primary, #1c2d60);
+      }
+
+      .day-btn.outside-month.selected {
+        opacity: 0.92;
       }
 
       .day-dots {
@@ -2514,58 +3293,21 @@ export class M3ECalendarCard extends LitElement {
         font-size: 14px;
       }
 
+      .event-todo-check {
+        flex-shrink: 0;
+      }
+
+      .event-title.is-completed {
+        text-decoration: line-through;
+        opacity: 0.6;
+      }
+
       /* Edit / Create Event Popup */
-      .cal-dialog-surface {
-        padding: 20px 20px 24px;
+      .cal-edit-body {
         display: flex;
         flex-direction: column;
         gap: 16px;
-      }
-
-      .popup-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-      }
-
-      .popup-header-left {
-        display: flex;
-        align-items: center;
-        gap: 4px;
-        min-width: 0;
-      }
-
-      .popup-close-btn {
-        margin-left: -8px;
-      }
-
-      .popup-title {
-        margin: 0;
-        font-size: 20px;
-        font-weight: 500;
-        line-height: 24px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-
-      .popup-save-btn {
-        appearance: none;
-        border: none;
-        min-height: 40px;
-        padding: 0 18px;
-        border-radius: 9999px;
-        background: var(--md-sys-color-primary-container, #4c5c92);
-        color: var(--md-sys-color-on-primary-container, #ced7ff);
-        font-size: 14px;
-        font-weight: 500;
-        cursor: pointer;
-        transition: transform var(--m3e-spring-spatial-fast, 350ms cubic-bezier(0.34, 1.45, 0.64, 1));
-      }
-
-      .popup-save-btn:active:not(:disabled) {
-        transform: scale(0.95);
+        padding-bottom: 4px;
       }
 
       .cal-pills-row {
@@ -2819,12 +3561,19 @@ export class M3ECalendarCard extends LitElement {
         height: 34px;
       }
 
-      .compact-expand-btn ha-icon {
-        transition: transform 220ms cubic-bezier(0.2, 0, 0, 1);
+      .compact-expand-btn .compact-chevron-svg {
+        display: block;
+        transition: transform 240ms cubic-bezier(0.2, 0, 0, 1);
       }
 
-      .compact-expand-btn.is-expanded ha-icon {
+      .compact-expand-btn.is-expanded .compact-chevron-svg {
         transform: rotate(180deg);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .compact-expand-btn .compact-chevron-svg {
+          transition: none;
+        }
       }
 
       .cal-week-strip {

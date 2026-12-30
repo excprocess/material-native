@@ -455,9 +455,13 @@ test('People Glance (zone_icon, conditional dot, multi-rule) & At a Glance Strip
       updateComplete: Promise<boolean>;
     };
     await pBadgeEd.updateComplete;
-    const pModes = Array.from(pBadgeEd.shadowRoot!.querySelectorAll('select[data-badge-field="mode"] option')).map(
-      (o) => (o as HTMLOptionElement).value,
+    const pForm = pBadgeEd.shadowRoot!.querySelector('ha-form[data-badge-form="main"]') as HTMLElement & {
+      schema?: Array<{ name?: string; selector?: { select?: { options?: Array<{ value: string }> } } }>;
+    };
+    const pModes = (pForm?.schema?.find((s) => s.name === 'mode')?.selector?.select?.options ?? []).map(
+      (o) => o.value,
     );
+    const pRawSelects = pBadgeEd.shadowRoot!.querySelectorAll('select, input, textarea').length;
 
     const gEd = document.createElement('m3e-glance-card-editor') as HTMLElement & {
       hass: unknown;
@@ -472,16 +476,22 @@ test('People Glance (zone_icon, conditional dot, multi-rule) & At a Glance Strip
       updateComplete: Promise<boolean>;
     };
     await gBadgeEd.updateComplete;
-    const gModes = Array.from(gBadgeEd.shadowRoot!.querySelectorAll('select[data-badge-field="mode"] option')).map(
-      (o) => (o as HTMLOptionElement).value,
+    const gForm = gBadgeEd.shadowRoot!.querySelector('ha-form[data-badge-form="main"]') as HTMLElement & {
+      schema?: Array<{ name?: string; selector?: { select?: { options?: Array<{ value: string }> } } }>;
+    };
+    const gModes = (gForm?.schema?.find((s) => s.name === 'mode')?.selector?.select?.options ?? []).map(
+      (o) => o.value,
     );
+    const gRawSelects = gBadgeEd.shadowRoot!.querySelectorAll('select, input, textarea').length;
 
-    return { pModes, gModes };
+    return { pModes, gModes, pRawSelects, gRawSelects };
   });
 
   expect(edRes.pModes).toContain('zone_icon');
   expect(edRes.gModes).not.toContain('zone_icon');
   expect(edRes.gModes).toContain('template');
+  expect(edRes.pRawSelects).toBe(0);
+  expect(edRes.gRawSelects).toBe(0);
   expect(errors).toEqual([]);
 });
 

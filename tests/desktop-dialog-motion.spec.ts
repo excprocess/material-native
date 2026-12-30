@@ -2160,3 +2160,149 @@ test('14. Media Player unified morph for History + Cast<->History switch + 100% 
     expect(r).toBeGreaterThanOrEqual(24);
   }
 });
+
+test('15. Desktop side-pane async height growth (a letto -> History): smooth intermediate frames during open & after settle, immobile primary, clean close', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${baseUrl}/desktop-dialog-motion.html`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => Boolean((window as unknown as { __MOTION_READY__?: boolean }).__MOTION_READY__));
+
+  const res = await page.evaluate(async () => {
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const mount = document.getElementById('mount')!;
+    mount.innerHTML = '';
+
+    const dlg = document.createElement('m3e-dialog') as HTMLElement & {
+      open: boolean;
+      hasSidePane: boolean;
+      updateComplete: Promise<unknown>;
+    };
+    dlg.innerHTML = `
+      <m3e-popup-header slot="header" default-title="a letto" default-subtitle="Off"></m3e-popup-header>
+      <div slot="primary" style="height:64px;display:flex;align-items:center;padding:0 16px;border-radius:16px;background:#29292f;">Non rilevato</div>
+    `;
+    mount.appendChild(dlg);
+    await dlg.updateComplete;
+    dlg.open = true;
+    await dlg.updateComplete;
+    await wait(300);
+
+    const stage = dlg.shadowRoot!.querySelector('.m3e-dialog-stage') as HTMLElement;
+    const surface = dlg.shadowRoot!.querySelector('.m3e-dialog-surface') as HTMLElement;
+    const primaryInitial = Math.round(surface.getBoundingClientRect().height);
+
+    // Phase A: Open History with initial lightweight loading content (~240px)
+    const sub = document.createElement('m3e-sub-sheet') as HTMLElement & {
+      open: boolean;
+      sheetTitle: string;
+      bodyMode: 'list' | 'hero';
+      updateComplete: Promise<unknown>;
+    };
+    sub.slot = 'side-pane';
+    sub.sheetTitle = 'History';
+    sub.bodyMode = 'list';
+    const makeRow = (label: string) =>
+      `<div style="height:44px;flex:0 0 auto;margin-bottom:8px;border-radius:12px;background:#29292f;padding:0 12px;display:flex;align-items:center;">${label}</div>`;
+    sub.innerHTML = [makeRow('Loading 1'), makeRow('Loading 2'), makeRow('Loading 3')].join('');
+    dlg.appendChild(sub);
+    sub.open = true;
+    dlg.hasSidePane = true;
+    await dlg.updateComplete;
+
+    // 120ms later (mid-open): inject extra rows -> target ~360px
+    await wait(120);
+    const midOpenBefore = Math.round(stage.getBoundingClientRect().height);
+    sub.insertAdjacentHTML('beforeend', [makeRow('Async A'), makeRow('Async B')].join(''));
+    await wait(40);
+    const midOpen40 = Math.round(stage.getBoundingClientRect().height);
+    await wait(60);
+    const midOpen100 = Math.round(stage.getBoundingClientRect().height);
+    await wait(60);
+    const midOpen160 = Math.round(stage.getBoundingClientRect().height);
+    await wait(200);
+    const midOpenSettled = Math.round(stage.getBoundingClientRect().height);
+
+    // Phase B (at ~500ms, already settled): simulate Today -> 7 days tab switch adding rows -> target ~460px+
+    const hBefore = Math.round(stage.getBoundingClientRect().height);
+    const primaryBeforeGrow = Math.round(surface.getBoundingClientRect().height);
+    sub.insertAdjacentHTML(
+      'beforeend',
+      [makeRow('7d Row 1'), makeRow('7d Row 2'), makeRow('7d Row 3'), makeRow('7d Row 4')].join(''),
+    );
+    await wait(40);
+    const h40 = Math.round(stage.getBoundingClientRect().height);
+    await wait(60);
+    const h100 = Math.round(stage.getBoundingClientRect().height);
+    await wait(60);
+    const h160 = Math.round(stage.getBoundingClientRect().height);
+    await wait(160);
+    const hAfter = Math.round(stage.getBoundingClientRect().height);
+    const primaryAfterGrow = Math.round(surface.getBoundingClientRect().height);
+
+    // Verify zero infinite animations after settle
+    await wait(80);
+    const activeAnimsAfterSettle = stage.getAnimations().length;
+
+    // Close side-pane -> smoothly returns to compact primary height <= 220px with 4 rounded corners >= 24px
+    sub.open = false;
+    dlg.hasSidePane = false;
+    await dlg.updateComplete;
+    await wait(360);
+
+    const stageAfterClose = Math.round(stage.getBoundingClientRect().height);
+    const cs = getComputedStyle(stage);
+    const closedCorners = [
+      parseFloat(cs.borderTopLeftRadius),
+      parseFloat(cs.borderTopRightRadius),
+      parseFloat(cs.borderBottomLeftRadius),
+      parseFloat(cs.borderBottomRightRadius),
+    ];
+
+    dlg.remove();
+    return {
+      primaryInitial,
+      primaryBeforeGrow,
+      primaryAfterGrow,
+      midOpenBefore,
+      midOpen40,
+      midOpen100,
+      midOpen160,
+      midOpenSettled,
+      hBefore,
+      h40,
+      h100,
+      h160,
+      hAfter,
+      activeAnimsAfterSettle,
+      stageAfterClose,
+      closedCorners,
+    };
+  });
+
+  console.log('[Motion#15] Async side-pane growth:', JSON.stringify(res));
+
+  // Mid-open injection grows smoothly without 1-frame snap
+  expect(res.midOpenSettled).toBeGreaterThan(res.midOpenBefore + 40);
+  expect(res.midOpen40).toBeLessThan(res.midOpenSettled - 5);
+
+  // Settled tab-switch growth (Today -> 7 days): at least 2 progressive intermediate frames (hBefore < hMid1 < hMid2 <= hAfter)
+  expect(res.hAfter).toBeGreaterThan(res.hBefore + 80);
+  expect(res.h40).toBeGreaterThan(res.hBefore);
+  expect(res.h40).toBeLessThan(res.hAfter - 10);
+  expect(res.h100).toBeGreaterThan(res.h40);
+  expect(res.h100).toBeLessThan(res.hAfter);
+  expect(res.h160).toBeGreaterThanOrEqual(res.h100);
+  expect(res.h160).toBeLessThanOrEqual(res.hAfter);
+
+  // Primary pane remains immobile & zero infinite animations after settle
+  expect(Math.abs(res.primaryBeforeGrow - res.primaryInitial)).toBeLessThanOrEqual(1);
+  expect(Math.abs(res.primaryAfterGrow - res.primaryInitial)).toBeLessThanOrEqual(1);
+  expect(res.activeAnimsAfterSettle).toBe(0);
+
+  // Closing side-pane returns cleanly to compact height <= 220px with 4 rounded corners >= 24px
+  expect(res.stageAfterClose).toBeLessThanOrEqual(220);
+  for (const r of res.closedCorners) {
+    expect(r).toBeGreaterThanOrEqual(24);
+  }
+});

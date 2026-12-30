@@ -71,6 +71,11 @@ export class M3EDialog extends LitElement {
   private _backdropPressStarted = false;
   private _autoPromoteRo: ResizeObserver | null = null;
   private _autoPromoteRaf: number | null = null;
+  private _sidePaneRo: ResizeObserver | null = null;
+  private _sidePaneMo: MutationObserver | null = null;
+  private _lastStageHeight = 0;
+  private _lastAnimatedTargetHeight = 0;
+  private _lastSideScrollSig = 0;
   private _sideSlotOpenRaf: number | null = null;
   private _sideSlotCloseTimer: number | null = null;
   private _stageHeightTimer: number | null = null;
@@ -137,7 +142,7 @@ export class M3EDialog extends LitElement {
     this._stageEl?.removeAttribute('data-morphing');
   }
 
-  private _animateStageHeight(fromH: number, toH: number): void {
+  private _animateStageHeight(fromH: number, toH: number, duration = 280): void {
     const stage = this._stageEl;
     if (!stage || this._instantSideSlotToggle) return;
     if (this._stageHeightTimer !== null) {
@@ -146,6 +151,8 @@ export class M3EDialog extends LitElement {
     }
     this._cancelStageMorph();
     stage.style.height = '';
+    this._lastStageHeight = toH;
+    this._lastAnimatedTargetHeight = toH;
     if (this._prefersReducedMotion() || Math.abs(toH - fromH) <= 2 || typeof stage.animate !== 'function') {
       return;
     }
@@ -155,17 +162,203 @@ export class M3EDialog extends LitElement {
         { height: `${Math.round(toH)}px` },
       ],
       {
-        duration: 280,
+        duration,
         easing: 'cubic-bezier(0.2, 0, 0, 1)',
       },
     );
     this._stageMorphAnim = anim;
-    const clear = () => {
+    anim.onfinish = () => {
+      if (this._stageMorphAnim !== anim) return;
+      this._stageMorphAnim = null;
+      const settledH = stage.getBoundingClientRect().height;
+      if (settledH > 40) {
+        if (this._canObserveSidePaneResize() && Math.abs(settledH - toH) > 2) {
+          this._lastSideScrollSig = this._readSideContentScrollSignature();
+          this._animateStageHeight(toH, settledH, 240);
+        } else {
+          this._lastStageHeight = settledH;
+          this._lastAnimatedTargetHeight = settledH;
+        }
+      }
+    };
+    anim.oncancel = () => {
       if (this._stageMorphAnim === anim) this._stageMorphAnim = null;
     };
-    anim.onfinish = clear;
-    anim.oncancel = clear;
   }
+
+  private _canObserveSidePaneResize(): boolean {
+    return (
+      typeof window !== 'undefined' &&
+      window.matchMedia('(min-width: 768px)').matches &&
+      this.open &&
+      !this.closing &&
+      Boolean(this._dialogEl?.open) &&
+      !this._isFullscreen &&
+      !this.unifiedSideMorph &&
+      this._sideSlotOpen &&
+      !this._sideSlotClosing &&
+      !this._pendingSideSlotExpand &&
+      !this._instantSideSlotToggle
+    );
+  }
+
+  private _collectSideSubSheets(): HTMLElement[] {
+    const out: HTMLElement[] = [];
+    const slot = this.shadowRoot?.querySelector('slot[name="side-pane"]') as HTMLSlotElement | null;
+    if (slot) {
+      for (const el of slot.assignedElements({ flatten: true })) {
+        if (el.tagName === 'M3E-SUB-SHEET') {
+          out.push(el as HTMLElement);
+        } else {
+          const nested = el.shadowRoot?.querySelector('m3e-sub-sheet') as HTMLElement | null;
+          if (nested) out.push(nested);
+        }
+      }
+    }
+    const hdrSheet = this.shadowRoot?.querySelector('m3e-header-action-sheet') as HTMLElement | null;
+    const hdrSub = hdrSheet?.shadowRoot?.querySelector('m3e-sub-sheet') as HTMLElement | null;
+    if (hdrSub) out.push(hdrSub);
+    return out;
+  }
+
+  private _readSideContentScrollSignature(): number {
+    let total = 0;
+    const subs = this._collectSideSubSheets();
+    if (subs.length > 0) {
+      for (const sub of subs) {
+        const body = sub.shadowRoot?.querySelector('.sub-sheet-body') as HTMLElement | null;
+        if (body) total += body.scrollHeight;
+      }
+      return total;
+    }
+    return this._sideInnerEl?.scrollHeight ?? 0;
+  }
+
+  private _detachSidePaneResizeObserver(): void {
+    this._sidePaneRo?.disconnect();
+    this._sidePaneRo = null;
+    this._sidePaneMo?.disconnect();
+    this._sidePaneMo = null;
+  }
+
+  private _observeSidePaneTargets(): void {
+    if (!this._sidePaneRo) return;
+    this._sidePaneRo.disconnect();
+    const slot = this.shadowRoot?.querySelector('slot[name="side-pane"]') as HTMLSlotElement | null;
+    const subs = this._collectSideSubSheets();
+    if (subs.length > 0) {
+      for (const sub of subs) {
+        const body = sub.shadowRoot?.querySelector('.sub-sheet-body') as HTMLElement | null;
+        if (body) this._sidePaneRo.observe(body);
+        for (const child of Array.from(sub.children)) {
+          if (child instanceof Element) this._sidePaneRo.observe(child);
+        }
+      }
+    } else if (slot) {
+      for (const el of slot.assignedElements({ flatten: true })) {
+        this._sidePaneRo.observe(el);
+      }
+    }
+  }
+
+  private _syncSidePaneResizeObserver(): void {
+    if (!this.isConnected || !this._canObserveSidePaneResize()) {
+      this._detachSidePaneResizeObserver();
+      return;
+    }
+    const stage = this._stageEl;
+    if (stage && this._lastStageHeight <= 40) {
+      const h = stage.getBoundingClientRect().height;
+      if (h > 40) {
+        this._lastStageHeight = h;
+        this._lastAnimatedTargetHeight = h;
+      }
+    }
+    this._lastSideScrollSig = this._readSideContentScrollSignature();
+
+    if (!this._sidePaneRo && typeof ResizeObserver !== 'undefined') {
+      this._sidePaneRo = new ResizeObserver(() => {
+        this._handleSidePaneContentResize(false);
+      });
+    }
+    this._observeSidePaneTargets();
+
+    if (!this._sidePaneMo && typeof MutationObserver !== 'undefined') {
+      this._sidePaneMo = new MutationObserver(() => {
+        this._observeSidePaneTargets();
+        this._handleSidePaneContentResize(true);
+      });
+      const slot = this.shadowRoot?.querySelector('slot[name="side-pane"]') as HTMLSlotElement | null;
+      if (slot) {
+        for (const el of slot.assignedElements({ flatten: true })) {
+          this._sidePaneMo.observe(el, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['style', 'class', 'hidden'],
+          });
+        }
+      }
+      const hdrSheet = this.shadowRoot?.querySelector('m3e-header-action-sheet') as HTMLElement | null;
+      if (hdrSheet?.shadowRoot) {
+        this._sidePaneMo.observe(hdrSheet.shadowRoot, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ['style', 'class', 'hidden'],
+        });
+      }
+    }
+  }
+
+  private _handleSidePaneContentResize(fromMutation: boolean): void {
+    const stage = this._stageEl;
+    if (!stage || !this._canObserveSidePaneResize()) return;
+
+    const sig = this._readSideContentScrollSignature();
+    const sigChanged = Math.abs(sig - this._lastSideScrollSig) > 1;
+    const isAnimating = Boolean(this._stageMorphAnim);
+
+    if (isAnimating && !fromMutation && !sigChanged) {
+      return;
+    }
+
+    let fromH: number;
+    let toH: number;
+
+    if (isAnimating) {
+      fromH = stage.getBoundingClientRect().height;
+      this._cancelStageMorph();
+      stage.style.height = '';
+      toH = stage.getBoundingClientRect().height;
+    } else {
+      toH = stage.getBoundingClientRect().height;
+      fromH = this._lastStageHeight > 40 ? this._lastStageHeight : toH;
+    }
+
+    this._lastSideScrollSig = sig;
+    if (fromH <= 40 || toH <= 40) return;
+
+    if (Math.abs(toH - fromH) <= 2 || Math.abs(toH - this._lastAnimatedTargetHeight) <= 2) {
+      if (isAnimating && Math.abs(this._lastAnimatedTargetHeight - fromH) > 2) {
+        this._animateStageHeight(fromH, this._lastAnimatedTargetHeight, 180);
+      } else {
+        this._lastStageHeight = toH;
+        this._lastAnimatedTargetHeight = toH;
+      }
+      return;
+    }
+
+    this._animateStageHeight(fromH, toH, 240);
+  }
+
+  private _onSidePaneSlotChange = (): void => {
+    this._detachSidePaneResizeObserver();
+    if (this._canObserveSidePaneResize()) {
+      this._syncSidePaneResizeObserver();
+      this._handleSidePaneContentResize(true);
+    }
+  };
 
   public clearHeaderSubAction(): void {
     this._headerSubOpen = false;
@@ -472,6 +665,10 @@ export class M3EDialog extends LitElement {
     this._sideSlotClosing = false;
     this._prevWantSideOpen = false;
     this._detachAutoPromote();
+    this._detachSidePaneResizeObserver();
+    this._lastStageHeight = 0;
+    this._lastAnimatedTargetHeight = 0;
+    this._lastSideScrollSig = 0;
     this._detents.reset();
     this._cancelSideSlotTimers();
     this._cancelStageMorph();
@@ -487,8 +684,17 @@ export class M3EDialog extends LitElement {
     }
   }
 
+  public connectedCallback(): void {
+    super.connectedCallback();
+    if (this.open && !this.closing) {
+      this._attachAutoPromote();
+      this._syncSidePaneResizeObserver();
+    }
+  }
+
   public disconnectedCallback(): void {
     super.disconnectedCallback();
+    this._detachSidePaneResizeObserver();
     forceCloseDialog(this._dialogEl, this._surfaceEl, () => {
       this.closing = false;
       this._rendered = false;
@@ -580,6 +786,7 @@ export class M3EDialog extends LitElement {
           this._sideSlotOpen = true;
         }
       } else if (!wantSideOpen && wasWant) {
+        this._detachSidePaneResizeObserver();
         const curStageH = this._stageEl?.getBoundingClientRect().height ?? 0;
         const primaryH = this._surfaceEl
           ? Math.min(this._maxDesktopHeight(), Math.ceil(this._surfaceEl.getBoundingClientRect().height))
@@ -638,11 +845,28 @@ export class M3EDialog extends LitElement {
           const sideCap = Math.min(maxH, Math.max(200, window.innerHeight - 64), Math.max(primaryH, 520));
           const sideH = Math.min(sideCap, Math.ceil(this._sideInnerEl?.scrollHeight ?? 0));
           const targetH = Math.min(maxH, Math.max(primaryH, sideH));
+          this._lastStageHeight = targetH;
+          this._lastAnimatedTargetHeight = targetH;
           if (startH > 40 && targetH > 40 && Math.abs(targetH - startH) > 2) {
             this._animateStageHeight(startH, targetH);
           }
+          this._syncSidePaneResizeObserver();
         }
       });
+    }
+
+    if (
+      changedProps.has('_sideSlotOpen') ||
+      changedProps.has('_headerSubOpen') ||
+      changedProps.has('hasSidePane') ||
+      changedProps.has('unifiedSideMorph') ||
+      changedProps.has('fullscreen')
+    ) {
+      if (this._canObserveSidePaneResize()) {
+        this._syncSidePaneResizeObserver();
+      } else {
+        this._detachSidePaneResizeObserver();
+      }
     }
 
     if (!changedProps.has('open')) return;
@@ -713,6 +937,7 @@ export class M3EDialog extends LitElement {
         (this.mobileMode === 'auto' && this._autoPromotedFullscreen) ||
         this._detentState === 'expanded');
     this._detachAutoPromote();
+    this._detachSidePaneResizeObserver();
     this._detents.cancelAnimation();
     this._cancelSideSlotTimers();
     if (
@@ -972,7 +1197,7 @@ export class M3EDialog extends LitElement {
                   ?data-side-collapsed=${!this._sideSlotOpen && !this._sideSlotClosing && !this._pendingSideSlotExpand}
                 >
                   <div class="m3e-dialog-side-inner">
-                    <slot name="side-pane"></slot>
+                    <slot name="side-pane" @slotchange=${this._onSidePaneSlotChange}></slot>
                     ${this._headerSubAction
                       ? html`
                           <m3e-header-action-sheet

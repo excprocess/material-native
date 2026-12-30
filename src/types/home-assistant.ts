@@ -185,10 +185,22 @@ export interface M3EGlanceItemConfig {
   icon?: string;
   /** Optional unit/suffix override (e.g. "°" instead of "°C") */
   unit?: string;
-  /** Action on tap: more-info (default), toggle, navigate, none */
+  /** Action on tap: more-info (default), popup, toggle, navigate, none */
   tap_action?: M3EGlanceTapAction;
   /** Target path / Bubble hash / script.* when tap_action is navigate */
   navigation_path?: string;
+  /** Native M3E popup type when tap_action is popup (defaults to 'auto') */
+  popup_type?: M3EStatusPopupType;
+  /** Open delegated M3E popup fullscreen */
+  popup_fullscreen?: boolean;
+  /** Optional unified popup header configuration */
+  header?: M3EPopupHeaderConfig;
+  /** Optional popup sections forwarded to the shared M3E popup host */
+  show_device_selectors?: boolean;
+  show_device_entities?: boolean;
+  show_env_charts?: boolean;
+  show_battery_chart?: boolean;
+  show_history_bar?: boolean;
   /** Optional Material 3 conditional badge anchored on the item icon */
   badge?: import('../utils/badge-engine').M3eBadgeConfig;
 }
@@ -1200,6 +1212,10 @@ export interface M3ECalendarCardConfig extends LovelaceCardConfig {
   entities?: string[];
   /** Optional single-calendar fallback */
   entity?: string;
+  /** Optional to-do list entities (e.g. ['todo.casa']) with dated items */
+  todo_entities?: string[];
+  /** Optional datetime / template / Alexa reminder sensor entities */
+  sensor_entities?: string[];
   /** Default list grouping mode: 'calendar' (default) or 'chronological' */
   default_view?: 'calendar' | 'chronological';
   /** Date picker display mode: 'full' (default), 'compact' (week strip), or 'hidden' */
@@ -1220,9 +1236,16 @@ export interface M3ETodoCardConfig extends LovelaceCardConfig {
   entities?: string[];
   /** Optional single-entity fallback */
   entity?: string;
+  /** Sort order for active tasks: 'default' (HA order), 'due_date', or 'alphabetical' */
+  sort_order?: 'default' | 'due_date' | 'alphabetical';
+  /** Show due date badges on items (default: true) */
+  show_due?: boolean;
+  /** Show item descriptions when present (default: true) */
+  show_description?: boolean;
   /** Show '+' button in header to add a new task (default: true) */
   show_add_button?: boolean;
   popup_fullscreen?: boolean;
+  /** Legacy YAML compatibility (not exposed in editor) */
   header?: M3EPopupHeaderConfig;
 }
 

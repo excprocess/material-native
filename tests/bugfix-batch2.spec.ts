@@ -162,7 +162,7 @@ test('Batch 2 (#6, #7, #9, #11) primitives, Calendar, Camera, and Mealie fixes',
     });
     document.getElementById('mount')!.appendChild(cb);
     await cb.updateComplete;
-    const btn = cb.shadowRoot!.querySelector('button[role="checkbox"]') as HTMLButtonElement;
+    const btn = cb.shadowRoot!.querySelector('input[type="checkbox"], button[role="checkbox"]') as HTMLElement;
     const before = btn.getAttribute('aria-checked');
     btn.click();
     await cb.updateComplete;

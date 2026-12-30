@@ -2,7 +2,6 @@ import { LitElement, css, html, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { HomeAssistant, M3ETodoCardConfig } from '../types/home-assistant';
 import { getLocale } from '../utils/i18n';
-import './m3e-popup-header-editor';
 
 @customElement('m3e-todo-card-editor')
 export class M3ETodoCardEditor extends LitElement {
@@ -10,9 +9,19 @@ export class M3ETodoCardEditor extends LitElement {
   @state() private _config?: M3ETodoCardConfig;
 
   public setConfig(config: M3ETodoCardConfig): void {
+    const normalizedEntities =
+      Array.isArray(config.entities) && config.entities.length > 0
+        ? config.entities
+        : config.entity
+          ? [config.entity]
+          : undefined;
     this._config = {
+      sort_order: 'default',
+      show_due: true,
+      show_description: true,
       show_add_button: true,
       ...config,
+      ...(normalizedEntities ? { entities: normalizedEntities } : {}),
       type: 'custom:m3e-todo-card',
     };
   }
@@ -45,20 +54,27 @@ export class M3ETodoCardEditor extends LitElement {
     const isIt = this._isIt;
     const labels: Record<string, string> = isIt
       ? {
-          title: 'Titolo card (opzionale)',
-          entities: 'Liste To-do (lascia vuoto per rilevamento automatico)',
-          show_add_button: 'Mostra pulsante "+" per nuova attività',
+          title: 'Titolo card',
+          entities: 'Liste attività',
+          sort_order: 'Ordinamento attività',
+          show_due: 'Mostra scadenze',
+          show_description: 'Mostra descrizioni',
+          show_add_button: 'Mostra pulsante aggiungi attività',
         }
       : {
-          title: 'Card title (optional)',
-          entities: 'To-do lists (leave empty for auto-detection)',
-          show_add_button: 'Show "+" button to add task',
+          title: 'Card title',
+          entities: 'To-do lists',
+          sort_order: 'Task sort order',
+          show_due: 'Show due dates',
+          show_description: 'Show descriptions',
+          show_add_button: 'Show add task button',
         };
     return labels[schema.name] ?? schema.name;
   };
 
   protected render() {
     if (!this.hass || !this._config) return nothing;
+    const isIt = this._isIt;
 
     const schema = [
       {
@@ -68,6 +84,27 @@ export class M3ETodoCardEditor extends LitElement {
       {
         name: 'entities',
         selector: { entity: { domain: ['todo'], multiple: true } },
+      },
+      {
+        name: 'sort_order',
+        selector: {
+          select: {
+            mode: 'dropdown',
+            options: [
+              { value: 'default', label: isIt ? 'Ordine Home Assistant' : 'Home Assistant order' },
+              { value: 'due_date', label: isIt ? 'Per scadenza' : 'By due date' },
+              { value: 'alphabetical', label: isIt ? 'Alfabetico' : 'Alphabetical' },
+            ],
+          },
+        },
+      },
+      {
+        name: 'show_due',
+        selector: { boolean: {} },
+      },
+      {
+        name: 'show_description',
+        selector: { boolean: {} },
       },
       {
         name: 'show_add_button',
@@ -84,24 +121,6 @@ export class M3ETodoCardEditor extends LitElement {
           .computeLabel=${this._computeLabel}
           @value-changed=${this._onChanged}
         ></ha-form>
-        <m3e-popup-header-editor
-          .hass=${this.hass}
-          .entityId=${this._config.entity || this._config.entities?.[0]}
-          .value=${this._config.header}
-          @m3e-header-changed=${(e: CustomEvent<{ value: M3ETodoCardConfig['header'] }>) => {
-            e.stopPropagation();
-            if (!this._config) return;
-            const next: M3ETodoCardConfig = { ...this._config, header: e.detail.value };
-            this._config = next;
-            this.dispatchEvent(
-              new CustomEvent('config-changed', {
-                detail: { config: next },
-                bubbles: true,
-                composed: true,
-              }),
-            );
-          }}
-        ></m3e-popup-header-editor>
       </div>
     `;
   }

@@ -213,7 +213,9 @@ test('Batch 1 (#1, #2, #3, #4, #5a, #5b, #8, #10, #12) structural & UI bugfixes 
     (card.shadowRoot!.querySelector('.person-item') as HTMLButtonElement).click();
     await card.updateComplete;
     await new Promise((r) => setTimeout(r, 320));
-    const surf = card.shadowRoot!.querySelector('.people-dialog-surface') as HTMLElement | null;
+    const dlg = card.shadowRoot!.querySelector('m3e-dialog') as HTMLElement | null;
+    const surf = (dlg?.shadowRoot?.querySelector('.m3e-dialog-surface') ??
+      card.shadowRoot!.querySelector('.map-popup-frame')) as HTMLElement | null;
     const rect = surf?.getBoundingClientRect();
     const opacity = surf ? getComputedStyle(surf).opacity : '0';
     card.remove();

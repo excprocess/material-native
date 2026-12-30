@@ -1131,6 +1131,471 @@ async function runPlant(ctx: Parameters<QAScenario['run']>[0]) {
   return { sheets, videos, metrics, autoAnomalies };
 }
 
+const CALENDAR_IMPORTS = [
+  '/src/cards/m3e-calendar-card.ts',
+  '/src/editors/m3e-calendar-card-editor.ts',
+];
+
+async function runCalendar(ctx: Parameters<QAScenario['run']>[0]) {
+  const { browser, baseUrl, outDir, registerRoute } = ctx;
+  const sheets: QASheetMeta[] = [];
+  const videos: string[] = [];
+  const autoAnomalies: QAAnomaly[] = [];
+  const metrics: Record<string, unknown> = {};
+
+  registerRoute('/qa-cal-desk-dark.html', buildSandboxHtml('dark', CALENDAR_IMPORTS, 0));
+  registerRoute('/qa-cal-desk-light.html', buildSandboxHtml('light', CALENDAR_IMPORTS, 0));
+  registerRoute('/qa-cal-mob-dark.html', buildSandboxHtml('dark', CALENDAR_IMPORTS, 36));
+  registerRoute('/qa-cal-mob-light.html', buildSandboxHtml('light', CALENDAR_IMPORTS, 36));
+
+  // --- Sheet 1: 2x2 Static Matrix (Full Month cross-month range + Compact Strip, Dark & Light) ---
+  {
+    const tiles: QATile[] = [];
+    const setups = [
+      { label: 'FULL MONTH DARK (CROSS-MONTH RANGE)', profile: { width: 460, height: 760, hasTouch: false }, theme: 'dark' as const, pageFile: 'qa-cal-desk-dark.html', mode: 'full' },
+      { label: 'FULL MONTH LIGHT (CROSS-MONTH RANGE)', profile: { width: 460, height: 760, hasTouch: false }, theme: 'light' as const, pageFile: 'qa-cal-desk-light.html', mode: 'full' },
+      { label: 'MOBILE COMPACT DARK (390px)', profile: { width: 390, height: 844, hasTouch: true }, theme: 'dark' as const, pageFile: 'qa-cal-mob-dark.html', mode: 'compact' },
+      { label: 'MOBILE COMPACT LIGHT (390px)', profile: { width: 390, height: 844, hasTouch: true }, theme: 'light' as const, pageFile: 'qa-cal-mob-light.html', mode: 'compact' },
+    ];
+
+    for (const s of setups) {
+      const { context, page } = await createQAContext(browser, s.profile, s.theme);
+      await page.goto(`${baseUrl}/${s.pageFile}`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => Boolean((window as unknown as { __QA_READY__?: boolean }).__QA_READY__));
+      await page.evaluate(async (mode) => {
+        const mount = document.getElementById('mount')!;
+        mount.style.width = '100%';
+        const alexa = JSON.stringify([
+          ['r1', { id: 'r1', reminderLabel: 'Prendere vitamine', alarmTime: new Date(2026, 11, 30, 8, 30).getTime(), status: 'ON' }],
+          ['r2', { id: 'r2', reminderLabel: 'Chiamare dentista', alarmTime: new Date(2026, 11, 31, 15, 0).getTime(), status: 'ON' }],
+          ['r3', { id: 'r3', reminderLabel: 'Ritirare pacco', originalDate: '2027-01-02', originalTime: '11:15:00', status: 'ON' }],
+        ]);
+        const card = document.createElement('m3e-calendar-card') as any;
+        card.setConfig({
+          type: 'custom:m3e-calendar-card',
+          entities: ['calendar.personale'],
+          todo_entities: ['todo.casa'],
+          sensor_entities: ['sensor.echo_dot_next_reminder', 'sensor.scadenza_bollo'],
+          date_picker_mode: mode,
+          default_view: 'chronological',
+        });
+        card.hass = {
+          language: 'it',
+          callService: async () => {},
+          callWS: async () => ({}),
+          callApi: async () => [
+            { summary: 'Cena di Capodanno', uid: 'nye-1', location: 'Casa', start: { dateTime: '2026-12-31T20:00:00' }, end: { dateTime: '2026-12-31T23:30:00' } },
+          ],
+          connection: {
+            subscribeMessage: async (cb: (ev: unknown) => void, msg: { type: string }) => {
+              if (msg.type === 'todo/item/subscribe') {
+                cb({ items: [{ uid: 't1', summary: 'Pagare bolletta', status: 'needs_action', due: '2026-12-30' }] });
+              }
+              return () => {};
+            },
+          },
+          states: {
+            'calendar.personale': { entity_id: 'calendar.personale', state: 'on', attributes: { friendly_name: 'Personale', supported_features: 7 } },
+            'todo.casa': { entity_id: 'todo.casa', state: '1', attributes: { friendly_name: 'Casa' } },
+            'sensor.echo_dot_next_reminder': { entity_id: 'sensor.echo_dot_next_reminder', state: new Date(2026, 11, 30, 8, 30).toISOString(), attributes: { friendly_name: 'Echo Dot next reminder', device_class: 'timestamp', sorted_active: alexa } },
+            'sensor.scadenza_bollo': { entity_id: 'sensor.scadenza_bollo', state: new Date(2027, 0, 1, 9, 0).toISOString(), attributes: { friendly_name: 'Scadenza bollo', device_class: 'timestamp' } },
+          },
+        };
+        mount.appendChild(card);
+        await card.updateComplete;
+        card._viewYear = 2026;
+        card._viewMonth = 11;
+        card._weekAnchor = '2026-12-30';
+        card._rangeStart = '2026-12-30';
+        card._rangeEnd = '2027-01-02';
+        await card._ensureEventsFetched(true);
+        await card.updateComplete;
+        await new Promise((r) => setTimeout(r, 120));
+      }, s.mode);
+      tiles.push({ label: s.label, pngBuffer: await page.screenshot({ type: 'png' }) });
+      await context.close();
+    }
+
+    const outFile = path.join(outDir, '01-calendar-matrix.png');
+    const composed = await composeContactSheet(browser, tiles, outFile, {
+      cols: 2,
+      title: 'calendar · 01 Full Grid (Outside-Month Range) & Compact Strip · Dark & Light',
+    });
+    sheets.push({ file: '01-calendar-matrix.png', ...composed });
+  }
+
+  // --- Sheet 2: Event View Popup + Edit Event Popup + Visual Editor (IT Light / EN Dark) ---
+  {
+    const tiles: QATile[] = [];
+
+    {
+      const { context, page } = await createQAContext(browser, PROFILES.DESKTOP, 'dark');
+      await page.goto(`${baseUrl}/qa-cal-desk-dark.html`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => Boolean((window as unknown as { __QA_READY__?: boolean }).__QA_READY__));
+      await page.evaluate(async () => {
+        const mount = document.getElementById('mount')!;
+        const card = document.createElement('m3e-calendar-card') as any;
+        card.setConfig({ type: 'custom:m3e-calendar-card', entities: ['calendar.personale'], default_view: 'chronological' });
+        card.hass = {
+          language: 'it',
+          callService: async () => {},
+          callWS: async () => ({}),
+          callApi: async () => [
+            { summary: 'Cena di Capodanno', uid: 'nye-1', location: 'Casa', description: 'Menu fisso e brindisi', start: { dateTime: '2026-12-31T20:00:00' }, end: { dateTime: '2026-12-31T23:30:00' } },
+          ],
+          states: {
+            'calendar.personale': { entity_id: 'calendar.personale', state: 'on', attributes: { friendly_name: 'Personale', supported_features: 7 } },
+          },
+        };
+        mount.appendChild(card);
+        await card.updateComplete;
+        card._viewYear = 2026;
+        card._viewMonth = 11;
+        card._rangeStart = '2026-12-31';
+        card._rangeEnd = '2026-12-31';
+        await card._ensureEventsFetched(true);
+        await card.updateComplete;
+        await new Promise((r) => setTimeout(r, 80));
+        (card.shadowRoot!.querySelector('.event-row') as HTMLElement).click();
+        await new Promise((r) => setTimeout(r, 320));
+      });
+      tiles.push({ label: 'EVENT VIEW POPUP (CIRCULAR ACTIONS)', pngBuffer: await page.screenshot({ type: 'png' }) });
+
+      await page.evaluate(async () => {
+        const card = document.querySelector('m3e-calendar-card') as any;
+        const hdr = card.shadowRoot!.querySelector('m3e-dialog.event-detail-dialog m3e-popup-header') as HTMLElement;
+        (hdr.shadowRoot!.querySelector('.m3e-ph-actions .m3e-ph-btn') as HTMLElement).click();
+        await new Promise((r) => setTimeout(r, 360));
+      });
+      tiles.push({ label: 'EDIT EVENT POPUP (SYMMETRIC X)', pngBuffer: await page.screenshot({ type: 'png' }) });
+      await context.close();
+    }
+
+    {
+      const { context, page } = await createQAContext(browser, { width: 520, height: 760, hasTouch: false }, 'light');
+      await page.goto(`${baseUrl}/qa-cal-desk-light.html`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => Boolean((window as unknown as { __QA_READY__?: boolean }).__QA_READY__));
+      await page.evaluate(async () => {
+        const mount = document.getElementById('mount')!;
+        const editor = document.createElement('m3e-calendar-card-editor') as any;
+        editor.hass = {
+          language: 'it',
+          states: {
+            'calendar.personale': { entity_id: 'calendar.personale', state: 'on', attributes: { friendly_name: 'Personale' } },
+            'todo.casa': { entity_id: 'todo.casa', state: '1', attributes: { friendly_name: 'Casa' } },
+            'sensor.echo_dot_next_reminder': { entity_id: 'sensor.echo_dot_next_reminder', state: '2026-12-30T08:30:00Z', attributes: { friendly_name: 'Echo Dot' } },
+          },
+        };
+        editor.setConfig({
+          type: 'custom:m3e-calendar-card',
+          entities: ['calendar.personale'],
+          todo_entities: ['todo.casa'],
+          sensor_entities: ['sensor.echo_dot_next_reminder'],
+        });
+        mount.appendChild(editor);
+      });
+      await page.waitForTimeout(220);
+      tiles.push({ label: 'EDITOR IT LIGHT (TODO & SENSORS)', pngBuffer: await page.screenshot({ type: 'png' }) });
+      await context.close();
+    }
+
+    const outFile = path.join(outDir, '02-popups-and-editor.png');
+    const composed = await composeContactSheet(browser, tiles, outFile, {
+      cols: 3,
+      title: 'calendar · 02 Event View, Edit Event & Visual Editor',
+    });
+    sheets.push({ file: '02-popups-and-editor.png', ...composed });
+  }
+
+  return { sheets, videos, metrics, autoAnomalies };
+}
+
+const TODO_IMPORTS = [
+  '/src/components/m3e-checkbox.ts',
+  '/src/cards/m3e-todo-card.ts',
+  '/src/editors/m3e-todo-card-editor.ts',
+];
+
+async function runTodo(ctx: Parameters<QAScenario['run']>[0]) {
+  const { browser, baseUrl, outDir, registerRoute } = ctx;
+  const sheets: QASheetMeta[] = [];
+  const videos: string[] = [];
+  const autoAnomalies: QAAnomaly[] = [];
+  const metrics: Record<string, unknown> = {};
+
+  registerRoute('/qa-todo-desk-dark.html', buildSandboxHtml('dark', TODO_IMPORTS, 0));
+  registerRoute('/qa-todo-desk-light.html', buildSandboxHtml('light', TODO_IMPORTS, 0));
+  registerRoute('/qa-todo-mob-dark.html', buildSandboxHtml('dark', TODO_IMPORTS, 36));
+  registerRoute('/qa-todo-mob-light.html', buildSandboxHtml('light', TODO_IMPORTS, 36));
+
+  // --- Sheet 1: 2x2 Static Matrix (Multi-list chips, due/description, official M3 checkbox · Dark & Light) ---
+  {
+    const tiles: QATile[] = [];
+    const setups = [
+      { label: 'DESKTOP DARK (MULTI-LIST)', profile: { width: 460, height: 680, hasTouch: false }, theme: 'dark' as const, pageFile: 'qa-todo-desk-dark.html' },
+      { label: 'DESKTOP LIGHT (MULTI-LIST)', profile: { width: 460, height: 680, hasTouch: false }, theme: 'light' as const, pageFile: 'qa-todo-desk-light.html' },
+      { label: 'MOBILE DARK (390px)', profile: { width: 390, height: 844, hasTouch: true }, theme: 'dark' as const, pageFile: 'qa-todo-mob-dark.html' },
+      { label: 'MOBILE LIGHT (390px)', profile: { width: 390, height: 844, hasTouch: true }, theme: 'light' as const, pageFile: 'qa-todo-mob-light.html' },
+    ];
+
+    for (const s of setups) {
+      const { context, page } = await createQAContext(browser, s.profile, s.theme);
+      await page.goto(`${baseUrl}/${s.pageFile}`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => Boolean((window as unknown as { __QA_READY__?: boolean }).__QA_READY__));
+      await page.evaluate(async () => {
+        const mount = document.getElementById('mount')!;
+        mount.style.width = '100%';
+        const now = new Date();
+        const fmt = (delta: number) => {
+          const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + delta);
+          return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        };
+        const card = document.createElement('m3e-todo-card') as any;
+        card.setConfig({
+          type: 'custom:m3e-todo-card',
+          entities: ['todo.spesa', 'todo.casa'],
+          sort_order: 'due_date',
+        });
+        card.hass = {
+          language: 'it',
+          callService: async () => {},
+          callWS: async (msg: { type: string; entity_id?: string }) => {
+            if (msg.type === 'todo/item/list') {
+              if (msg.entity_id === 'todo.spesa') {
+                return {
+                  items: [
+                    { uid: 's1', summary: 'Latte fresco', status: 'needs_action', due: fmt(-1), description: 'Intero 1L biologico' },
+                    { uid: 's2', summary: 'Frutta di stagione', status: 'needs_action', due: fmt(0) },
+                    { uid: 's3', summary: 'Pane integrale', status: 'needs_action' },
+                    { uid: 's4', summary: 'Pasta', status: 'completed' },
+                  ],
+                };
+              }
+              return {
+                items: [
+                  { uid: 'c1', summary: 'Pagare bolletta luce', status: 'needs_action', due: fmt(1), description: 'Controllare scadenza' },
+                ],
+              };
+            }
+            return {};
+          },
+          states: {
+            'todo.spesa': { entity_id: 'todo.spesa', state: '3', attributes: { friendly_name: 'Spesa', supported_features: 127 } },
+            'todo.casa': { entity_id: 'todo.casa', state: '1', attributes: { friendly_name: 'Casa', supported_features: 127 } },
+          },
+        };
+        mount.appendChild(card);
+        await card.updateComplete;
+        await new Promise((r) => setTimeout(r, 140));
+      });
+      tiles.push({ label: s.label, pngBuffer: await page.screenshot({ type: 'png' }) });
+      await context.close();
+    }
+
+    const outFile = path.join(outDir, '01-todo-matrix.png');
+    const composed = await composeContactSheet(browser, tiles, outFile, {
+      cols: 2,
+      title: 'todo · 01 Multi-List Filter Chips, Metadata & Official M3 Checkbox (Dark & Light)',
+    });
+    sheets.push({ file: '01-todo-matrix.png', ...composed });
+  }
+
+  // --- Sheet 2: Add Task Popup + Visual Editor (IT Light / EN Dark, Zero Header Settings) ---
+  {
+    const tiles: QATile[] = [];
+    {
+      const { context, page } = await createQAContext(browser, PROFILES.DESKTOP, 'dark');
+      await page.goto(`${baseUrl}/qa-todo-desk-dark.html`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => Boolean((window as unknown as { __QA_READY__?: boolean }).__QA_READY__));
+      await page.evaluate(async () => {
+        const mount = document.getElementById('mount')!;
+        const card = document.createElement('m3e-todo-card') as any;
+        card.setConfig({ type: 'custom:m3e-todo-card', entities: ['todo.spesa', 'todo.casa'] });
+        card.hass = {
+          language: 'it',
+          callService: async () => {},
+          callWS: async () => ({ items: [] }),
+          states: {
+            'todo.spesa': { entity_id: 'todo.spesa', state: '0', attributes: { friendly_name: 'Spesa', supported_features: 127 } },
+            'todo.casa': { entity_id: 'todo.casa', state: '0', attributes: { friendly_name: 'Casa', supported_features: 127 } },
+          },
+        };
+        mount.appendChild(card);
+        await card.updateComplete;
+        await new Promise((r) => setTimeout(r, 80));
+        (card.shadowRoot!.querySelector('.add-fab-btn') as HTMLElement).click();
+        await new Promise((r) => setTimeout(r, 320));
+      });
+      tiles.push({ label: 'ADD TASK POPUP (QUICK DUE CHIPS)', pngBuffer: await page.screenshot({ type: 'png' }) });
+      await context.close();
+    }
+
+    for (const ed of [
+      { label: 'EDITOR IT LIGHT (CLEAN)', theme: 'light' as const, pageFile: 'qa-todo-desk-light.html', lang: 'it' },
+      { label: 'EDITOR EN DARK (CLEAN)', theme: 'dark' as const, pageFile: 'qa-todo-desk-dark.html', lang: 'en' },
+    ]) {
+      const { context, page } = await createQAContext(browser, { width: 520, height: 640, hasTouch: false }, ed.theme);
+      await page.goto(`${baseUrl}/${ed.pageFile}`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => Boolean((window as unknown as { __QA_READY__?: boolean }).__QA_READY__));
+      await page.evaluate(async (lang) => {
+        const mount = document.getElementById('mount')!;
+        const editor = document.createElement('m3e-todo-card-editor') as any;
+        editor.hass = {
+          language: lang,
+          states: {
+            'todo.spesa': { entity_id: 'todo.spesa', state: '2', attributes: { friendly_name: 'Spesa' } },
+          },
+        };
+        editor.setConfig({ type: 'custom:m3e-todo-card', entities: ['todo.spesa'] });
+        mount.appendChild(editor);
+      }, ed.lang);
+      await page.waitForTimeout(200);
+      tiles.push({ label: ed.label, pngBuffer: await page.screenshot({ type: 'png' }) });
+      await context.close();
+    }
+
+    const outFile = path.join(outDir, '02-popup-and-editor.png');
+    const composed = await composeContactSheet(browser, tiles, outFile, {
+      cols: 3,
+      title: 'todo · 02 Add Task Popup & Clean Editors (Zero Header Settings)',
+    });
+    sheets.push({ file: '02-popup-and-editor.png', ...composed });
+  }
+
+  return { sheets, videos, metrics, autoAnomalies };
+}
+
+async function runGlanceStrip(ctx: Parameters<QAScenario['run']>[0]) {
+  const { browser, baseUrl, outDir, registerRoute } = ctx;
+  const sheets: QASheetMeta[] = [];
+  const videos: string[] = [];
+  const autoAnomalies: QAAnomaly[] = [];
+  const metrics: Record<string, unknown> = {};
+
+  const IMPORTS = ['/src/cards/m3e-glance-card.ts', '/src/editors/m3e-glance-card-editor.ts'];
+  registerRoute('/qa-glance-dark.html', buildSandboxHtml('dark', IMPORTS, 0));
+  registerRoute('/qa-glance-light.html', buildSandboxHtml('light', IMPORTS, 0));
+
+  const tiles: QATile[] = [];
+  for (const variant of [
+    { label: 'NON-TRANSPARENT DARK', theme: 'dark' as const, pageFile: 'qa-glance-dark.html', transparent: false },
+    { label: 'NON-TRANSPARENT LIGHT', theme: 'light' as const, pageFile: 'qa-glance-light.html', transparent: false },
+    { label: 'TRANSPARENT DARK', theme: 'dark' as const, pageFile: 'qa-glance-dark.html', transparent: true },
+  ]) {
+    const { context, page } = await createQAContext(browser, { width: 420, height: 180, hasTouch: false }, variant.theme);
+    await page.goto(`${baseUrl}/${variant.pageFile}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => Boolean((window as unknown as { __QA_READY__?: boolean }).__QA_READY__));
+    await page.evaluate(async (transparent) => {
+      const mount = document.getElementById('mount')!;
+      mount.style.padding = '16px';
+      const card = document.createElement('m3e-glance-card') as any;
+      card.setConfig({
+        type: 'custom:m3e-glance-card',
+        transparent,
+        items: [
+          { entity: 'sensor.temp', tap_action: 'popup', show_device_selectors: true },
+          { entity: 'sensor.hum', badge: { mode: 'attribute', tone: 'error', condition: { operator: 'above', value: 0 } } },
+          { entity: 'sensor.power' },
+          { entity: 'sensor.aqi' },
+        ],
+      });
+      card.hass = {
+        language: 'it',
+        themes: { darkMode: true },
+        states: {
+          'sensor.temp': { entity_id: 'sensor.temp', state: '21.5', attributes: { friendly_name: 'Salotto', unit_of_measurement: '°C', device_class: 'temperature' } },
+          'sensor.hum': { entity_id: 'sensor.hum', state: '48', attributes: { friendly_name: 'Umidità', unit_of_measurement: '%', device_class: 'humidity' } },
+          'sensor.power': { entity_id: 'sensor.power', state: '420', attributes: { friendly_name: 'Consumo', unit_of_measurement: 'W' } },
+          'sensor.aqi': { entity_id: 'sensor.aqi', state: '18', attributes: { friendly_name: 'Aria' } },
+        },
+      };
+      mount.appendChild(card);
+      await card.updateComplete;
+    }, variant.transparent);
+    await page.waitForTimeout(160);
+    tiles.push({ label: variant.label, pngBuffer: await page.screenshot({ type: 'png' }) });
+    await context.close();
+  }
+
+  const outFile = path.join(outDir, '01-glance-strip.png');
+  const composed = await composeContactSheet(browser, tiles, outFile, {
+    cols: 3,
+    title: 'glance-strip · Non-Transparent Inset & Transparent Strip',
+  });
+  sheets.push({ file: '01-glance-strip.png', ...composed });
+
+  return { sheets, videos, metrics, autoAnomalies };
+}
+
+async function runPeopleGlance(ctx: Parameters<QAScenario['run']>[0]) {
+  const { browser, baseUrl, outDir, registerRoute } = ctx;
+  const sheets: QASheetMeta[] = [];
+  const videos: string[] = [];
+  const autoAnomalies: QAAnomaly[] = [];
+  const metrics: Record<string, unknown> = {};
+
+  const IMPORTS = ['/src/cards/m3e-people-card.ts'];
+  registerRoute('/qa-people-dark.html', buildSandboxHtml('dark', IMPORTS, 0));
+  registerRoute('/qa-people-light.html', buildSandboxHtml('light', IMPORTS, 0));
+
+  const tiles: QATile[] = [];
+  for (const variant of [
+    { label: 'DESKTOP 1:1 POPUP DARK (AWAY + LOW BATT)', theme: 'dark' as const, pageFile: 'qa-people-dark.html', vp: { width: 640, height: 640, hasTouch: false }, state: 'not_home', batt: 16 },
+    { label: 'DESKTOP 1:1 POPUP LIGHT (HOME + BATT)', theme: 'light' as const, pageFile: 'qa-people-light.html', vp: { width: 640, height: 640, hasTouch: false }, state: 'home', batt: 84 },
+    { label: 'MOBILE 390px 1:1 POPUP DARK', theme: 'dark' as const, pageFile: 'qa-people-dark.html', vp: { width: 390, height: 844, hasTouch: true }, state: 'not_home', batt: 62 },
+  ]) {
+    const { context, page } = await createQAContext(browser, variant.vp, variant.theme);
+    await page.goto(`${baseUrl}/${variant.pageFile}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => Boolean((window as unknown as { __QA_READY__?: boolean }).__QA_READY__));
+    await page.evaluate(async ({ st, batt, dark }) => {
+      if (!customElements.get('ha-map')) {
+        class HaMapMock extends HTMLElement {
+          connectedCallback() {
+            if (!this.shadowRoot) {
+              const sr = this.attachShadow({ mode: 'open' });
+              sr.innerHTML = `<div class="leaflet-tile-loaded" style="width:100%;height:100%;background:${dark ? 'linear-gradient(135deg,#242c3b,#191e28)' : 'linear-gradient(135deg,#dde6f4,#cfd9ea)'}"></div>`;
+            }
+          }
+          fitMap() {}
+        }
+        customElements.define('ha-map', HaMapMock);
+      }
+      const mount = document.getElementById('mount')!;
+      const card = document.createElement('m3e-people-card') as any;
+      card.setConfig({ type: 'custom:m3e-people-card', items: [{ entity: 'person.gianluca', tap_action: 'popup' }] });
+      card.hass = {
+        language: 'it',
+        themes: { darkMode: dark },
+        states: {
+          'zone.home': { entity_id: 'zone.home', state: 'zoning', attributes: { friendly_name: 'Casa', icon: 'mdi:home' } },
+          'person.gianluca': {
+            entity_id: 'person.gianluca',
+            state: st,
+            last_updated: new Date(Date.now() - 4 * 60 * 1000).toISOString(),
+            attributes: { friendly_name: 'Gianluca', latitude: 41.9028, longitude: 12.4964, battery_level: batt },
+          },
+        },
+      };
+      mount.appendChild(card);
+      await card.updateComplete;
+      (card.shadowRoot!.querySelector('.person-item') as HTMLElement).click();
+      await card.updateComplete;
+      await new Promise((r) => setTimeout(r, 340));
+    }, { st: variant.state, batt: variant.batt, dark: variant.theme === 'dark' });
+    tiles.push({ label: variant.label, pngBuffer: await page.screenshot({ type: 'png' }) });
+    await context.close();
+  }
+
+  const outFile = path.join(outDir, '01-people-map-popup.png');
+  const composed = await composeContactSheet(browser, tiles, outFile, {
+    cols: 3,
+    title: 'people-glance · 1:1 M3E Map Popup (Status-Only Pill, Avatar Marker, Micro-Footer)',
+  });
+  sheets.push({ file: '01-people-map-popup.png', ...composed });
+
+  return { sheets, videos, metrics, autoAnomalies };
+}
+
 export const QA_SCENARIOS: Record<string, QAScenario> = {
   'dialogs-core': {
     id: 'dialogs-core',
@@ -1151,5 +1616,25 @@ export const QA_SCENARIOS: Record<string, QAScenario> = {
     id: 'plant',
     description: 'm3e-plant-card multi-plant agenda (desktop 2-col / mobile 390px), shared <m3e-plant-popup> & IT/EN editor',
     run: runPlant,
+  },
+  calendar: {
+    id: 'calendar',
+    description: 'm3e-calendar-card full outside-month grid + range, compact strip, Event View, Edit Event & IT/EN editor',
+    run: runCalendar,
+  },
+  todo: {
+    id: 'todo',
+    description: 'm3e-todo-card multi-list filter chips, due/description metadata, official M3 checkbox & clean editor',
+    run: runTodo,
+  },
+  'glance-strip': {
+    id: 'glance-strip',
+    description: 'm3e-glance-card non-transparent inset, transparent strip & delegated M3E popup',
+    run: runGlanceStrip,
+  },
+  'people-glance': {
+    id: 'people-glance',
+    description: 'm3e-people-card 1:1 M3E map popup (status-only pill, avatar marker, micro-footer)',
+    run: runPeopleGlance,
   },
 };

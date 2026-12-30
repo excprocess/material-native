@@ -204,7 +204,7 @@ for (const vp of [
       (tvLi.querySelector('.swipe-action-btn.edit') as HTMLButtonElement).click();
       await card.updateComplete;
       await new Promise((r) => setTimeout(r, 200));
-      const directEditorOpen = Boolean(card.shadowRoot!.querySelector('dialog.m3e-dialog[open]'));
+      const directEditorOpen = Boolean(card.shadowRoot!.querySelector('m3e-dialog.cal-edit-dialog[open]'));
       const directEditorTitle =
         (card.shadowRoot!.querySelector('.m3-filled-field input') as HTMLInputElement | null)?.value ?? '';
       card._closePopup();
@@ -216,7 +216,7 @@ for (const vp of [
       await new Promise((r) => setTimeout(r, 200));
       const detailDlg = card.shadowRoot!.querySelector('m3e-dialog.event-detail-dialog') as any;
       const detailOpenForEditable = Boolean(detailDlg?.open);
-      const editorOpenWhenClickingRow = Boolean(card.shadowRoot!.querySelector('dialog.m3e-dialog[open]'));
+      const editorOpenWhenClickingRow = Boolean(card.shadowRoot!.querySelector('m3e-dialog.cal-edit-dialog[open]'));
       const detailText = card.shadowRoot!.querySelector('.event-detail-body')?.textContent ?? '';
       const detailHdrForEdit = card.shadowRoot!.querySelector(
         'm3e-dialog.event-detail-dialog m3e-popup-header',
@@ -234,7 +234,7 @@ for (const vp of [
       editActionBtn!.click();
       await card.updateComplete;
       await new Promise((r) => setTimeout(r, 200));
-      const transitionedToEditor = Boolean(card.shadowRoot!.querySelector('dialog.m3e-dialog[open]'));
+      const transitionedToEditor = Boolean(card.shadowRoot!.querySelector('m3e-dialog.cal-edit-dialog[open]'));
       const transitionedTitle =
         (card.shadowRoot!.querySelector('.m3-filled-field input') as HTMLInputElement | null)?.value ?? '';
       card._closePopup();
@@ -436,3 +436,296 @@ for (const vp of [
     expect(pageErrors).toEqual([]);
   });
 }
+
+test('m3e-calendar-card upgrades: Edit X symmetry, circular Event View buttons, smooth chevron/grid morph, full outside-month grid + continuous range, todo + Alexa multi-reminder + template sensor', async ({
+  page,
+}) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${baseUrl}/__cal_test__`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(
+    () => (window as unknown as { __CAL_READY__?: boolean }).__CAL_READY__ === true,
+  );
+
+  const res = await page.evaluate(async () => {
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const mount = document.getElementById('mount')!;
+    mount.innerHTML = '';
+
+    const todoCalls: Array<{ domain: string; service: string; data: Record<string, unknown> }> = [];
+    const alexaSortedActive = JSON.stringify([
+      [
+        'rem-1',
+        {
+          id: 'rem-1',
+          reminderLabel: 'Prendere vitamine',
+          alarmTime: new Date(2026, 11, 30, 8, 30, 0).getTime(),
+          status: 'ON',
+          recurringPattern: 'FREQ=DAILY',
+        },
+      ],
+      [
+        'rem-2',
+        {
+          id: 'rem-2',
+          reminderLabel: 'Chiamare dentista',
+          alarmTime: new Date(2026, 11, 31, 15, 0, 0).getTime(),
+          status: 'ON',
+        },
+      ],
+      [
+        'rem-3',
+        {
+          id: 'rem-3',
+          reminderLabel: 'Ritirare pacco',
+          originalDate: '2027-01-02',
+          originalTime: '11:15:00.000',
+          status: 'ON',
+        },
+      ],
+    ]);
+
+    const hass: any = {
+      language: 'it',
+      themes: { darkMode: true },
+      callService: async (domain: string, service: string, data: Record<string, unknown>) => {
+        todoCalls.push({ domain, service, data });
+      },
+      callWS: async () => ({}),
+      callApi: async (_m: string, path: string) => {
+        if (path.includes('calendar.personale')) {
+          return [
+            {
+              summary: 'Cena di Capodanno',
+              uid: 'ev-nye-1',
+              location: 'Casa',
+              start: { dateTime: '2026-12-31T20:00:00' },
+              end: { dateTime: '2026-12-31T23:30:00' },
+            },
+          ];
+        }
+        return [];
+      },
+      connection: {
+        subscribeMessage: async (cb: (ev: unknown) => void, msg: { type: string; entity_id?: string }) => {
+          if (msg.type === 'todo/item/subscribe' && msg.entity_id === 'todo.casa') {
+            cb({
+              items: [
+                { uid: 'td-1', summary: 'Pagare bolletta', status: 'needs_action', due: '2026-12-30' },
+                { uid: 'td-2', summary: 'Spesa cenone', status: 'needs_action', due: '2026-12-31T10:30:00' },
+                { uid: 'td-done', summary: 'Già fatto', status: 'completed', due: '2026-12-30' },
+              ],
+            });
+          }
+          return () => {};
+        },
+      },
+      states: {
+        'calendar.personale': {
+          entity_id: 'calendar.personale',
+          state: 'on',
+          attributes: { friendly_name: 'Personale', supported_features: 7 },
+        },
+        'todo.casa': {
+          entity_id: 'todo.casa',
+          state: '2',
+          attributes: { friendly_name: 'Casa' },
+        },
+        'sensor.echo_dot_next_reminder': {
+          entity_id: 'sensor.echo_dot_next_reminder',
+          state: new Date(2026, 11, 30, 8, 30, 0).toISOString(),
+          attributes: {
+            friendly_name: 'Echo Dot next reminder',
+            device_class: 'timestamp',
+            sorted_active: alexaSortedActive,
+          },
+        },
+        'sensor.scadenza_bollo': {
+          entity_id: 'sensor.scadenza_bollo',
+          state: new Date(2027, 0, 1, 9, 0, 0).toISOString(),
+          attributes: {
+            friendly_name: 'Scadenza bollo auto',
+            device_class: 'timestamp',
+          },
+        },
+      },
+    };
+
+    const card = document.createElement('m3e-calendar-card') as any;
+    card.setConfig({
+      type: 'custom:m3e-calendar-card',
+      entities: ['calendar.personale'],
+      todo_entities: ['todo.casa'],
+      sensor_entities: ['sensor.echo_dot_next_reminder', 'sensor.scadenza_bollo'],
+      date_picker_mode: 'full',
+      default_view: 'chronological',
+    });
+    card.hass = hass;
+    mount.appendChild(card);
+    await card.updateComplete;
+    await wait(120);
+
+    // Force Dec 2026 view to test full 7-col grid + outside-month Jan 1,2,3 + cross-month range 30 Dec -> 2 Jan
+    card._viewYear = 2026;
+    card._viewMonth = 11;
+    card._rangeStart = '2026-12-30';
+    card._rangeEnd = '2027-01-02';
+    card._pickingEnd = false;
+    await card._ensureEventsFetched(true);
+    await card.updateComplete;
+    await wait(80);
+
+    const sr = card.shadowRoot!;
+    const allCells = Array.from(sr.querySelectorAll('.cal-days-grid .day-cell')) as HTMLElement[];
+    const jan1Cell = sr.querySelector('.day-cell[data-date="2027-01-01"]') as HTMLElement | null;
+    const jan2Cell = sr.querySelector('.day-cell[data-date="2027-01-02"]') as HTMLElement | null;
+    const jan3Cell = sr.querySelector('.day-cell[data-date="2027-01-03"]') as HTMLElement | null;
+    const dec30Cell = sr.querySelector('.day-cell[data-date="2026-12-30"]') as HTMLElement | null;
+    const dec31Cell = sr.querySelector('.day-cell[data-date="2026-12-31"]') as HTMLElement | null;
+
+    const rangeContinuous = {
+      totalCells: allCells.length,
+      divisibleBy7: allCells.length % 7 === 0,
+      hasJan123: Boolean(jan1Cell && jan2Cell && jan3Cell),
+      jan1Outside: Boolean(jan1Cell?.classList.contains('outside-month')),
+      dec30Band: Boolean(dec30Cell?.querySelector('.range-band.band-start')),
+      dec31Band: Boolean(dec31Cell?.querySelector('.range-band.band-mid')),
+      jan1Band: Boolean(jan1Cell?.querySelector('.range-band.band-mid')),
+      jan2Band: Boolean(jan2Cell?.querySelector('.range-band.band-end')),
+      jan2Selected: Boolean(jan2Cell?.querySelector('.day-btn.selected')),
+    };
+
+    // Check rendered titles in range 2026-12-30..2027-01-02
+    const rowTitles = Array.from(sr.querySelectorAll('.event-title')).map((el) => el.textContent?.trim() ?? '');
+    const todoCheckboxes = sr.querySelectorAll('m3e-checkbox.event-todo-check').length;
+
+    // 1. Open editable event -> verify circular Edit & Delete buttons in Event View header
+    const editableRow = Array.from(sr.querySelectorAll('.event-row')).find((el) =>
+      el.textContent?.includes('Cena di Capodanno'),
+    ) as HTMLElement;
+    editableRow.click();
+    await card.updateComplete;
+    await wait(240);
+
+    const detailHdr = sr.querySelector('m3e-dialog.event-detail-dialog m3e-popup-header') as HTMLElement;
+    const detailBtns = Array.from(detailHdr.shadowRoot!.querySelectorAll('.m3e-ph-actions .m3e-ph-btn')) as HTMLElement[];
+    const detailBtnShapes = detailBtns.map((btn) => {
+      const r = btn.getBoundingClientRect();
+      const br = parseFloat(getComputedStyle(btn).borderTopLeftRadius);
+      return { w: Math.round(r.width), h: Math.round(r.height), br: Math.round(br) };
+    });
+
+    // Click Edit button -> transition to Edit event popup -> verify X equidistant from top & left
+    detailBtns[0].click();
+    await card.updateComplete;
+    await wait(320);
+
+    const editDlg = sr.querySelector('m3e-dialog.cal-edit-dialog') as HTMLElement;
+    const editSurface = editDlg.shadowRoot!.querySelector('.m3e-dialog-surface') as HTMLElement;
+    const editHdr = editDlg.querySelector('m3e-popup-header') as HTMLElement;
+    const editCloseBtn = editHdr.shadowRoot!.querySelector('.m3e-ph-lead-btn') as HTMLElement;
+    const sRect = editSurface.getBoundingClientRect();
+    const cRect = editCloseBtn.getBoundingClientRect();
+    const editXInsets = {
+      top: Math.round(cRect.top - sRect.top),
+      left: Math.round(cRect.left - sRect.left),
+      diff: Math.abs(cRect.top - sRect.top - (cRect.left - sRect.left)),
+    };
+
+    // Close edit popup
+    editCloseBtn.click();
+    await card.updateComplete;
+    await wait(320);
+
+    // 2. Open an Alexa reminder in Event View -> verify read-only (0 Edit/Delete header buttons)
+    const reminderRow = Array.from(sr.querySelectorAll('.event-row')).find((el) =>
+      el.textContent?.includes('Prendere vitamine'),
+    ) as HTMLElement;
+    reminderRow.click();
+    await card.updateComplete;
+    await wait(240);
+    const remHdr = sr.querySelector('m3e-dialog.event-detail-dialog m3e-popup-header') as HTMLElement;
+    const remActionCount = remHdr.shadowRoot!.querySelectorAll('.m3e-ph-actions .m3e-ph-btn').length;
+    const remDetailText = sr.querySelector('m3e-dialog.event-detail-dialog')?.textContent || '';
+    (remHdr.shadowRoot!.querySelector('.m3e-ph-lead-btn') as HTMLElement).click();
+    await wait(320);
+
+    // 3. Compact mode: symmetrical SVG chevron + animated week <-> month expansion with intermediate frame
+    card.setConfig({
+      type: 'custom:m3e-calendar-card',
+      entities: ['calendar.personale'],
+      todo_entities: ['todo.casa'],
+      sensor_entities: ['sensor.echo_dot_next_reminder', 'sensor.scadenza_bollo'],
+      date_picker_mode: 'compact',
+    });
+    await card.updateComplete;
+    await wait(80);
+    const expandBtn = sr.querySelector('.compact-expand-btn') as HTMLElement;
+    const hasSvgChevron = Boolean(expandBtn.querySelector('svg.compact-chevron-svg path'));
+    const compactBody = sr.querySelector('.cal-compact-body') as HTMLElement;
+    const hWeek = Math.round(compactBody.getBoundingClientRect().height);
+    expandBtn.click();
+    await card.updateComplete;
+    await wait(60);
+    const hMid = Math.round(compactBody.getBoundingClientRect().height);
+    await wait(260);
+    const hMonth = Math.round(compactBody.getBoundingClientRect().height);
+
+    return {
+      rangeContinuous,
+      rowTitles,
+      todoCheckboxes,
+      detailBtnShapes,
+      editXInsets,
+      remActionCount,
+      remDetailText,
+      hasSvgChevron,
+      hWeek,
+      hMid,
+      hMonth,
+      todoCallsCount: todoCalls.length,
+    };
+  });
+
+  // 1. Edit event X symmetry
+  expect(res.editXInsets.diff).toBeLessThanOrEqual(2);
+
+  // 2. Event View circular buttons
+  expect(res.detailBtnShapes.length).toBe(2);
+  for (const s of res.detailBtnShapes) {
+    expect(Math.abs(s.w - s.h)).toBeLessThanOrEqual(1);
+    expect(s.br).toBeGreaterThanOrEqual(Math.floor(s.w / 2) - 1);
+  }
+
+  // 3. Symmetrical SVG chevron + smooth intermediate frame on expand
+  expect(res.hasSvgChevron).toBe(true);
+  expect(res.hMonth).toBeGreaterThan(res.hWeek + 100);
+  expect(res.hMid).toBeGreaterThan(res.hWeek);
+  expect(res.hMid).toBeLessThan(res.hMonth);
+
+  // 4. Full 7-col month grid + continuous cross-month range band
+  expect(res.rangeContinuous.divisibleBy7).toBe(true);
+  expect(res.rangeContinuous.hasJan123).toBe(true);
+  expect(res.rangeContinuous.jan1Outside).toBe(true);
+  expect(res.rangeContinuous.dec30Band).toBe(true);
+  expect(res.rangeContinuous.dec31Band).toBe(true);
+  expect(res.rangeContinuous.jan1Band).toBe(true);
+  expect(res.rangeContinuous.jan2Band).toBe(true);
+  expect(res.rangeContinuous.jan2Selected).toBe(true);
+
+  // 5. Extra sources: todo.casa (2 active tasks), Alexa sorted_active (all 3 reminders), template timestamp sensor
+  expect(res.todoCheckboxes).toBe(2);
+  expect(res.rowTitles).toContain('Pagare bolletta');
+  expect(res.rowTitles).toContain('Spesa cenone');
+  expect(res.rowTitles).not.toContain('Già fatto');
+  expect(res.rowTitles).toContain('Prendere vitamine');
+  expect(res.rowTitles).toContain('Chiamare dentista');
+  expect(res.rowTitles).toContain('Ritirare pacco');
+  expect(res.rowTitles).toContain('Scadenza bollo auto');
+  expect(res.remActionCount).toBe(0);
+  expect(res.remDetailText).toContain('Echo Dot');
+
+  expect(pageErrors).toEqual([]);
+});
