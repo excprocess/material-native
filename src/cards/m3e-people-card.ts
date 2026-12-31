@@ -16,7 +16,7 @@ import {
   collectBadgeWatchedEntities,
   evaluateBadgeConfig,
 } from '../utils/badge-engine';
-import { resolveAccentHex, type HaMapElement } from '../utils/find-core';
+import { resolveAccentHex } from '../utils/find-core';
 import '../components/m3e-badge';
 import '../components/m3e-dialog';
 import '../components/m3e-loading-indicator';
@@ -25,7 +25,61 @@ import '../components/m3e-popup-header';
 interface ResolvedPersonCoords {
   lat: number;
   lon: number;
+  accuracy: number;
   mapEntityId: string;
+}
+
+/**
+ * Real HA 2026 `<ha-map>` interface verified against `home-assistant/frontend/dev/src/components/map/ha-map.ts`:
+ * - Uses private `_engine` (MapLibre GL vector maps + Leaflet fallback), no public `leafletMap`.
+ * - Custom engine-agnostic markers & accuracy circles use `editableLocations` with `location: [lat, lon]` + `radius`.
+ * - Programmatic view centering uses `setView([lat, lon], zoom)` and `fitMap({ unpause_autofit, zoom })`.
+ */
+interface HaMap2026EditableLocation {
+  id: string;
+  location: [number, number];
+  radius?: number;
+  element?: HTMLElement;
+  elementSize?: [number, number];
+  title?: string;
+  color?: string;
+  locationEditable?: boolean;
+  radiusEditable?: boolean;
+  activatable?: boolean;
+  fit?: boolean;
+}
+
+interface HaMap2026Element extends HTMLElement {
+  hass?: HomeAssistant;
+  entities?: unknown[];
+  editableLocations?: HaMap2026EditableLocation[];
+  zoom?: number;
+  autoFit?: boolean;
+  fitZones?: boolean;
+  themeMode?: 'auto' | 'light' | 'dark';
+  darkMode?: boolean;
+  clusterMarkers?: boolean;
+  interactiveZones?: boolean;
+  setView?: (center: [number, number], zoom?: number) => void;
+  fitMap?: (options?: { unpause_autofit?: boolean; zoom?: number; pad?: number }) => void;
+  panTo?: (location: [number, number]) => void;
+  // Legacy Leaflet fallback (HA < 2026)
+  Leaflet?: {
+    circle?: (
+      latlng: [number, number],
+      opts: Record<string, unknown>,
+    ) => { addTo: (m: unknown) => { remove?: () => void } };
+    marker?: (
+      latlng: [number, number],
+      opts: Record<string, unknown>,
+    ) => { addTo: (m: unknown) => { remove?: () => void } };
+    divIcon?: (opts: Record<string, unknown>) => unknown;
+  };
+  leafletMap?: {
+    invalidateSize?: (animate?: boolean) => void;
+    setView?: (center: [number, number], zoom: number, opts?: { animate?: boolean }) => void;
+    zoomControl?: { remove?: () => void };
+  };
 }
 
 @customElement('m3e-people-card')
@@ -72,6 +126,8 @@ export class M3EPeopleCard extends LitElement {
   private _mapFallbackTimer: number | null = null;
   private _leafletMarkerLayer: { remove?: () => void } | null = null;
   private _leafletAccuracyLayer: { remove?: () => void } | null = null;
+  private _cachedMarkerEl: HTMLElement | null = null;
+  private _cachedMarkerAppearanceSig = '';
   private _geoMarkerSig = '';
   private _isMouseDragging = false;
   private _dragMoved = false;
@@ -248,18 +304,21 @@ export class M3EPeopleCard extends LitElement {
 
   private _resolvePersonCoords(entity?: HassEntity): ResolvedPersonCoords | null {
     if (!entity) return null;
+    const sourceId = typeof entity.attributes.source === 'string' ? entity.attributes.source : '';
+    const src = sourceId ? this.hass?.states[sourceId] : undefined;
+    const rawAcc = Number(entity.attributes.gps_accuracy ?? src?.attributes.gps_accuracy ?? 35);
+    const accuracy = Number.isFinite(rawAcc) && rawAcc > 0 ? Math.max(15, rawAcc) : 35;
+
     const lat = Number(entity.attributes.latitude);
     const lon = Number(entity.attributes.longitude);
     if (Number.isFinite(lat) && Number.isFinite(lon)) {
-      return { lat, lon, mapEntityId: entity.entity_id };
+      return { lat, lon, accuracy, mapEntityId: entity.entity_id };
     }
-    const sourceId = typeof entity.attributes.source === 'string' ? entity.attributes.source : '';
-    if (sourceId && this.hass?.states[sourceId]) {
-      const src = this.hass.states[sourceId];
+    if (src) {
       const slat = Number(src.attributes.latitude);
       const slon = Number(src.attributes.longitude);
       if (Number.isFinite(slat) && Number.isFinite(slon)) {
-        return { lat: slat, lon: slon, mapEntityId: sourceId };
+        return { lat: slat, lon: slon, accuracy, mapEntityId: sourceId };
       }
     }
     // Fallback for Home / named Zone persons whose tracker doesn't publish raw GPS (e.g. Wi-Fi/router)
@@ -293,8 +352,14 @@ export class M3EPeopleCard extends LitElement {
       if (zoneEnt) {
         const zlat = Number(zoneEnt.attributes.latitude);
         const zlon = Number(zoneEnt.attributes.longitude);
+        const zRad = Number(zoneEnt.attributes.radius ?? accuracy);
         if (Number.isFinite(zlat) && Number.isFinite(zlon)) {
-          return { lat: zlat, lon: zlon, mapEntityId: zoneEnt.entity_id };
+          return {
+            lat: zlat,
+            lon: zlon,
+            accuracy: Number.isFinite(zRad) && zRad > 0 ? zRad : accuracy,
+            mapEntityId: zoneEnt.entity_id,
+          };
         }
       }
     }
@@ -325,6 +390,8 @@ export class M3EPeopleCard extends LitElement {
     }
     this._leafletMarkerLayer = null;
     this._leafletAccuracyLayer = null;
+    this._cachedMarkerEl = null;
+    this._cachedMarkerAppearanceSig = '';
     this._geoMarkerSig = '';
   }
 
@@ -345,22 +412,25 @@ export class M3EPeopleCard extends LitElement {
     return `<div class="m3e-geo-pin"><span>${esc(initial)}</span></div>`;
   }
 
-  private _buildAvatarMarkerElement(item: M3EPeopleItemConfig, entity?: HassEntity, accent = '#a8c7fa'): HTMLElement {
-    const wrap = document.createElement('div');
-    wrap.className = 'm3e-people-geo-marker';
-    wrap.style.cssText = 'position:relative;display:grid;place-items:center;width:44px;height:44px;pointer-events:none;';
-
-    const ring = document.createElement('span');
-    ring.style.cssText = `position:absolute;width:88px;height:88px;border-radius:50%;background:color-mix(in srgb,${accent} 18%,transparent);border:1.5px solid color-mix(in srgb,${accent} 45%,transparent);box-sizing:border-box;`;
-    wrap.appendChild(ring);
-
-    const pin = document.createElement('span');
-    pin.className = 'm3e-geo-pin';
-    pin.style.cssText =
-      'position:relative;width:40px;height:40px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:var(--md-sys-color-primary-container,#38497e);color:var(--md-sys-color-on-primary-container,#dbe1ff);border:3px solid var(--md-sys-color-surface,#131316);box-shadow:0 4px 12px rgba(0,0,0,0.34);box-sizing:border-box;font-size:15px;font-weight:600;';
-
+  private _getOrBuildAvatarMarkerElement(item: M3EPeopleItemConfig, entity?: HassEntity): HTMLElement {
     const personPicture =
       item.image?.trim() || (entity?.attributes.entity_picture as string | undefined)?.trim() || '';
+    const personName =
+      item.name ||
+      (entity?.attributes.friendly_name as string | undefined) ||
+      item.entity ||
+      'P';
+    const initial = personName.trim().charAt(0).toUpperCase() || 'P';
+    const appearanceSig = `${item.entity}|${personPicture}|${initial}`;
+    if (this._cachedMarkerEl && this._cachedMarkerAppearanceSig === appearanceSig) {
+      return this._cachedMarkerEl;
+    }
+
+    const pin = document.createElement('div');
+    pin.className = 'm3e-people-geo-marker m3e-geo-pin';
+    pin.style.cssText =
+      'width:42px;height:42px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:var(--md-sys-color-primary-container,#38497e);color:var(--md-sys-color-on-primary-container,#dbe1ff);border:3px solid var(--md-sys-color-surface,#131316);box-shadow:0 4px 12px rgba(0,0,0,0.34);box-sizing:border-box;font-size:15px;font-weight:600;pointer-events:none;';
+
     if (personPicture) {
       const img = document.createElement('img');
       img.src = personPicture;
@@ -368,15 +438,12 @@ export class M3EPeopleCard extends LitElement {
       img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
       pin.appendChild(img);
     } else {
-      const personName =
-        item.name ||
-        (entity?.attributes.friendly_name as string | undefined) ||
-        item.entity ||
-        'P';
-      pin.textContent = personName.trim().charAt(0).toUpperCase() || 'P';
+      pin.textContent = initial;
     }
-    wrap.appendChild(pin);
-    return wrap;
+
+    this._cachedMarkerEl = pin;
+    this._cachedMarkerAppearanceSig = appearanceSig;
+    return pin;
   }
 
   private _syncGeoMarker(recenter = false): void {
@@ -385,48 +452,62 @@ export class M3EPeopleCard extends LitElement {
     const coords = this._resolvePersonCoords(entity);
     if (!item || !coords) return;
 
-    const haMap = this.renderRoot.querySelector('ha-map') as
-      | (HaMapElement & {
-          Leaflet?: {
-            circle?: (
-              latlng: [number, number],
-              opts: Record<string, unknown>,
-            ) => { addTo: (m: unknown) => { remove?: () => void } };
-            marker?: (
-              latlng: [number, number],
-              opts: Record<string, unknown>,
-            ) => { addTo: (m: unknown) => { remove?: () => void } };
-            divIcon?: (opts: Record<string, unknown>) => unknown;
-          };
-          leafletMap?: {
-            invalidateSize?: (animate?: boolean) => void;
-            setView?: (center: [number, number], zoom: number, opts?: { animate?: boolean }) => void;
-          };
-          shadowRoot: ShadowRoot | null;
-        })
-      | null;
+    const haMap = this.renderRoot.querySelector('ha-map') as HaMap2026Element | null;
     if (!haMap) return;
 
-    const sourceId = typeof entity?.attributes.source === 'string' ? entity.attributes.source : '';
-    const src = sourceId ? this.hass?.states?.[sourceId] : undefined;
-    const accuracyRaw = Number(entity?.attributes.gps_accuracy ?? src?.attributes.gps_accuracy ?? 35);
-    const accuracy = Number.isFinite(accuracyRaw) && accuracyRaw > 0 ? Math.max(15, accuracyRaw) : 35;
     const pic =
       item.image?.trim() || (entity?.attributes.entity_picture as string | undefined)?.trim() || '';
-    const sig = `${item.entity}|${coords.lat.toFixed(6)}|${coords.lon.toFixed(6)}|${Math.round(accuracy)}|${pic}`;
+    const sig = `${item.entity}|${coords.lat.toFixed(6)}|${coords.lon.toFixed(6)}|${Math.round(coords.accuracy)}|${pic}`;
     const accent = resolveAccentHex(this, '#a8c7fa');
+    const zoneMeta = this._resolveZoneMeta(entity);
 
-    const L =
-      haMap.Leaflet ??
-      (window as unknown as { L?: typeof haMap.Leaflet }).L;
+    // Primary path: Official HA 2026 <ha-map> API (MapLibre GL + Leaflet fallback via MapEngine)
+    // Uses `editableLocations` with `location: [lat, lon]` + `radius` (GPS accuracy circle) + custom DOM `element`.
+    // `entities` is kept empty (`[]`) so HA never creates a duplicate native entity marker.
+    const isLegacyLeafletOnly =
+      typeof haMap.setView !== 'function' &&
+      Boolean(haMap.leafletMap) &&
+      Boolean(haMap.Leaflet ?? (window as unknown as { L?: HaMap2026Element['Leaflet'] }).L);
 
+    if (!isLegacyLeafletOnly) {
+      if (this._geoMarkerSig !== sig) {
+        this._geoMarkerSig = sig;
+        const markerEl = this._getOrBuildAvatarMarkerElement(item, entity);
+        haMap.editableLocations = [
+          {
+            id: item.entity,
+            location: [coords.lat, coords.lon],
+            radius: Math.max(20, coords.accuracy),
+            element: markerEl,
+            elementSize: [42, 42],
+            title: zoneMeta.label,
+            color: accent,
+            locationEditable: false,
+            radiusEditable: false,
+            activatable: false,
+            fit: true,
+          },
+        ];
+        haMap.setView?.([coords.lat, coords.lon], 16);
+      } else if (recenter) {
+        if (typeof haMap.setView === 'function') {
+          haMap.setView([coords.lat, coords.lon], 16);
+        } else {
+          haMap.fitMap?.({ unpause_autofit: true, zoom: 16 });
+        }
+      }
+      return;
+    }
+
+    // Legacy fallback (HA < 2026 direct Leaflet instance)
+    const L = haMap.Leaflet ?? (window as unknown as { L?: HaMap2026Element['Leaflet'] }).L;
     if (haMap.leafletMap && L?.marker && L?.divIcon) {
       if (this._geoMarkerSig !== sig || !this._leafletMarkerLayer) {
         this._clearLeafletLayers();
         this._geoMarkerSig = sig;
         if (L.circle) {
           this._leafletAccuracyLayer = L.circle([coords.lat, coords.lon], {
-            radius: accuracy,
+            radius: coords.accuracy,
             color: accent,
             opacity: 0.45,
             weight: 1.5,
@@ -440,53 +521,13 @@ export class M3EPeopleCard extends LitElement {
           icon: L.divIcon({
             className: 'm3e-people-geo-marker',
             html: this._buildAvatarMarkerHtml(item, entity),
-            iconSize: [44, 44],
-            iconAnchor: [22, 22],
+            iconSize: [42, 42],
+            iconAnchor: [21, 21],
           }),
         }).addTo(haMap.leafletMap);
-        haMap.leafletMap.setView?.([coords.lat, coords.lon], 15, { animate: false });
+        haMap.leafletMap.setView?.([coords.lat, coords.lon], 16, { animate: false });
       } else if (recenter) {
-        haMap.leafletMap.setView?.([coords.lat, coords.lon], 15, { animate: true });
-      }
-      return;
-    }
-
-    // MapLibre / HA editableLocations path (zero duplicate native entity markers)
-    if (this._geoMarkerSig !== sig) {
-      this._geoMarkerSig = sig;
-      const el = this._buildAvatarMarkerElement(item, entity, accent);
-      haMap.editableLocations = [
-        {
-          id: item.entity,
-          latitude: coords.lat,
-          longitude: coords.lon,
-          name: this._resolveZoneMeta(entity).label,
-          color: accent,
-          element: el,
-        },
-      ];
-      if (typeof haMap.fitBounds === 'function') {
-        haMap.fitBounds(
-          [
-            [coords.lat - 0.0025, coords.lon - 0.0025],
-            [coords.lat + 0.0025, coords.lon + 0.0025],
-          ],
-          { maxZoom: 15 },
-        );
-      } else {
-        haMap.fitMap?.({ unpause_autofit: true, zoom: 15 });
-      }
-    } else if (recenter) {
-      if (typeof haMap.fitBounds === 'function') {
-        haMap.fitBounds(
-          [
-            [coords.lat - 0.0025, coords.lon - 0.0025],
-            [coords.lat + 0.0025, coords.lon + 0.0025],
-          ],
-          { maxZoom: 15 },
-        );
-      } else {
-        haMap.fitMap?.({ unpause_autofit: true, zoom: 15 });
+        haMap.leafletMap.setView?.([coords.lat, coords.lon], 16, { animate: true });
       }
     }
   }
@@ -661,15 +702,6 @@ export class M3EPeopleCard extends LitElement {
     return null;
   }
 
-  private _batteryIcon(level: number): string {
-    if (level <= 15) return 'mdi:battery-10';
-    if (level <= 35) return 'mdi:battery-30';
-    if (level <= 55) return 'mdi:battery-50';
-    if (level <= 75) return 'mdi:battery-70';
-    if (level <= 92) return 'mdi:battery-90';
-    return 'mdi:battery';
-  }
-
   private _nudgeHaMap(): void {
     window.dispatchEvent(new Event('resize'));
     const haMap = this.renderRoot.querySelector('ha-map') as
@@ -696,7 +728,7 @@ export class M3EPeopleCard extends LitElement {
       const haMap = this.renderRoot.querySelector('ha-map');
       const root = haMap?.shadowRoot;
       if (root) {
-        const loadedTile = root.querySelector('.leaflet-tile-loaded');
+        const loadedTile = root.querySelector('.leaflet-tile-loaded, .maplibregl-canvas');
         if (loadedTile) {
           this._mapTilesLoaded = true;
           this._clearMapTimers();
@@ -1043,6 +1075,7 @@ export class M3EPeopleCard extends LitElement {
     const zoneMeta = this._resolveZoneMeta(entity);
     const relTime = this._resolveRelativeTime(entity);
     const battery = this._resolvePersonBattery(entity);
+    const headerSubtitle = battery !== null ? `${relTime} · ${battery}%` : relTime;
     const hasAction = item ? this._hasPopupAction(item) : false;
     const darkMode = this.hass?.themes?.darkMode ?? false;
 
@@ -1053,6 +1086,31 @@ export class M3EPeopleCard extends LitElement {
     const mapsUrl = coords
       ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${coords.lat},${coords.lon}`)}`
       : '';
+
+    const headerActions = [
+      {
+        shape: 'icon_transparent' as const,
+        icon: 'mdi:crosshairs-gps',
+        aria_label: isIt ? 'Ricentra GPS' : 'Recenter GPS',
+        tap_action: { action: 'card-action' as const, card_action: 'recenter' },
+      },
+      ...(mapsUrl
+        ? [
+            {
+              shape: 'icon_transparent' as const,
+              icon: 'mdi:directions',
+              aria_label: isIt ? 'Indicazioni Google Maps' : 'Directions',
+              tap_action: { action: 'url' as const, url_path: mapsUrl },
+            },
+          ]
+        : []),
+      {
+        shape: 'icon_transparent' as const,
+        icon: 'mdi:information-outline',
+        aria_label: isIt ? 'Dettagli' : 'More info',
+        tap_action: { action: 'more-info' as const, entity: item?.entity },
+      },
+    ];
 
     return html`
       <m3e-dialog
@@ -1070,16 +1128,15 @@ export class M3EPeopleCard extends LitElement {
                 .hass=${this.hass}
                 .entityId=${item.entity}
                 .defaultTitle=${zoneMeta.label}
+                .defaultSubtitle=${headerSubtitle}
                 .hideDefaultPower=${true}
-                .defaultActions=${[
-                  {
-                    shape: 'icon_transparent',
-                    icon: 'mdi:information-outline',
-                    aria_label: isIt ? 'Dettagli' : 'More info',
-                    tap_action: { action: 'more-info', entity: item.entity },
-                  },
-                ]}
+                .defaultActions=${headerActions}
                 @m3e-close=${() => this._closeMapPopup()}
+                @m3e-header-card-action=${(e: CustomEvent<{ action?: string }>) => {
+                  if (e.detail?.action === 'recenter') {
+                    this._recenterMap();
+                  }
+                }}
               ></m3e-popup-header>
 
               <div class="people-popup-stack">
@@ -1091,10 +1148,12 @@ export class M3EPeopleCard extends LitElement {
                             class="native-ha-map ${this._mapTilesLoaded ? 'is-loaded' : ''}"
                             .hass=${this.hass}
                             .entities=${[]}
-                            .zoom=${15}
-                            .autoFit=${false}
+                            .zoom=${16}
+                            .autoFit=${true}
                             .fitZones=${false}
+                            .themeMode=${darkMode ? 'dark' : 'light'}
                             .darkMode=${darkMode}
+                            .clusterMarkers=${false}
                             .interactiveZones=${false}
                           ></ha-map>
                         `
@@ -1118,47 +1177,6 @@ export class M3EPeopleCard extends LitElement {
                       aria-hidden="true"
                     >
                       <m3e-loading-indicator size="40" variant="contained"></m3e-loading-indicator>
-                    </div>
-                  </div>
-
-                  <div class="map-micro-footer">
-                    <div class="map-meta-pill">
-                      <span class="map-meta-time">${relTime}</span>
-                      ${battery !== null
-                        ? html`
-                            <span class="map-meta-sep" aria-hidden="true">·</span>
-                            <span class="map-meta-battery ${battery < 20 ? 'is-low' : ''}">
-                              <ha-icon .icon=${this._batteryIcon(battery)}></ha-icon>
-                              <span>${battery}%</span>
-                            </span>
-                          `
-                        : nothing}
-                    </div>
-
-                    <div class="map-footer-actions">
-                      ${mapsUrl
-                        ? html`
-                            <a
-                              class="map-overlay-btn directions-btn"
-                              href=${mapsUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              aria-label=${isIt ? 'Indicazioni Google Maps' : 'Open in Google Maps'}
-                              @pointerdown=${m3ePress}
-                            >
-                              <ha-icon icon="mdi:directions"></ha-icon>
-                            </a>
-                          `
-                        : nothing}
-                      <button
-                        type="button"
-                        class="map-overlay-btn recenter-btn"
-                        aria-label=${isIt ? 'Ricentra mappa' : 'Recenter map'}
-                        @pointerdown=${m3ePress}
-                        @click=${() => this._recenterMap()}
-                      >
-                        <ha-icon icon="mdi:crosshairs-gps"></ha-icon>
-                      </button>
                     </div>
                   </div>
                 </div>
@@ -1479,8 +1497,9 @@ export class M3EPeopleCard extends LitElement {
       .people-popup-stack {
         display: flex;
         flex-direction: column;
-        gap: 14px;
+        gap: 12px;
         width: 100%;
+        margin-top: -10px;
       }
 
       .map-popup-frame {
@@ -1545,101 +1564,6 @@ export class M3EPeopleCard extends LitElement {
       .map-loading-overlay.is-hidden {
         opacity: 0;
         transform: scale(0.92);
-      }
-
-      .map-overlay-btn {
-        pointer-events: auto;
-        flex: 0 0 var(--m3e-close-size);
-        width: var(--m3e-close-size);
-        height: var(--m3e-close-size);
-        border: 0;
-        border-radius: 50%;
-        background: color-mix(
-          in srgb,
-          var(--md-sys-color-surface-container-high, #28292e) 88%,
-          transparent
-        );
-        backdrop-filter: blur(10px);
-        -webkit-backdrop-filter: blur(10px);
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.24);
-        color: var(--md-sys-color-on-surface, #e3e2e6);
-        display: grid;
-        place-items: center;
-        padding: 0;
-        cursor: pointer;
-        text-decoration: none;
-        position: relative;
-        overflow: hidden;
-        -webkit-tap-highlight-color: transparent;
-      }
-
-      .map-overlay-btn:focus-visible {
-        outline: 2px solid var(--md-sys-color-primary, #b5c4ff);
-        outline-offset: 2px;
-      }
-
-      .map-overlay-btn ha-icon {
-        --mdc-icon-size: 20px;
-        line-height: 0;
-      }
-
-      /* Contextual Bottom Micro-Footer */
-      .map-micro-footer {
-        position: absolute;
-        left: var(--m3e-close-inset, 14px);
-        right: var(--m3e-close-inset, 14px);
-        bottom: var(--m3e-close-inset, 14px);
-        z-index: 4;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        pointer-events: none;
-      }
-
-      .map-meta-pill {
-        pointer-events: auto;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        min-height: 32px;
-        padding: 4px 12px;
-        border-radius: 9999px;
-        background: color-mix(
-          in srgb,
-          var(--md-sys-color-surface-container-high, #28292e) 88%,
-          transparent
-        );
-        backdrop-filter: blur(10px);
-        -webkit-backdrop-filter: blur(10px);
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.24);
-        color: var(--md-sys-color-on-surface, #e3e2e6);
-        font-size: 12px;
-        font-weight: 500;
-        line-height: 1.2;
-        font-variant-numeric: tabular-nums;
-      }
-
-      .map-meta-sep {
-        opacity: 0.55;
-      }
-
-      .map-meta-battery {
-        display: inline-flex;
-        align-items: center;
-        gap: 3px;
-        --mdc-icon-size: 15px;
-      }
-
-      .map-meta-battery.is-low {
-        color: var(--md-sys-color-error, #ffb4ab);
-      }
-
-      .map-footer-actions {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        pointer-events: none;
       }
 
       .popup-toast {

@@ -1551,36 +1551,40 @@ async function runPeopleGlance(ctx: Parameters<QAScenario['run']>[0]) {
       if (!customElements.get('ha-map')) {
         class HaMapMock extends HTMLElement {
           private _pane!: HTMLElement;
-          public Leaflet = {
-            divIcon: (opts: Record<string, unknown>) => opts,
-            circle: () => ({
-              addTo: () => {
+          private _editables: Array<{ location?: [number, number]; radius?: number; element?: HTMLElement }> = [];
+          set editableLocations(v: Array<{ location?: [number, number]; radius?: number; element?: HTMLElement }>) {
+            this._editables = Array.isArray(v) ? v : [];
+            this._draw();
+          }
+          get editableLocations() { return this._editables; }
+          setView() {}
+          fitMap() {}
+          _draw() {
+            if (!this._pane) return;
+            this._pane.innerHTML = '';
+            for (const loc of this._editables) {
+              if (!Array.isArray(loc.location)) continue;
+              if (loc.radius) {
                 const c = document.createElement('div');
                 c.style.cssText = 'position:absolute;left:50%;top:50%;width:92px;height:92px;margin:-46px 0 0 -46px;border-radius:50%;background:rgba(168,199,250,0.18);border:1.5px solid rgba(168,199,250,0.45);';
                 this._pane.appendChild(c);
-                return { remove: () => c.remove() };
-              },
-            }),
-            marker: (_ll: unknown, opts: { icon?: { className?: string; html?: string } }) => ({
-              addTo: () => {
+              }
+              if (loc.element) {
                 const m = document.createElement('div');
-                m.className = opts?.icon?.className || 'm3e-people-geo-marker';
-                m.innerHTML = opts?.icon?.html || '';
-                m.style.cssText = 'position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;display:grid;place-items:center;';
+                m.style.cssText = 'position:absolute;left:50%;top:50%;width:42px;height:42px;margin:-21px 0 0 -21px;display:grid;place-items:center;';
+                m.appendChild(loc.element);
                 this._pane.appendChild(m);
-                return { remove: () => m.remove() };
-              },
-            }),
-          };
-          public leafletMap = { invalidateSize: () => {}, setView: () => {} };
+              }
+            }
+          }
           connectedCallback() {
             if (!this.shadowRoot) {
               const sr = this.attachShadow({ mode: 'open' });
-              sr.innerHTML = `<div class="leaflet-tile-loaded" style="position:relative;width:100%;height:100%;background:${dark ? 'linear-gradient(135deg,#242c3b,#191e28)' : 'linear-gradient(135deg,#dde6f4,#cfd9ea)'}"><div class="pane" style="position:absolute;inset:0;"></div></div>`;
+              sr.innerHTML = `<div class="maplibregl-canvas" style="position:relative;width:100%;height:100%;background:${dark ? 'linear-gradient(135deg,#242c3b,#191e28)' : 'linear-gradient(135deg,#dde6f4,#cfd9ea)'}"><div class="pane" style="position:absolute;inset:0;"></div></div>`;
               this._pane = sr.querySelector('.pane') as HTMLElement;
+              this._draw();
             }
           }
-          fitMap() {}
         }
         customElements.define('ha-map', HaMapMock);
       }

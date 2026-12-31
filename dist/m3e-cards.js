@@ -33451,7 +33451,7 @@ var yy = Object.defineProperty, xy = Object.getOwnPropertyDescriptor, Ti = (e, t
 };
 let Xt = class extends F {
   constructor() {
-    super(...arguments), this._popupOpen = !1, this._activeItem = null, this._popupOriginRect = null, this._haMapReady = typeof customElements < "u" && !!customElements.get("ha-map"), this._haMapChecked = !1, this._mapTilesLoaded = !1, this._toastMsg = null, this._pending = new $t(this), this._scrollFade = new Os(this), this._badgeTemplates = new _c(this), this._toastTimer = null, this._mapPollTimer = null, this._mapFallbackTimer = null, this._leafletMarkerLayer = null, this._leafletAccuracyLayer = null, this._geoMarkerSig = "", this._isMouseDragging = !1, this._dragMoved = !1, this._dragStartX = 0, this._dragScrollLeft = 0;
+    super(...arguments), this._popupOpen = !1, this._activeItem = null, this._popupOriginRect = null, this._haMapReady = typeof customElements < "u" && !!customElements.get("ha-map"), this._haMapChecked = !1, this._mapTilesLoaded = !1, this._toastMsg = null, this._pending = new $t(this), this._scrollFade = new Os(this), this._badgeTemplates = new _c(this), this._toastTimer = null, this._mapPollTimer = null, this._mapFallbackTimer = null, this._leafletMarkerLayer = null, this._leafletAccuracyLayer = null, this._cachedMarkerEl = null, this._cachedMarkerAppearanceSig = "", this._geoMarkerSig = "", this._isMouseDragging = !1, this._dragMoved = !1, this._dragStartX = 0, this._dragScrollLeft = 0;
   }
   updated() {
     this._scrollFade.attach(this._config?.layout === "scroll" ? this._containerEl : null), this._syncBadgeTemplates(), this._popupOpen && this._activeItem && (this._hideHaMapZoomControls(), this._syncGeoMarker(!1));
@@ -33564,35 +33564,39 @@ let Xt = class extends F {
   }
   _resolvePersonCoords(e) {
     if (!e) return null;
-    const t = Number(e.attributes.latitude), i = Number(e.attributes.longitude);
-    if (Number.isFinite(t) && Number.isFinite(i))
-      return { lat: t, lon: i, mapEntityId: e.entity_id };
-    const s = typeof e.attributes.source == "string" ? e.attributes.source : "";
-    if (s && this.hass?.states[s]) {
-      const a = this.hass.states[s], r = Number(a.attributes.latitude), l = Number(a.attributes.longitude);
-      if (Number.isFinite(r) && Number.isFinite(l))
-        return { lat: r, lon: l, mapEntityId: s };
+    const t = typeof e.attributes.source == "string" ? e.attributes.source : "", i = t ? this.hass?.states[t] : void 0, s = Number(e.attributes.gps_accuracy ?? i?.attributes.gps_accuracy ?? 35), n = Number.isFinite(s) && s > 0 ? Math.max(15, s) : 35, o = Number(e.attributes.latitude), a = Number(e.attributes.longitude);
+    if (Number.isFinite(o) && Number.isFinite(a))
+      return { lat: o, lon: a, accuracy: n, mapEntityId: e.entity_id };
+    if (i) {
+      const c = Number(i.attributes.latitude), d = Number(i.attributes.longitude);
+      if (Number.isFinite(c) && Number.isFinite(d))
+        return { lat: c, lon: d, accuracy: n, mapEntityId: t };
     }
-    const n = String(e.state ?? "").trim(), o = n.toLowerCase();
-    if (n && o !== "unavailable" && o !== "unknown" && o !== "not_home" && o !== "away" && this.hass?.states) {
-      let a;
-      if (o === "home")
-        a = this.hass.states["zone.home"];
+    const r = String(e.state ?? "").trim(), l = r.toLowerCase();
+    if (r && l !== "unavailable" && l !== "unknown" && l !== "not_home" && l !== "away" && this.hass?.states) {
+      let c;
+      if (l === "home")
+        c = this.hass.states["zone.home"];
       else {
-        const r = `zone.${o.replace(/\s+/g, "_")}`;
-        if (a = this.hass.states[r], !a)
-          for (const [l, c] of Object.entries(this.hass.states)) {
-            if (!l.startsWith("zone.")) continue;
-            if (String(c.attributes.friendly_name ?? "").trim().toLowerCase() === o) {
-              a = c;
+        const d = `zone.${l.replace(/\s+/g, "_")}`;
+        if (c = this.hass.states[d], !c)
+          for (const [h, u] of Object.entries(this.hass.states)) {
+            if (!h.startsWith("zone.")) continue;
+            if (String(u.attributes.friendly_name ?? "").trim().toLowerCase() === l) {
+              c = u;
               break;
             }
           }
       }
-      if (a) {
-        const r = Number(a.attributes.latitude), l = Number(a.attributes.longitude);
-        if (Number.isFinite(r) && Number.isFinite(l))
-          return { lat: r, lon: l, mapEntityId: a.entity_id };
+      if (c) {
+        const d = Number(c.attributes.latitude), h = Number(c.attributes.longitude), u = Number(c.attributes.radius ?? n);
+        if (Number.isFinite(d) && Number.isFinite(h))
+          return {
+            lat: d,
+            lon: h,
+            accuracy: Number.isFinite(u) && u > 0 ? u : n,
+            mapEntityId: c.entity_id
+          };
       }
     }
     return null;
@@ -33609,81 +33613,70 @@ let Xt = class extends F {
       this._leafletAccuracyLayer?.remove?.();
     } catch {
     }
-    this._leafletMarkerLayer = null, this._leafletAccuracyLayer = null, this._geoMarkerSig = "";
+    this._leafletMarkerLayer = null, this._leafletAccuracyLayer = null, this._cachedMarkerEl = null, this._cachedMarkerAppearanceSig = "", this._geoMarkerSig = "";
   }
   _buildAvatarMarkerHtml(e, t) {
     const i = e.image?.trim() || t?.attributes.entity_picture?.trim() || "", n = (e.name || t?.attributes.friendly_name || e.entity || "P").trim().charAt(0).toUpperCase() || "P", o = (a) => a.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     return i ? `<div class="m3e-geo-pin"><img src="${o(i)}" alt="" /></div>` : `<div class="m3e-geo-pin"><span>${o(n)}</span></div>`;
   }
-  _buildAvatarMarkerElement(e, t, i = "#a8c7fa") {
-    const s = document.createElement("div");
-    s.className = "m3e-people-geo-marker", s.style.cssText = "position:relative;display:grid;place-items:center;width:44px;height:44px;pointer-events:none;";
-    const n = document.createElement("span");
-    n.style.cssText = `position:absolute;width:88px;height:88px;border-radius:50%;background:color-mix(in srgb,${i} 18%,transparent);border:1.5px solid color-mix(in srgb,${i} 45%,transparent);box-sizing:border-box;`, s.appendChild(n);
-    const o = document.createElement("span");
-    o.className = "m3e-geo-pin", o.style.cssText = "position:relative;width:40px;height:40px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:var(--md-sys-color-primary-container,#38497e);color:var(--md-sys-color-on-primary-container,#dbe1ff);border:3px solid var(--md-sys-color-surface,#131316);box-shadow:0 4px 12px rgba(0,0,0,0.34);box-sizing:border-box;font-size:15px;font-weight:600;";
-    const a = e.image?.trim() || t?.attributes.entity_picture?.trim() || "";
-    if (a) {
+  _getOrBuildAvatarMarkerElement(e, t) {
+    const i = e.image?.trim() || t?.attributes.entity_picture?.trim() || "", n = (e.name || t?.attributes.friendly_name || e.entity || "P").trim().charAt(0).toUpperCase() || "P", o = `${e.entity}|${i}|${n}`;
+    if (this._cachedMarkerEl && this._cachedMarkerAppearanceSig === o)
+      return this._cachedMarkerEl;
+    const a = document.createElement("div");
+    if (a.className = "m3e-people-geo-marker m3e-geo-pin", a.style.cssText = "width:42px;height:42px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:var(--md-sys-color-primary-container,#38497e);color:var(--md-sys-color-on-primary-container,#dbe1ff);border:3px solid var(--md-sys-color-surface,#131316);box-shadow:0 4px 12px rgba(0,0,0,0.34);box-sizing:border-box;font-size:15px;font-weight:600;pointer-events:none;", i) {
       const r = document.createElement("img");
-      r.src = a, r.alt = "", r.style.cssText = "width:100%;height:100%;object-fit:cover;display:block;", o.appendChild(r);
-    } else {
-      const r = e.name || t?.attributes.friendly_name || e.entity || "P";
-      o.textContent = r.trim().charAt(0).toUpperCase() || "P";
-    }
-    return s.appendChild(o), s;
+      r.src = i, r.alt = "", r.style.cssText = "width:100%;height:100%;object-fit:cover;display:block;", a.appendChild(r);
+    } else
+      a.textContent = n;
+    return this._cachedMarkerEl = a, this._cachedMarkerAppearanceSig = o, a;
   }
   _syncGeoMarker(e = !1) {
     const t = this._activeItem, i = t?.entity ? this.hass?.states[t.entity] : void 0, s = this._resolvePersonCoords(i);
     if (!t || !s) return;
     const n = this.renderRoot.querySelector("ha-map");
     if (!n) return;
-    const o = typeof i?.attributes.source == "string" ? i.attributes.source : "", a = o ? this.hass?.states?.[o] : void 0, r = Number(i?.attributes.gps_accuracy ?? a?.attributes.gps_accuracy ?? 35), l = Number.isFinite(r) && r > 0 ? Math.max(15, r) : 35, c = t.image?.trim() || i?.attributes.entity_picture?.trim() || "", d = `${t.entity}|${s.lat.toFixed(6)}|${s.lon.toFixed(6)}|${Math.round(l)}|${c}`, h = Rh(this, "#a8c7fa"), u = n.Leaflet ?? window.L;
-    if (n.leafletMap && u?.marker && u?.divIcon) {
-      this._geoMarkerSig !== d || !this._leafletMarkerLayer ? (this._clearLeafletLayers(), this._geoMarkerSig = d, u.circle && (this._leafletAccuracyLayer = u.circle([s.lat, s.lon], {
-        radius: l,
-        color: h,
-        opacity: 0.45,
-        weight: 1.5,
-        fillColor: h,
-        fillOpacity: 0.18,
-        interactive: !1
-      }).addTo(n.leafletMap)), this._leafletMarkerLayer = u.marker([s.lat, s.lon], {
-        interactive: !1,
-        icon: u.divIcon({
-          className: "m3e-people-geo-marker",
-          html: this._buildAvatarMarkerHtml(t, i),
-          iconSize: [44, 44],
-          iconAnchor: [22, 22]
-        })
-      }).addTo(n.leafletMap), n.leafletMap.setView?.([s.lat, s.lon], 15, { animate: !1 })) : e && n.leafletMap.setView?.([s.lat, s.lon], 15, { animate: !0 });
+    const o = t.image?.trim() || i?.attributes.entity_picture?.trim() || "", a = `${t.entity}|${s.lat.toFixed(6)}|${s.lon.toFixed(6)}|${Math.round(s.accuracy)}|${o}`, r = Rh(this, "#a8c7fa"), l = this._resolveZoneMeta(i);
+    if (!(typeof n.setView != "function" && !!n.leafletMap && !!(n.Leaflet ?? window.L))) {
+      if (this._geoMarkerSig !== a) {
+        this._geoMarkerSig = a;
+        const h = this._getOrBuildAvatarMarkerElement(t, i);
+        n.editableLocations = [
+          {
+            id: t.entity,
+            location: [s.lat, s.lon],
+            radius: Math.max(20, s.accuracy),
+            element: h,
+            elementSize: [42, 42],
+            title: l.label,
+            color: r,
+            locationEditable: !1,
+            radiusEditable: !1,
+            activatable: !1,
+            fit: !0
+          }
+        ], n.setView?.([s.lat, s.lon], 16);
+      } else e && (typeof n.setView == "function" ? n.setView([s.lat, s.lon], 16) : n.fitMap?.({ unpause_autofit: !0, zoom: 16 }));
       return;
     }
-    if (this._geoMarkerSig !== d) {
-      this._geoMarkerSig = d;
-      const m = this._buildAvatarMarkerElement(t, i, h);
-      n.editableLocations = [
-        {
-          id: t.entity,
-          latitude: s.lat,
-          longitude: s.lon,
-          name: this._resolveZoneMeta(i).label,
-          color: h,
-          element: m
-        }
-      ], typeof n.fitBounds == "function" ? n.fitBounds(
-        [
-          [s.lat - 25e-4, s.lon - 25e-4],
-          [s.lat + 25e-4, s.lon + 25e-4]
-        ],
-        { maxZoom: 15 }
-      ) : n.fitMap?.({ unpause_autofit: !0, zoom: 15 });
-    } else e && (typeof n.fitBounds == "function" ? n.fitBounds(
-      [
-        [s.lat - 25e-4, s.lon - 25e-4],
-        [s.lat + 25e-4, s.lon + 25e-4]
-      ],
-      { maxZoom: 15 }
-    ) : n.fitMap?.({ unpause_autofit: !0, zoom: 15 }));
+    const d = n.Leaflet ?? window.L;
+    n.leafletMap && d?.marker && d?.divIcon && (this._geoMarkerSig !== a || !this._leafletMarkerLayer ? (this._clearLeafletLayers(), this._geoMarkerSig = a, d.circle && (this._leafletAccuracyLayer = d.circle([s.lat, s.lon], {
+      radius: s.accuracy,
+      color: r,
+      opacity: 0.45,
+      weight: 1.5,
+      fillColor: r,
+      fillOpacity: 0.18,
+      interactive: !1
+    }).addTo(n.leafletMap)), this._leafletMarkerLayer = d.marker([s.lat, s.lon], {
+      interactive: !1,
+      icon: d.divIcon({
+        className: "m3e-people-geo-marker",
+        html: this._buildAvatarMarkerHtml(t, i),
+        iconSize: [42, 42],
+        iconAnchor: [21, 21]
+      })
+    }).addTo(n.leafletMap), n.leafletMap.setView?.([s.lat, s.lon], 16, { animate: !1 })) : e && n.leafletMap.setView?.([s.lat, s.lon], 16, { animate: !0 }));
   }
   _hideHaMapZoomControls() {
     const e = this.renderRoot.querySelector("ha-map");
@@ -33823,9 +33816,6 @@ let Xt = class extends F {
     }
     return null;
   }
-  _batteryIcon(e) {
-    return e <= 15 ? "mdi:battery-10" : e <= 35 ? "mdi:battery-30" : e <= 55 ? "mdi:battery-50" : e <= 75 ? "mdi:battery-70" : e <= 92 ? "mdi:battery-90" : "mdi:battery";
-  }
   _nudgeHaMap() {
     window.dispatchEvent(new Event("resize"));
     const e = this.renderRoot.querySelector("ha-map");
@@ -33840,7 +33830,7 @@ let Xt = class extends F {
     const e = () => {
       this._hideHaMapZoomControls(), this._syncGeoMarker(!1);
       const i = this.renderRoot.querySelector("ha-map")?.shadowRoot;
-      return i && i.querySelector(".leaflet-tile-loaded") ? (this._mapTilesLoaded = !0, this._clearMapTimers(), !0) : !1;
+      return i && i.querySelector(".leaflet-tile-loaded, .maplibregl-canvas") ? (this._mapTilesLoaded = !0, this._clearMapTimers(), !0) : !1;
     };
     window.setTimeout(() => this._nudgeHaMap(), 120), window.setTimeout(() => this._nudgeHaMap(), 360), this._mapPollTimer = window.setInterval(() => {
       e();
@@ -34048,7 +34038,28 @@ let Xt = class extends F {
     return s ? p`${o}${a}` : p`<ha-card>${o}</ha-card>${a}`;
   }
   _renderMapPopup() {
-    const e = this._activeItem, t = e?.entity ? this.hass?.states[e.entity] : void 0, i = this._resolvePersonCoords(t), s = this._isIt, n = this._resolveZoneMeta(t), o = this._resolveRelativeTime(t), a = this._resolvePersonBattery(t), r = e ? this._hasPopupAction(e) : !1, l = this.hass?.themes?.darkMode ?? !1, c = 6e-3, d = i ? `https://www.openstreetmap.org/export/embed.html?bbox=${i.lon - c}%2C${i.lat - c}%2C${i.lon + c}%2C${i.lat + c}&layer=mapnik&marker=${i.lat}%2C${i.lon}` : "", h = i ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${i.lat},${i.lon}`)}` : "";
+    const e = this._activeItem, t = e?.entity ? this.hass?.states[e.entity] : void 0, i = this._resolvePersonCoords(t), s = this._isIt, n = this._resolveZoneMeta(t), o = this._resolveRelativeTime(t), a = this._resolvePersonBattery(t), r = a !== null ? `${o} · ${a}%` : o, l = e ? this._hasPopupAction(e) : !1, c = this.hass?.themes?.darkMode ?? !1, d = 6e-3, h = i ? `https://www.openstreetmap.org/export/embed.html?bbox=${i.lon - d}%2C${i.lat - d}%2C${i.lon + d}%2C${i.lat + d}&layer=mapnik&marker=${i.lat}%2C${i.lon}` : "", u = i ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${i.lat},${i.lon}`)}` : "", m = [
+      {
+        shape: "icon_transparent",
+        icon: "mdi:crosshairs-gps",
+        aria_label: s ? "Ricentra GPS" : "Recenter GPS",
+        tap_action: { action: "card-action", card_action: "recenter" }
+      },
+      ...u ? [
+        {
+          shape: "icon_transparent",
+          icon: "mdi:directions",
+          aria_label: s ? "Indicazioni Google Maps" : "Directions",
+          tap_action: { action: "url", url_path: u }
+        }
+      ] : [],
+      {
+        shape: "icon_transparent",
+        icon: "mdi:information-outline",
+        aria_label: s ? "Dettagli" : "More info",
+        tap_action: { action: "more-info", entity: e?.entity }
+      }
+    ];
     return p`
       <m3e-dialog
         class="people-map-dialog"
@@ -34064,36 +34075,35 @@ let Xt = class extends F {
                 .hass=${this.hass}
                 .entityId=${e.entity}
                 .defaultTitle=${n.label}
+                .defaultSubtitle=${r}
                 .hideDefaultPower=${!0}
-                .defaultActions=${[
-      {
-        shape: "icon_transparent",
-        icon: "mdi:information-outline",
-        aria_label: s ? "Dettagli" : "More info",
-        tap_action: { action: "more-info", entity: e.entity }
-      }
-    ]}
+                .defaultActions=${m}
                 @m3e-close=${() => this._closeMapPopup()}
+                @m3e-header-card-action=${(f) => {
+      f.detail?.action === "recenter" && this._recenterMap();
+    }}
               ></m3e-popup-header>
 
               <div class="people-popup-stack">
-                <div class="map-popup-frame ${l ? "is-dark" : "is-light"}">
-                  <div class="map-stage ${l ? "is-dark" : "is-light"}">
+                <div class="map-popup-frame ${c ? "is-dark" : "is-light"}">
+                  <div class="map-stage ${c ? "is-dark" : "is-light"}">
                     ${this._haMapReady ? p`
                           <ha-map
                             class="native-ha-map ${this._mapTilesLoaded ? "is-loaded" : ""}"
                             .hass=${this.hass}
                             .entities=${[]}
-                            .zoom=${15}
-                            .autoFit=${!1}
+                            .zoom=${16}
+                            .autoFit=${!0}
                             .fitZones=${!1}
-                            .darkMode=${l}
+                            .themeMode=${c ? "dark" : "light"}
+                            .darkMode=${c}
+                            .clusterMarkers=${!1}
                             .interactiveZones=${!1}
                           ></ha-map>
                         ` : this._haMapChecked ? p`
                             <iframe
                               class="fallback-map-frame ${this._mapTilesLoaded ? "is-loaded" : ""}"
-                              src=${d}
+                              src=${h}
                               title=${n.label}
                               loading="lazy"
                               referrerpolicy="no-referrer"
@@ -34109,48 +34119,11 @@ let Xt = class extends F {
                       <m3e-loading-indicator size="40" variant="contained"></m3e-loading-indicator>
                     </div>
                   </div>
-
-                  <div class="map-micro-footer">
-                    <div class="map-meta-pill">
-                      <span class="map-meta-time">${o}</span>
-                      ${a !== null ? p`
-                            <span class="map-meta-sep" aria-hidden="true">·</span>
-                            <span class="map-meta-battery ${a < 20 ? "is-low" : ""}">
-                              <ha-icon .icon=${this._batteryIcon(a)}></ha-icon>
-                              <span>${a}%</span>
-                            </span>
-                          ` : g}
-                    </div>
-
-                    <div class="map-footer-actions">
-                      ${h ? p`
-                            <a
-                              class="map-overlay-btn directions-btn"
-                              href=${h}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              aria-label=${s ? "Indicazioni Google Maps" : "Open in Google Maps"}
-                              @pointerdown=${D}
-                            >
-                              <ha-icon icon="mdi:directions"></ha-icon>
-                            </a>
-                          ` : g}
-                      <button
-                        type="button"
-                        class="map-overlay-btn recenter-btn"
-                        aria-label=${s ? "Ricentra mappa" : "Recenter map"}
-                        @pointerdown=${D}
-                        @click=${() => this._recenterMap()}
-                      >
-                        <ha-icon icon="mdi:crosshairs-gps"></ha-icon>
-                      </button>
-                    </div>
-                  </div>
                 </div>
 
                 ${this._toastMsg ? p`<div class="popup-toast" role="status">${this._toastMsg}</div>` : g}
 
-                ${r ? p`
+                ${l ? p`
                       <div class="popup-cta-row">
                         <button
                           type="button"
@@ -34172,7 +34145,7 @@ let Xt = class extends F {
 };
 Xt.styles = [
   X,
-  B`:host{display:block;width:100%}ha-card{border-radius:var(--m3e-shape-card,28px);overflow:hidden}.people-container.is-transparent{padding:4px 0;--m3e-scroll-fade-size:12px}.people-container.is-card{padding:14px 18px}.people-container.layout-scroll{display:flex;align-items:center;gap:26px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-ms-overflow-style:none;scroll-snap-type:x proximity;touch-action:pan-x;-webkit-overflow-scrolling:touch}.people-container.layout-scroll::-webkit-scrollbar{display:none}.people-container.layout-scroll.size-compact{gap:18px}.people-container.layout-scroll .person-item{flex:0 0 auto;scroll-snap-align:start}.people-container.layout-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:14px 16px;align-items:center}.people-container.layout-row.size-compact{grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:10px 12px}.people-container.layout-row .person-item{width:100%;min-width:0}.people-container.layout-list{display:flex;flex-direction:column;gap:10px}.people-container.layout-list.size-compact{gap:6px}.people-container.layout-list .person-item{width:100%;padding:8px 12px;border-radius:20px;background:var(--md-sys-color-surface-container-low,transparent)}.people-container.layout-list .person-item.is-clickable:hover{background:var(--md-sys-color-surface-container,rgba(128,128,128,0.1))}.person-item{display:inline-flex;align-items:center;gap:14px;border:none;background:transparent;padding:4px 6px 4px 0;margin:0;border-radius:9999px;text-align:left;font-family:inherit;color:inherit;transition:transform 200ms var(--m3e-spring-fast,cubic-bezier(0.2,0,0,1)),background-color 180ms ease;-webkit-tap-highlight-color:transparent}.size-compact .person-item{gap:10px;padding:2px 4px 2px 0}.person-item.is-clickable{cursor:pointer}.person-item.is-clickable:active{transform:scale(0.96)}.person-item.is-dimmed{opacity:0.6}.avatar-wrap{position:relative;flex-shrink:0;display:inline-flex}.avatar-circle{width:46px;height:46px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var( --md-sys-color-surface-container-highest,var(--secondary-background-color,rgba(128,128,128,0.16)) );color:var(--md-sys-color-on-surface-variant,var(--secondary-text-color,#444746));transition:background-color 180ms ease}.size-compact .avatar-circle{width:36px;height:36px}.avatar-circle.is-home{background:var( --md-sys-color-primary-container,var(--md-sys-color-surface-container-highest,rgba(128,128,128,0.2)) );color:var(--md-sys-color-on-primary-container,var(--primary-text-color))}.avatar-circle.has-picture.is-light{background:color-mix( in srgb,var(--md-sys-color-on-surface-variant,#444746) 72%,var(--md-sys-color-surface,#ffffff) )}.avatar-circle.has-picture.is-light.is-home{background:var(--md-sys-color-primary,#4285f4)}.avatar-img{width:100%;height:100%;object-fit:cover;display:block}.avatar-circle svg{width:24px;height:24px;display:block}.size-compact .avatar-circle svg{width:20px;height:20px}.avatar-circle ha-icon{--mdc-icon-size:23px;line-height:0;display:inline-flex;align-items:center;justify-content:center}.size-compact .avatar-circle ha-icon{--mdc-icon-size:19px}.presence-dot{position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;background:var(--md-sys-color-primary,#4285f4);border:2px solid var(--md-sys-color-surface,var(--lovelace-background,#141416));box-sizing:border-box}.size-compact .presence-dot{width:10px;height:10px}.text-col{display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0;flex:1 1 auto}.size-compact .text-col{gap:1px}.primary-name{font-size:16px;font-weight:500;line-height:1.2;letter-spacing:-0.005em;color:var(--md-sys-color-on-surface,var(--primary-text-color));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.size-compact .primary-name{font-size:14px}.secondary-location{font-size:13.5px;font-weight:400;line-height:1.22;letter-spacing:0.01em;color:var(--md-sys-color-on-surface-variant,var(--secondary-text-color));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.size-compact .secondary-location{font-size:12px}.empty-hint{font-size:13px;color:var(--md-sys-color-on-surface-variant,var(--secondary-text-color));padding:10px 6px}.people-map-dialog{--m3e-dialog-max-width:440px}.people-popup-stack{display:flex;flex-direction:column;gap:14px;width:100%}.map-popup-frame{position:relative;width:100%;aspect-ratio:1 / 1;max-height:calc(100dvh - 88px);border-radius:22px;overflow:hidden;background:var(--md-sys-color-surface-container,#1d2026);touch-action:none}.map-stage{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;z-index:0;background:#eef1f6}.map-stage.is-dark{background:#1b1d22}.native-ha-map,.fallback-map-frame{display:block;width:100%;height:100%;border:0;opacity:0;transition:opacity 280ms cubic-bezier(0.2,0,0,1)}.native-ha-map.is-loaded,.fallback-map-frame.is-loaded{opacity:1}.map-loading-overlay{position:absolute;inset:0;z-index:1;display:grid;place-items:center;background:color-mix( in srgb,var(--md-sys-color-surface-container,#1d2026) 72%,transparent );pointer-events:none;opacity:1;transform:scale(1);transition:opacity 240ms cubic-bezier(0.2,0,0,1),transform 240ms cubic-bezier(0.2,0,0,1)}.map-loading-overlay.is-hidden{opacity:0;transform:scale(0.92)}.map-overlay-btn{pointer-events:auto;flex:0 0 var(--m3e-close-size);width:var(--m3e-close-size);height:var(--m3e-close-size);border:0;border-radius:50%;background:color-mix( in srgb,var(--md-sys-color-surface-container-high,#28292e) 88%,transparent );backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 2px 10px rgba(0,0,0,0.24);color:var(--md-sys-color-on-surface,#e3e2e6);display:grid;place-items:center;padding:0;cursor:pointer;text-decoration:none;position:relative;overflow:hidden;-webkit-tap-highlight-color:transparent}.map-overlay-btn:focus-visible{outline:2px solid var(--md-sys-color-primary,#b5c4ff);outline-offset:2px}.map-overlay-btn ha-icon{--mdc-icon-size:20px;line-height:0}.map-micro-footer{position:absolute;left:var(--m3e-close-inset,14px);right:var(--m3e-close-inset,14px);bottom:var(--m3e-close-inset,14px);z-index:4;display:flex;align-items:center;justify-content:space-between;gap:10px;pointer-events:none}.map-meta-pill{pointer-events:auto;display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:4px 12px;border-radius:9999px;background:color-mix( in srgb,var(--md-sys-color-surface-container-high,#28292e) 88%,transparent );backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 2px 10px rgba(0,0,0,0.24);color:var(--md-sys-color-on-surface,#e3e2e6);font-size:12px;font-weight:500;line-height:1.2;font-variant-numeric:tabular-nums}.map-meta-sep{opacity:0.55}.map-meta-battery{display:inline-flex;align-items:center;gap:3px;--mdc-icon-size:15px}.map-meta-battery.is-low{color:var(--md-sys-color-error,#ffb4ab)}.map-footer-actions{display:inline-flex;align-items:center;gap:8px;pointer-events:none}.popup-toast{align-self:center;padding:6px 14px;border-radius:9999px;background:var(--md-sys-color-inverse-surface,#e2e2e9);color:var(--md-sys-color-inverse-on-surface,#1b1b1f);font-size:13px;font-weight:500}.popup-cta-row{display:flex;justify-content:center;width:100%}.m3-filled-btn{pointer-events:auto;height:48px;padding:0 24px;border:0;border-radius:24px;background:var(--md-sys-color-primary,#a8c7fa);color:var(--md-sys-color-on-primary,#062e6f);font:inherit;font-size:14px;font-weight:500;letter-spacing:0.1px;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:border-radius var(--m3e-spring-spatial-fast),transform var(--m3e-spring-spatial-fast),opacity 150ms ease}.m3-filled-btn:disabled{opacity:0.65;cursor:default}.m3-filled-btn ha-icon{--mdc-icon-size:20px;flex-shrink:0}`
+  B`:host{display:block;width:100%}ha-card{border-radius:var(--m3e-shape-card,28px);overflow:hidden}.people-container.is-transparent{padding:4px 0;--m3e-scroll-fade-size:12px}.people-container.is-card{padding:14px 18px}.people-container.layout-scroll{display:flex;align-items:center;gap:26px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-ms-overflow-style:none;scroll-snap-type:x proximity;touch-action:pan-x;-webkit-overflow-scrolling:touch}.people-container.layout-scroll::-webkit-scrollbar{display:none}.people-container.layout-scroll.size-compact{gap:18px}.people-container.layout-scroll .person-item{flex:0 0 auto;scroll-snap-align:start}.people-container.layout-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:14px 16px;align-items:center}.people-container.layout-row.size-compact{grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:10px 12px}.people-container.layout-row .person-item{width:100%;min-width:0}.people-container.layout-list{display:flex;flex-direction:column;gap:10px}.people-container.layout-list.size-compact{gap:6px}.people-container.layout-list .person-item{width:100%;padding:8px 12px;border-radius:20px;background:var(--md-sys-color-surface-container-low,transparent)}.people-container.layout-list .person-item.is-clickable:hover{background:var(--md-sys-color-surface-container,rgba(128,128,128,0.1))}.person-item{display:inline-flex;align-items:center;gap:14px;border:none;background:transparent;padding:4px 6px 4px 0;margin:0;border-radius:9999px;text-align:left;font-family:inherit;color:inherit;transition:transform 200ms var(--m3e-spring-fast,cubic-bezier(0.2,0,0,1)),background-color 180ms ease;-webkit-tap-highlight-color:transparent}.size-compact .person-item{gap:10px;padding:2px 4px 2px 0}.person-item.is-clickable{cursor:pointer}.person-item.is-clickable:active{transform:scale(0.96)}.person-item.is-dimmed{opacity:0.6}.avatar-wrap{position:relative;flex-shrink:0;display:inline-flex}.avatar-circle{width:46px;height:46px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var( --md-sys-color-surface-container-highest,var(--secondary-background-color,rgba(128,128,128,0.16)) );color:var(--md-sys-color-on-surface-variant,var(--secondary-text-color,#444746));transition:background-color 180ms ease}.size-compact .avatar-circle{width:36px;height:36px}.avatar-circle.is-home{background:var( --md-sys-color-primary-container,var(--md-sys-color-surface-container-highest,rgba(128,128,128,0.2)) );color:var(--md-sys-color-on-primary-container,var(--primary-text-color))}.avatar-circle.has-picture.is-light{background:color-mix( in srgb,var(--md-sys-color-on-surface-variant,#444746) 72%,var(--md-sys-color-surface,#ffffff) )}.avatar-circle.has-picture.is-light.is-home{background:var(--md-sys-color-primary,#4285f4)}.avatar-img{width:100%;height:100%;object-fit:cover;display:block}.avatar-circle svg{width:24px;height:24px;display:block}.size-compact .avatar-circle svg{width:20px;height:20px}.avatar-circle ha-icon{--mdc-icon-size:23px;line-height:0;display:inline-flex;align-items:center;justify-content:center}.size-compact .avatar-circle ha-icon{--mdc-icon-size:19px}.presence-dot{position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;background:var(--md-sys-color-primary,#4285f4);border:2px solid var(--md-sys-color-surface,var(--lovelace-background,#141416));box-sizing:border-box}.size-compact .presence-dot{width:10px;height:10px}.text-col{display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0;flex:1 1 auto}.size-compact .text-col{gap:1px}.primary-name{font-size:16px;font-weight:500;line-height:1.2;letter-spacing:-0.005em;color:var(--md-sys-color-on-surface,var(--primary-text-color));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.size-compact .primary-name{font-size:14px}.secondary-location{font-size:13.5px;font-weight:400;line-height:1.22;letter-spacing:0.01em;color:var(--md-sys-color-on-surface-variant,var(--secondary-text-color));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.size-compact .secondary-location{font-size:12px}.empty-hint{font-size:13px;color:var(--md-sys-color-on-surface-variant,var(--secondary-text-color));padding:10px 6px}.people-map-dialog{--m3e-dialog-max-width:440px}.people-popup-stack{display:flex;flex-direction:column;gap:12px;width:100%;margin-top:-10px}.map-popup-frame{position:relative;width:100%;aspect-ratio:1 / 1;max-height:calc(100dvh - 88px);border-radius:22px;overflow:hidden;background:var(--md-sys-color-surface-container,#1d2026);touch-action:none}.map-stage{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;z-index:0;background:#eef1f6}.map-stage.is-dark{background:#1b1d22}.native-ha-map,.fallback-map-frame{display:block;width:100%;height:100%;border:0;opacity:0;transition:opacity 280ms cubic-bezier(0.2,0,0,1)}.native-ha-map.is-loaded,.fallback-map-frame.is-loaded{opacity:1}.map-loading-overlay{position:absolute;inset:0;z-index:1;display:grid;place-items:center;background:color-mix( in srgb,var(--md-sys-color-surface-container,#1d2026) 72%,transparent );pointer-events:none;opacity:1;transform:scale(1);transition:opacity 240ms cubic-bezier(0.2,0,0,1),transform 240ms cubic-bezier(0.2,0,0,1)}.map-loading-overlay.is-hidden{opacity:0;transform:scale(0.92)}.popup-toast{align-self:center;padding:6px 14px;border-radius:9999px;background:var(--md-sys-color-inverse-surface,#e2e2e9);color:var(--md-sys-color-inverse-on-surface,#1b1b1f);font-size:13px;font-weight:500}.popup-cta-row{display:flex;justify-content:center;width:100%}.m3-filled-btn{pointer-events:auto;height:48px;padding:0 24px;border:0;border-radius:24px;background:var(--md-sys-color-primary,#a8c7fa);color:var(--md-sys-color-on-primary,#062e6f);font:inherit;font-size:14px;font-weight:500;letter-spacing:0.1px;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:border-radius var(--m3e-spring-spatial-fast),transform var(--m3e-spring-spatial-fast),opacity 150ms ease}.m3-filled-btn:disabled{opacity:0.65;cursor:default}.m3-filled-btn ha-icon{--mdc-icon-size:20px;flex-shrink:0}`
 ];
 Ti([
   $({ attribute: !1 })
@@ -45960,7 +45933,7 @@ Fs([
 un = Fs([
   j("m3e-timeline-feature")
 ], un);
-const lx = "0.1.0-alpha.146";
+const lx = "0.1.0-alpha.147";
 typeof console < "u" && typeof window < "u" && console.info(
   `%c M3E-CARDS %c v${lx} `,
   "color:#062e6f;background:#a8c7fa;font-weight:700;border-radius:4px 0 0 4px;padding:1px 6px;",

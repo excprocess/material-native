@@ -59,56 +59,19 @@ const SANDBOX_HTML = `<!doctype html>
         customElements.define('ha-icon', HaIconStub);
       }
       if (!customElements.get('ha-map')) {
-        class HaMapStub extends HTMLElement {
+        // Real HA 2026 <ha-map> API stub (MapLibre GL + Leaflet fallback via private MapEngine):
+        // - NO public leafletMap or Leaflet
+        // - Defaults to Home [41.9500, 12.5500] until setView([lat, lon], zoom) or editableLocations fits
+        // - Renders editableLocations with { id, location: [lat, lon], radius, element, elementSize }
+        class HaMap2026Stub extends HTMLElement {
           constructor() {
             super();
+            this._center = [41.95, 12.55]; // Home default
+            this._zoom = 14;
             this._panX = 0;
             this._panY = 0;
-            this._layers = [];
             this._entities = [];
-            const self = this;
-            this.Leaflet = {
-              divIcon(opts) { return opts; },
-              circle(latlng, opts) {
-                const el = document.createElement('div');
-                el.className = 'leaflet-circle-mock';
-                el.style.cssText = 'position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:50%;background:rgba(168,199,250,0.18);border:1.5px solid rgba(168,199,250,0.45);pointer-events:none;';
-                return {
-                  addTo() {
-                    self._pane.appendChild(el);
-                    self._layers.push(el);
-                    return { remove: () => el.remove() };
-                  },
-                };
-              },
-              marker(latlng, opts) {
-                const el = document.createElement('div');
-                el.className = opts?.icon?.className || 'leaflet-marker-icon';
-                el.innerHTML = opts?.icon?.html || '';
-                el.style.cssText = 'position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;display:grid;place-items:center;';
-                return {
-                  addTo() {
-                    self._pane.appendChild(el);
-                    self._layers.push(el);
-                    return { remove: () => el.remove() };
-                  },
-                };
-              },
-            };
-            this.leafletMap = {
-              invalidateSize() {},
-              setView(coords, zoom) {
-                window.__SET_VIEW_CALLS__ = (window.__SET_VIEW_CALLS__ || 0) + 1;
-                self._panX = 0;
-                self._panY = 0;
-                self._applyPan();
-              },
-              panBy(dx, dy) {
-                self._panX += dx;
-                self._panY += dy;
-                self._applyPan();
-              },
-            };
+            this._editableLocations = [];
           }
           set entities(v) {
             this._entities = Array.isArray(v) ? v : [];
@@ -119,27 +82,76 @@ const SANDBOX_HTML = `<!doctype html>
             }
           }
           get entities() { return this._entities; }
+          set editableLocations(v) {
+            this._editableLocations = Array.isArray(v) ? v : [];
+            this._renderEditables();
+          }
+          get editableLocations() { return this._editableLocations; }
+          setView(center, zoom) {
+            if (Array.isArray(center) && center.length === 2) {
+              this._center = [Number(center[0]), Number(center[1])];
+              if (typeof zoom === 'number') this._zoom = zoom;
+              this._panX = 0;
+              this._panY = 0;
+              this._applyPan();
+            }
+          }
+          getView() { return { center: [...this._center], zoom: this._zoom }; }
+          fitMap() {
+            const first = this._editableLocations[0];
+            if (first && Array.isArray(first.location)) {
+              this.setView(first.location, this.zoom || 16);
+            }
+          }
+          simulateUserPan(dx, dy) {
+            this._panX += dx;
+            this._panY += dy;
+            this._center = [this._center[0] + dy * 0.0001, this._center[1] + dx * 0.0001];
+            this._applyPan();
+          }
           _applyPan() {
             if (this._pane) {
               this._pane.style.transform = 'translate3d(' + this._panX + 'px,' + this._panY + 'px,0)';
+            }
+          }
+          _renderEditables() {
+            if (!this._pane) return;
+            this._pane.innerHTML = '';
+            for (const loc of this._editableLocations) {
+              if (!Array.isArray(loc.location) || loc.location.length !== 2) continue;
+              if (loc.radius) {
+                const circle = document.createElement('div');
+                circle.className = 'ha-map-accuracy-circle';
+                circle.dataset.radius = String(loc.radius);
+                circle.style.cssText = 'position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:50%;background:rgba(168,199,250,0.18);border:1.5px solid rgba(168,199,250,0.45);pointer-events:none;';
+                this._pane.appendChild(circle);
+              }
+              if (loc.element) {
+                const wrap = document.createElement('div');
+                wrap.className = 'ha-map-editable-marker';
+                wrap.dataset.lat = String(loc.location[0]);
+                wrap.dataset.lon = String(loc.location[1]);
+                wrap.style.cssText = 'position:absolute;left:50%;top:50%;width:42px;height:42px;margin:-21px 0 0 -21px;display:grid;place-items:center;';
+                wrap.appendChild(loc.element);
+                this._pane.appendChild(wrap);
+              }
             }
           }
           connectedCallback() {
             if (!this.shadowRoot) {
               const sr = this.attachShadow({ mode: 'open' });
               sr.innerHTML =
-                '<div class="leaflet-tile-loaded" style="position:relative;width:100%;height:100%;overflow:hidden;background:radial-gradient(circle at 50% 50%, #2a3140, #191d26)">' +
-                  '<div class="leaflet-map-pane" style="position:absolute;inset:0;"></div>' +
+                '<div class="maplibregl-canvas" style="position:relative;width:100%;height:100%;overflow:hidden;background:radial-gradient(circle at 50% 50%, #2a3140, #191d26)">' +
+                  '<div class="map-engine-pane" style="position:absolute;inset:0;"></div>' +
                   '<div class="native-entity-pane" style="position:absolute;inset:0;pointer-events:none;"></div>' +
-                  '<div class="leaflet-bottom leaflet-right" style="position:absolute;right:0;bottom:0;"><div class="leaflet-control-attribution">© OSM</div></div>' +
                 '</div>';
-              this._pane = sr.querySelector('.leaflet-map-pane');
+              this._pane = sr.querySelector('.map-engine-pane');
               this._nativeLayer = sr.querySelector('.native-entity-pane');
+              this._renderEditables();
             }
           }
-          fitMap() { window.__FIT_MAP_CALLS__ = (window.__FIT_MAP_CALLS__ || 0) + 1; }
         }
-        customElements.define('ha-map', HaMapStub);
+        customElements.define('ha-map', HaMap2026Stub);
       }
       import '/src/cards/m3e-glance-card.ts';
       import '/src/cards/m3e-people-card.ts';
@@ -382,11 +394,11 @@ test('m3e-glance-card & editor: non-transparent inset, zero left fade, single Po
   expect(res.fsLeftPad).toBeGreaterThanOrEqual(12);
 });
 
-test('m3e-people-card: solid <m3e-popup-header> above 1:1 map, single geographically-anchored Leaflet marker (moves on pan), zero attribution collision', async ({
+test('m3e-people-card: HA 2026 <ha-map> centers on person (not Home), single editableLocations avatar+radius marker, header subtitle & actions, zero micro-footer', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto(`${baseUrl}/gp-sandbox.html`, { waitUntil: 'networkidle' });
+  await page.goto(`${baseUrl}/gp-sandbox.html`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => Boolean((window as unknown as { __READY__?: boolean }).__READY__));
 
   const res = await page.evaluate(async () => {
@@ -404,16 +416,29 @@ test('m3e-people-card: solid <m3e-popup-header> above 1:1 map, single geographic
       language: 'it',
       themes: { darkMode: true },
       states: {
+        'zone.home': {
+          entity_id: 'zone.home',
+          state: 'zoning',
+          attributes: { friendly_name: 'Casa', latitude: 41.95, longitude: 12.55, radius: 100 },
+        },
+        'device_tracker.gianluca_phone': {
+          entity_id: 'device_tracker.gianluca_phone',
+          state: 'Tor Pagnotta',
+          last_updated: fiveMinAgo,
+          attributes: {
+            latitude: 41.8028,
+            longitude: 12.4864,
+            gps_accuracy: 22,
+            battery_level: 78,
+          },
+        },
         'person.gianluca': {
           entity_id: 'person.gianluca',
           state: 'Tor Pagnotta',
           last_updated: fiveMinAgo,
           attributes: {
             friendly_name: 'Gianluca',
-            latitude: 41.8028,
-            longitude: 12.4864,
-            gps_accuracy: 18,
-            battery_level: 16,
+            source: 'device_tracker.gianluca_phone',
           },
         },
       },
@@ -429,80 +454,91 @@ test('m3e-people-card: solid <m3e-popup-header> above 1:1 map, single geographic
     const popupHeader = card.shadowRoot!.querySelector('m3e-popup-header') as HTMLElement;
     const headerBar = popupHeader.shadowRoot!.querySelector('.m3e-ph-sticky-bar') as HTMLElement;
     const headerTitle = popupHeader.shadowRoot!.querySelector('.m3e-ph-title') as HTMLElement;
+    const headerSub = popupHeader.shadowRoot!.querySelector('.m3e-ph-subtitle') as HTMLElement;
+    const headerActionIcons = Array.from(
+      popupHeader.shadowRoot!.querySelectorAll('.m3e-ph-actions button ha-icon'),
+    ).map((i) => i.getAttribute('icon'));
     const frame = card.shadowRoot!.querySelector('.map-popup-frame') as HTMLElement;
     const headerRect = headerBar.getBoundingClientRect();
     const frameRect = frame.getBoundingClientRect();
 
-    // No fixed-center HTML overlay in m3e-people-card shadowRoot
+    // Zero micro-footer & zero fixed overlay
+    const hasMicroFooter = Boolean(card.shadowRoot!.querySelector('.map-micro-footer'));
     const hasFixedOverlay = Boolean(card.shadowRoot!.querySelector('.map-avatar-marker'));
 
-    // Inspect ha-map shadowRoot: exactly 1 geographic marker, 0 native ha-entity-marker
+    // Inspect real HA 2026 <ha-map>: centered on Tor Pagnotta (NOT Home 41.95/12.55), 1 editableLocation marker, 0 native markers
     const haMap = card.shadowRoot!.querySelector('ha-map') as HTMLElement & {
       entities?: unknown[];
-      leafletMap?: { panBy: (dx: number, dy: number) => void };
+      editableLocations?: Array<{ location: [number, number]; radius?: number }>;
+      getView: () => { center: [number, number]; zoom: number };
+      simulateUserPan: (dx: number, dy: number) => void;
       shadowRoot: ShadowRoot;
     };
-    const geoMarkers = haMap.shadowRoot.querySelectorAll('.m3e-people-geo-marker');
+    const initialView = haMap.getView();
+    const geoMarkers = haMap.shadowRoot.querySelectorAll('.ha-map-editable-marker');
+    const accuracyCircles = haMap.shadowRoot.querySelectorAll('.ha-map-accuracy-circle');
     const nativeMarkers = haMap.shadowRoot.querySelectorAll('ha-entity-marker');
     const markerEl = geoMarkers[0] as HTMLElement;
     const beforePan = markerEl.getBoundingClientRect();
 
-    // Simulate real map pan -> geographic marker MUST move in lockstep!
-    haMap.leafletMap!.panBy(60, -40);
+    // Simulate user pan -> marker moves in lockstep with map!
+    haMap.simulateUserPan(60, -40);
     const afterPan = markerEl.getBoundingClientRect();
 
-    // Check attribution does NOT overlap recenter button
-    const recenterBtn = card.shadowRoot!.querySelector('.recenter-btn') as HTMLElement;
-    const attribEl = haMap.shadowRoot.querySelector('.leaflet-bottom.leaflet-right') as HTMLElement;
-    const recRect = recenterBtn.getBoundingClientRect();
-    const attrRect = attribEl.getBoundingClientRect();
-    const overlapsRecenter =
-      !(attrRect.right < recRect.left || attrRect.left > recRect.right || attrRect.bottom < recRect.top || attrRect.top > recRect.bottom);
-
-    // Click recenter -> restores marker back to center
-    recenterBtn.click();
+    // Click Recenter GPS button in header -> snaps view & marker back to Tor Pagnotta
+    const recenterHeaderBtn = Array.from(
+      popupHeader.shadowRoot!.querySelectorAll('.m3e-ph-actions button'),
+    ).find((b) => b.querySelector('ha-icon')?.getAttribute('icon') === 'mdi:crosshairs-gps') as HTMLButtonElement;
+    recenterHeaderBtn.click();
     const afterRecenter = markerEl.getBoundingClientRect();
-
-    const metaPill = card.shadowRoot!.querySelector('.map-meta-pill') as HTMLElement;
-    const lowBattery = card.shadowRoot!.querySelector('.map-meta-battery.is-low');
+    const recenteredView = haMap.getView();
 
     return {
       usesM3eDialog: Boolean(m3eDialog),
-      headerAboveMap: headerRect.bottom <= frameRect.top + 2,
+      headerToMapGap: Math.round(frameRect.top - headerRect.bottom),
       titleText: headerTitle.textContent?.trim() ?? '',
+      subtitleText: headerSub.textContent?.trim() ?? '',
+      headerActionIcons,
       frameW: Math.round(frameRect.width),
       frameH: Math.round(frameRect.height),
       aspectDiff: Math.abs(frameRect.width - frameRect.height),
+      hasMicroFooter,
       hasFixedOverlay,
       haMapEntitiesCount: haMap.entities?.length ?? -1,
+      initialCenter: initialView.center,
+      recenteredCenter: recenteredView.center,
       geoMarkerCount: geoMarkers.length,
+      accuracyCircleCount: accuracyCircles.length,
       nativeMarkerCount: nativeMarkers.length,
       panDeltaX: Math.round(afterPan.left - beforePan.left),
       panDeltaY: Math.round(afterPan.top - beforePan.top),
       recenteredDeltaX: Math.round(afterRecenter.left - beforePan.left),
       recenteredDeltaY: Math.round(afterRecenter.top - beforePan.top),
-      overlapsRecenter,
-      metaText: metaPill.textContent?.replace(/\s+/g, ' ').trim() ?? '',
-      hasLowBatteryTint: Boolean(lowBattery),
     };
   });
 
   expect(res.usesM3eDialog).toBe(true);
-  expect(res.headerAboveMap).toBe(true);
+  expect(res.headerToMapGap).toBeGreaterThanOrEqual(0);
+  expect(res.headerToMapGap).toBeLessThanOrEqual(14);
   expect(res.titleText).toBe('Tor Pagnotta');
   expect(res.titleText).not.toContain('Gianluca');
+  expect(res.subtitleText).toContain('5 min fa');
+  expect(res.subtitleText).toContain('78%');
+  expect(res.headerActionIcons).toEqual(['mdi:crosshairs-gps', 'mdi:directions', 'mdi:information-outline']);
   expect(res.frameW).toBeGreaterThanOrEqual(300);
   expect(res.aspectDiff).toBeLessThanOrEqual(4);
+  expect(res.hasMicroFooter).toBe(false);
   expect(res.hasFixedOverlay).toBe(false);
   expect(res.haMapEntitiesCount).toBe(0);
+  expect(res.initialCenter[0]).toBeCloseTo(41.8028, 3);
+  expect(res.initialCenter[1]).toBeCloseTo(12.4864, 3);
   expect(res.geoMarkerCount).toBe(1);
+  expect(res.accuracyCircleCount).toBe(1);
   expect(res.nativeMarkerCount).toBe(0);
   expect(res.panDeltaX).toBe(60);
   expect(res.panDeltaY).toBe(-40);
   expect(res.recenteredDeltaX).toBe(0);
   expect(res.recenteredDeltaY).toBe(0);
-  expect(res.overlapsRecenter).toBe(false);
-  expect(res.metaText).toContain('5 min fa');
-  expect(res.metaText).toContain('16%');
-  expect(res.hasLowBatteryTint).toBe(true);
+  expect(res.recenteredCenter[0]).toBeCloseTo(41.8028, 3);
+  expect(res.recenteredCenter[1]).toBeCloseTo(12.4864, 3);
 });
