@@ -1550,10 +1550,34 @@ async function runPeopleGlance(ctx: Parameters<QAScenario['run']>[0]) {
     await page.evaluate(async ({ st, batt, dark }) => {
       if (!customElements.get('ha-map')) {
         class HaMapMock extends HTMLElement {
+          private _pane!: HTMLElement;
+          public Leaflet = {
+            divIcon: (opts: Record<string, unknown>) => opts,
+            circle: () => ({
+              addTo: () => {
+                const c = document.createElement('div');
+                c.style.cssText = 'position:absolute;left:50%;top:50%;width:92px;height:92px;margin:-46px 0 0 -46px;border-radius:50%;background:rgba(168,199,250,0.18);border:1.5px solid rgba(168,199,250,0.45);';
+                this._pane.appendChild(c);
+                return { remove: () => c.remove() };
+              },
+            }),
+            marker: (_ll: unknown, opts: { icon?: { className?: string; html?: string } }) => ({
+              addTo: () => {
+                const m = document.createElement('div');
+                m.className = opts?.icon?.className || 'm3e-people-geo-marker';
+                m.innerHTML = opts?.icon?.html || '';
+                m.style.cssText = 'position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;display:grid;place-items:center;';
+                this._pane.appendChild(m);
+                return { remove: () => m.remove() };
+              },
+            }),
+          };
+          public leafletMap = { invalidateSize: () => {}, setView: () => {} };
           connectedCallback() {
             if (!this.shadowRoot) {
               const sr = this.attachShadow({ mode: 'open' });
-              sr.innerHTML = `<div class="leaflet-tile-loaded" style="width:100%;height:100%;background:${dark ? 'linear-gradient(135deg,#242c3b,#191e28)' : 'linear-gradient(135deg,#dde6f4,#cfd9ea)'}"></div>`;
+              sr.innerHTML = `<div class="leaflet-tile-loaded" style="position:relative;width:100%;height:100%;background:${dark ? 'linear-gradient(135deg,#242c3b,#191e28)' : 'linear-gradient(135deg,#dde6f4,#cfd9ea)'}"><div class="pane" style="position:absolute;inset:0;"></div></div>`;
+              this._pane = sr.querySelector('.pane') as HTMLElement;
             }
           }
           fitMap() {}

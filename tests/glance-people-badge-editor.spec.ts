@@ -36,6 +36,16 @@ const SANDBOX_HTML = `<!doctype html>
         background: var(--md-sys-color-surface-container);
         border-radius: 28px;
       }
+      ha-form {
+        display: block;
+        min-height: 28px;
+      }
+      ha-expansion-panel {
+        display: block;
+        border: 1px solid rgba(255,255,255,0.14);
+        border-radius: 12px;
+        padding: 10px 16px;
+      }
     </style>
   </head>
   <body>
@@ -50,10 +60,81 @@ const SANDBOX_HTML = `<!doctype html>
       }
       if (!customElements.get('ha-map')) {
         class HaMapStub extends HTMLElement {
+          constructor() {
+            super();
+            this._panX = 0;
+            this._panY = 0;
+            this._layers = [];
+            this._entities = [];
+            const self = this;
+            this.Leaflet = {
+              divIcon(opts) { return opts; },
+              circle(latlng, opts) {
+                const el = document.createElement('div');
+                el.className = 'leaflet-circle-mock';
+                el.style.cssText = 'position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:50%;background:rgba(168,199,250,0.18);border:1.5px solid rgba(168,199,250,0.45);pointer-events:none;';
+                return {
+                  addTo() {
+                    self._pane.appendChild(el);
+                    self._layers.push(el);
+                    return { remove: () => el.remove() };
+                  },
+                };
+              },
+              marker(latlng, opts) {
+                const el = document.createElement('div');
+                el.className = opts?.icon?.className || 'leaflet-marker-icon';
+                el.innerHTML = opts?.icon?.html || '';
+                el.style.cssText = 'position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;display:grid;place-items:center;';
+                return {
+                  addTo() {
+                    self._pane.appendChild(el);
+                    self._layers.push(el);
+                    return { remove: () => el.remove() };
+                  },
+                };
+              },
+            };
+            this.leafletMap = {
+              invalidateSize() {},
+              setView(coords, zoom) {
+                window.__SET_VIEW_CALLS__ = (window.__SET_VIEW_CALLS__ || 0) + 1;
+                self._panX = 0;
+                self._panY = 0;
+                self._applyPan();
+              },
+              panBy(dx, dy) {
+                self._panX += dx;
+                self._panY += dy;
+                self._applyPan();
+              },
+            };
+          }
+          set entities(v) {
+            this._entities = Array.isArray(v) ? v : [];
+            if (this._nativeLayer) {
+              this._nativeLayer.innerHTML = this._entities
+                .map(() => '<ha-entity-marker style="position:absolute;left:70%;top:50%;width:32px;height:32px;background:#000;border-radius:50%"></ha-entity-marker>')
+                .join('');
+            }
+          }
+          get entities() { return this._entities; }
+          _applyPan() {
+            if (this._pane) {
+              this._pane.style.transform = 'translate3d(' + this._panX + 'px,' + this._panY + 'px,0)';
+            }
+          }
           connectedCallback() {
             if (!this.shadowRoot) {
               const sr = this.attachShadow({ mode: 'open' });
-              sr.innerHTML = '<div class="leaflet-tile-loaded" style="width:100%;height:100%;background:radial-gradient(circle at 50% 50%, #2a3140, #191d26)"></div>';
+              sr.innerHTML =
+                '<div class="leaflet-tile-loaded" style="position:relative;width:100%;height:100%;overflow:hidden;background:radial-gradient(circle at 50% 50%, #2a3140, #191d26)">' +
+                  '<div class="leaflet-map-pane" style="position:absolute;inset:0;"></div>' +
+                  '<div class="native-entity-pane" style="position:absolute;inset:0;pointer-events:none;"></div>' +
+                  '<div class="leaflet-bottom leaflet-right" style="position:absolute;right:0;bottom:0;"><div class="leaflet-control-attribution">© OSM</div></div>' +
+                '</div>';
+              this._pane = sr.querySelector('.leaflet-map-pane');
+              this._nativeLayer = sr.querySelector('.native-entity-pane');
             }
           }
           fitMap() { window.__FIT_MAP_CALLS__ = (window.__FIT_MAP_CALLS__ || 0) + 1; }
@@ -146,7 +227,7 @@ test('m3e-badge-config-editor: zero raw HTML <select>/<input>/<textarea> across 
   }
 });
 
-test('m3e-glance-card: non-transparent inset (no clipping), zero left fade at scrollLeft=0, popup & Optional delegation', async ({
+test('m3e-glance-card & editor: non-transparent inset, zero left fade, single Popup Header accordion, uniform gap & padding', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -155,7 +236,7 @@ test('m3e-glance-card: non-transparent inset (no clipping), zero left fade at sc
 
   const res = await page.evaluate(async () => {
     const hass = {
-      language: 'it',
+      language: 'en',
       themes: { darkMode: true },
       callService: () => {},
       callWS: async () => ({}),
@@ -230,7 +311,6 @@ test('m3e-glance-card: non-transparent inset (no clipping), zero left fade at sc
     const cardRect = haCard.getBoundingClientRect();
     const iconRect = firstIcon.getBoundingClientRect();
 
-    // Tap first item -> opens delegated <m3e-status-card .popupOnly=${true}> with forwarded Optional flags
     (card.shadowRoot!.querySelector('.glance-item') as HTMLElement).click();
     await card.updateComplete;
     await new Promise((r) => setTimeout(r, 120));
@@ -239,7 +319,6 @@ test('m3e-glance-card: non-transparent inset (no clipping), zero left fade at sc
       _popupOpen?: boolean;
     };
 
-    // Check glance editor mounts <m3e-optional-settings-editor> and popup_type when tap_action='popup'
     const editor = document.createElement('m3e-glance-card-editor') as HTMLElement & {
       hass: unknown;
       setConfig: (c: unknown) => void;
@@ -253,6 +332,28 @@ test('m3e-glance-card: non-transparent inset (no clipping), zero left fade at sc
     document.getElementById('mount')!.appendChild(editor);
     await editor.updateComplete;
 
+    const itemBody = editor.shadowRoot!.querySelector('.item-body') as HTMLElement;
+    const itemForm = itemBody.querySelector(':scope > ha-form') as HTMLElement;
+    const optEd = itemBody.querySelector('m3e-optional-settings-editor') as HTMLElement;
+    const hdrGroup = itemBody.querySelector('.popup-header-controls') as HTMLElement;
+    const fsForm = hdrGroup.querySelector(':scope > ha-form') as HTMLElement;
+    const hdrEd = hdrGroup.querySelector('m3e-popup-header-editor') as HTMLElement & {
+      updateComplete: Promise<boolean>;
+    };
+    await hdrEd.updateComplete;
+
+    // Count nested Popup Header accordions: item-body must NOT wrap m3e-popup-header-editor in an outer ha-expansion-panel
+    const outerSubPanels = Array.from(itemBody.children).filter(
+      (el) => el.tagName === 'HA-EXPANSION-PANEL',
+    ).length;
+    const innerHdrPanels = Array.from(hdrEd.shadowRoot!.children).filter(
+      (el) => el.tagName === 'HA-EXPANSION-PANEL',
+    ).length;
+
+    const gapFormToOpt = Math.round(optEd.getBoundingClientRect().top - itemForm.getBoundingClientRect().bottom);
+    const gapOptToHdr = Math.round(hdrGroup.getBoundingClientRect().top - optEd.getBoundingClientRect().bottom);
+    const fsLeftPad = parseFloat(getComputedStyle(fsForm).paddingLeft);
+
     return {
       leftInset: Math.round(iconRect.left - cardRect.left),
       fadeLeftAttr: strip.hasAttribute('data-fade-left'),
@@ -260,8 +361,11 @@ test('m3e-glance-card: non-transparent inset (no clipping), zero left fade at sc
       delegatedPopupOpen: Boolean(popupHost?._popupOpen),
       delegatedShowSelectors: Boolean(popupHost?._config?.show_device_selectors),
       delegatedShowBattery: Boolean(popupHost?._config?.show_battery_chart),
-      editorHasOptional: Boolean(editor.shadowRoot!.querySelector('m3e-optional-settings-editor')),
-      editorHasHeader: Boolean(editor.shadowRoot!.querySelector('m3e-popup-header-editor')),
+      outerSubPanels,
+      innerHdrPanels,
+      gapFormToOpt,
+      gapOptToHdr,
+      fsLeftPad,
     };
   });
 
@@ -271,11 +375,14 @@ test('m3e-glance-card: non-transparent inset (no clipping), zero left fade at sc
   expect(res.delegatedPopupOpen).toBe(true);
   expect(res.delegatedShowSelectors).toBe(true);
   expect(res.delegatedShowBattery).toBe(true);
-  expect(res.editorHasOptional).toBe(true);
-  expect(res.editorHasHeader).toBe(true);
+  expect(res.outerSubPanels).toBe(0);
+  expect(res.innerHdrPanels).toBe(1);
+  expect(res.gapFormToOpt).toBeGreaterThanOrEqual(8);
+  expect(res.gapOptToHdr).toBeGreaterThanOrEqual(8);
+  expect(res.fsLeftPad).toBeGreaterThanOrEqual(12);
 });
 
-test('m3e-people-card: 1:1 M3E map popup inside <m3e-dialog>, status-only pill, symmetric X/i, avatar marker & micro-footer', async ({
+test('m3e-people-card: solid <m3e-popup-header> above 1:1 map, single geographically-anchored Leaflet marker (moves on pan), zero attribution collision', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -299,12 +406,12 @@ test('m3e-people-card: 1:1 M3E map popup inside <m3e-dialog>, status-only pill, 
       states: {
         'person.gianluca': {
           entity_id: 'person.gianluca',
-          state: 'not_home',
+          state: 'Tor Pagnotta',
           last_updated: fiveMinAgo,
           attributes: {
             friendly_name: 'Gianluca',
-            latitude: 41.9028,
-            longitude: 12.4964,
+            latitude: 41.8028,
+            longitude: 12.4864,
             gps_accuracy: 18,
             battery_level: 16,
           },
@@ -316,58 +423,86 @@ test('m3e-people-card: 1:1 M3E map popup inside <m3e-dialog>, status-only pill, 
 
     (card.shadowRoot!.querySelector('.person-item') as HTMLElement).click();
     await card.updateComplete;
-    await new Promise((r) => setTimeout(r, 320));
+    await new Promise((r) => setTimeout(r, 340));
 
     const m3eDialog = card.shadowRoot!.querySelector('m3e-dialog');
-    const rawDialog = card.shadowRoot!.querySelector('dialog');
+    const popupHeader = card.shadowRoot!.querySelector('m3e-popup-header') as HTMLElement;
+    const headerBar = popupHeader.shadowRoot!.querySelector('.m3e-ph-sticky-bar') as HTMLElement;
+    const headerTitle = popupHeader.shadowRoot!.querySelector('.m3e-ph-title') as HTMLElement;
     const frame = card.shadowRoot!.querySelector('.map-popup-frame') as HTMLElement;
+    const headerRect = headerBar.getBoundingClientRect();
     const frameRect = frame.getBoundingClientRect();
-    const closeBtn = card.shadowRoot!.querySelector('.close-btn') as HTMLElement;
-    const infoBtn = card.shadowRoot!.querySelector('.info-btn') as HTMLElement;
-    const closeRect = closeBtn.getBoundingClientRect();
-    const infoRect = infoBtn.getBoundingClientRect();
-    const statusPill = card.shadowRoot!.querySelector('.map-status-pill') as HTMLElement;
-    const avatarPin = card.shadowRoot!.querySelector('.map-avatar-pin') as HTMLElement;
-    const accuracyRing = card.shadowRoot!.querySelector('.map-accuracy-ring') as HTMLElement;
+
+    // No fixed-center HTML overlay in m3e-people-card shadowRoot
+    const hasFixedOverlay = Boolean(card.shadowRoot!.querySelector('.map-avatar-marker'));
+
+    // Inspect ha-map shadowRoot: exactly 1 geographic marker, 0 native ha-entity-marker
+    const haMap = card.shadowRoot!.querySelector('ha-map') as HTMLElement & {
+      entities?: unknown[];
+      leafletMap?: { panBy: (dx: number, dy: number) => void };
+      shadowRoot: ShadowRoot;
+    };
+    const geoMarkers = haMap.shadowRoot.querySelectorAll('.m3e-people-geo-marker');
+    const nativeMarkers = haMap.shadowRoot.querySelectorAll('ha-entity-marker');
+    const markerEl = geoMarkers[0] as HTMLElement;
+    const beforePan = markerEl.getBoundingClientRect();
+
+    // Simulate real map pan -> geographic marker MUST move in lockstep!
+    haMap.leafletMap!.panBy(60, -40);
+    const afterPan = markerEl.getBoundingClientRect();
+
+    // Check attribution does NOT overlap recenter button
+    const recenterBtn = card.shadowRoot!.querySelector('.recenter-btn') as HTMLElement;
+    const attribEl = haMap.shadowRoot.querySelector('.leaflet-bottom.leaflet-right') as HTMLElement;
+    const recRect = recenterBtn.getBoundingClientRect();
+    const attrRect = attribEl.getBoundingClientRect();
+    const overlapsRecenter =
+      !(attrRect.right < recRect.left || attrRect.left > recRect.right || attrRect.bottom < recRect.top || attrRect.top > recRect.bottom);
+
+    // Click recenter -> restores marker back to center
+    recenterBtn.click();
+    const afterRecenter = markerEl.getBoundingClientRect();
+
     const metaPill = card.shadowRoot!.querySelector('.map-meta-pill') as HTMLElement;
     const lowBattery = card.shadowRoot!.querySelector('.map-meta-battery.is-low');
-    const recenterBtn = card.shadowRoot!.querySelector('.recenter-btn') as HTMLElement;
-    const directionsBtn = card.shadowRoot!.querySelector('.directions-btn') as HTMLAnchorElement;
-
-    recenterBtn.click();
 
     return {
       usesM3eDialog: Boolean(m3eDialog),
-      hasRawDialog: Boolean(rawDialog),
+      headerAboveMap: headerRect.bottom <= frameRect.top + 2,
+      titleText: headerTitle.textContent?.trim() ?? '',
       frameW: Math.round(frameRect.width),
       frameH: Math.round(frameRect.height),
       aspectDiff: Math.abs(frameRect.width - frameRect.height),
-      insetLeft: Math.round(closeRect.left - frameRect.left),
-      insetRight: Math.round(frameRect.right - infoRect.right),
-      insetTopDiff: Math.abs(closeRect.top - infoRect.top),
-      statusText: statusPill.textContent?.trim() ?? '',
-      hasAvatarPin: Boolean(avatarPin),
-      hasAccuracyRing: Boolean(accuracyRing),
+      hasFixedOverlay,
+      haMapEntitiesCount: haMap.entities?.length ?? -1,
+      geoMarkerCount: geoMarkers.length,
+      nativeMarkerCount: nativeMarkers.length,
+      panDeltaX: Math.round(afterPan.left - beforePan.left),
+      panDeltaY: Math.round(afterPan.top - beforePan.top),
+      recenteredDeltaX: Math.round(afterRecenter.left - beforePan.left),
+      recenteredDeltaY: Math.round(afterRecenter.top - beforePan.top),
+      overlapsRecenter,
       metaText: metaPill.textContent?.replace(/\s+/g, ' ').trim() ?? '',
       hasLowBatteryTint: Boolean(lowBattery),
-      hasDirectionsHref: Boolean(directionsBtn?.href.includes('google.com/maps')),
-      fitMapCalls: (window as unknown as { __FIT_MAP_CALLS__?: number }).__FIT_MAP_CALLS__ ?? 0,
     };
   });
 
   expect(res.usesM3eDialog).toBe(true);
-  expect(res.hasRawDialog).toBe(false);
+  expect(res.headerAboveMap).toBe(true);
+  expect(res.titleText).toBe('Tor Pagnotta');
+  expect(res.titleText).not.toContain('Gianluca');
   expect(res.frameW).toBeGreaterThanOrEqual(300);
   expect(res.aspectDiff).toBeLessThanOrEqual(4);
-  expect(Math.abs(res.insetLeft - res.insetRight)).toBeLessThanOrEqual(2);
-  expect(res.insetTopDiff).toBeLessThanOrEqual(2);
-  expect(res.statusText).toBe('Fuori casa');
-  expect(res.statusText).not.toContain('Gianluca');
-  expect(res.hasAvatarPin).toBe(true);
-  expect(res.hasAccuracyRing).toBe(true);
+  expect(res.hasFixedOverlay).toBe(false);
+  expect(res.haMapEntitiesCount).toBe(0);
+  expect(res.geoMarkerCount).toBe(1);
+  expect(res.nativeMarkerCount).toBe(0);
+  expect(res.panDeltaX).toBe(60);
+  expect(res.panDeltaY).toBe(-40);
+  expect(res.recenteredDeltaX).toBe(0);
+  expect(res.recenteredDeltaY).toBe(0);
+  expect(res.overlapsRecenter).toBe(false);
   expect(res.metaText).toContain('5 min fa');
   expect(res.metaText).toContain('16%');
   expect(res.hasLowBatteryTint).toBe(true);
-  expect(res.hasDirectionsHref).toBe(true);
-  expect(res.fitMapCalls).toBeGreaterThanOrEqual(1);
 });

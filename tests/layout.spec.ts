@@ -457,9 +457,11 @@ test('map popup hides zoom controls and keeps overlay buttons non-overlapping', 
   const mapCheck = await page.evaluate(() => {
     const card = document.querySelector('[data-testid="card-people"]');
     const root = card?.shadowRoot;
-    const closeBtn = root?.querySelector('.map-overlay-btn.close-btn') as HTMLElement | null;
-    const infoBtn = root?.querySelector('.map-overlay-btn.info-btn') as HTMLElement | null;
-    const pill = root?.querySelector('.map-person-pill') as HTMLElement | null;
+    const hdr = root?.querySelector('m3e-popup-header');
+    const hdrRoot = hdr?.shadowRoot;
+    const closeBtn = hdrRoot?.querySelector('.m3e-ph-lead-btn') as HTMLElement | null;
+    const infoBtn = hdrRoot?.querySelector('.m3e-ph-actions button') as HTMLElement | null;
+    const pill = hdrRoot?.querySelector('.m3e-ph-title') as HTMLElement | null;
     const haMap = root?.querySelector('ha-map');
     const zoomCtrl = haMap?.shadowRoot?.querySelector('.leaflet-control-zoom') as HTMLElement | null;
     const zoomVisible = zoomCtrl ? getComputedStyle(zoomCtrl).display !== 'none' : false;
@@ -2083,14 +2085,8 @@ test('symmetric close/back button inset (12px, 40x40) across desktop, mobile ful
     expect(m.iconW, `${fx} close iconW=${m.iconW}`).toBeLessThanOrEqual(22);
     expect(m.iconH, `${fx} close iconH=${m.iconH}`).toBeGreaterThan(0);
     expect(m.iconH, `${fx} close iconH=${m.iconH}`).toBeLessThanOrEqual(22);
-    if (fx === 'card-people') {
-      // Floating X over map requires circular contrast background
-      expect(m.bg, `${fx} close bg`).not.toBe('rgba(0, 0, 0, 0)');
-      expect(m.bg, `${fx} close bg`).not.toBe('transparent');
-    } else {
-      // Style 1 & 2 standard headers use transparent X at rest
-      expect(m.bg, `${fx} close bg`).toBe('rgba(0, 0, 0, 0)');
-    }
+    // Style 1 & 2 standard headers use transparent X at rest (including card-people now using <m3e-popup-header>)
+    expect(m.bg, `${fx} close bg`).toBe('rgba(0, 0, 0, 0)');
     desktopInsets.push(m.insetTop);
 
     if (fx === 'card-media') {
@@ -4856,8 +4852,9 @@ test('stabilization batch: Todo Completed alignment, Device Selectors desktop pa
     await todo.updateComplete;
     await new Promise((r) => setTimeout(r, 120));
     await todo.updateComplete;
-    const compHeader = todo.shadowRoot?.querySelector('.completed-header') as HTMLButtonElement | null;
-    compHeader?.click();
+    const compHeader = todo.shadowRoot?.querySelector('.completed-header-bar, .completed-header') as HTMLElement | null;
+    const compBtn = (compHeader?.querySelector('button') ?? compHeader) as HTMLButtonElement | null;
+    compBtn?.click();
     await todo.updateComplete;
     await new Promise((r) => setTimeout(r, 120));
     const activeRow = todo.shadowRoot?.querySelector('.swipe-row:not(.is-completed-item)') as HTMLElement | null;

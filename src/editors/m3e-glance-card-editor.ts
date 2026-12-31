@@ -429,41 +429,32 @@ export class M3EGlanceCardEditor extends LitElement {
                                       : nothing}
                                     ${item.tap_action === 'popup'
                                       ? html`
-                                          <ha-expansion-panel outlined class="sub-panel">
-                                            <ha-icon
-                                              slot="leading-icon"
-                                              icon="mdi:page-layout-header"
-                                            ></ha-icon>
-                                            <span slot="header">
-                                              ${isIt ? 'Intestazione popup' : 'Popup header'}
-                                            </span>
-                                            <div class="sub-panel-body">
-                                              ${renderSharedPopupHeaderControls({
-                                                hass: this.hass,
-                                                entityId: item.entity,
-                                                header: item.header,
-                                                fullscreen: item.popup_fullscreen,
-                                                onFullscreenChanged: (fs) => {
-                                                  if (!this._config) return;
-                                                  const nextItems = [...(this._config.items ?? [])];
-                                                  const upd = { ...nextItems[idx] };
-                                                  if (fs) upd.popup_fullscreen = true;
-                                                  else delete upd.popup_fullscreen;
-                                                  nextItems[idx] = upd;
-                                                  this._emitConfig({ ...this._config, items: nextItems });
-                                                },
-                                                onHeaderChanged: (hdr) => {
-                                                  if (!this._config) return;
-                                                  const nextItems = [...(this._config.items ?? [])];
-                                                  const upd = { ...nextItems[idx] };
-                                                  if (hdr) upd.header = hdr;
-                                                  else delete upd.header;
-                                                  nextItems[idx] = upd;
-                                                  this._emitConfig({ ...this._config, items: nextItems });
-                                                },
-                                              })}
-                                            </div>
-                                          </ha-expansion-panel>
+                                          <div class="popup-header-controls">
+                                            ${renderSharedPopupHeaderControls({
+                                              hass: this.hass,
+                                              entityId: item.entity,
+                                              header: item.header,
+                                              fullscreen: item.popup_fullscreen,
+                                              onFullscreenChanged: (fs) => {
+                                                if (!this._config) return;
+                                                const nextItems = [...(this._config.items ?? [])];
+                                                const upd = { ...nextItems[idx] };
+                                                if (fs) upd.popup_fullscreen = true;
+                                                else delete upd.popup_fullscreen;
+                                                nextItems[idx] = upd;
+                                                this._emitConfig({ ...this._config, items: nextItems });
+                                              },
+                                              onHeaderChanged: (hdr) => {
+                                                if (!this._config) return;
+                                                const nextItems = [...(this._config.items ?? [])];
+                                                const upd = { ...nextItems[idx] };
+                                                if (hdr) upd.header = hdr;
+                                                else delete upd.header;
+                                                nextItems[idx] = upd;
+                                                this._emitConfig({ ...this._config, items: nextItems });
+                                              },
+                                            })}
+                                          </div>
                                         `
                                       : nothing}
                                     <m3e-badge-config-editor
@@ -655,8 +646,26 @@ export class M3EGlanceCardEditor extends LitElement {
     }
 
     .item-body {
-      padding: 12px 14px 14px;
+      padding: 14px 16px 16px;
       border-top: 1px solid var(--divider-color);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .item-body m3e-badge-config-editor {
+      margin-top: 0;
+    }
+
+    .popup-header-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .popup-header-controls > ha-form {
+      display: block;
+      padding-inline: 16px;
     }
 
     .add-row {
