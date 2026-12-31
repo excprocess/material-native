@@ -14,7 +14,9 @@ import '../components/m3e-loading-indicator';
 import '../components/m3e-popup-header';
 import '../components/m3e-dynamic-icon';
 import '../components/m3e-circular-progress';
+import '../components/m3e-confirm-dialog';
 import { normalizeTimerIconLevel } from '../utils/dynamic-icon-levels';
+import { hasAlexaDeleteTimer, resolveAlexaMediaPlayer } from '../utils/alexa-helpers';
 
 export type TimerSourceKind = 'ha_timer' | 'voice_assist' | 'alexa' | 'google_home';
 
@@ -22,6 +24,7 @@ interface ResolvedTimer {
   id: string;
   rawTimerId?: string;
   entityId: string;
+  mediaPlayerId?: string;
   source: TimerSourceKind;
   timerName?: string;
   deviceName: string;
@@ -239,6 +242,9 @@ export class M3eTimerCard extends LitElement {
   @state() private _popupMode: 'edit' | 'create' = 'edit';
   @state() private _popupTimer: ResolvedTimer | null = null;
   @state() private _confirmDeleteId: string | null = null;
+  @state() private _confirmDeleteOpen = false;
+  @state() private _confirmDeleteTimer: ResolvedTimer | null = null;
+  @state() private _deleteError: string | null = null;
   @state() private _editName = '';
   @state() private _editIcon = 'mdi:timer-outline';
   @state() private _editRestore = true;
@@ -373,6 +379,9 @@ export class M3eTimerCard extends LitElement {
       changedProps.has('_popupMode') ||
       changedProps.has('_popupTimer') ||
       changedProps.has('_confirmDeleteId') ||
+      changedProps.has('_confirmDeleteOpen') ||
+      changedProps.has('_confirmDeleteTimer') ||
+      changedProps.has('_deleteError') ||
       changedProps.has('_editName') ||
       changedProps.has('_editIcon') ||
       changedProps.has('_editRestore') ||
@@ -688,6 +697,8 @@ export class M3eTimerCard extends LitElement {
           rawList = [];
         }
       }
+      const mp = this.hass ? resolveAlexaMediaPlayer(this.hass, entity.entity_id) : null;
+      const canDeleteAlexa = Boolean(hasAlexaDeleteTimer(this.hass) && mp?.resolved);
       if (Array.isArray(rawList)) {
         for (const entry of rawList) {
           let rawId = '';
@@ -705,6 +716,9 @@ export class M3eTimerCard extends LitElement {
 
           const triggerMs = parseEpochMs(obj.triggerTime);
           const origDurSec = Math.max(1, Math.round(Number(obj.originalDurationInMillis || 0) / 1000));
+          const rawRem = obj.remainingTime;
+          const hasValidRem =
+            typeof rawRem === 'number' && Number.isFinite(rawRem) && rawRem >= 0;
           const timerLabel =
             typeof obj.timerLabel === 'string' && obj.timerLabel.trim()
               ? obj.timerLabel.trim()
@@ -712,11 +726,13 @@ export class M3eTimerCard extends LitElement {
           const id = `alexa:${entity.entity_id}:${rawId}`;
 
           if (status === 'PAUSED') {
-            const remSec = Math.max(0, Math.round(Number(obj.remainingTime || 0) / 1000));
+            // Defensive guard (#3940): reject malformed remainingTime (false, NaN, -Infinity, negative)
+            const remSec = hasValidRem ? Math.max(0, Math.round(rawRem / 1000)) : origDurSec;
             out.push({
               id,
               rawTimerId: rawId || undefined,
               entityId: entity.entity_id,
+              mediaPlayerId: mp?.resolved ? mp.entityId : undefined,
               source: 'alexa',
               timerName: timerLabel,
               deviceName,
@@ -725,15 +741,17 @@ export class M3eTimerCard extends LitElement {
               remainingSec: remSec,
               finishesAtMs: null,
               nativeControllable: false,
-              canDeleteNative: false,
+              canDeleteNative: canDeleteAlexa && Boolean(rawId),
             });
           } else if (triggerMs !== null) {
+            // Ignore malformed remainingTime (#3940): compute strictly from valid triggerMs
             const remSec = Math.max(0, (triggerMs - nowMs) / 1000);
             const ringing = remSec <= 0 || this._isRingingId(id);
             out.push({
               id,
               rawTimerId: rawId || undefined,
               entityId: entity.entity_id,
+              mediaPlayerId: mp?.resolved ? mp.entityId : undefined,
               source: 'alexa',
               timerName: timerLabel,
               deviceName,
@@ -742,7 +760,24 @@ export class M3eTimerCard extends LitElement {
               remainingSec: ringing ? 0 : remSec,
               finishesAtMs: triggerMs,
               nativeControllable: false,
-              canDeleteNative: false,
+              canDeleteNative: canDeleteAlexa && Boolean(rawId),
+            });
+          } else if (hasValidRem && rawRem > 0) {
+            const remSec = Math.max(1, Math.round(rawRem / 1000));
+            out.push({
+              id,
+              rawTimerId: rawId || undefined,
+              entityId: entity.entity_id,
+              mediaPlayerId: mp?.resolved ? mp.entityId : undefined,
+              source: 'alexa',
+              timerName: timerLabel,
+              deviceName,
+              state: 'active',
+              durationSec: Math.max(origDurSec, remSec, 1),
+              remainingSec: remSec,
+              finishesAtMs: nowMs + remSec * 1000,
+              nativeControllable: false,
+              canDeleteNative: canDeleteAlexa && Boolean(rawId),
             });
           }
         }
@@ -1023,6 +1058,12 @@ export class M3eTimerCard extends LitElement {
       return;
     }
 
+    // 1b. Alexa Media Player native timer deletion via `alexa_media.delete_timer` (#3820) + confirm dialog
+    if (timer.source === 'alexa' && timer.canDeleteNative && timer.rawTimerId && timer.mediaPlayerId) {
+      this._requestAlexaTimerDelete(timer);
+      return;
+    }
+
     // 2. Non-native (Alexa / Voice Assist): use Custom Action if configured
     if (!timer.nativeControllable) {
       if (this._hasCustomAction()) {
@@ -1048,6 +1089,44 @@ export class M3eTimerCard extends LitElement {
       await this.hass.callService('timer', 'pause', { entity_id: timer.entityId });
     } else {
       await this.hass.callService('timer', 'start', { entity_id: timer.entityId });
+    }
+  }
+
+  private _requestAlexaTimerDelete(timer: ResolvedTimer): void {
+    this._deleteError = null;
+    this._confirmDeleteTimer = timer;
+    this._confirmDeleteOpen = true;
+  }
+
+  private async _executeConfirmedAlexaDelete(): Promise<void> {
+    const timer = this._confirmDeleteTimer;
+    this._confirmDeleteOpen = false;
+    if (!this.hass || !timer || !timer.rawTimerId || !timer.mediaPlayerId) return;
+    const key = `primary:${timer.id}`;
+    this._pending.triggerStateless(key, 1500);
+    this._saving = true;
+    this._deleteError = null;
+    try {
+      await this.hass.callService('alexa_media', 'delete_timer', {
+        entity_id: timer.mediaPlayerId,
+        timer_id: timer.rawTimerId,
+      });
+      if (this._popupOpen && this._popupTimer?.id === timer.id) {
+        this._closePopup();
+      }
+    } catch (err) {
+      const it = this._isItalian();
+      const raw = err instanceof Error ? err.message : String(err ?? '');
+      this._deleteError = raw
+        ? it
+          ? `Impossibile eliminare il timer: ${raw}`
+          : `Could not delete timer: ${raw}`
+        : it
+          ? 'Impossibile eliminare il timer su Echo.'
+          : 'Could not delete Echo timer.';
+    } finally {
+      this._saving = false;
+      this._pending.clear(key);
     }
   }
 
@@ -1114,6 +1193,7 @@ export class M3eTimerCard extends LitElement {
     this._popupMode = mode;
     this._popupTimer = timer ?? null;
     this._confirmDeleteId = null;
+    this._deleteError = null;
     this._durationDirty = false;
     if (mode === 'create' || !timer) {
       this._editName = '';
@@ -1342,7 +1422,7 @@ export class M3eTimerCard extends LitElement {
       void this._handlePrimaryAction(e, timer);
       return;
     }
-    if (action === 'more-info' || !timer.nativeControllable) {
+    if (action === 'more-info' || (!timer.nativeControllable && !(timer.source === 'alexa' && timer.canDeleteNative))) {
       this.dispatchEvent(
         new CustomEvent('hass-more-info', {
           bubbles: true,
@@ -1526,11 +1606,12 @@ export class M3eTimerCard extends LitElement {
       footerText = timer.timerName ? timer.deviceName : it ? 'Pronto' : 'Ready';
     }
 
-    const useGoogleDelete = timer.source === 'google_home' && timer.canDeleteNative;
-    const useCustom = !timer.nativeControllable && !useGoogleDelete && hasCustomAction;
+    const useNativeDelete =
+      (timer.source === 'google_home' || timer.source === 'alexa') && timer.canDeleteNative;
+    const useCustom = !timer.nativeControllable && !useNativeDelete && hasCustomAction;
     const actionIcon = useCustom
       ? this._config?.custom_action_icon || 'mdi:stop-circle-outline'
-      : useGoogleDelete
+      : useNativeDelete
         ? 'mdi:delete-outline'
         : isRinging
           ? 'mdi:stop'
@@ -1539,7 +1620,7 @@ export class M3eTimerCard extends LitElement {
             : 'mdi:play';
     const actionLabel = useCustom
       ? this._config?.custom_action_label || (it ? 'Ferma' : 'Stop')
-      : useGoogleDelete
+      : useNativeDelete
         ? it
           ? 'Elimina'
           : 'Delete'
@@ -1806,6 +1887,7 @@ export class M3eTimerCard extends LitElement {
     const it = this._isItalian();
     const timer = this._popupTimer;
     const isCreate = this._popupMode === 'create' || !timer;
+    const isAlexaPopup = !isCreate && timer.source === 'alexa';
     const isActive = !isCreate && timer.state === 'active';
     const isPaused = !isCreate && timer.state === 'paused';
 
@@ -1817,22 +1899,26 @@ export class M3eTimerCard extends LitElement {
       ? it
         ? 'Nuovo timer'
         : 'New timer'
-      : this._editName || timer.deviceName || 'Timer';
+      : isAlexaPopup
+        ? timer.timerName || timer.deviceName || 'Timer Echo'
+        : this._editName || timer.deviceName || 'Timer';
     const popupSub = isCreate
       ? it
         ? 'Timer nativo Home Assistant'
         : 'Native Home Assistant timer'
-      : isActive
-        ? it
-          ? 'In corso · Modificabile live'
-          : 'Running · Editable live'
-        : isPaused
+      : isAlexaPopup
+        ? timer.deviceName || 'Alexa Media Player'
+        : isActive
           ? it
-            ? 'In pausa'
-            : 'Paused'
-          : it
-            ? 'Pronto'
-            : 'Ready';
+            ? 'In corso · Modificabile live'
+            : 'Running · Editable live'
+          : isPaused
+            ? it
+              ? 'In pausa'
+              : 'Paused'
+            : it
+              ? 'Pronto'
+              : 'Ready';
 
     const padded = this._kpDigits.padStart(6, '0');
     const kpH = padded.slice(0, 2);
@@ -1842,7 +1928,7 @@ export class M3eTimerCard extends LitElement {
 
     return html`
       <dialog
-        class="m3e-dialog is-wide-2pane timer-wide-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''}"
+        class="m3e-dialog ${isAlexaPopup ? '' : 'is-wide-2pane timer-wide-dialog'} ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''}"
         @cancel=${(e: Event) => {
           e.preventDefault();
           this._closePopup();
@@ -1861,10 +1947,54 @@ export class M3eTimerCard extends LitElement {
             .fullscreen=${Boolean(this._config?.popup_fullscreen)}
             .defaultTitle=${popupTitle}
             .defaultSubtitle=${popupSub}
-            .entityId=${this._config?.entity}
+            .entityId=${isAlexaPopup ? timer.entityId : this._config?.entity}
             @m3e-close=${() => this._closePopup()}
           ></m3e-popup-header>
 
+          ${isAlexaPopup
+            ? html`
+                <div class="popup-hero alexa-timer-hero">
+                  <div class="popup-ring">
+                    <m3e-circular-progress
+                      class="popup-ring-progress"
+                      .value=${displaySec}
+                      .max=${Math.max(1, durationSec)}
+                      .size=${148}
+                      thickness="thick"
+                      .strokeWidth=${10}
+                      .continuous=${isActive}
+                    >
+                      <div class="readout">
+                        <span class="popup-time">${formatSeconds(displaySec)}</span>
+                        <span class="popup-sub">/ ${formatSeconds(durationSec)}</span>
+                      </div>
+                    </m3e-circular-progress>
+                  </div>
+
+                  ${this._deleteError
+                    ? html`<div class="timer-error-banner" role="alert">${this._deleteError}</div>`
+                    : nothing}
+
+                  ${timer.canDeleteNative
+                    ? html`
+                        <div class="sheet-footer">
+                          <button
+                            type="button"
+                            class="m3-squircle-btn is-danger alexa-delete-btn"
+                            ?disabled=${this._saving}
+                            @click=${() => this._requestAlexaTimerDelete(timer)}
+                          >
+                            ${this._saving
+                              ? html`<m3e-loading-indicator size="18"></m3e-loading-indicator>`
+                              : html`<ha-icon icon="mdi:delete-outline"></ha-icon>`}
+                            <span>${it ? 'Elimina timer' : 'Delete timer'}</span>
+                          </button>
+                        </div>
+                      `
+                    : nothing}
+                </div>
+              `
+            : html`
           <div class="m3e-adaptive-panes">
             <div class="m3e-pane">
               <!-- Live Ring + M3E Shape-Coded Transport (Edit Mode) -->
@@ -2100,6 +2230,7 @@ export class M3eTimerCard extends LitElement {
                   </button>
                 `}
           </div>
+            `}
         </div>
       </dialog>
     `;
@@ -2110,6 +2241,8 @@ export class M3eTimerCard extends LitElement {
     const it = this._isItalian();
     const timers = this._resolveAllTimers();
     const count = timers.length;
+    const confirmTarget = this._confirmDeleteTimer;
+    const confirmLabel = confirmTarget?.timerName || confirmTarget?.deviceName || 'Echo';
 
     return html`
       <div
@@ -2129,7 +2262,36 @@ export class M3eTimerCard extends LitElement {
               `}
       </div>
 
+      ${this._deleteError && !this._popupOpen
+        ? html`<div class="timer-error-banner is-inline" role="alert">${this._deleteError}</div>`
+        : nothing}
+
       ${this._popupOpen ? this._renderPopup() : nothing}
+
+      ${confirmTarget
+        ? html`
+            <m3e-confirm-dialog
+              .open=${this._confirmDeleteOpen}
+              icon="mdi:delete-outline"
+              tone="error"
+              .title=${it ? 'Elimina timer Echo?' : 'Delete Echo timer?'}
+              .message=${it
+                ? `Vuoi eliminare il timer "${confirmLabel}"?`
+                : `Delete the timer "${confirmLabel}"?`}
+              .confirmLabel=${it ? 'Elimina' : 'Delete'}
+              .cancelLabel=${it ? 'Annulla' : 'Cancel'}
+              @m3e-confirm=${() => void this._executeConfirmedAlexaDelete()}
+              @m3e-cancel=${() => {
+                this._confirmDeleteOpen = false;
+              }}
+              @m3e-closed=${() => {
+                if (!this._confirmDeleteOpen) {
+                  this._confirmDeleteTimer = null;
+                }
+              }}
+            ></m3e-confirm-dialog>
+          `
+        : nothing}
     `;
   }
 
@@ -2140,6 +2302,29 @@ export class M3eTimerCard extends LitElement {
       :host {
         display: block;
         width: 100%;
+      }
+
+      .alexa-timer-hero {
+        padding-top: 8px;
+      }
+
+      .alexa-delete-btn {
+        width: 100%;
+        justify-content: center;
+      }
+
+      .timer-error-banner {
+        padding: 10px 14px;
+        border-radius: 14px;
+        background: var(--md-sys-color-error-container, #93000a);
+        color: var(--md-sys-color-on-error-container, #ffdad6);
+        font-size: 13px;
+        line-height: 1.35;
+        text-align: center;
+      }
+
+      .timer-error-banner.is-inline {
+        margin-top: 8px;
       }
 
       /* M3 Horizontal Carousel Track (mirrors m3e-gallery-card) */

@@ -17,6 +17,13 @@ import { PendingActionController, PENDING_PROP } from '../utils/pending-action';
 import { getLocale } from '../utils/i18n';
 import { m3ePress, onM3EGhSegPointerDown, triggerM3EPress } from '../utils/m3e-press';
 import { onM3ESwitchPointerDown } from '../utils/m3e-switch-drag';
+import {
+  extractAlexaSoundCatalog,
+  hasAlexaAlarmSoundId,
+  hasAlexaUpdateAlarm,
+  isDisabledAlarmEditTimeValid,
+  resolveAlexaMediaPlayer,
+} from '../utils/alexa-helpers';
 import '../components/m3e-loading-indicator';
 import '../components/m3e-clock-picker';
 import '../components/m3e-option-selector';
@@ -66,50 +73,6 @@ function isAlexaAlarmSensor(entity: HassEntity, hass?: HomeAssistant): boolean {
     return id.includes('alarm') || id.includes('allarme') || id.includes('sveglia');
   }
   return false;
-}
-
-function resolveAlexaMediaPlayer(
-  hass: HomeAssistant,
-  sensorId: string,
-): { entityId: string; name: string } {
-  const registry = hass.entities;
-  const sensorReg = registry?.[sensorId];
-
-  // 1. Authoritative language-independent match via shared Device Registry device_id
-  if (sensorReg?.device_id && registry) {
-    for (const entry of Object.values(registry)) {
-      if (
-        entry.device_id === sensorReg.device_id &&
-        entry.entity_id.startsWith('media_player.') &&
-        hass.states[entry.entity_id]
-      ) {
-        const mp = hass.states[entry.entity_id];
-        return {
-          entityId: entry.entity_id,
-          name: String(mp.attributes.friendly_name || entry.entity_id),
-        };
-      }
-    }
-  }
-
-  // 2. Fallback slug matching across EN/IT suffixes
-  const base = sensorId
-    .replace(/^sensor\./, '')
-    .replace(/_(next_alarm|prossimo_allarme|prossima_sveglia|alarm|allarme)$/i, '');
-  const candidate = `media_player.${base}`;
-  if (hass.states[candidate]) {
-    return {
-      entityId: candidate,
-      name: String(hass.states[candidate].attributes.friendly_name || candidate),
-    };
-  }
-
-  const sensorEnt = hass.states[sensorId];
-  const cleanName =
-    String(sensorEnt?.attributes.friendly_name || sensorId)
-      .replace(/\s*(next alarm|prossimo allarme|prossima sveglia|alarm|allarme|sveglia)\s*$/i, '')
-      .trim() || sensorId;
-  return { entityId: candidate, name: cleanName };
 }
 
 function formatRecurrence(
@@ -229,6 +192,8 @@ export class M3EAlarmCard extends LitElement {
   @state() private _createMusicProvider = '';
   @state() private _createMusicEntity = '';
   @state() private _createTargetPlayer = '';
+  @state() private _selectedSoundId = '';
+  @state() private _formError: string | null = null;
   @state() private _saving = false;
   @state() private _soundSheetOpen = false;
   @state() private _soundSheetClosing = false;
@@ -418,6 +383,8 @@ export class M3EAlarmCard extends LitElement {
       changedProps.has('_createMusicProvider') ||
       changedProps.has('_createMusicEntity') ||
       changedProps.has('_createTargetPlayer') ||
+      changedProps.has('_selectedSoundId') ||
+      changedProps.has('_formError') ||
       changedProps.has('_saving') ||
       changedProps.has(PENDING_PROP)
     ) {
@@ -572,9 +539,7 @@ export class M3EAlarmCard extends LitElement {
   }
 
   private get _hasUpdateAlarmService(): boolean {
-    const services = (this.hass as unknown as { services?: Record<string, Record<string, unknown>> })
-      ?.services;
-    return Boolean(services?.alexa_media?.update_alarm);
+    return hasAlexaUpdateAlarm(this.hass);
   }
 
   private async _skipNextAlarm(alarm: ResolvedAlarm): Promise<void> {
@@ -590,6 +555,13 @@ export class M3EAlarmCard extends LitElement {
   private async _updateAlarm(): Promise<void> {
     if (!this.hass || this._saving || !this._popupAlarm) return;
     const alarm = this._popupAlarm;
+    const it = this._isIt;
+    if (!alarm.enabled && !isDisabledAlarmEditTimeValid(this._createHour, this._createMinute)) {
+      this._formError = it
+        ? 'Per modificare una sveglia disattivata scegli un orario distante più di 5 minuti.'
+        : 'To edit a disabled alarm, choose a time more than 5 minutes ahead.';
+      return;
+    }
     const pad = (n: number) => String(n).padStart(2, '0');
     const timeStr = `${pad(this._createHour)}:${pad(this._createMinute)}:00`;
     const payload: Record<string, unknown> = {
@@ -602,11 +574,24 @@ export class M3EAlarmCard extends LitElement {
     if (nextDaysKey !== this._initialEditDaysKey) {
       payload.days = [...this._createDays];
     }
+    if (this._selectedSoundId.trim() && hasAlexaAlarmSoundId(this.hass, 'update_alarm')) {
+      payload.sound_id = this._selectedSoundId.trim();
+    }
     this._saving = true;
+    this._formError = null;
     try {
       await this.hass.callService('alexa_media', 'update_alarm', payload);
       triggerHaptic('success');
       this._closePopup();
+    } catch (err) {
+      const raw = err instanceof Error ? err.message : String(err ?? '');
+      this._formError = raw
+        ? it
+          ? `Impossibile aggiornare la sveglia: ${raw}`
+          : `Could not update alarm: ${raw}`
+        : it
+          ? 'Impossibile aggiornare la sveglia. Riprova tra qualche secondo.'
+          : 'Could not update alarm. Please try again in a few seconds.';
     } finally {
       this._saving = false;
     }
@@ -666,12 +651,25 @@ export class M3EAlarmCard extends LitElement {
       if (this._createMusicEntity.trim()) {
         payload.music_entity = this._createMusicEntity.trim();
       }
+    } else if (this._selectedSoundId.trim() && hasAlexaAlarmSoundId(this.hass, 'create_alarm')) {
+      payload.sound_id = this._selectedSoundId.trim();
     }
     this._saving = true;
+    this._formError = null;
     try {
       await this.hass.callService('alexa_media', 'create_alarm', payload);
       triggerHaptic('success');
       this._closePopup();
+    } catch (err) {
+      const it = this._isIt;
+      const raw = err instanceof Error ? err.message : String(err ?? '');
+      this._formError = raw
+        ? it
+          ? `Impossibile creare la sveglia: ${raw}`
+          : `Could not create alarm: ${raw}`
+        : it
+          ? 'Impossibile creare la sveglia. Riprova tra qualche secondo.'
+          : 'Could not create alarm. Please try again in a few seconds.';
     } finally {
       this._saving = false;
     }
@@ -696,6 +694,8 @@ export class M3EAlarmCard extends LitElement {
     this._popupMode = mode;
     this._popupAlarm = alarm ?? null;
     this._confirmDeleteId = null;
+    this._selectedSoundId = '';
+    this._formError = null;
     if (mode === 'create') {
       const players = this._getAlexaPlayers();
       this._createTargetPlayer = alarm?.mediaPlayerId || players[0]?.entityId || '';
@@ -917,11 +917,31 @@ export class M3EAlarmCard extends LitElement {
     const soundOptions = Array.isArray(soundEntity?.attributes.options)
       ? (soundEntity!.attributes.options as string[])
       : [];
+    const soundCatalog = extractAlexaSoundCatalog(soundEntity);
+    const usePerAlarmSoundId =
+      soundCatalog.length > 0 &&
+      hasAlexaAlarmSoundId(this.hass, isEdit ? 'update_alarm' : 'create_alarm');
+    const hasSoundPicker = usePerAlarmSoundId || (Boolean(soundEntity) && soundOptions.length > 0);
+    const selectedSoundLabel = usePerAlarmSoundId
+      ? soundCatalog.find((s) => s.id === this._selectedSoundId)?.label ||
+        (isEdit
+          ? it
+            ? 'Mantieni attuale'
+            : 'Keep current'
+          : it
+            ? 'Predefinita Echo'
+            : 'Echo default')
+      : soundEntity?.state || soundOptions[0] || '';
     const ascendingOn = ascendingEntity?.state === 'on';
+    const disabledTimeInvalid =
+      isEdit &&
+      Boolean(alarm) &&
+      !alarm!.enabled &&
+      !isDisabledAlarmEditTimeValid(this._createHour, this._createMinute);
 
     return html`
       <dialog
-        class="m3e-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''} ${isDialMode ? 'is-wide-2pane alarm-create-dialog' : ''} ${this._soundSheetOpen && soundEntity && soundOptions.length > 0 ? 'has-side-pane' : ''}"
+        class="m3e-dialog ${this._config?.popup_fullscreen ? 'is-fullscreen' : ''} ${isDialMode ? 'is-wide-2pane alarm-create-dialog' : ''} ${this._soundSheetOpen && hasSoundPicker ? 'has-side-pane' : ''}"
         @cancel=${(e: Event) => {
           e.preventDefault();
           this._closePopup();
@@ -1041,6 +1061,8 @@ export class M3EAlarmCard extends LitElement {
                                   @pointerdown=${m3ePress}
                                   @click=${() => {
                                     this._createTargetPlayer = p.entityId;
+                                    this._selectedSoundId = '';
+                                    this._formError = null;
                                   }}
                                 >
                                   <ha-icon class="m3e-chip-icon" icon=${selected ? 'mdi:check' : 'mdi:speaker'}></ha-icon>
@@ -1054,7 +1076,25 @@ export class M3EAlarmCard extends LitElement {
                     : nothing}
 
                   ${isEdit
-                    ? nothing
+                    ? usePerAlarmSoundId
+                      ? html`
+                          <div class="m3-group">
+                            <span class="m3-group-label">${it ? 'Suoneria' : 'Alarm sound'}</span>
+                            <button
+                              type="button"
+                              class="amp-sound-picker"
+                              @click=${() => this._openSoundSheet()}
+                            >
+                              <ha-icon icon="mdi:alarm-note"></ha-icon>
+                              <span class="amp-sound-text">
+                                <span class="amp-sound-label">${it ? 'Suono sveglia' : 'Alarm sound'}</span>
+                                <span class="amp-sound-val">${selectedSoundLabel}</span>
+                              </span>
+                              <ha-icon class="amp-sound-chev" icon="mdi:chevron-right"></ha-icon>
+                            </button>
+                          </div>
+                        `
+                      : nothing
                     : html`
                         <!-- Google Home Segmented Alarm Type -->
                         <div class="m3-group">
@@ -1082,7 +1122,7 @@ export class M3EAlarmCard extends LitElement {
                       </button>
                     </div>
 
-                    ${this._createAlarmType === 'default' && soundEntity && soundOptions.length > 0
+                    ${this._createAlarmType === 'default' && hasSoundPicker
                       ? html`
                           <button
                             type="button"
@@ -1091,8 +1131,16 @@ export class M3EAlarmCard extends LitElement {
                           >
                             <ha-icon icon="mdi:alarm-note"></ha-icon>
                             <span class="amp-sound-text">
-                              <span class="amp-sound-label">${it ? 'Suono predefinito' : 'Default sound'}</span>
-                              <span class="amp-sound-val">${soundEntity.state || soundOptions[0]}</span>
+                              <span class="amp-sound-label">
+                                ${usePerAlarmSoundId
+                                  ? it
+                                    ? 'Suono sveglia'
+                                    : 'Alarm sound'
+                                  : it
+                                    ? 'Suono predefinito'
+                                    : 'Default sound'}
+                              </span>
+                              <span class="amp-sound-val">${selectedSoundLabel}</span>
                             </span>
                             <ha-icon class="amp-sound-chev" icon="mdi:chevron-right"></ha-icon>
                           </button>
@@ -1161,10 +1209,26 @@ export class M3EAlarmCard extends LitElement {
                       `}
                 </div>
 
+                ${disabledTimeInvalid
+                  ? html`
+                      <div class="alarm-form-warning" role="status">
+                        ${it
+                          ? 'Per modificare una sveglia disattivata scegli un orario distante più di 5 minuti.'
+                          : 'To edit a disabled alarm, choose a time more than 5 minutes ahead.'}
+                      </div>
+                    `
+                  : nothing}
+
+                ${this._formError
+                  ? html`<div class="alarm-form-error" role="alert">${this._formError}</div>`
+                  : nothing}
+
                 <button
                   type="button"
                   class="m3-pill-btn is-primary"
-                  ?disabled=${this._saving || (!isEdit && !this._createTargetPlayer && players.length === 0)}
+                  ?disabled=${this._saving ||
+                  disabledTimeInvalid ||
+                  (!isEdit && !this._createTargetPlayer && players.length === 0)}
                   @click=${() => (isEdit ? void this._updateAlarm() : void this._createAlarm())}
                 >
                   ${this._saving
@@ -1208,7 +1272,7 @@ export class M3EAlarmCard extends LitElement {
                       </span>
                     </button>
 
-                    ${alarm.enabled && !alarm.isMonthly && this._hasUpdateAlarmService
+                    ${!alarm.isMonthly && this._hasUpdateAlarmService
                       ? html`
                           <button
                             type="button"
@@ -1221,6 +1285,8 @@ export class M3EAlarmCard extends LitElement {
                               this._createMinute = alarm.minute;
                               this._createDays = [...alarm.days];
                               this._initialEditDaysKey = [...alarm.days].sort().join(',');
+                              this._selectedSoundId = '';
+                              this._formError = null;
                             }}
                           >
                             <ha-icon icon="mdi:pencil-outline"></ha-icon>
@@ -1263,7 +1329,7 @@ export class M3EAlarmCard extends LitElement {
               : nothing}
         </div>
 
-        ${this._soundSheetOpen && soundEntity && soundOptions.length > 0
+        ${this._soundSheetOpen && hasSoundPicker
           ? html`
               <div
                 class="sound-sheet-backdrop m3e-side-pane-backdrop ${this._soundSheetClosing ? 'is-closing' : ''}"
@@ -1277,10 +1343,33 @@ export class M3EAlarmCard extends LitElement {
                     variant="standard"
                     .headless=${false}
                     .sheetTitle=${it ? 'Suoneria sveglia' : 'Alarm sound'}
-                    .options=${soundOptions.map((opt) => ({ value: opt, label: opt }))}
-                    .selectedValue=${soundEntity.state || ''}
-                    @m3e-select=${(e: CustomEvent<{ value: string }>) =>
-                      void this._selectAlarmSound(soundEntity.entity_id, e.detail.value)}
+                    .options=${usePerAlarmSoundId
+                      ? [
+                          {
+                            value: '',
+                            label: isEdit
+                              ? it
+                                ? 'Mantieni attuale'
+                                : 'Keep current'
+                              : it
+                                ? 'Predefinita Echo'
+                                : 'Echo default',
+                          },
+                          ...soundCatalog.map((s) => ({ value: s.id, label: s.label })),
+                        ]
+                      : soundOptions.map((opt) => ({ value: opt, label: opt }))}
+                    .selectedValue=${usePerAlarmSoundId
+                      ? this._selectedSoundId
+                      : soundEntity?.state || ''}
+                    @m3e-select=${(e: CustomEvent<{ value: string }>) => {
+                      if (usePerAlarmSoundId) {
+                        this._selectedSoundId = e.detail.value;
+                        this._formError = null;
+                        this._closeSoundSheet();
+                      } else if (soundEntity) {
+                        void this._selectAlarmSound(soundEntity.entity_id, e.detail.value);
+                      }
+                    }}
                     @m3e-close=${() => this._closeSoundSheet()}
                   ></m3e-option-selector>
                 </div>
@@ -1338,6 +1427,24 @@ export class M3EAlarmCard extends LitElement {
       :host {
         display: block;
         width: 100%;
+      }
+
+      .alarm-form-warning {
+        padding: 10px 14px;
+        border-radius: 14px;
+        background: var(--md-sys-color-secondary-container, #3a485b);
+        color: var(--md-sys-color-on-secondary-container, #d7e3f7);
+        font-size: 12.5px;
+        line-height: 1.35;
+      }
+
+      .alarm-form-error {
+        padding: 10px 14px;
+        border-radius: 14px;
+        background: var(--md-sys-color-error-container, #93000a);
+        color: var(--md-sys-color-on-error-container, #ffdad6);
+        font-size: 12.5px;
+        line-height: 1.35;
       }
 
       .alarm-section-header {
