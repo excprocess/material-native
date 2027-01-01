@@ -385,10 +385,21 @@ export function filterCameraTimeline(
 
 // --- Card Status & Snapshot Helpers ---
 
-export function isCameraUnavailable(stateObj?: HassEntity): boolean {
-  if (!stateObj) return true;
+export type CameraNormalizedState = 'unavailable' | 'off' | 'recording' | 'streaming' | 'idle';
+
+export function normalizeCameraState(stateObj?: HassEntity): CameraNormalizedState {
+  if (!stateObj) return 'unavailable';
   const low = String(stateObj.state ?? '').trim().toLowerCase();
-  return low === 'unavailable' || low === 'unknown' || low === 'off' || low === '';
+  if (!low || low === 'unavailable' || low === 'unknown') return 'unavailable';
+  if (low === 'off') return 'off';
+  if (low === 'recording') return 'recording';
+  if (low === 'streaming') return 'streaming';
+  return 'idle';
+}
+
+export function isCameraUnavailable(stateObj?: HassEntity): boolean {
+  const st = normalizeCameraState(stateObj);
+  return st === 'unavailable' || st === 'off';
 }
 
 export function getCameraSnapshotUrl(stateObj: HassEntity | undefined, cacheBust = 0): string {

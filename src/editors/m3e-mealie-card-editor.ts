@@ -58,10 +58,10 @@ export class M3EMealieCardEditor extends LitElement {
     const it = this._isIt;
     const labels: Record<string, string> = it
       ? {
-          config_entry_id: 'Config Entry ID Mealie (vuoto = auto)',
-          url: 'URL istanza Mealie (opzionale)',
-          image_url: 'URL base immagini Mealie (opzionale)',
-          shopping_list_entity: 'Lista della spesa (todo.* opzionale)',
+          config_entry_id: 'Config Entry ID Mealie',
+          url: 'URL istanza Mealie',
+          image_url: 'URL base immagini Mealie',
+          shopping_list_entity: 'Lista della spesa',
           initial_visible: 'Ricette visibili inizialmente',
           sort_by: 'Ordinamento ricette',
           show_search: 'Mostra barra di ricerca',
@@ -72,10 +72,10 @@ export class M3EMealieCardEditor extends LitElement {
           show_category_filters: 'Mostra filtri categorie',
         }
       : {
-          config_entry_id: 'Mealie Config Entry ID (empty = auto)',
-          url: 'Mealie instance URL (optional)',
-          image_url: 'Mealie image base URL (optional)',
-          shopping_list_entity: 'Shopping list (optional todo.*)',
+          config_entry_id: 'Mealie Config Entry ID',
+          url: 'Mealie instance URL',
+          image_url: 'Mealie image base URL',
+          shopping_list_entity: 'Shopping list',
           initial_visible: 'Initial visible recipes',
           sort_by: 'Recipe sort order',
           show_search: 'Show search bar',

@@ -295,6 +295,19 @@ export async function addRecipeToMealplanToday(
   await setMealieMealplan(hass, { date, entryType, recipeId, configEntryId });
 }
 
+export function resolveDefaultShoppingListEntity(
+  hass: HomeAssistant | undefined,
+  configuredEntity?: string,
+): string | undefined {
+  if (configuredEntity && configuredEntity.trim()) return configuredEntity.trim();
+  const states = hass?.states;
+  if (!states) return undefined;
+  const todoIds = Object.keys(states).filter((id) => id.startsWith('todo.'));
+  if (todoIds.length === 0) return undefined;
+  const preferred = todoIds.find((id) => /spesa|shop|grocer|mealie/i.test(id));
+  return preferred ?? todoIds[0];
+}
+
 export async function addIngredientsToShoppingList(
   hass: HomeAssistant,
   recipe: MealieRecipe,
@@ -304,8 +317,9 @@ export async function addIngredientsToShoppingList(
     shoppingListEntity?: string;
     scale?: number;
     lang?: string;
+    checkedIndices?: ReadonlySet<number>;
   },
-): Promise<void> {
+): Promise<number> {
   const rid = recipe.recipe_id || recipe.id || recipe.slug;
   const mealieServices = (
     hass as unknown as { services?: Record<string, Record<string, unknown>> }
@@ -322,21 +336,31 @@ export async function addIngredientsToShoppingList(
       options.configEntryId,
       false,
     );
-    return;
+    return (recipe.ingredients ?? []).length;
   }
-  if (options.shoppingListEntity) {
+  const targetEntity = resolveDefaultShoppingListEntity(hass, options.shoppingListEntity);
+  if (targetEntity) {
     const scale = options.scale ?? 1;
     const lang = options.lang ?? 'it';
     const ings = recipe.ingredients ?? [];
-    for (const ing of ings) {
+    const checked = options.checkedIndices;
+    const filtered =
+      checked && checked.size > 0 && checked.size < ings.length
+        ? ings.filter((_, idx) => !checked.has(idx))
+        : ings;
+    let added = 0;
+    for (const ing of filtered) {
       const summary = formatIngredientText(ing, scale, true, lang).trim();
       if (!summary) continue;
       await hass.callService('todo', 'add_item', {
-        entity_id: options.shoppingListEntity,
+        entity_id: targetEntity,
         item: summary,
       });
+      added += 1;
     }
+    return added;
   }
+  return 0;
 }
 
 // --- Image & External URL Helpers ---
@@ -400,6 +424,16 @@ function parseIsoOrTextSeconds(raw: string | null | undefined): number | null {
   // Bare number -> minutes
   if (/^\d+$/.test(s)) return Number(s) * 60;
   return null;
+}
+
+export function parseMealieDurationSeconds(
+  seconds: number | null | undefined,
+  rawText: string | null | undefined,
+): number {
+  if (typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0) {
+    return Math.round(seconds);
+  }
+  return parseIsoOrTextSeconds(rawText) ?? 0;
 }
 
 export function formatMealieDuration(

@@ -1624,6 +1624,238 @@ async function runPeopleGlance(ctx: Parameters<QAScenario['run']>[0]) {
   return { sheets, videos, metrics, autoAnomalies };
 }
 
+async function runFind(ctx: Parameters<QAScenario['run']>[0]) {
+  const { browser, baseUrl, outDir, registerRoute } = ctx;
+  const sheets: QASheetMeta[] = [];
+  const videos: string[] = [];
+  const autoAnomalies: QAAnomaly[] = [];
+  const metrics: Record<string, unknown> = {};
+
+  const IMPORTS = ['/src/cards/m3e-find-card.ts'];
+  registerRoute('/qa-find-dark.html', buildSandboxHtml('dark', IMPORTS, 0));
+  registerRoute('/qa-find-light.html', buildSandboxHtml('light', IMPORTS, 0));
+
+  const tiles: QATile[] = [];
+  for (const variant of [
+    { label: 'CAROUSEL DARK', theme: 'dark' as const, pageFile: 'qa-find-dark.html', dark: true },
+    { label: 'CAROUSEL LIGHT', theme: 'light' as const, pageFile: 'qa-find-light.html', dark: false },
+  ]) {
+    const { context, page } = await createQAContext(browser, { width: 440, height: 420, hasTouch: false }, variant.theme);
+    await page.goto(`${baseUrl}/${variant.pageFile}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => Boolean((window as unknown as { __QA_READY__?: boolean }).__QA_READY__));
+    await page.evaluate(async (dark) => {
+      if (!customElements.get('ha-map')) {
+        class HaMapMock extends HTMLElement {
+          private _pane!: HTMLElement;
+          set editableLocations(v: Array<{ element?: HTMLElement }>) {
+            if (!this._pane) return;
+            this._pane.innerHTML = '';
+            for (const loc of v ?? []) if (loc.element) this._pane.appendChild(loc.element);
+          }
+          setView() {}
+          fitMap() {}
+          connectedCallback() {
+            if (!this.shadowRoot) {
+              const sr = this.attachShadow({ mode: 'open' });
+              sr.innerHTML = `<div class="maplibregl-canvas" style="position:relative;width:100%;height:100%;background:${dark ? '#1f2532' : '#d8e2f0'}"><div class="pane" style="position:absolute;inset:0;display:grid;place-items:center;"></div></div>`;
+              this._pane = sr.querySelector('.pane') as HTMLElement;
+            }
+          }
+        }
+        customElements.define('ha-map', HaMapMock);
+      }
+      const mount = document.getElementById('mount')!;
+      mount.style.padding = '12px';
+      const card = document.createElement('m3e-find-card') as any;
+      card.setConfig({ type: 'custom:m3e-find-card', mode: 'carousel', entities: ['device_tracker.st_s25', 'device_tracker.st_keys'] });
+      card.hass = {
+        language: 'it',
+        themes: { darkMode: dark },
+        states: {
+          'device_tracker.st_s25': { entity_id: 'device_tracker.st_s25', state: 'home', last_updated: new Date(Date.now() - 4 * 60000).toISOString(), attributes: { friendly_name: 'Galaxy S25', latitude: 41.8, longitude: 12.48, battery_level: 84 } },
+          'device_tracker.st_keys': { entity_id: 'device_tracker.st_keys', state: 'not_home', last_updated: new Date(Date.now() - 9 * 60000).toISOString(), attributes: { friendly_name: 'Chiavi', latitude: 41.85, longitude: 12.5, battery_level: 16 } },
+        },
+      };
+      mount.appendChild(card);
+      await card.updateComplete;
+    }, variant.dark);
+    await page.waitForTimeout(160);
+    tiles.push({ label: variant.label, pngBuffer: await page.screenshot({ type: 'png' }) });
+    await context.close();
+  }
+
+  const outFile = path.join(outDir, '01-find-card.png');
+  const composed = await composeContactSheet(browser, tiles, outFile, {
+    cols: 2,
+    title: 'find · Solid Dock, Battery/Updated Meta & M3E Device Morph',
+  });
+  sheets.push({ file: '01-find-card.png', ...composed });
+  return { sheets, videos, metrics, autoAnomalies };
+}
+
+async function runCamera(ctx: Parameters<QAScenario['run']>[0]) {
+  const { browser, baseUrl, outDir, registerRoute } = ctx;
+  const sheets: QASheetMeta[] = [];
+  const videos: string[] = [];
+  const autoAnomalies: QAAnomaly[] = [];
+  const metrics: Record<string, unknown> = {};
+
+  const IMPORTS = ['/src/cards/m3e-camera-card.ts'];
+  registerRoute('/qa-camera-dark.html', buildSandboxHtml('dark', IMPORTS, 0));
+
+  const tiles: QATile[] = [];
+  for (const st of [
+    { label: 'IDLE (NO FAKE SPINNER)', state: 'idle' },
+    { label: 'RECORDING (REC)', state: 'recording' },
+    { label: 'OFF (DISTINCT FROM OFFLINE)', state: 'off' },
+  ]) {
+    const { context, page } = await createQAContext(browser, { width: 420, height: 340, hasTouch: false }, 'dark');
+    await page.goto(`${baseUrl}/qa-camera-dark.html`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => Boolean((window as unknown as { __QA_READY__?: boolean }).__QA_READY__));
+    await page.evaluate(async (camState) => {
+      const mount = document.getElementById('mount')!;
+      mount.style.padding = '12px';
+      const card = document.createElement('m3e-camera-card') as any;
+      card.setConfig({ type: 'custom:m3e-camera-card', entity: 'camera.ingresso', camera_view: 'auto' });
+      card.hass = {
+        language: 'it',
+        themes: { darkMode: true },
+        states: {
+          'camera.ingresso': {
+            entity_id: 'camera.ingresso',
+            state: camState,
+            last_updated: new Date(Date.now() - 2 * 60000).toISOString(),
+            attributes: { friendly_name: 'Ingresso' },
+          },
+        },
+      };
+      mount.appendChild(card);
+      await card.updateComplete;
+    }, st.state);
+    await page.waitForTimeout(140);
+    tiles.push({ label: st.label, pngBuffer: await page.screenshot({ type: 'png' }) });
+    await context.close();
+  }
+
+  const outFile = path.join(outDir, '01-camera-states.png');
+  const composed = await composeContactSheet(browser, tiles, outFile, {
+    cols: 3,
+    title: 'camera · Idle, Recording & Off States',
+  });
+  sheets.push({ file: '01-camera-states.png', ...composed });
+  return { sheets, videos, metrics, autoAnomalies };
+}
+
+async function runMealie(ctx: QAScenarioContext): Promise<QAScenarioResult> {
+  const { browser, baseUrl, outDir, registerRoute } = ctx;
+  const sheets: QAScenarioResult['sheets'] = [];
+  const videos: string[] = [];
+  const autoAnomalies: QAAnomaly[] = [];
+  const metrics: Record<string, unknown> = {};
+
+  const IMPORTS = ['/src/cards/m3e-mealie-card.ts'];
+  registerRoute('/qa-mealie-dark.html', buildSandboxHtml('dark', IMPORTS, 0));
+
+  const setupMealiePage = async (
+    page: import('@playwright/test').Page,
+    mode: 'import' | 'recipe' | 'cooking',
+  ) => {
+    await page.goto(`${baseUrl}/qa-mealie-dark.html`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => Boolean((window as unknown as { __QA_READY__?: boolean }).__QA_READY__));
+    await page.evaluate(async (viewMode) => {
+      const mount = document.getElementById('mount')!;
+      mount.style.padding = '12px';
+      const recipes = [
+        {
+          recipe_id: 'r1',
+          slug: 'lasagna-bolognese',
+          name: 'Lasagna alla Bolognese',
+          recipe_servings: 4,
+          prep_time: 'PT45M',
+          perform_time: 'PT35M',
+          total_time: 'PT1H20M',
+          categories: [{ slug: 'primi', name: 'Primi' }],
+          ingredients: [
+            { quantity: 200, unit: { name: 'g', abbreviation: 'g', use_abbreviation: true }, food: { name: 'sfoglia all’uovo' } },
+            { quantity: 500, unit: { name: 'g', abbreviation: 'g', use_abbreviation: true }, food: { name: 'ragù bolognese' } },
+            { quantity: 0.5, unit: { name: 'l', abbreviation: 'l', use_abbreviation: true }, food: { name: 'besciamella' } },
+          ],
+          instructions: [
+            { title: 'Assemblaggio', text: 'Alterna strati di sfoglia, ragù e besciamella.' },
+            { title: 'Forno', text: 'Cuoci a 180°C per 30 minuti.' },
+          ],
+        },
+        {
+          recipe_id: 'r2',
+          slug: 'tiramisu',
+          name: 'Tiramisù Classico',
+          recipe_servings: 6,
+          prep_time: 'PT25M',
+          total_time: 'PT25M',
+        },
+      ];
+      const card = document.createElement('m3e-mealie-card') as any;
+      card.setConfig({ type: 'custom:m3e-mealie-card' });
+      card.hass = {
+        language: 'it',
+        themes: { darkMode: true },
+        states: {
+          'todo.lista_spesa': { entity_id: 'todo.lista_spesa', state: '0', attributes: { friendly_name: 'Lista spesa' } },
+        },
+        services: { mealie: { get_recipes: {}, get_recipe: {}, import_recipe: {} } },
+        callWS: async () => [{ entry_id: 'e1', state: 'loaded' }],
+        callService: async (_d: string, s: string) =>
+          s === 'get_recipes' ? { response: { recipes: { items: recipes } } } : { response: { recipe: recipes[0] } },
+      };
+      mount.appendChild(card);
+      await card.updateComplete;
+      await new Promise((r) => setTimeout(r, 140));
+
+      if (viewMode === 'import') {
+        (card.shadowRoot!.querySelector('.conn-btn.is-import') as HTMLButtonElement).click();
+        await card.updateComplete;
+        await new Promise((r) => setTimeout(r, 260));
+      } else if (viewMode === 'recipe') {
+        (card.shadowRoot!.querySelector('.recipe-row') as HTMLElement).click();
+        await card.updateComplete;
+        await new Promise((r) => setTimeout(r, 280));
+        const recDlg = card.shadowRoot!.querySelector('m3e-mealie-recipe-dialog') as any;
+        (recDlg?.shadowRoot?.querySelector('.time-tile[data-time-key="prep"]') as HTMLButtonElement)?.click();
+        await recDlg?.updateComplete;
+        await new Promise((r) => setTimeout(r, 120));
+      } else if (viewMode === 'cooking') {
+        (card.shadowRoot!.querySelector('.recipe-row') as HTMLElement).click();
+        await card.updateComplete;
+        await new Promise((r) => setTimeout(r, 260));
+        const recDlg = card.shadowRoot!.querySelector('m3e-mealie-recipe-dialog') as any;
+        (recDlg?.shadowRoot?.querySelector('.start-cooking-cta') as HTMLButtonElement)?.click();
+        await card.updateComplete;
+        await new Promise((r) => setTimeout(r, 280));
+      }
+    }, mode);
+  };
+
+  const tiles: QATile[] = [];
+  for (const m of [
+    { label: 'IMPORT URL DIALOG (M3 SINGLE)', mode: 'import' as const, vp: { width: 520, height: 420, hasTouch: false } },
+    { label: 'RECIPE VERTICAL + TIMES TIMER + STEPPER', mode: 'recipe' as const, vp: { width: 520, height: 760, hasTouch: false } },
+    { label: 'COOKING MODE (M3E TIMER, NO DUP PILL)', mode: 'cooking' as const, vp: { width: 720, height: 640, hasTouch: false } },
+  ]) {
+    const { context, page } = await createQAContext(browser, m.vp, 'dark');
+    await setupMealiePage(page, m.mode);
+    tiles.push({ label: m.label, pngBuffer: await page.screenshot({ type: 'png' }) });
+    await context.close();
+  }
+
+  const outFile = path.join(outDir, '01-mealie-revamp.png');
+  const composed = await composeContactSheet(browser, tiles, outFile, {
+    cols: 3,
+    title: 'mealie · Import Dialog, Vertical Recipe + Portainer Stepper, Cooking Mode M3E Timer',
+  });
+  sheets.push({ file: '01-mealie-revamp.png', ...composed });
+  return { sheets, videos, metrics, autoAnomalies };
+}
+
 export const QA_SCENARIOS: Record<string, QAScenario> = {
   'dialogs-core': {
     id: 'dialogs-core',
@@ -1664,5 +1896,20 @@ export const QA_SCENARIOS: Record<string, QAScenario> = {
     id: 'people-glance',
     description: 'm3e-people-card 1:1 M3E map popup (status-only pill, avatar marker, micro-footer)',
     run: runPeopleGlance,
+  },
+  find: {
+    id: 'find',
+    description: 'm3e-find-card HA 2026 map, solid dock, battery/updated meta & M3E device morph',
+    run: runFind,
+  },
+  camera: {
+    id: 'camera',
+    description: 'm3e-camera-card idle, recording, and off states',
+    run: runCamera,
+  },
+  mealie: {
+    id: 'mealie',
+    description: 'm3e-mealie-card Import dialog, vertical recipe popup, Portainer stepper & Cooking Mode M3E timer',
+    run: runMealie,
   },
 };

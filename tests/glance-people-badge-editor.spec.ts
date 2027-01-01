@@ -518,8 +518,8 @@ test('m3e-people-card: HA 2026 <ha-map> centers on person (not Home), single edi
   });
 
   expect(res.usesM3eDialog).toBe(true);
-  expect(res.headerToMapGap).toBeGreaterThanOrEqual(0);
-  expect(res.headerToMapGap).toBeLessThanOrEqual(14);
+  expect(res.headerToMapGap).toBeGreaterThanOrEqual(4);
+  expect(res.headerToMapGap).toBeLessThanOrEqual(20);
   expect(res.titleText).toBe('Tor Pagnotta');
   expect(res.titleText).not.toContain('Gianluca');
   expect(res.subtitleText).toContain('5 min fa');

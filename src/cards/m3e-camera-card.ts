@@ -9,11 +9,11 @@ import {
   findCameraEventEntities,
   formatRelativeAge,
   getCameraSnapshotUrl,
-  isCameraUnavailable,
+  normalizeCameraState,
+  type CameraNormalizedState,
   type HaCameraStreamElement,
 } from '../utils/camera-core';
 import '../components/m3e-camera-popup';
-import '../components/m3e-circular-progress';
 
 @customElement('m3e-camera-card')
 export class M3ECameraCard extends LitElement {
@@ -108,14 +108,19 @@ export class M3ECameraCard extends LitElement {
   private _startSnapshotTicker(): void {
     if (this._refreshTimer !== null) window.clearInterval(this._refreshTimer);
     this._refreshTimer = window.setInterval(() => {
-      if (this._config?.camera_view === 'snapshot') {
+      const st = normalizeCameraState(this._entity);
+      if (st === 'unavailable' || st === 'off') return;
+      const view = this._config?.camera_view ?? 'auto';
+      // Refresh snapshot with cache-buster in 'auto' and 'snapshot' modes, and while 'live' stream is not yet ready
+      if (view !== 'live' || !this._liveReady) {
         this._cacheBust = Date.now();
       }
-    }, 15_000);
+    }, 10_000);
   }
 
   private async _maybeInitLiveStream(): Promise<void> {
-    if (!this._config || this._config.camera_view !== 'live') {
+    const st = normalizeCameraState(this._entity);
+    if (!this._config || this._config.camera_view !== 'live' || st === 'unavailable' || st === 'off') {
       this._liveReady = false;
       return;
     }
@@ -148,8 +153,13 @@ export class M3ECameraCard extends LitElement {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (changed.has('_config')) {
-      void this._maybeInitLiveStream();
+    if (changed.has('_config') || changed.has('hass')) {
+      const st = normalizeCameraState(this._entity);
+      if (this._config?.camera_view === 'live' && st !== 'unavailable' && st !== 'off' && !this._liveReady) {
+        void this._maybeInitLiveStream();
+      } else if (st === 'unavailable' || st === 'off') {
+        this._liveReady = false;
+      }
     }
     if (changed.has('hass') && this._streamEl) {
       if (this.hass) this._streamEl.hass = this.hass;
@@ -162,10 +172,12 @@ export class M3ECameraCard extends LitElement {
     this._popupOpen = true;
   }
 
-  private _resolveSubtitle(isUnavail: boolean, isLive: boolean): string {
+  private _resolveSubtitle(camState: CameraNormalizedState, isLiveActive: boolean): string {
     const it = this._locale === 'it';
-    if (isUnavail) return it ? 'Non disponibile' : 'Unavailable';
-    if (isLive) return it ? 'Streaming attivo' : 'Live streaming';
+    if (camState === 'unavailable') return it ? 'Non disponibile' : 'Unavailable';
+    if (camState === 'off') return it ? 'Spenta' : 'Off';
+    if (camState === 'recording') return it ? 'Registrazione in corso' : 'Recording';
+    if (isLiveActive) return it ? 'Streaming attivo' : 'Live streaming';
 
     // Check if any sibling detection sensor is currently 'on'
     if (this.hass && this._config?.entity) {
@@ -185,7 +197,14 @@ export class M3ECameraCard extends LitElement {
       }
     }
 
-    return it ? 'Immagine ferma • Aggiornamento…' : 'Still image • Updating…';
+    const age = formatRelativeAge(this._entity, this._locale);
+    return it
+      ? age
+        ? `Inattiva • ${age}`
+        : 'Inattiva'
+      : age
+        ? `Idle • ${age}`
+        : 'Idle';
   }
 
   protected override render() {
@@ -195,20 +214,33 @@ export class M3ECameraCard extends LitElement {
     const title =
       this._config.name ||
       String(ent?.attributes?.friendly_name || this._config.entity.replace(/^camera\./, ''));
-    const isUnavail = isCameraUnavailable(ent);
-    const isLive =
+    const camState = normalizeCameraState(ent);
+    const isUnavail = camState === 'unavailable' || camState === 'off';
+    const isRecording = camState === 'recording';
+    const isLiveActive =
       !isUnavail &&
-      (this._config.camera_view === 'live' || String(ent?.state ?? '').toLowerCase() === 'streaming');
+      (camState === 'streaming' || (this._config.camera_view === 'live' && this._liveReady));
     const snapUrl = getCameraSnapshotUrl(ent, this._cacheBust);
-    const age = formatRelativeAge(ent, this._locale);
-    const subtitle = this._resolveSubtitle(isUnavail, isLive);
+    const subtitle = this._resolveSubtitle(camState, isLiveActive);
     const ratio = this._config.aspect_ratio ?? '4/3';
     const aspectStyle =
       ratio === '16/9' ? 'aspect-ratio: 16 / 9' : ratio === 'auto' ? '' : 'aspect-ratio: 4 / 3';
 
+    const pillClass =
+      camState === 'unavailable'
+        ? 'is-error'
+        : camState === 'off'
+          ? 'is-off'
+          : isRecording
+            ? 'is-recording'
+            : isLiveActive
+              ? 'is-live'
+              : 'is-idle';
+
     return html`
       <ha-card
-        class="m3e-camera-card ${isUnavail ? 'is-unavailable' : ''} ${isLive ? 'is-live' : 'is-stale'}"
+        class="m3e-camera-card ${isUnavail ? 'is-unavailable' : ''} ${isLiveActive ? 'is-live' : `is-${camState}`}"
+        data-camera-state=${camState}
         role="button"
         tabindex="0"
         aria-label=${title}
@@ -225,7 +257,15 @@ export class M3ECameraCard extends LitElement {
             ? html`
                 <div class="media-unavail">
                   <ha-icon icon="mdi:video-off-outline"></ha-icon>
-                  <span>${it ? 'Videocamera non disponibile' : 'Camera unavailable'}</span>
+                  <span>
+                    ${camState === 'off'
+                      ? it
+                        ? 'Videocamera spenta'
+                        : 'Camera off'
+                      : it
+                        ? 'Videocamera non disponibile'
+                        : 'Camera unavailable'}
+                  </span>
                 </div>
               `
             : html`
@@ -246,20 +286,19 @@ export class M3ECameraCard extends LitElement {
 
           ${this._config.show_status_pill !== false
             ? html`
-                <div class="status-pill ${isUnavail ? 'is-error' : isLive ? 'is-live' : 'is-stale'}">
-                  ${isUnavail
+                <div class="status-pill ${pillClass}">
+                  ${camState === 'unavailable'
                     ? html`<ha-icon icon="mdi:alert-circle-outline"></ha-icon>
-                        <span>${it ? 'Offline' : 'Offline'}</span>`
-                    : isLive
-                      ? html`<span class="live-dot"></span><span>LIVE</span>`
-                      : html`<m3e-circular-progress
-                            class="stale-spinner"
-                            indeterminate
-                            .size=${14}
-                            thickness="thin"
-                            .strokeWidth=${2}
-                          ></m3e-circular-progress>
-                          <span class="stale-age">${age || (it ? 'In attesa' : 'Idle')}</span>`}
+                        <span>Offline</span>`
+                    : camState === 'off'
+                      ? html`<ha-icon icon="mdi:video-off-outline"></ha-icon>
+                          <span>${it ? 'Spenta' : 'Off'}</span>`
+                      : isRecording
+                        ? html`<span class="rec-dot"></span><span>${it ? 'REC' : 'REC'}</span>`
+                        : isLiveActive
+                          ? html`<span class="live-dot"></span><span>LIVE</span>`
+                          : html`<ha-icon icon="mdi:video-outline"></ha-icon>
+                              <span class="idle-label">${it ? 'Inattiva' : 'Idle'}</span>`}
                 </div>
               `
             : nothing}
@@ -424,7 +463,8 @@ export class M3ECameraCard extends LitElement {
         --mdc-icon-size: 14px;
       }
 
-      .status-pill.is-error {
+      .status-pill.is-error,
+      .status-pill.is-recording {
         background: var(--md-sys-color-error-container, #93000a);
         color: var(--md-sys-color-on-error-container, #ffdad6);
       }
@@ -437,9 +477,12 @@ export class M3ECameraCard extends LitElement {
         animation: cam-card-pulse 1.5s ease-in-out infinite;
       }
 
-      .stale-spinner {
-        color: var(--md-sys-color-primary, #a8c7fa);
-        animation: cam-card-spin 1.1s linear infinite;
+      .rec-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 9999px;
+        background: var(--md-sys-color-error, #ffb4ab);
+        animation: cam-card-pulse 1.1s ease-in-out infinite;
       }
 
       .bottom-overlay {

@@ -14,12 +14,14 @@ import {
   getSmartThingsFindTrackers,
   hasValidCoords,
   recenterCardMap,
+  resolveAccentHex,
   syncMapLockedVisuals,
   toggleRingAction,
   triggerRefreshAction,
   type FindCompanionEntities,
   type HaMapElement,
 } from '../utils/find-core';
+import '../components/m3e-circular-progress';
 import '../components/m3e-dynamic-icon';
 import '../components/m3e-find-history-dialog';
 
@@ -37,6 +39,8 @@ export class M3EFindCard extends LitElement {
   @query('.device-strip') private _stripEl?: HTMLElement;
 
   private _mapEl: HaMapElement | null = null;
+  private _cachedMarkerEl: HTMLElement | null = null;
+  private _cachedMarkerSig = '';
   private _lastMapSig = '';
   private _lastRenderSig = '';
   private _refreshTimer: number | null = null;
@@ -207,6 +211,41 @@ export class M3EFindCard extends LitElement {
     return parts.join('|');
   }
 
+  private _getOrBuildDeviceMarkerElement(
+    entityId: string,
+    stateObj: HassEntity | undefined,
+  ): HTMLElement {
+    const pic = String(stateObj?.attributes?.entity_picture ?? '').trim();
+    const name = String(stateObj?.attributes?.friendly_name || entityId.replace(/^device_tracker\./, ''));
+    const initial = name.trim().charAt(0).toUpperCase() || 'D';
+    const sig = `${entityId}|${pic}|${initial}`;
+    if (this._cachedMarkerEl && this._cachedMarkerSig === sig) {
+      return this._cachedMarkerEl;
+    }
+
+    const pin = document.createElement('div');
+    pin.className = 'm3e-find-geo-marker';
+    const bgToken = pic
+      ? 'var(--md-sys-color-surface-container-highest,#34343c)'
+      : 'var(--md-sys-color-primary-container,#38497e)';
+    pin.style.cssText =
+      `width:42px;height:42px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:${bgToken};color:var(--md-sys-color-on-primary-container,#dbe1ff);border:3px solid var(--md-sys-color-surface,#131316);box-shadow:0 4px 12px rgba(0,0,0,0.34);box-sizing:border-box;font-size:15px;font-weight:600;pointer-events:none;`;
+
+    if (pic) {
+      const img = document.createElement('img');
+      img.src = pic;
+      img.alt = '';
+      img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
+      pin.appendChild(img);
+    } else {
+      pin.textContent = initial;
+    }
+
+    this._cachedMarkerEl = pin;
+    this._cachedMarkerSig = sig;
+    return pin;
+  }
+
   private _syncMapElement(): void {
     const host = this._mapSlotEl;
     const activeId = this._getActiveEntityId();
@@ -217,6 +256,8 @@ export class M3EFindCard extends LitElement {
       el.className = 'find-ha-map';
       el.autoFit = true;
       el.fitZones = false;
+      el.clusterMarkers = false;
+      el.interactiveZones = false;
       this._mapEl = el;
     }
 
@@ -230,37 +271,64 @@ export class M3EFindCard extends LitElement {
     const dark = Boolean(this.hass.themes?.darkMode);
     const lat = Number(stateObj?.attributes?.latitude);
     const lon = Number(stateObj?.attributes?.longitude);
+    const accRaw = Number(stateObj?.attributes?.gps_accuracy ?? 35);
+    const accuracy = Number.isFinite(accRaw) && accRaw > 0 ? Math.max(20, accRaw) : 35;
+    const pic = String(stateObj?.attributes?.entity_picture ?? '').trim();
+    const accent = resolveAccentHex(this, '#a8c7fa');
+    const deviceName = String(
+      stateObj?.attributes?.friendly_name || activeId.replace(/^device_tracker\./, ''),
+    );
 
     this._mapEl.hass = this.hass;
+    this._mapEl.themeMode = dark ? 'dark' : 'light';
     this._mapEl.darkMode = dark;
     this._mapEl.zoom = zoom;
     syncMapLockedVisuals(this._mapEl, !interactive);
 
-    const mapSig = `${activeId}|${lat}|${lon}|${zoom}|${interactive ? 1 : 0}`;
+    const mapSig = `${activeId}|${lat}|${lon}|${Math.round(accuracy)}|${pic}|${zoom}|${interactive ? 1 : 0}`;
     if (mapSig !== this._lastMapSig) {
       this._lastMapSig = mapSig;
       const mapEl = this._mapEl;
-      const applyEntities = () => {
+      const applyLocation = () => {
         if (!this.isConnected || this._mapEl !== mapEl || !this.hass) return;
         mapEl.hass = this.hass;
+        mapEl.themeMode = Boolean(this.hass.themes?.darkMode) ? 'dark' : 'light';
         mapEl.darkMode = Boolean(this.hass.themes?.darkMode);
         mapEl.zoom = zoom;
-        mapEl.entities = [{ entity: activeId, focus: true }];
+        mapEl.entities = [];
         if (hasValidCoords(stateObj)) {
+          const markerEl = this._getOrBuildDeviceMarkerElement(activeId, stateObj);
+          mapEl.editableLocations = [
+            {
+              id: activeId,
+              location: [lat, lon],
+              radius: accuracy,
+              element: markerEl,
+              elementSize: [42, 42],
+              title: deviceName,
+              color: accent,
+              locationEditable: false,
+              radiusEditable: false,
+              activatable: false,
+              fit: true,
+            },
+          ];
           requestAnimationFrame(() => {
             recenterCardMap(mapEl, lat, lon, zoom, FIT_PADDING_CARD);
           });
+        } else {
+          mapEl.editableLocations = [];
         }
       };
-      applyEntities();
+      applyLocation();
       const uc = (mapEl as unknown as { updateComplete?: Promise<unknown> }).updateComplete;
       if (uc) {
         void uc.then(() => {
-          if (this._lastMapSig === mapSig) applyEntities();
+          if (this._lastMapSig === mapSig) applyLocation();
         });
       } else if (typeof customElements !== 'undefined' && !customElements.get('ha-map')) {
         void customElements.whenDefined('ha-map').then(() => {
-          if (this._lastMapSig === mapSig) applyEntities();
+          if (this._lastMapSig === mapSig) applyLocation();
         });
       }
     }
@@ -411,6 +479,7 @@ export class M3EFindCard extends LitElement {
       stateObj?.attributes?.friendly_name || activeId.replace(/^device_tracker\./, ''),
     );
     const lastUpdated = formatLastUpdated(stateObj, this._locale);
+    const batteryInfo = formatBatteryInfo(this.hass, stateObj, companions);
     const hasRing = Boolean(
       this._config.show_ring !== false &&
         companions.ringSwitch &&
@@ -424,6 +493,41 @@ export class M3EFindCard extends LitElement {
     const mapHeight = Math.max(140, Math.min(500, Number(this._config.map_height ?? defaultH)));
     const interactive = Boolean(this._config.interactive_map);
 
+    const renderMetaRow = () =>
+      lastUpdated || batteryInfo
+        ? html`
+            <div class="device-meta-row">
+              ${lastUpdated ? html`<span class="device-updated">${lastUpdated}</span>` : nothing}
+              ${lastUpdated && batteryInfo ? html`<span class="meta-sep" aria-hidden="true">·</span>` : nothing}
+              ${batteryInfo
+                ? html`
+                    <span class="device-battery ${batteryInfo.isLow ? 'is-low' : ''}">
+                      ${batteryInfo.numericLevel !== null
+                        ? html`<m3e-dynamic-icon
+                            class="meta-dyn-icon"
+                            icon="battery"
+                            .level=${batteryInfo.numericLevel / 100}
+                          ></m3e-dynamic-icon>`
+                        : html`<ha-icon icon="mdi:battery-outline"></ha-icon>`}
+                      <span>${batteryInfo.label}</span>
+                    </span>
+                  `
+                : nothing}
+            </div>
+          `
+        : nothing;
+
+    const renderRefreshContent = () =>
+      this._refreshing
+        ? html`<m3e-circular-progress
+            class="refresh-spinner"
+            indeterminate
+            .size=${20}
+            thickness="thin"
+            .strokeWidth=${2.5}
+          ></m3e-circular-progress>`
+        : html`<ha-icon icon="mdi:refresh"></ha-icon>`;
+
     return html`
       <ha-card class="m3e-find-card is-mode-${mode}">
         <div
@@ -432,7 +536,6 @@ export class M3EFindCard extends LitElement {
         >
           <div class="find-map-slot"></div>
           ${!interactive ? html`<div class="find-map-shield" aria-hidden="true"></div>` : nothing}
-          <div class="find-map-scrim" aria-hidden="true"></div>
 
           <!-- Top-right M3E tonal action stack -->
           <div class="find-top-actions">
@@ -464,33 +567,32 @@ export class M3EFindCard extends LitElement {
               ? html`
                   <button
                     type="button"
-                    class="tonal-icon-btn ${this._refreshing ? 'is-spinning' : ''}"
+                    class="tonal-icon-btn refresh-btn"
                     aria-label=${it ? 'Aggiorna posizione' : 'Refresh location'}
                     title=${it ? 'Aggiorna posizione' : 'Refresh location'}
                     @pointerdown=${m3ePress}
                     @click=${() => void this._onRefresh(activeId, companions)}
                   >
-                    <ha-icon icon="mdi:refresh"></ha-icon>
+                    ${renderRefreshContent()}
                   </button>
                 `
               : nothing}
           </div>
+        </div>
 
-          ${mode === 'single'
-            ? html`
-                <div class="single-bottom-overlay">
+        ${mode === 'single'
+          ? html`
+              <div class="find-bottom-dock is-single-dock">
+                <div class="carousel-info-bar">
                   <button
                     type="button"
-                    class="single-info-card"
+                    class="carousel-info-main"
+                    data-device-key=${activeId}
                     @pointerdown=${m3ePress}
                     @click=${() => this._openMoreInfo(activeId)}
                   >
-                    <div class="info-head">
-                      <span class="device-name">${deviceName}</span>
-                      ${lastUpdated
-                        ? html`<span class="device-updated">${lastUpdated}</span>`
-                        : nothing}
-                    </div>
+                    <span class="device-name">${deviceName}</span>
+                    ${renderMetaRow()}
                     ${this._renderBadges(stateObj, companions)}
                   </button>
 
@@ -517,26 +619,20 @@ export class M3EFindCard extends LitElement {
                       `
                     : nothing}
                 </div>
-              `
-            : nothing}
-        </div>
-
-        ${mode === 'carousel'
-          ? html`
-              <div class="carousel-dock">
+              </div>
+            `
+          : html`
+              <div class="find-bottom-dock carousel-dock">
                 <div class="carousel-info-bar">
                   <button
                     type="button"
                     class="carousel-info-main"
+                    data-device-key=${activeId}
                     @pointerdown=${m3ePress}
                     @click=${() => this._openMoreInfo(activeId)}
                   >
-                    <div class="info-head">
-                      <span class="device-name">${deviceName}</span>
-                      ${lastUpdated
-                        ? html`<span class="device-updated">${lastUpdated}</span>`
-                        : nothing}
-                    </div>
+                    <span class="device-name">${deviceName}</span>
+                    ${renderMetaRow()}
                     ${this._renderBadges(stateObj, companions)}
                   </button>
 
@@ -565,12 +661,12 @@ export class M3EFindCard extends LitElement {
                       : nothing}
                     <button
                       type="button"
-                      class="tonal-icon-btn ${this._refreshing ? 'is-spinning' : ''}"
+                      class="tonal-icon-btn refresh-btn"
                       aria-label=${it ? 'Aggiorna posizione' : 'Refresh location'}
                       @pointerdown=${m3ePress}
                       @click=${() => void this._onRefresh(activeId, companions)}
                     >
-                      <ha-icon icon="mdi:refresh"></ha-icon>
+                      ${renderRefreshContent()}
                     </button>
                   </div>
                 </div>
@@ -609,8 +705,7 @@ export class M3EFindCard extends LitElement {
                   })}
                 </div>
               </div>
-            `
-          : nothing}
+            `}
       </ha-card>
 
       ${this._historyMounted
@@ -687,21 +782,6 @@ export class M3EFindCard extends LitElement {
         touch-action: pan-y;
       }
 
-      .find-map-scrim {
-        position: absolute;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        height: 52px;
-        z-index: 2;
-        pointer-events: none;
-        background: linear-gradient(
-          to bottom,
-          transparent 0%,
-          var(--md-sys-color-surface-container-low, #1d1b20) 100%
-        );
-      }
-
       .find-top-actions {
         position: absolute;
         top: 12px;
@@ -730,8 +810,9 @@ export class M3EFindCard extends LitElement {
           color 180ms cubic-bezier(0.2, 0, 0, 1);
       }
 
-      .tonal-icon-btn.is-spinning ha-icon {
-        animation: m3e-find-spin 0.8s linear infinite;
+      .refresh-spinner {
+        display: inline-flex;
+        --md-sys-color-primary: var(--md-sys-color-on-surface, #e6e0e9);
       }
 
       .tonal-icon-btn.ring-inline-btn {
@@ -802,11 +883,13 @@ export class M3EFindCard extends LitElement {
         animation: m3e-find-ring-pulse 1.4s ease-in-out infinite;
       }
 
-      .carousel-dock {
+      .find-bottom-dock {
         display: flex;
         flex-direction: column;
         gap: 12px;
-        padding: 10px 16px 16px;
+        padding: 14px 16px 16px;
+        background: var(--md-sys-color-surface-container-low, #1d1b20);
+        border-top: 0;
       }
 
       .carousel-info-bar {
@@ -827,8 +910,9 @@ export class M3EFindCard extends LitElement {
         min-width: 0;
         display: flex;
         flex-direction: column;
-        gap: 6px;
+        gap: 4px;
         cursor: pointer;
+        animation: m3e-find-meta-in 200ms cubic-bezier(0.2, 0, 0, 1);
       }
 
       .carousel-quick-actions {
@@ -836,13 +920,6 @@ export class M3EFindCard extends LitElement {
         align-items: center;
         gap: 8px;
         flex-shrink: 0;
-      }
-
-      .info-head {
-        display: flex;
-        align-items: baseline;
-        gap: 8px;
-        min-width: 0;
       }
 
       .device-name {
@@ -855,12 +932,44 @@ export class M3EFindCard extends LitElement {
         white-space: nowrap;
       }
 
-      .device-updated {
-        font-size: 12px;
+      .device-meta-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12.5px;
+        line-height: 1.25;
         font-variant-numeric: tabular-nums;
         color: var(--md-sys-color-on-surface-variant, #cac4d0);
+        min-width: 0;
+      }
+
+      .device-updated {
         white-space: nowrap;
-        flex-shrink: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .meta-sep {
+        opacity: 0.55;
+      }
+
+      .device-battery {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        font-weight: 500;
+        white-space: nowrap;
+        --mdc-icon-size: 15px;
+      }
+
+      .device-battery.is-low {
+        color: var(--md-sys-color-error, #ffb4ab);
+      }
+
+      .meta-dyn-icon {
+        width: 15px;
+        height: 15px;
+        --mdc-icon-size: 15px;
       }
 
       .find-badges {
@@ -919,8 +1028,8 @@ export class M3EFindCard extends LitElement {
         width: 56px;
         height: 56px;
         padding: 4px;
-        border-radius: 18px;
-        background: var(--md-sys-color-surface-container-high, #2b2930);
+        border-radius: 16px;
+        background: var(--md-sys-color-surface-container-highest, #34343c);
         color: var(--md-sys-color-on-surface-variant, #cac4d0);
         display: grid;
         place-items: center;
@@ -928,16 +1037,22 @@ export class M3EFindCard extends LitElement {
         overflow: hidden;
         --mdc-icon-size: 24px;
         transition:
-          border-radius 260ms cubic-bezier(0.34, 1.45, 0.64, 1),
-          background 200ms cubic-bezier(0.2, 0, 0, 1),
-          border-color 200ms cubic-bezier(0.2, 0, 0, 1);
+          border-radius 300ms cubic-bezier(0.34, 1.56, 0.64, 1),
+          background 220ms cubic-bezier(0.2, 0, 0, 1),
+          border-color 220ms cubic-bezier(0.2, 0, 0, 1),
+          transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
       }
 
       .device-pill.is-active {
-        border-radius: 28px;
+        border-radius: 50%;
         border-color: var(--md-sys-color-primary, #a8c7fa);
         background: var(--md-sys-color-secondary-container, #3a485b);
         color: var(--md-sys-color-on-secondary-container, #d7e3f7);
+      }
+
+      .device-pill.is-active ha-icon,
+      .device-pill.is-active .device-pill-img {
+        animation: m3e-find-icon-pop 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
       }
 
       .device-pill-img {
@@ -945,14 +1060,29 @@ export class M3EFindCard extends LitElement {
         height: 100%;
         object-fit: cover;
         border-radius: inherit;
+        background: var(--md-sys-color-surface-container-highest, #34343c);
       }
 
-      @keyframes m3e-find-spin {
+      @keyframes m3e-find-icon-pop {
+        0% {
+          transform: scale(0.92);
+        }
+        55% {
+          transform: scale(1.06);
+        }
+        100% {
+          transform: scale(1);
+        }
+      }
+
+      @keyframes m3e-find-meta-in {
         from {
-          transform: rotate(0deg);
+          opacity: 0;
+          transform: translateY(4px);
         }
         to {
-          transform: rotate(360deg);
+          opacity: 1;
+          transform: translateY(0);
         }
       }
 
@@ -967,10 +1097,14 @@ export class M3EFindCard extends LitElement {
       }
 
       @media (prefers-reduced-motion: reduce) {
-        .tonal-icon-btn.is-spinning ha-icon,
+        .device-pill,
+        .device-pill.is-active ha-icon,
+        .device-pill.is-active .device-pill-img,
+        .carousel-info-main,
         .tonal-icon-btn.ring-inline-btn.is-ringing,
         .ring-fab.is-ringing {
           animation: none;
+          transition: none;
         }
       }
     `,

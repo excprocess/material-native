@@ -197,7 +197,7 @@ for (const vp of [
       await card.updateComplete;
       await new Promise((r) => setTimeout(r, 80));
 
-      const singleHasInfoCard = Boolean(card.shadowRoot!.querySelector('.single-info-card'));
+      const singleHasInfoCard = Boolean(card.shadowRoot!.querySelector('.find-bottom-dock.is-single-dock'));
       const singleHasDynBat = Boolean(card.shadowRoot!.querySelector('m3e-dynamic-icon[icon="battery"]'));
       const ringFab = card.shadowRoot!.querySelector('.ring-fab') as HTMLButtonElement | null;
       const singleHasRing = Boolean(ringFab);
@@ -237,7 +237,7 @@ for (const vp of [
       pills[budsIndex]?.click();
       await card.updateComplete;
       const budsCarouselHasRing = Boolean(card.shadowRoot!.querySelector('.ring-inline-btn'));
-      const mapAfterBuds = (card.shadowRoot!.querySelector('ha-map') as any)?.entities?.[0]?.entity;
+      const mapAfterBuds = (card.shadowRoot!.querySelector('ha-map') as any)?.editableLocations?.[0]?.id;
 
       pills[s24Index]?.click();
       await card.updateComplete;
@@ -270,7 +270,8 @@ for (const vp of [
 
       // Test 2-point trail omits gradualOpacity
       historyMode = 'two';
-      const prevDayBtn = histDlgHost?.shadowRoot?.querySelector('button[aria-label="Giorno precedente"]') as HTMLButtonElement;
+      const dateNav = histDlgHost?.shadowRoot?.querySelector('m3e-date-nav') as HTMLElement | null;
+      const prevDayBtn = dateNav?.shadowRoot?.querySelector('button[aria-label="Giorno precedente"]') as HTMLButtonElement;
       prevDayBtn?.click();
       await new Promise((r) => setTimeout(r, 150));
       const twoPointGradualOpacity = histMap?.paths?.[0]?.gradualOpacity;

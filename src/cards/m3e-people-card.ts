@@ -428,8 +428,11 @@ export class M3EPeopleCard extends LitElement {
 
     const pin = document.createElement('div');
     pin.className = 'm3e-people-geo-marker m3e-geo-pin';
+    const bgToken = personPicture
+      ? 'var(--md-sys-color-surface-container-highest,#34343c)'
+      : 'var(--md-sys-color-primary-container,#38497e)';
     pin.style.cssText =
-      'width:42px;height:42px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:var(--md-sys-color-primary-container,#38497e);color:var(--md-sys-color-on-primary-container,#dbe1ff);border:3px solid var(--md-sys-color-surface,#131316);box-shadow:0 4px 12px rgba(0,0,0,0.34);box-sizing:border-box;font-size:15px;font-weight:600;pointer-events:none;';
+      `width:42px;height:42px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:${bgToken};color:var(--md-sys-color-on-primary-container,#dbe1ff);border:3px solid var(--md-sys-color-surface,#131316);box-shadow:0 4px 12px rgba(0,0,0,0.34);box-sizing:border-box;font-size:15px;font-weight:600;pointer-events:none;`;
 
     if (personPicture) {
       const img = document.createElement('img');
@@ -574,7 +577,7 @@ export class M3EPeopleCard extends LitElement {
         box-shadow: none !important;
         pointer-events: none !important;
       }
-      .m3e-people-geo-marker {
+      .m3e-people-geo-marker:not(.m3e-geo-pin) {
         background: transparent !important;
         border: 0 !important;
       }
@@ -1377,18 +1380,18 @@ export class M3EPeopleCard extends LitElement {
         color: var(--md-sys-color-on-primary-container, var(--primary-text-color));
       }
 
+      .avatar-circle.has-picture {
+        background: var(--md-sys-color-surface-container-highest, #34343c);
+      }
+
       /* Light mode: ensure transparent light-colored silhouette PNGs keep crisp contrast
          without affecting opaque user photos (which fully cover the circle background). */
       .avatar-circle.has-picture.is-light {
-        background: color-mix(
-          in srgb,
-          var(--md-sys-color-on-surface-variant, #444746) 72%,
-          var(--md-sys-color-surface, #ffffff)
-        );
+        background: var(--md-sys-color-secondary-container, #dce2f9);
       }
 
       .avatar-circle.has-picture.is-light.is-home {
-        background: var(--md-sys-color-primary, #4285f4);
+        background: var(--md-sys-color-primary-container, #dae2ff);
       }
 
       .avatar-img {
@@ -1499,7 +1502,8 @@ export class M3EPeopleCard extends LitElement {
         flex-direction: column;
         gap: 12px;
         width: 100%;
-        margin-top: -10px;
+        padding-top: 4px;
+        margin-top: -4px;
       }
 
       .map-popup-frame {

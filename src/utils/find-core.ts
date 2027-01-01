@@ -3,37 +3,48 @@ import type { HassEntity, HomeAssistant } from '../types/home-assistant';
 export interface HaMapPathPoint {
   latitude: number;
   longitude: number;
+  timestamp?: number;
 }
 
 export interface HaMapPath {
-  points: HaMapPathPoint[];
+  points: Array<{ point: [number, number]; timestamp: Date } | HaMapPathPoint>;
   color?: string;
+  name?: string;
   gradualOpacity?: number;
 }
 
+/** Official HA 2026 `<ha-map>` editable location contract (MapLibre GL + Leaflet via MapEngine). */
 export interface HaMapEditableLocation {
   id: string;
-  latitude: number;
-  longitude: number;
-  name?: string;
-  icon?: string;
-  color?: string;
+  location: [number, number];
+  radius?: number;
   element?: HTMLElement;
+  elementSize?: [number, number];
+  title?: string;
+  color?: string;
+  locationEditable?: boolean;
+  radiusEditable?: boolean;
+  activatable?: boolean;
+  fit?: boolean;
 }
 
 export interface HaMapElement extends HTMLElement {
   hass?: HomeAssistant;
-  entities?: Array<string | { entity: string; focus?: boolean; name?: string }>;
+  entities?: Array<string | { entity_id: string; focus?: boolean; name?: string }>;
   paths?: HaMapPath[];
   editableLocations?: HaMapEditableLocation[];
   autoFit?: boolean;
   fitZones?: boolean;
+  themeMode?: 'auto' | 'light' | 'dark';
   darkMode?: boolean;
+  clusterMarkers?: boolean;
+  interactiveZones?: boolean;
   zoom?: number;
+  setView?: (center: [number, number], zoom?: number) => void;
   fitMap?: (options?: { unpause_autofit?: boolean; zoom?: number; pad?: number }) => void;
   fitBounds?: (
-    bounds: [[number, number], [number, number]],
-    options?: { padding?: { top: number; right: number; bottom: number; left: number }; maxZoom?: number },
+    bounds: Array<[number, number]>,
+    options?: { padding?: FitPadding; zoom?: number; pad?: number; fly?: boolean },
   ) => void;
   leafletMap?: {
     setView: (coords: [number, number], zoom: number, opts?: { animate?: boolean }) => void;
@@ -165,6 +176,14 @@ export function recenterCardMap(
 ): void {
   if (!mapEl || !Number.isFinite(lat) || !Number.isFinite(lon)) return;
   const z = Math.max(5, Math.min(19, Math.round(zoom || 15)));
+  if (typeof mapEl.setView === 'function') {
+    try {
+      mapEl.setView([lat, lon], z);
+      return;
+    } catch {
+      // Fallback below
+    }
+  }
   if (typeof mapEl.fitMap === 'function') {
     try {
       mapEl.fitMap({ unpause_autofit: true, zoom: z });
@@ -173,7 +192,7 @@ export function recenterCardMap(
       // Fallback below
     }
   }
-  // Legacy fallback for HA < 2026.10 (Leaflet direct)
+  // Legacy fallback for HA < 2026 (Leaflet direct)
   if (typeof mapEl.fitBounds !== 'function' && mapEl.leafletMap?.setView) {
     try {
       mapEl.leafletMap.setView([lat, lon], z, { animate: false });

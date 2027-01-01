@@ -319,7 +319,7 @@ for (const vp of [
     expect(res.aspectRatioActual).toBeGreaterThan(1.25);
     expect(res.aspectRatioActual).toBeLessThan(1.42);
     expect(res.hasDemoSimula).toBe(false);
-    expect(res.staleHasSpinner).toBe(true);
+    expect(res.staleHasSpinner).toBe(false);
     expect(res.liveHasDot).toBe(true);
     expect(res.unavailHasIcon).toBe(true);
 

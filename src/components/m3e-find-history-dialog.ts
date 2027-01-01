@@ -19,6 +19,7 @@ import {
 } from '../utils/find-core';
 import './m3e-dialog';
 import './m3e-popup-header';
+import './m3e-date-nav';
 
 const pad2 = (n: number): string => String(n).padStart(2, '0');
 const toDateKey = (d: Date): string =>
@@ -167,16 +168,22 @@ export class M3EFindHistoryDialog extends LitElement {
     const accent = resolveAccentHex(this);
 
     if (this.hass) {
+      const dark = Boolean(this.hass.themes?.darkMode);
       mapEl.hass = this.hass;
-      mapEl.darkMode = Boolean(this.hass.themes?.darkMode);
+      mapEl.themeMode = dark ? 'dark' : 'light';
+      mapEl.darkMode = dark;
     }
     mapEl.entities = [];
+    mapEl.clusterMarkers = false;
 
     const nextPaths =
       this._trailPoints.length >= 2
         ? [
             {
-              points: [...this._trailPoints],
+              points: this._trailPoints.map((p, idx) => ({
+                point: [p.latitude, p.longitude] as [number, number],
+                timestamp: new Date(p.timestamp ?? Date.now() + idx * 1000),
+              })),
               color: accent,
               ...(this._trailPoints.length >= 3 ? { gradualOpacity: 0.6 } : {}),
             },
@@ -186,13 +193,14 @@ export class M3EFindHistoryDialog extends LitElement {
 
     const locations: HaMapEditableLocation[] = this._stops.map((stop, idx) => {
       const isSelected = this._selectedStopIdx === idx;
+      const sz = isSelected ? 32 : 26;
       const marker = document.createElement('div');
       marker.className = `m3e-find-marker${isSelected ? ' is-active' : ''}`;
-      // Never set `position` on outer wrapper (HA 2026.10+ MapLibre marker contract)
+      // Never set `position` on outer wrapper (HA 2026 MapEngine marker contract)
       marker.style.display = 'grid';
       marker.style.placeItems = 'center';
-      marker.style.width = isSelected ? '32px' : '26px';
-      marker.style.height = isSelected ? '32px' : '26px';
+      marker.style.width = `${sz}px`;
+      marker.style.height = `${sz}px`;
       marker.style.borderRadius = '9999px';
       marker.style.background = accent;
       marker.style.color = '#ffffff';
@@ -210,11 +218,15 @@ export class M3EFindHistoryDialog extends LitElement {
 
       return {
         id: stop.id,
-        latitude: stop.lat,
-        longitude: stop.lon,
-        name: stop.zone || stop.address || `${stop.lat.toFixed(4)}, ${stop.lon.toFixed(4)}`,
+        location: [stop.lat, stop.lon],
+        elementSize: [sz, sz],
+        title: stop.zone || stop.address || `${stop.lat.toFixed(4)}, ${stop.lon.toFixed(4)}`,
         color: accent,
         element: marker,
+        locationEditable: false,
+        radiusEditable: false,
+        activatable: true,
+        fit: true,
       };
     });
     mapEl.editableLocations = [...locations];
@@ -241,13 +253,15 @@ export class M3EFindHistoryDialog extends LitElement {
 
     if (coords.length === 1) {
       const c = coords[0];
-      if (typeof mapEl.fitBounds === 'function') {
+      if (typeof mapEl.setView === 'function') {
+        mapEl.setView([c.latitude, c.longitude], 16);
+      } else if (typeof mapEl.fitBounds === 'function') {
         mapEl.fitBounds(
           [
             [c.latitude - 0.001, c.longitude - 0.001],
             [c.latitude + 0.001, c.longitude + 0.001],
           ],
-          { padding: FIT_PADDING_HISTORY, maxZoom: 16 },
+          { padding: FIT_PADDING_HISTORY, zoom: 16 },
         );
       } else if (mapEl.leafletMap?.setView) {
         mapEl.leafletMap.setView([c.latitude, c.longitude], 16, { animate: false });
@@ -271,7 +285,7 @@ export class M3EFindHistoryDialog extends LitElement {
       [maxLat, maxLon],
     ];
     if (typeof mapEl.fitBounds === 'function') {
-      mapEl.fitBounds(bounds, { padding: FIT_PADDING_HISTORY, maxZoom: 16 });
+      mapEl.fitBounds(bounds, { padding: FIT_PADDING_HISTORY, zoom: 16 });
     } else if (mapEl.leafletMap?.fitBounds) {
       mapEl.leafletMap.fitBounds(bounds, { padding: [28, 28], maxZoom: 16 });
     }
@@ -285,13 +299,15 @@ export class M3EFindHistoryDialog extends LitElement {
     const stop = this._stops[idx];
     const mapEl = this._mapEl;
     if (mapEl && stop) {
-      if (typeof mapEl.fitBounds === 'function') {
+      if (typeof mapEl.setView === 'function') {
+        mapEl.setView([stop.lat, stop.lon], 17);
+      } else if (typeof mapEl.fitBounds === 'function') {
         mapEl.fitBounds(
           [
             [stop.lat - 0.0008, stop.lon - 0.0008],
             [stop.lat + 0.0008, stop.lon + 0.0008],
           ],
-          { padding: FIT_PADDING_HISTORY, maxZoom: 17 },
+          { padding: FIT_PADDING_HISTORY, zoom: 17 },
         );
       } else if (mapEl.leafletMap?.setView) {
         mapEl.leafletMap.setView([stop.lat, stop.lon], 17, { animate: true });
@@ -306,36 +322,6 @@ export class M3EFindHistoryDialog extends LitElement {
         const targetTop = Math.max(0, row.offsetTop - list.offsetTop - 16);
         list.scrollTo({ top: targetTop, behavior: 'smooth' });
       }
-    }
-  }
-
-  private _shiftDay(delta: number): void {
-    const [y, m, d] = this._selectedDateKey.split('-').map(Number);
-    const dt = new Date(y, (m || 1) - 1, (d || 1) + delta);
-    const nextKey = toDateKey(dt);
-    const todayKey = toDateKey(new Date());
-    if (nextKey > todayKey) return;
-    this._selectedDateKey = nextKey;
-  }
-
-  private _formatDateLabel(key: string): string {
-    const it = this._locale === 'it';
-    const todayKey = toDateKey(new Date());
-    if (key === todayKey) return it ? 'Oggi' : 'Today';
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    if (key === toDateKey(yesterday)) return it ? 'Ieri' : 'Yesterday';
-
-    const [y, m, d] = key.split('-').map(Number);
-    const dt = new Date(y, (m || 1) - 1, d || 1);
-    try {
-      return new Intl.DateTimeFormat(it ? 'it-IT' : 'en-US', {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-      }).format(dt);
-    } catch {
-      return key;
     }
   }
 
@@ -356,7 +342,6 @@ export class M3EFindHistoryDialog extends LitElement {
   protected override render() {
     const it = this._locale === 'it';
     const todayKey = toDateKey(new Date());
-    const isToday = this._selectedDateKey >= todayKey;
 
     return html`
       <m3e-dialog
@@ -409,42 +394,16 @@ export class M3EFindHistoryDialog extends LitElement {
 
         <div slot="secondary" class="history-list-pane">
           <div class="history-day-bar">
-            <button
-              type="button"
-              class="day-nav-btn"
-              aria-label=${it ? 'Giorno precedente' : 'Previous day'}
-              @pointerdown=${m3ePress}
-              @click=${() => this._shiftDay(-1)}
-            >
-              <ha-icon icon="mdi:chevron-left"></ha-icon>
-            </button>
-
-            <label class="day-date-trigger">
-              <ha-icon icon="mdi:calendar-outline"></ha-icon>
-              <span>${this._formatDateLabel(this._selectedDateKey)}</span>
-              <input
-                type="date"
-                class="day-date-input"
-                .value=${this._selectedDateKey}
-                max=${todayKey}
-                aria-label=${it ? 'Seleziona data' : 'Select date'}
-                @change=${(e: Event) => {
-                  const val = (e.target as HTMLInputElement).value;
-                  if (val && val <= todayKey) this._selectedDateKey = val;
-                }}
-              />
-            </label>
-
-            <button
-              type="button"
-              class="day-nav-btn"
-              aria-label=${it ? 'Giorno successivo' : 'Next day'}
-              ?disabled=${isToday}
-              @pointerdown=${m3ePress}
-              @click=${() => this._shiftDay(1)}
-            >
-              <ha-icon icon="mdi:chevron-right"></ha-icon>
-            </button>
+            <m3e-date-nav
+              .value=${this._selectedDateKey}
+              .maxDate=${todayKey}
+              .locale=${this._locale}
+              @m3e-date-change=${(e: CustomEvent<{ value: string }>) => {
+                if (e.detail?.value && e.detail.value <= todayKey) {
+                  this._selectedDateKey = e.detail.value;
+                }
+              }}
+            ></m3e-date-nav>
           </div>
 
           <div class="history-timeline">
@@ -585,60 +544,14 @@ export class M3EFindHistoryDialog extends LitElement {
       .history-day-bar {
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        padding: 4px 6px;
-        border-radius: 9999px;
-        background: var(--md-sys-color-surface-container, #1e1f24);
+        justify-content: center;
         flex-shrink: 0;
-      }
-
-      .day-nav-btn {
-        appearance: none;
-        border: 0;
-        width: 36px;
-        height: 36px;
-        border-radius: 9999px;
-        background: transparent;
-        color: var(--md-sys-color-on-surface, #e4e2e7);
-        display: grid;
-        place-items: center;
-        cursor: pointer;
-        --mdc-icon-size: 20px;
-      }
-
-      .day-nav-btn:disabled {
-        opacity: 0.35;
-        cursor: default;
-      }
-
-      .day-date-trigger {
-        position: relative;
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        padding: 6px 12px;
-        border-radius: 9999px;
-        color: var(--md-sys-color-on-surface, #e4e2e7);
-        font-size: 14px;
-        font-weight: 500;
-        cursor: pointer;
-        --mdc-icon-size: 18px;
-      }
-
-      .day-date-input {
-        position: absolute;
-        inset: 0;
-        opacity: 0;
-        cursor: pointer;
-        width: 100%;
-        height: 100%;
       }
 
       .history-timeline {
         display: flex;
         flex-direction: column;
-        gap: 8px;
+        gap: 10px;
         min-height: 0;
         flex: 1 1 auto;
         overflow-y: auto;
@@ -665,7 +578,7 @@ export class M3EFindHistoryDialog extends LitElement {
 
       .timeline-row {
         display: grid;
-        grid-template-columns: 44px 18px 1fr;
+        grid-template-columns: 44px 20px 1fr;
         gap: 8px;
         align-items: stretch;
         cursor: pointer;
@@ -676,11 +589,12 @@ export class M3EFindHistoryDialog extends LitElement {
         font-weight: 500;
         font-variant-numeric: tabular-nums;
         color: var(--md-sys-color-on-surface-variant, #c5c6d1);
-        padding-top: 14px;
+        padding-top: 15px;
         text-align: right;
       }
 
       .timeline-rail {
+        position: relative;
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -688,10 +602,13 @@ export class M3EFindHistoryDialog extends LitElement {
       }
 
       .timeline-dot {
-        width: 10px;
-        height: 10px;
+        position: relative;
+        z-index: 1;
+        width: 12px;
+        height: 12px;
         border-radius: 9999px;
         background: var(--md-sys-color-outline, #8e9099);
+        box-shadow: 0 0 0 3px var(--md-sys-color-surface, #131316);
         flex-shrink: 0;
         transition:
           background 180ms ease,
@@ -701,17 +618,21 @@ export class M3EFindHistoryDialog extends LitElement {
 
       .timeline-dot.is-active {
         background: var(--md-sys-color-primary, #a8c7fa);
-        box-shadow: 0 0 0 4px var(--md-sys-color-primary-container, rgba(168, 199, 250, 0.25));
-        transform: scale(1.15);
+        box-shadow:
+          0 0 0 3px var(--md-sys-color-surface, #131316),
+          0 0 0 6px var(--md-sys-color-primary-container, rgba(168, 199, 250, 0.3));
+        transform: scale(1.1);
       }
 
       .timeline-line {
+        position: absolute;
+        top: 22px;
+        bottom: -26px;
+        left: 50%;
         width: 2px;
-        flex: 1 1 auto;
-        min-height: 20px;
-        margin-top: 4px;
+        transform: translateX(-50%);
         background: var(--md-sys-color-outline-variant, #44474e);
-        border-radius: 1px;
+        pointer-events: none;
       }
 
       .timeline-card {

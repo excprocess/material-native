@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing, type PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { HomeAssistant } from '../types/home-assistant';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
+import { m3ePrimitivesStyles } from '../styles/m3e-primitives';
 import { getLocale } from '../utils/i18n';
 import { m3ePress } from '../utils/m3e-press';
 import { m3eCollapsibleStyles } from '../utils/m3e-collapsible';
@@ -17,7 +18,13 @@ import './m3e-dialog';
 import './m3e-popup-header';
 import './m3e-dynamic-icon';
 import './m3e-linear-progress';
+import './m3e-circular-progress';
 import './m3e-checkbox';
+
+const PLAY_LEFT_D = 'M 8 5.2 L 13.5 8.6 L 13.5 15.4 L 8 18.8 Z';
+const PLAY_RIGHT_D = 'M 13.5 8.6 L 19 12 L 19 12 L 13.5 15.4 Z';
+const PAUSE_LEFT_D = 'M 6.5 5.5 L 10.2 5.5 L 10.2 18.5 L 6.5 18.5 Z';
+const PAUSE_RIGHT_D = 'M 13.8 5.5 L 17.5 5.5 L 17.5 18.5 L 13.8 18.5 Z';
 
 @customElement('m3e-mealie-cooking-dialog')
 export class M3EMealieCookingDialog extends LitElement {
@@ -26,16 +33,24 @@ export class M3EMealieCookingDialog extends LitElement {
   @property({ attribute: false }) public recipe: MealieRecipe | null = null;
   @property({ type: Number }) public servings = 1;
   @property({ attribute: false }) public checkedIngredients: ReadonlySet<number> = new Set();
+  @property({ attribute: false }) public initialTimer: {
+    initialSec: number;
+    remainingSec: number;
+    running: boolean;
+    label?: string;
+  } | null = null;
 
   @state() private _stepIdx = 0;
   @state() private _timerInitialSec = 0;
   @state() private _timerRemainingSec = 0;
+  @state() private _timerProgress = 0;
   @state() private _timerRunning = false;
   @state() private _timerFinished = false;
   @state() private _ingredientsExpanded = false;
   @state() private _wakeLockActive = false;
 
-  private _timerInterval: number | null = null;
+  private _timerEndMs = 0;
+  private _timerRaf: number | null = null;
   private _wakeLockSentinel: { release?: () => Promise<void> } | null = null;
   private _swipeStart: { x: number; y: number } | null = null;
 
@@ -71,7 +86,20 @@ export class M3EMealieCookingDialog extends LitElement {
       if (this.open) {
         this._stepIdx = 0;
         this._timerFinished = false;
-        this._prefillStepTimer(0);
+        if (this.initialTimer && this.initialTimer.initialSec > 0) {
+          this._stopTimerInterval();
+          this._timerInitialSec = this.initialTimer.initialSec;
+          this._timerRemainingSec = this.initialTimer.remainingSec;
+          this._timerProgress =
+            this._timerInitialSec > 0
+              ? Math.max(0, Math.min(100, (this._timerRemainingSec / this._timerInitialSec) * 100))
+              : 0;
+          if (this.initialTimer.running && this._timerRemainingSec > 0) {
+            this._startTimerLoop();
+          }
+        } else {
+          this._prefillStepTimer(0);
+        }
         void this._acquireWakeLock();
       } else {
         this._stopTimerInterval();
@@ -145,6 +173,7 @@ export class M3EMealieCookingDialog extends LitElement {
     if (detected.length > 0 && this._timerRemainingSec === 0) {
       this._timerInitialSec = detected[0].seconds;
       this._timerRemainingSec = detected[0].seconds;
+      this._timerProgress = 100;
       this._timerFinished = false;
     }
   }
@@ -154,6 +183,7 @@ export class M3EMealieCookingDialog extends LitElement {
     this._stopTimerInterval();
     this._timerInitialSec = clamped;
     this._timerRemainingSec = clamped;
+    this._timerProgress = clamped > 0 ? 100 : 0;
     this._timerFinished = false;
   }
 
@@ -163,9 +193,43 @@ export class M3EMealieCookingDialog extends LitElement {
     if (next > this._timerInitialSec || this._timerInitialSec === 0) {
       this._timerInitialSec = next;
     }
+    this._timerProgress =
+      this._timerInitialSec > 0 ? Math.max(0, Math.min(100, (next / this._timerInitialSec) * 100)) : 0;
     this._timerFinished = false;
+    if (this._timerRunning) {
+      this._timerEndMs = performance.now() + next * 1000;
+    }
     if (next === 0) this._stopTimerInterval();
   }
+
+  private _startTimerLoop(): void {
+    this._timerFinished = false;
+    this._timerRunning = true;
+    this._timerEndMs = performance.now() + this._timerRemainingSec * 1000;
+    this._tickTimer();
+  }
+
+  private _tickTimer = (): void => {
+    if (!this._timerRunning) return;
+    const remMs = Math.max(0, this._timerEndMs - performance.now());
+    const remSec = Math.ceil(remMs / 1000);
+    if (remSec !== this._timerRemainingSec) {
+      this._timerRemainingSec = remSec;
+    }
+    this._timerProgress =
+      this._timerInitialSec > 0
+        ? Math.max(0, Math.min(100, (remMs / (this._timerInitialSec * 1000)) * 100))
+        : 0;
+    if (remMs <= 0) {
+      this._timerRemainingSec = 0;
+      this._timerProgress = 0;
+      this._stopTimerInterval();
+      this._timerFinished = true;
+      playSoftTimerChime();
+      return;
+    }
+    this._timerRaf = window.requestAnimationFrame(this._tickTimer);
+  };
 
   private _toggleTimer(): void {
     if (this._timerRunning) {
@@ -175,32 +239,31 @@ export class M3EMealieCookingDialog extends LitElement {
     if (this._timerRemainingSec <= 0) {
       this._timerInitialSec = 60;
       this._timerRemainingSec = 60;
+      this._timerProgress = 100;
     }
-    this._timerFinished = false;
-    this._timerRunning = true;
-    this._timerInterval = window.setInterval(() => {
-      if (this._timerRemainingSec <= 1) {
-        this._timerRemainingSec = 0;
-        this._stopTimerInterval();
-        this._timerFinished = true;
-        playSoftTimerChime();
-      } else {
-        this._timerRemainingSec -= 1;
-      }
-    }, 1000);
+    this._startTimerLoop();
   }
 
   private _resetTimer(): void {
     this._stopTimerInterval();
     this._timerRemainingSec = this._timerInitialSec;
+    this._timerProgress = this._timerInitialSec > 0 ? 100 : 0;
+    this._timerFinished = false;
+  }
+
+  private _clearTimer(): void {
+    this._stopTimerInterval();
+    this._timerInitialSec = 0;
+    this._timerRemainingSec = 0;
+    this._timerProgress = 0;
     this._timerFinished = false;
   }
 
   private _stopTimerInterval(): void {
     this._timerRunning = false;
-    if (this._timerInterval !== null) {
-      window.clearInterval(this._timerInterval);
-      this._timerInterval = null;
+    if (this._timerRaf !== null) {
+      window.cancelAnimationFrame(this._timerRaf);
+      this._timerRaf = null;
     }
   }
 
@@ -300,14 +363,6 @@ export class M3EMealieCookingDialog extends LitElement {
             : it
               ? 'Modalità cucina'
               : 'Cooking mode'}
-          .defaultActions=${[
-            {
-              id: 'step-pill',
-              shape: 'pill_text',
-              label: `${this._stepIdx + 1} / ${totalSteps}`,
-              tap_action: { action: 'none' },
-            },
-          ]}
           @m3e-close=${this._requestClose}
         ></m3e-popup-header>
 
@@ -368,26 +423,67 @@ export class M3EMealieCookingDialog extends LitElement {
                 `
               : nothing}
 
-            <!-- Integrated Step Timer with <m3e-dynamic-icon icon="timer"> -->
+            <!-- Integrated Step Timer with Native M3E <m3e-circular-progress> & Play/Pause Morph -->
             <section class="cook-timer-section ${this._timerFinished ? 'is-finished' : ''}">
-              <div class="cook-timer-head">
-                <div class="cook-timer-title-wrap">
+              <div class="cook-timer-main">
+                <div class="cook-timer-ring-wrap">
+                  <m3e-circular-progress
+                    class="cook-timer-ring"
+                    .value=${this._timerProgress}
+                    .max=${100}
+                    .size=${64}
+                    .strokeWidth=${5}
+                    .continuous=${this._timerRunning}
+                  ></m3e-circular-progress>
                   <m3e-dynamic-icon
                     class="cook-timer-dyn"
                     icon="timer"
                     .level=${timerLevel}
                   ></m3e-dynamic-icon>
+                </div>
+
+                <div class="cook-timer-meta">
                   <span class="cook-timer-label">
                     ${this._timerFinished
                       ? it
                         ? 'Timer terminato!'
                         : 'Timer finished!'
-                      : 'Timer'}
+                      : this.initialTimer?.label || 'Timer'}
+                  </span>
+                  <span class="cook-timer-display">
+                    ${formatCookCountdown(this._timerRemainingSec)}
                   </span>
                 </div>
-                <span class="cook-timer-display">
-                  ${formatCookCountdown(this._timerRemainingSec)}
-                </span>
+
+                <button
+                  type="button"
+                  class="cook-play-morph ${this._timerRunning ? 'is-running' : 'is-paused'}"
+                  aria-label=${this._timerRunning
+                    ? it
+                      ? 'Pausa timer'
+                      : 'Pause timer'
+                    : it
+                      ? 'Avvia timer'
+                      : 'Start timer'}
+                  aria-pressed=${String(this._timerRunning)}
+                  @pointerdown=${m3ePress}
+                  @click=${() => this._toggleTimer()}
+                >
+                  <svg
+                    class="play-pause-svg ${this._timerRunning ? 'is-playing' : 'is-paused'}"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path
+                      class="pp-half is-left"
+                      d=${this._timerRunning ? PAUSE_LEFT_D : PLAY_LEFT_D}
+                    ></path>
+                    <path
+                      class="pp-half is-right"
+                      d=${this._timerRunning ? PAUSE_RIGHT_D : PLAY_RIGHT_D}
+                    ></path>
+                  </svg>
+                </button>
               </div>
 
               ${detectedDurations.length > 0
@@ -410,10 +506,10 @@ export class M3EMealieCookingDialog extends LitElement {
                   `
                 : nothing}
 
-              <div class="cook-timer-controls">
+              <div class="cook-timer-controls m3e-connected-group">
                 <button
                   type="button"
-                  class="cook-conn-btn is-left"
+                  class="cook-conn-btn m3e-connected-btn is-left"
                   @pointerdown=${m3ePress}
                   @click=${() => this._adjustTimer(-60)}
                 >
@@ -421,7 +517,7 @@ export class M3EMealieCookingDialog extends LitElement {
                 </button>
                 <button
                   type="button"
-                  class="cook-conn-btn is-mid"
+                  class="cook-conn-btn m3e-connected-btn is-mid"
                   @pointerdown=${m3ePress}
                   @click=${() => this._adjustTimer(60)}
                 >
@@ -429,29 +525,23 @@ export class M3EMealieCookingDialog extends LitElement {
                 </button>
                 <button
                   type="button"
-                  class="cook-conn-btn is-mid is-icon"
+                  class="cook-conn-btn m3e-connected-btn is-mid"
                   aria-label="Reset"
                   @pointerdown=${m3ePress}
                   @click=${() => this._resetTimer()}
                 >
                   <ha-icon icon="mdi:restart"></ha-icon>
+                  <span>Reset</span>
                 </button>
                 <button
                   type="button"
-                  class="cook-conn-btn is-right is-toggle ${this._timerRunning ? 'is-running' : ''}"
+                  class="cook-conn-btn m3e-connected-btn is-right is-clear"
+                  aria-label=${it ? 'Azzera timer' : 'Clear timer'}
+                  ?disabled=${this._timerRemainingSec === 0 && this._timerInitialSec === 0}
                   @pointerdown=${m3ePress}
-                  @click=${() => this._toggleTimer()}
+                  @click=${() => this._clearTimer()}
                 >
-                  <ha-icon icon=${this._timerRunning ? 'mdi:pause' : 'mdi:play'}></ha-icon>
-                  <span>
-                    ${this._timerRunning
-                      ? it
-                        ? 'Pausa'
-                        : 'Pause'
-                      : it
-                        ? 'Avvia timer'
-                        : 'Start timer'}
-                  </span>
+                  <ha-icon icon="mdi:close"></ha-icon>
                 </button>
               </div>
             </section>
@@ -586,6 +676,7 @@ export class M3EMealieCookingDialog extends LitElement {
 
   static override styles = [
     m3eBaseStyles,
+    m3ePrimitivesStyles,
     m3eCollapsibleStyles,
     css`
       :host {
@@ -708,38 +799,93 @@ export class M3EMealieCookingDialog extends LitElement {
         background: var(--md-sys-color-tertiary-container, #5a3d5a);
       }
 
-      .cook-timer-head {
+      .cook-timer-main {
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        gap: 12px;
+        gap: 14px;
       }
 
-      .cook-timer-title-wrap {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
+      .cook-timer-ring-wrap {
+        position: relative;
+        width: 64px;
+        height: 64px;
+        flex-shrink: 0;
+        display: grid;
+        place-items: center;
         color: var(--md-sys-color-primary, #a8c7fa);
       }
 
       .cook-timer-dyn {
+        position: absolute;
         width: 24px;
         height: 24px;
         --mdc-icon-size: 24px;
+        pointer-events: none;
+      }
+
+      .cook-timer-meta {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
       }
 
       .cook-timer-label {
-        font-size: 14px;
+        font-size: 13px;
         font-weight: 600;
-        color: var(--md-sys-color-on-surface, #e3e2e6);
+        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
       }
 
       .cook-timer-display {
         font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-        font-size: 24px;
+        font-size: 26px;
+        line-height: 30px;
         font-weight: 600;
         font-variant-numeric: tabular-nums;
         color: var(--md-sys-color-on-surface, #e3e2e6);
+      }
+
+      /* Classic M3E Play/Pause Morph FAB: Paused = Circle (50%), Running = Squircle (16px) */
+      .cook-play-morph {
+        appearance: none;
+        border: 0;
+        width: 56px;
+        height: 56px;
+        flex-shrink: 0;
+        border-radius: 50%;
+        background: var(--md-sys-color-primary, #a8c7fa);
+        color: var(--md-sys-color-on-primary, #062e6f);
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        transition:
+          border-radius 320ms cubic-bezier(0.34, 1.56, 0.64, 1),
+          background-color 180ms cubic-bezier(0.2, 0, 0, 1);
+      }
+
+      .cook-play-morph.is-running {
+        border-radius: 16px;
+        background: var(--md-sys-color-primary-container, #38497e);
+        color: var(--md-sys-color-on-primary-container, #dbe1ff);
+      }
+
+      .play-pause-svg {
+        width: 24px;
+        height: 24px;
+        fill: currentColor;
+      }
+
+      .play-pause-svg .pp-half {
+        transition: d 260ms cubic-bezier(0.2, 0, 0, 1);
+      }
+
+      .play-pause-svg.is-playing .pp-half.is-left {
+        d: path('M 6.5 5.5 L 10.2 5.5 L 10.2 18.5 L 6.5 18.5 Z');
+      }
+
+      .play-pause-svg.is-playing .pp-half.is-right {
+        d: path('M 13.8 5.5 L 17.5 5.5 L 17.5 18.5 L 13.8 18.5 Z');
       }
 
       .cook-detected-row {
@@ -767,17 +913,16 @@ export class M3EMealieCookingDialog extends LitElement {
       }
 
       .cook-timer-controls {
-        display: flex;
-        align-items: center;
-        gap: 2px;
         width: 100%;
       }
 
       .cook-conn-btn {
         appearance: none;
         border: 0;
+        flex: 1 1 0;
         min-height: 44px;
         padding: 0 12px;
+        --m3e-connected-outer-radius: 22px;
         background: var(--md-sys-color-surface-container-high, #29292f);
         color: var(--md-sys-color-on-surface, #e3e2e6);
         font: inherit;
@@ -788,27 +933,16 @@ export class M3EMealieCookingDialog extends LitElement {
         justify-content: center;
         gap: 6px;
         cursor: pointer;
-        border-radius: 6px;
         --mdc-icon-size: 18px;
       }
 
-      .cook-conn-btn.is-left {
-        border-radius: 9999px 6px 6px 9999px;
+      .cook-conn-btn.is-clear {
+        flex: 0 0 48px;
       }
 
-      .cook-conn-btn.is-right {
-        border-radius: 6px 9999px 9999px 6px;
-      }
-
-      .cook-conn-btn.is-toggle {
-        flex: 1 1 auto;
-        background: var(--md-sys-color-secondary-container, #3a485b);
-        color: var(--md-sys-color-on-secondary-container, #d7e3f7);
-      }
-
-      .cook-conn-btn.is-toggle.is-running {
-        background: var(--md-sys-color-primary, #a8c7fa);
-        color: var(--md-sys-color-on-primary, #062e6f);
+      .cook-conn-btn:disabled {
+        opacity: 0.38;
+        cursor: default;
       }
 
       /* Servings Connected Stepper */
@@ -1002,7 +1136,9 @@ export class M3EMealieCookingDialog extends LitElement {
       }
 
       @media (prefers-reduced-motion: reduce) {
-        .cook-progress-fill {
+        .cook-progress-fill,
+        .cook-play-morph,
+        .play-pause-svg .pp-half {
           transition: none;
         }
       }
