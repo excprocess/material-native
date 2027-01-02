@@ -12,7 +12,6 @@ import {
   findCameraEventEntities,
   formatClockTime,
   formatRelativeAge,
-  formatShortDuration,
   getCameraSnapshotUrl,
   isCameraUnavailable,
   type CameraTimelineSegment,
@@ -242,6 +241,85 @@ export class M3ECameraPopup extends LitElement {
     return out.slice(0, 8);
   }
 
+  private _buildVerticalHistoryBars(segments: CameraTimelineSegment[]): {
+    windowStartMs: number;
+    windowEndMs: number;
+    trackHeightPx: number;
+    bands: Array<{
+      id: string;
+      label: string;
+      startMs: number;
+      endMs: number;
+      topPx: number;
+      heightPx: number;
+      labelTopPx: number;
+    }>;
+  } {
+    const [y, m, d] = this._selectedDateKey.split('-').map(Number);
+    const dayStart = new Date(y, (m || 1) - 1, d || 1, 0, 0, 0, 0);
+    const now = new Date();
+    const isToday =
+      dayStart.getFullYear() === now.getFullYear() &&
+      dayStart.getMonth() === now.getMonth() &&
+      dayStart.getDate() === now.getDate();
+    const dayEnd = isToday
+      ? now
+      : new Date(y, (m || 1) - 1, d || 1, 23, 59, 59, 999);
+    const windowStartMs = dayStart.getTime();
+    const windowEndMs = Math.max(windowStartMs + 60_000, dayEnd.getTime());
+    const spanMs = windowEndMs - windowStartMs;
+
+    // Keep only active motion/detection/state segments (neutral track represents idle/clear).
+    const active = segments
+      .filter((s) => s.kind !== 'muted')
+      .map((s) => ({
+        id: s.id,
+        label: s.label,
+        startMs: Math.max(windowStartMs, Math.min(windowEndMs, s.startMs)),
+        endMs: Math.max(windowStartMs, Math.min(windowEndMs, s.endMs)),
+      }))
+      .sort((a, b) => a.startMs - b.startMs || b.endMs - a.endMs);
+
+    // Merge overlapping or contiguous duplicate segments before rendering.
+    const merged: Array<{ id: string; label: string; startMs: number; endMs: number }> = [];
+    for (const seg of active) {
+      const prev = merged[merged.length - 1];
+      if (prev && seg.startMs <= prev.endMs + 1000 && prev.label === seg.label) {
+        prev.endMs = Math.max(prev.endMs, seg.endMs);
+      } else if (prev && seg.startMs <= prev.endMs && prev.startMs === seg.startMs && prev.endMs === seg.endMs) {
+        continue;
+      } else {
+        merged.push({ ...seg });
+      }
+    }
+
+    const baseTrackPx = this._compactDensity ? 220 : 280;
+    const minLabelGap = 22;
+    let prevLabelTop = -Infinity;
+
+    const bands = merged.map((seg) => {
+      const startRatio = Math.max(0, Math.min(1, (seg.startMs - windowStartMs) / spanMs));
+      const endRatio = Math.max(startRatio, Math.min(1, (seg.endMs - windowStartMs) / spanMs));
+      const topPx = Math.round(startRatio * baseTrackPx);
+      const heightPx = Math.max(4, Math.round((endRatio - startRatio) * baseTrackPx));
+      const rawLabelTop = Math.max(0, topPx - 2);
+      const labelTopPx =
+        prevLabelTop === -Infinity ? rawLabelTop : Math.max(rawLabelTop, prevLabelTop + minLabelGap);
+      prevLabelTop = labelTopPx;
+      return {
+        ...seg,
+        topPx,
+        heightPx,
+        labelTopPx,
+      };
+    });
+
+    const lastLabelBottom = bands.length > 0 ? bands[bands.length - 1].labelTopPx + 22 : 0;
+    const trackHeightPx = Math.max(baseTrackPx, lastLabelBottom + 4);
+
+    return { windowStartMs, windowEndMs, trackHeightPx, bands };
+  }
+
   protected override render() {
     const it = this._locale === 'it';
     const lang = this.hass?.language || (it ? 'it-IT' : 'en-US');
@@ -458,73 +536,62 @@ export class M3ECameraPopup extends LitElement {
                           ? html`<div class="cam-empty">
                               ${it ? 'Caricamento cronologia…' : 'Loading timeline…'}
                             </div>`
-                          : visibleSegments.length === 0
-                            ? html`<div class="cam-empty">
-                                <ha-icon icon="mdi:timeline-clock-outline"></ha-icon>
-                                <span>
-                                  ${this._detectionsOnly
-                                    ? it
-                                      ? 'Nessun rilevamento in questo giorno'
-                                      : 'No detections on this day'
-                                    : it
-                                      ? 'Nessun evento registrato'
-                                      : 'No recorded events'}
-                                </span>
-                              </div>`
-                            : visibleSegments.map((seg, idx) => {
-                                const isSelected = this._selectedSegId === seg.id;
-                                const isFirst = idx === 0;
-                                const isLast = idx === visibleSegments.length - 1;
-                                return html`
-                                  <button
-                                    type="button"
-                                    class="cam-tl-row ${isSelected ? 'is-selected' : ''} is-kind-${seg.kind}"
-                                    data-segment-id=${seg.id}
-                                    aria-expanded=${String(isSelected)}
-                                    @pointerdown=${m3ePress}
-                                    @click=${() => {
-                                      this._selectedSegId = isSelected ? null : seg.id;
-                                    }}
-                                  >
-                                    <span class="cam-tl-time">
-                                      ${formatClockTime(seg.startMs, lang)}
-                                    </span>
-
-                                    <span
-                                      class="cam-tl-rail ${isFirst ? 'is-first' : ''} ${isLast ? 'is-last' : ''}"
-                                      aria-hidden="true"
-                                    >
-                                      ${!isFirst
-                                        ? html`<span class="cam-tl-line is-top"></span>`
-                                        : nothing}
-                                      ${!isLast
-                                        ? html`<span class="cam-tl-line is-bottom"></span>`
-                                        : nothing}
-                                      <span
-                                        class="cam-tl-node ${isSelected ? 'is-selected' : ''}"
-                                        style="background: ${seg.color}"
-                                      ></span>
-                                    </span>
-
-                                    <span class="cam-tl-card ${isSelected ? 'is-selected' : ''}">
-                                      <span class="cam-tl-head">
-                                        <span class="cam-tl-label">${seg.label}</span>
-                                        <span class="cam-tl-dur">
-                                          ${formatShortDuration(seg.durationMs)}
-                                        </span>
-                                      </span>
-                                      <span class="m3e-collapsible ${isSelected ? 'is-open' : ''}">
-                                        <span class="m3e-collapsible-inner">
-                                          <span class="cam-tl-detail">
-                                            ${formatClockTime(seg.startMs, lang)} –
-                                            ${formatClockTime(seg.endMs, lang)} · ${seg.sourceName}
+                          : (() => {
+                              const barData = this._buildVerticalHistoryBars(visibleSegments);
+                              if (barData.bands.length === 0) {
+                                return html`<div class="cam-empty">
+                                  <ha-icon icon="mdi:timeline-clock-outline"></ha-icon>
+                                  <span>
+                                    ${this._detectionsOnly
+                                      ? it
+                                        ? 'Nessun rilevamento in questo giorno'
+                                        : 'No detections on this day'
+                                      : it
+                                        ? 'Nessun evento registrato'
+                                        : 'No recorded events'}
+                                  </span>
+                                </div>`;
+                              }
+                              return html`
+                                <div
+                                  class="cam-hbar-wrap"
+                                  style="height:${barData.trackHeightPx}px"
+                                >
+                                  <div class="cam-hbar-track" aria-hidden="true">
+                                    ${barData.bands.map((b) => {
+                                      const isSelected = this._selectedSegId === b.id;
+                                      return html`<span
+                                        class="cam-hbar-band ${isSelected ? 'is-selected' : ''}"
+                                        data-segment-id=${b.id}
+                                        style="top:${b.topPx}px;height:${b.heightPx}px"
+                                      ></span>`;
+                                    })}
+                                  </div>
+                                  <div class="cam-hbar-labels">
+                                    ${barData.bands.map((b) => {
+                                      const isSelected = this._selectedSegId === b.id;
+                                      return html`
+                                        <button
+                                          type="button"
+                                          class="cam-hbar-label-row ${isSelected ? 'is-selected' : ''}"
+                                          data-segment-id=${b.id}
+                                          style="top:${b.labelTopPx}px"
+                                          @pointerdown=${m3ePress}
+                                          @click=${() => {
+                                            this._selectedSegId = isSelected ? null : b.id;
+                                          }}
+                                        >
+                                          <span class="cam-hbar-state">${b.label}</span>
+                                          <span class="cam-hbar-time">
+                                            ${formatClockTime(b.startMs, lang)}
                                           </span>
-                                        </span>
-                                      </span>
-                                    </span>
-                                  </button>
-                                `;
-                              })}
+                                        </button>
+                                      `;
+                                    })}
+                                  </div>
+                                </div>
+                              `;
+                            })()}
                       </div>
                     `
                   : nothing}
@@ -849,130 +916,80 @@ export class M3ECameraPopup extends LitElement {
         --mdc-icon-size: 24px;
       }
 
-      .cam-tl-row {
+      /* Vertical History Bar (HA history bar rotated 90 deg) */
+      .cam-hbar-wrap {
+        position: relative;
+        display: flex;
+        align-items: stretch;
+        gap: 14px;
+        padding: 6px 4px;
+        box-sizing: border-box;
+        flex-shrink: 0;
+      }
+
+      .cam-hbar-track {
+        position: relative;
+        width: 16px;
+        min-width: 16px;
+        height: 100%;
+        border-radius: 8px;
+        background: var(--md-sys-color-surface-container-highest, #343438);
+        overflow: hidden;
+        flex-shrink: 0;
+      }
+
+      .cam-hbar-band {
+        position: absolute;
+        left: 0;
+        right: 0;
+        min-height: 4px;
+        border-radius: 4px;
+        background: var(--md-sys-color-primary, #a8c7fa);
+        transition: opacity 160ms cubic-bezier(0.2, 0, 0, 1);
+      }
+
+      .cam-hbar-band.is-selected {
+        box-shadow: inset 0 0 0 2px var(--md-sys-color-on-primary, #062e6f);
+      }
+
+      .cam-hbar-labels {
+        position: relative;
+        flex: 1 1 auto;
+        min-width: 0;
+        height: 100%;
+      }
+
+      .cam-hbar-label-row {
+        position: absolute;
+        left: 0;
+        right: 0;
         appearance: none;
         border: 0;
         background: transparent;
         color: var(--md-sys-color-on-surface, #e3e2e6);
-        width: 100%;
-        display: grid;
-        grid-template-columns: 44px 24px minmax(0, 1fr);
-        align-items: stretch;
-        gap: 8px;
-        padding: 0;
-        border-radius: 0;
-        text-align: left;
-        font: inherit;
-        cursor: pointer;
-      }
-
-      .cam-tl-time {
-        font-size: 12px;
-        font-weight: 500;
-        font-variant-numeric: tabular-nums;
-        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
-        padding-top: 15px;
-        text-align: right;
-        line-height: 16px;
-      }
-
-      .cam-timeline-list.is-compact .cam-tl-time {
-        padding-top: 10px;
-      }
-
-      /* Continuous vertical M3E rail — transparent background (zero black boxes) */
-      .cam-tl-rail {
-        position: relative;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        align-self: stretch;
-        width: 24px;
-        background: transparent;
-        padding-top: 17px;
-      }
-
-      .cam-timeline-list.is-compact .cam-tl-rail {
-        padding-top: 12px;
-      }
-
-      .cam-tl-line {
-        position: absolute;
-        left: 50%;
-        width: 2px;
-        transform: translateX(-50%);
-        background: var(--md-sys-color-outline-variant, #44474e);
-        pointer-events: none;
-      }
-
-      .cam-tl-line.is-top {
-        top: 0;
-        height: 23px;
-      }
-
-      .cam-tl-line.is-bottom {
-        top: 23px;
-        bottom: 0;
-      }
-
-      .cam-timeline-list.is-compact .cam-tl-line.is-top {
-        height: 18px;
-      }
-
-      .cam-timeline-list.is-compact .cam-tl-line.is-bottom {
-        top: 18px;
-      }
-
-      .cam-tl-node {
-        position: relative;
-        z-index: 1;
-        width: 12px;
-        height: 12px;
-        border-radius: 9999px;
-        flex-shrink: 0;
-        box-shadow: 0 0 0 3px var(--md-sys-color-surface, #131316);
-        transition:
-          transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1),
-          box-shadow 220ms cubic-bezier(0.2, 0, 0, 1);
-      }
-
-      .cam-tl-node.is-selected {
-        transform: scale(1.25);
-        box-shadow:
-          0 0 0 3px var(--md-sys-color-surface, #131316),
-          0 0 0 6px color-mix(in srgb, var(--md-sys-color-primary, #a8c7fa) 32%, transparent);
-      }
-
-      .cam-tl-card {
-        display: flex;
-        flex-direction: column;
-        padding: 11px 12px;
-        margin: 3px 0;
-        border-radius: 16px;
-        background: transparent;
-        min-width: 0;
-        transition: background-color 180ms cubic-bezier(0.2, 0, 0, 1);
-      }
-
-      .cam-timeline-list.is-compact .cam-tl-card {
-        padding: 6px 10px;
-        margin: 2px 0;
-      }
-
-      .cam-tl-card.is-selected {
-        background: var(--md-sys-color-surface-container-high, #282a2f);
-      }
-
-      .cam-tl-head {
         display: flex;
         align-items: baseline;
         justify-content: space-between;
-        gap: 8px;
-        min-width: 0;
+        gap: 10px;
+        height: 20px;
+        padding: 0 8px;
+        border-radius: 8px;
+        text-align: left;
+        font: inherit;
+        cursor: pointer;
+        transition: background-color 160ms cubic-bezier(0.2, 0, 0, 1);
       }
 
-      .cam-tl-label {
-        font-size: 14px;
+      .cam-hbar-label-row:hover {
+        background: color-mix(in srgb, var(--md-sys-color-on-surface, #e3e2e6) 8%, transparent);
+      }
+
+      .cam-hbar-label-row.is-selected {
+        background: var(--md-sys-color-surface-container-high, #282a2f);
+      }
+
+      .cam-hbar-state {
+        font-size: 13px;
         font-weight: 500;
         line-height: 20px;
         overflow: hidden;
@@ -980,37 +997,20 @@ export class M3ECameraPopup extends LitElement {
         white-space: nowrap;
       }
 
-      .cam-tl-detail {
-        display: block;
-        padding-top: 4px;
+      .cam-hbar-time {
         font-size: 12px;
-        line-height: 16px;
+        font-weight: 500;
+        line-height: 20px;
+        font-variant-numeric: tabular-nums;
         color: var(--md-sys-color-on-surface-variant, #c4c6d0);
+        flex-shrink: 0;
       }
 
       @media (prefers-reduced-motion: reduce) {
-        .cam-tl-node,
-        .cam-tl-card {
+        .cam-hbar-band,
+        .cam-hbar-label-row {
           transition: none;
         }
-      }
-
-      .cam-tl-row.is-kind-muted .cam-tl-label {
-        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
-      }
-
-      .cam-tl-detail {
-        font-size: 11px;
-        font-variant-numeric: tabular-nums;
-        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
-      }
-
-      .cam-tl-dur {
-        font-size: 12px;
-        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-        font-variant-numeric: tabular-nums;
-        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
-        white-space: nowrap;
       }
 
       .cam-related-entities {

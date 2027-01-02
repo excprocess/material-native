@@ -48,6 +48,7 @@ import { normalizeCardStyle } from '../utils/status-popup-shared';
 import '../components/m3e-loading-indicator';
 import '../components/m3e-custom-popup';
 import '../components/m3e-lock-popup';
+import { openM3EDatePicker } from '../utils/datetime-pickers';
 import '../components/m3e-sub-sheet';
 import '../components/m3e-dialog';
 import type { M3EDialog, M3EDialogArchetype } from '../components/m3e-dialog';
@@ -1790,17 +1791,24 @@ export class M3EStatusCard extends LitElement {
       <div class="dt-popup-body">
         ${hasDate
           ? html`
-              <label class="dt-date-group">
+              <div class="dt-date-group">
                 <span class="dt-date-label">${isIt ? 'Data' : 'Date'}</span>
-                <input
-                  type="date"
+                <button
+                  type="button"
                   class="dt-date-input"
-                  .value=${this._dtDate}
-                  @input=${(e: Event) => {
-                    this._dtDate = (e.target as HTMLInputElement).value;
+                  aria-label=${isIt ? 'Scegli data' : 'Pick date'}
+                  @click=${async () => {
+                    const picked = await openM3EDatePicker({
+                      value: this._dtDate || undefined,
+                      locale: isIt ? 'it' : 'en',
+                    });
+                    if (picked) this._dtDate = picked;
                   }}
-                />
-              </label>
+                >
+                  <span>${this._dtDate || (isIt ? 'Seleziona data' : 'Select date')}</span>
+                  <ha-icon icon="mdi:calendar-outline" style="--mdc-icon-size:18px;margin-left:auto;opacity:0.75;"></ha-icon>
+                </button>
+              </div>
             `
           : nothing}
         ${hasTime

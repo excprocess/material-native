@@ -17,6 +17,7 @@ import {
 import type { M3EPlantPopup } from '../components/m3e-plant-popup';
 import '../components/m3e-plant-popup';
 import '../components/m3e-confirm-dialog';
+import { openM3EDatePicker } from '../utils/datetime-pickers';
 
 export type PlantCareKind = 'water' | 'fertilize' | 'repot' | 'prune' | 'task';
 
@@ -1118,16 +1119,22 @@ export class M3EPlantCard extends LitElement {
                 >
                   ${isIt ? 'Salta' : 'Skip'}
                 </button>
-                <input
-                  type="date"
+                <button
+                  type="button"
                   class="snooze-date"
-                  .value=${defaultDate}
                   aria-label=${isIt ? 'Scegli data' : 'Pick date'}
-                  @change=${(e: Event) => {
-                    const val = (e.target as HTMLInputElement).value;
-                    if (val) void this._applySnooze(task, val);
+                  @pointerdown=${m3ePress}
+                  @click=${async () => {
+                    const picked = await openM3EDatePicker({
+                      value: defaultDate,
+                      locale: isIt ? 'it' : 'en',
+                    });
+                    if (picked) void this._applySnooze(task, picked);
                   }}
-                />
+                >
+                  <ha-icon icon="mdi:calendar-outline"></ha-icon>
+                  <span>${defaultDate}</span>
+                </button>
               </div>
             `
           : nothing}
@@ -1927,14 +1934,21 @@ export class M3EPlantCard extends LitElement {
       }
 
       .snooze-date {
+        appearance: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
         height: 26px;
-        padding: 0 7px;
+        padding: 0 8px;
         border-radius: 8px;
         border: 1px solid var(--md-sys-color-outline-variant);
         background: var(--md-sys-color-surface);
         color: var(--md-sys-color-on-surface);
         font: inherit;
         font-size: 11px;
+        font-variant-numeric: tabular-nums;
+        cursor: pointer;
+        --mdc-icon-size: 13px;
       }
 
       /* Footers & Empty State */

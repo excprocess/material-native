@@ -257,43 +257,32 @@ for (const vp of [
       await popup.updateComplete;
       const streamStateAfterRetry = popup.streamState;
 
-      // Timeline checks: continuous vertical line, X-axis alignment, zero black box, m3e-collapsible expansion
-      const tlRows = Array.from(psr.querySelectorAll('.cam-tl-row')) as HTMLButtonElement[];
-      const allRowsBefore = tlRows.length;
-      const firstRow = tlRows[0];
-      const railBgBefore = getComputedStyle(firstRow.querySelector('.cam-tl-rail')!).backgroundColor;
-      const firstHasTopLine = Boolean(firstRow.querySelector('.cam-tl-line.is-top'));
-      const lastHasBottomLine = Boolean(tlRows[tlRows.length - 1].querySelector('.cam-tl-line.is-bottom'));
+      // Vertical History Bar checks: single 16px track, filled active bands >= 4px, labels with >= 22px spacing & no duration/sensor clutter
+      const trackEl = psr.querySelector('.cam-hbar-track') as HTMLElement | null;
+      const trackWidth = Math.round(trackEl?.getBoundingClientRect().width ?? 0);
+      const bands = Array.from(psr.querySelectorAll('.cam-hbar-band')) as HTMLElement[];
+      const labelRows = Array.from(psr.querySelectorAll('.cam-hbar-label-row')) as HTMLButtonElement[];
+      const allBandsBefore = bands.length;
+      const minBandHeight = bands.length > 0
+        ? Math.min(...bands.map((b) => b.getBoundingClientRect().height))
+        : 0;
+      let minLabelGap = Infinity;
+      for (let i = 1; i < labelRows.length; i++) {
+        const prevTop = labelRows[i - 1].getBoundingClientRect().top;
+        const curTop = labelRows[i].getBoundingClientRect().top;
+        minLabelGap = Math.min(minLabelGap, curTop - prevTop);
+      }
+      const hasLegacyDots = Boolean(psr.querySelector('.cam-tl-node, .cam-tl-dur, .cam-tl-detail'));
 
-      const measureLineGapsAndAxis = () => {
-        const nodes = tlRows.map((r) => r.querySelector('.cam-tl-node')!.getBoundingClientRect());
-        const baseCx = nodes[0].left + nodes[0].width / 2;
-        const maxAxisDrift = Math.max(
-          ...nodes.map((n) => Math.abs(n.left + n.width / 2 - baseCx)),
-        );
-        let maxLineGap = 0;
-        for (let i = 0; i < tlRows.length - 1; i++) {
-          const bot = tlRows[i].querySelector('.cam-tl-line.is-bottom')!.getBoundingClientRect();
-          const top = tlRows[i + 1].querySelector('.cam-tl-line.is-top')!.getBoundingClientRect();
-          maxLineGap = Math.max(maxLineGap, Math.abs(top.top - bot.bottom));
-        }
-        return { maxAxisDrift, maxLineGap };
-      };
-      const beforeMetrics = measureLineGapsAndAxis();
-
-      firstRow.click();
+      labelRows[0]?.click();
       await popup.updateComplete;
-      await new Promise((r) => setTimeout(r, 320));
-      const railBgAfter = getComputedStyle(firstRow.querySelector('.cam-tl-rail')!).backgroundColor;
-      const expandedCollapsible = Boolean(firstRow.querySelector('.m3e-collapsible.is-open'));
-      const selectedNodeHasClass = Boolean(firstRow.querySelector('.cam-tl-node.is-selected'));
-      const afterMetrics = measureLineGapsAndAxis();
+      const selectedBandHasClass = Boolean(psr.querySelector('.cam-hbar-band.is-selected'));
 
-      // Filter: Solo rilevamenti removes idle/camera states
+      // Filter: Solo rilevamenti keeps only detections (2)
       const detBtn = psr.querySelector('button[aria-label="Solo rilevamenti"]') as HTMLButtonElement;
       detBtn.click();
       await popup.updateComplete;
-      const detRowsAfter = psr.querySelectorAll('.cam-tl-row').length;
+      const detBandsAfter = psr.querySelectorAll('.cam-hbar-band').length;
       const hdrTopAfterTimeline = Math.round(hdr.getBoundingClientRect().top);
 
       // Single-column collapse when showTimeline = false
@@ -328,18 +317,13 @@ for (const vp of [
         loadingHasPetal,
         unavailHasRetry,
         streamStateAfterRetry,
-        allRowsBefore,
-        railBgBefore,
-        railBgAfter,
-        firstHasTopLine,
-        lastHasBottomLine,
-        beforeAxisDrift: beforeMetrics.maxAxisDrift,
-        beforeLineGap: beforeMetrics.maxLineGap,
-        afterAxisDrift: afterMetrics.maxAxisDrift,
-        afterLineGap: afterMetrics.maxLineGap,
-        expandedCollapsible,
-        selectedNodeHasClass,
-        detRowsAfter,
+        trackWidth,
+        allBandsBefore,
+        minBandHeight,
+        minLabelGap: Number.isFinite(minLabelGap) ? Math.round(minLabelGap) : 22,
+        hasLegacyDots,
+        selectedBandHasClass,
+        detBandsAfter,
         collapsedArchetype,
         editorHasHeader,
         editorHasOptional,
@@ -362,18 +346,13 @@ for (const vp of [
     expect(res.unavailHasRetry).toBe(true);
     expect(res.streamStateAfterRetry).toBe('auto');
 
-    expect(res.allRowsBefore).toBe(5);
-    expect(res.detRowsAfter).toBe(2);
-    expect(res.railBgBefore).toBe('rgba(0, 0, 0, 0)');
-    expect(res.railBgAfter).toBe('rgba(0, 0, 0, 0)');
-    expect(res.firstHasTopLine).toBe(false);
-    expect(res.lastHasBottomLine).toBe(false);
-    expect(res.beforeAxisDrift).toBeLessThanOrEqual(1);
-    expect(res.beforeLineGap).toBeLessThanOrEqual(1);
-    expect(res.afterAxisDrift).toBeLessThanOrEqual(1);
-    expect(res.afterLineGap).toBeLessThanOrEqual(1);
-    expect(res.expandedCollapsible).toBe(true);
-    expect(res.selectedNodeHasClass).toBe(true);
+    expect(res.trackWidth).toBe(16);
+    expect(res.allBandsBefore).toBe(3);
+    expect(res.detBandsAfter).toBe(2);
+    expect(res.minBandHeight).toBeGreaterThanOrEqual(4);
+    expect(res.minLabelGap).toBeGreaterThanOrEqual(21);
+    expect(res.hasLegacyDots).toBe(false);
+    expect(res.selectedBandHasClass).toBe(true);
     expect(res.collapsedArchetype).toBe('single');
 
     expect(res.editorHasHeader).toBe(true);

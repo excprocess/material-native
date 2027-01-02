@@ -399,7 +399,7 @@ export class M3EMealieCookingDialog extends LitElement {
               (it ? 'Nessuna istruzione disponibile per questa ricetta.' : 'No instructions available.')}
             </div>
 
-            <!-- Step Navigation Bar (always visible in instructions column on desktop & mobile) -->
+            <!-- Step Navigation Bar (M3E Connected Button Group with state layers & morph) -->
             <div class="cook-step-nav" role="group" aria-label=${it ? 'Navigazione passi' : 'Step navigation'}>
               <button
                 type="button"
@@ -408,28 +408,32 @@ export class M3EMealieCookingDialog extends LitElement {
                 @pointerdown=${m3ePress}
                 @click=${() => this._goToStep(this._stepIdx - 1)}
               >
-                <ha-icon icon="mdi:arrow-left"></ha-icon>
-                <span>${it ? 'Precedente' : 'Previous'}</span>
+                <span class="cook-nav-inner">
+                  <ha-icon icon="mdi:arrow-left"></ha-icon>
+                  <span>${it ? 'Precedente' : 'Previous'}</span>
+                </span>
               </button>
               <button
                 type="button"
-                class="cook-nav-btn is-next"
+                class="cook-nav-btn is-next ${isLastStep ? 'is-finish' : ''}"
                 @pointerdown=${m3ePress}
                 @click=${() => {
                   if (isLastStep) this._requestClose();
                   else this._goToStep(this._stepIdx + 1);
                 }}
               >
-                <span>
-                  ${isLastStep
-                    ? it
-                      ? 'Termina'
-                      : 'Finish'
-                    : it
-                      ? 'Successivo'
-                      : 'Next'}
+                <span class="cook-nav-inner" data-state=${isLastStep ? 'finish' : 'next'}>
+                  <span>
+                    ${isLastStep
+                      ? it
+                        ? 'Termina'
+                        : 'Finish'
+                      : it
+                        ? 'Successivo'
+                        : 'Next'}
+                  </span>
+                  <ha-icon icon=${isLastStep ? 'mdi:check' : 'mdi:arrow-right'}></ha-icon>
                 </span>
-                <ha-icon icon=${isLastStep ? 'mdi:check' : 'mdi:arrow-right'}></ha-icon>
               </button>
             </div>
 
@@ -931,34 +935,98 @@ export class M3EMealieCookingDialog extends LitElement {
       }
 
       .cook-step-nav {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 8px;
+        display: flex;
+        align-items: stretch;
+        gap: 2px;
         width: 100%;
         padding-top: 4px;
       }
 
       .cook-nav-btn {
+        position: relative;
+        overflow: hidden;
         appearance: none;
         border: 0;
-        min-height: 46px;
+        flex: 1 1 0;
+        min-width: 0;
+        height: 48px;
         padding: 0 18px;
-        border-radius: 9999px;
+        border-radius: 8px;
         font: inherit;
         font-size: 14px;
         font-weight: 600;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 8px;
         cursor: pointer;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
         --mdc-icon-size: 18px;
+        transition:
+          border-radius 240ms cubic-bezier(0.2, 0, 0, 1),
+          background-color 200ms cubic-bezier(0.2, 0, 0, 1),
+          color 200ms cubic-bezier(0.2, 0, 0, 1),
+          opacity 200ms cubic-bezier(0.2, 0, 0, 1),
+          flex-grow 240ms cubic-bezier(0.2, 0, 0, 1),
+          transform 200ms cubic-bezier(0.2, 0, 0, 1);
+      }
+
+      .cook-nav-btn::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: currentColor;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 160ms cubic-bezier(0.2, 0, 0, 1);
+      }
+
+      .cook-nav-btn:hover:not(:disabled)::before {
+        opacity: 0.08;
+      }
+
+      .cook-nav-btn:active:not(:disabled)::before {
+        opacity: 0.14;
+      }
+
+      .cook-nav-btn:first-of-type {
+        border-radius: 24px 8px 8px 24px;
+      }
+
+      .cook-nav-btn:last-of-type {
+        border-radius: 8px 24px 24px 8px;
+      }
+
+      .cook-nav-btn:not(:disabled):active {
+        border-radius: 14px;
+        flex-grow: 1.08;
+        transform: scale(0.985);
+      }
+
+      .cook-nav-inner {
+        position: relative;
+        z-index: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        animation: cook-nav-swap 180ms cubic-bezier(0.2, 0, 0, 1);
+      }
+
+      @keyframes cook-nav-swap {
+        from {
+          opacity: 0.35;
+          transform: translateX(4px);
+        }
+        to {
+          opacity: 1;
+          transform: translateX(0);
+        }
       }
 
       .cook-nav-btn.is-prev {
         background: var(--md-sys-color-surface-container-high, #29292f);
         color: var(--md-sys-color-on-surface, #e3e2e6);
-        border: 1px solid var(--md-sys-color-outline-variant, #44474e);
       }
 
       .cook-nav-btn.is-prev:disabled {
@@ -969,6 +1037,11 @@ export class M3EMealieCookingDialog extends LitElement {
       .cook-nav-btn.is-next {
         background: var(--md-sys-color-primary, #a8c7fa);
         color: var(--md-sys-color-on-primary, #062e6f);
+      }
+
+      .cook-nav-btn.is-next.is-finish {
+        background: var(--md-sys-color-primary-container, #38497e);
+        color: var(--md-sys-color-on-primary-container, #dbe1ff);
       }
 
       .cook-conn-btn.is-suggested {

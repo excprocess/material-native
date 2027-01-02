@@ -9,6 +9,7 @@ import '../components/m3e-dialog';
 import '../components/m3e-popup-header';
 import '../components/m3e-checkbox';
 import '../components/m3e-confirm-dialog';
+import { openM3EDatePicker } from '../utils/datetime-pickers';
 
 // HA TodoEntityFeature bitmask
 const TODO_FEATURE_CREATE = 1;
@@ -1084,16 +1085,27 @@ export class M3ETodoCard extends LitElement {
                     </button>
                   </div>
                   <div class="due-input-row">
-                    <label class="m3-filled-field due-date-field">
+                    <button
+                      type="button"
+                      class="m3-filled-field due-date-field m3-picker-trigger"
+                      aria-label=${it ? 'Scadenza' : 'Due date'}
+                      @pointerdown=${m3ePress}
+                      @click=${async () => {
+                        const picked = await openM3EDatePicker({
+                          value: draft.dueDate || undefined,
+                          locale: it ? 'it' : 'en',
+                        });
+                        if (picked) {
+                          this._draft = { ...draft, dueDate: picked };
+                        }
+                      }}
+                    >
                       <span class="m3-field-label">${it ? 'Scadenza' : 'Due date'}</span>
-                      <input
-                        type="date"
-                        .value=${draft.dueDate}
-                        @change=${(e: Event) => {
-                          this._draft = { ...draft, dueDate: (e.target as HTMLInputElement).value };
-                        }}
-                      />
-                    </label>
+                      <span class="m3-picker-value ${draft.dueDate ? '' : 'is-placeholder'}">
+                        <span>${draft.dueDate || (it ? 'Seleziona data' : 'Select date')}</span>
+                        <ha-icon icon="mdi:calendar-outline"></ha-icon>
+                      </span>
+                    </button>
                     ${draft.dueDate
                       ? html`
                           <button
@@ -1660,6 +1672,32 @@ export class M3ETodoCard extends LitElement {
         font-weight: 500;
         color: var(--md-sys-color-on-surface, #e4e2e7);
         font-family: inherit;
+      }
+
+      .m3-picker-trigger {
+        appearance: none;
+        border: 0;
+        border-bottom: 1px solid var(--md-sys-color-on-surface-variant, #c5c6d1);
+        text-align: left;
+        cursor: pointer;
+        font-family: inherit;
+      }
+
+      .m3-picker-value {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding-top: 2px;
+        font-size: 16px;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+        color: var(--md-sys-color-on-surface, #e4e2e7);
+        --mdc-icon-size: 18px;
+      }
+
+      .m3-picker-value.is-placeholder {
+        color: var(--md-sys-color-on-surface-variant, #c5c6d1);
       }
 
       .field-hint {

@@ -173,7 +173,7 @@ test('m3e-date-nav: 3-segment M3E connected group, prev/next shift, inline calen
     const afterPrev = nav.value;
     const nextEnabledAfterPrev = !segs[2].disabled;
 
-    // Open official M3 <m3e-date-picker> modal dialog, verify future day disabled, pick day 24 + OK
+    // Open official M3 <m3e-date-picker> modal dialog, verify fixed 328px width, future day disabled, pick day 24 + OK
     segs[1].click();
     await nav.updateComplete;
     await new Promise((r) => setTimeout(r, 200));
@@ -182,7 +182,10 @@ test('m3e-date-nav: 3-segment M3E connected group, prev/next shift, inline calen
       updateComplete: Promise<boolean>;
     }) | null;
     await picker?.updateComplete;
-    const calOpen = Boolean(picker?.open && picker.shadowRoot!.querySelector('m3e-dialog[archetype="single"]'));
+    const modal = picker?.shadowRoot!.querySelector('dialog.m3e-picker-modal[open]') as HTMLDialogElement | null;
+    const surface = picker?.shadowRoot!.querySelector('.picker-surface') as HTMLElement | null;
+    const pickerWidth = Math.round(surface?.getBoundingClientRect().width ?? 0);
+    const calOpen = Boolean(picker?.open && modal && surface);
     const hasRawDateInput = Boolean(picker?.shadowRoot!.querySelector('input[type="date"]'));
     const day30 = picker?.shadowRoot!.querySelector('.dp-day[data-date="2026-12-30"]') as HTMLButtonElement | null;
     const futureDayDisabled = Boolean(day30?.disabled);
@@ -205,6 +208,7 @@ test('m3e-date-nav: 3-segment M3E connected group, prev/next shift, inline calen
       afterPrev,
       nextEnabledAfterPrev,
       calOpen,
+      pickerWidth,
       hasRawDateInput,
       futureDayDisabled,
       afterPick: nav.value,
@@ -222,6 +226,7 @@ test('m3e-date-nav: 3-segment M3E connected group, prev/next shift, inline calen
   expect(res.afterPrev).toBe('2026-12-26');
   expect(res.nextEnabledAfterPrev).toBe(true);
   expect(res.calOpen).toBe(true);
+  expect(res.pickerWidth).toBe(328);
   expect(res.hasRawDateInput).toBe(false);
   expect(res.futureDayDisabled).toBe(true);
   expect(res.afterPick).toBe('2026-12-24');

@@ -27,6 +27,11 @@ import {
   type MealieRecipe,
 } from '../utils/mealie-core';
 import '../components/m3e-checkbox';
+import {
+  openM3EDatePicker,
+  openM3EDateTimePicker,
+  openM3ETimePicker,
+} from '../utils/datetime-pickers';
 
 // HA CalendarEntityFeature bitmask
 const CAL_FEATURE_CREATE = 1;
@@ -2473,31 +2478,66 @@ export class M3ECalendarCard extends LitElement {
                   </div>
                   <div class="native-datetime-box">
                     <div class="cal-dt-grid">
-                      <label class="cal-dt-field">
+                      <div class="cal-dt-field">
                         <span class="cal-dt-label">${it ? 'Scadenza' : 'Due date'}</span>
-                        <input
-                          type="date"
-                          class="cal-dt-input"
-                          .value=${draft.startDate}
-                          @change=${(e: Event) => {
-                            this._draft = { ...draft, startDate: (e.target as HTMLInputElement).value };
+                        <button
+                          type="button"
+                          class="cal-dt-input cal-dt-btn"
+                          aria-label=${it ? 'Scadenza' : 'Due date'}
+                          @pointerdown=${m3ePress}
+                          @click=${async () => {
+                            const locale = it ? 'it' : 'en';
+                            if (draft.taskHasTime) {
+                              const res = await openM3EDateTimePicker({
+                                date: draft.startDate || undefined,
+                                time: draft.taskTime || '09:00',
+                                locale,
+                              });
+                              if (res && this._draft) {
+                                this._draft = {
+                                  ...this._draft,
+                                  startDate: res.date,
+                                  taskTime: res.time,
+                                };
+                              }
+                            } else {
+                              const picked = await openM3EDatePicker({
+                                value: draft.startDate || undefined,
+                                locale,
+                              });
+                              if (picked && this._draft) {
+                                this._draft = { ...this._draft, startDate: picked };
+                              }
+                            }
                           }}
-                        />
-                      </label>
+                        >
+                          <span>${draft.startDate || (it ? 'Seleziona data' : 'Select date')}</span>
+                          <ha-icon icon="mdi:calendar-outline"></ha-icon>
+                        </button>
+                      </div>
                       ${draft.taskHasTime
                         ? html`
-                            <label class="cal-dt-field">
+                            <div class="cal-dt-field">
                               <span class="cal-dt-label">${it ? 'Orario' : 'Time'}</span>
-                              <input
-                                type="time"
-                                step="60"
-                                class="cal-dt-input"
-                                .value=${draft.taskTime || '09:00'}
-                                @change=${(e: Event) => {
-                                  this._draft = { ...draft, taskTime: (e.target as HTMLInputElement).value };
+                              <button
+                                type="button"
+                                class="cal-dt-input cal-dt-btn"
+                                aria-label=${it ? 'Orario' : 'Time'}
+                                @pointerdown=${m3ePress}
+                                @click=${async () => {
+                                  const picked = await openM3ETimePicker({
+                                    value: draft.taskTime || '09:00',
+                                    locale: it ? 'it' : 'en',
+                                  });
+                                  if (picked && this._draft) {
+                                    this._draft = { ...this._draft, taskTime: picked };
+                                  }
                                 }}
-                              />
-                            </label>
+                              >
+                                <span>${draft.taskTime || '09:00'}</span>
+                                <ha-icon icon="mdi:clock-outline"></ha-icon>
+                              </button>
+                            </div>
                           `
                         : nothing}
                     </div>
@@ -2587,58 +2627,123 @@ export class M3ECalendarCard extends LitElement {
 
             <div class="native-datetime-box">
               <div class="cal-dt-grid">
-                <label class="cal-dt-field">
+                <div class="cal-dt-field">
                   <span class="cal-dt-label">${it ? 'Data inizio' : 'Start date'}</span>
-                  <input
-                    type="date"
-                    class="cal-dt-input"
-                    .value=${startDatePart}
+                  <button
+                    type="button"
+                    class="cal-dt-input cal-dt-btn"
+                    aria-label=${it ? 'Data inizio' : 'Start date'}
                     ?disabled=${!canEdit}
-                    @change=${(e: Event) =>
-                      updateDateField('start', (e.target as HTMLInputElement).value)}
-                  />
-                </label>
-                <label class="cal-dt-field">
+                    @pointerdown=${m3ePress}
+                    @click=${async () => {
+                      if (!canEdit) return;
+                      const locale = it ? 'it' : 'en';
+                      if (!draft.allDay) {
+                        const res = await openM3EDateTimePicker({
+                          date: startDatePart || undefined,
+                          time: startTimePart || '09:00',
+                          locale,
+                        });
+                        if (res) {
+                          updateDateField('start', res.date);
+                          updateTimeField('start', res.time);
+                        }
+                      } else {
+                        const picked = await openM3EDatePicker({
+                          value: startDatePart || undefined,
+                          locale,
+                        });
+                        if (picked) updateDateField('start', picked);
+                      }
+                    }}
+                  >
+                    <span>${startDatePart || (it ? 'Seleziona' : 'Select')}</span>
+                    <ha-icon icon="mdi:calendar-outline"></ha-icon>
+                  </button>
+                </div>
+                <div class="cal-dt-field">
                   <span class="cal-dt-label">${it ? 'Data fine' : 'End date'}</span>
-                  <input
-                    type="date"
-                    class="cal-dt-input"
-                    .value=${endDatePart}
-                    .min=${startDatePart}
+                  <button
+                    type="button"
+                    class="cal-dt-input cal-dt-btn"
+                    aria-label=${it ? 'Data fine' : 'End date'}
                     ?disabled=${!canEdit}
-                    @change=${(e: Event) =>
-                      updateDateField('end', (e.target as HTMLInputElement).value)}
-                  />
-                </label>
+                    @pointerdown=${m3ePress}
+                    @click=${async () => {
+                      if (!canEdit) return;
+                      const locale = it ? 'it' : 'en';
+                      if (!draft.allDay) {
+                        const res = await openM3EDateTimePicker({
+                          date: endDatePart || undefined,
+                          time: endTimePart || '10:00',
+                          minDate: startDatePart || undefined,
+                          locale,
+                        });
+                        if (res) {
+                          updateDateField('end', res.date);
+                          updateTimeField('end', res.time);
+                        }
+                      } else {
+                        const picked = await openM3EDatePicker({
+                          value: endDatePart || undefined,
+                          minDate: startDatePart || undefined,
+                          locale,
+                        });
+                        if (picked) updateDateField('end', picked);
+                      }
+                    }}
+                  >
+                    <span>${endDatePart || (it ? 'Seleziona' : 'Select')}</span>
+                    <ha-icon icon="mdi:calendar-outline"></ha-icon>
+                  </button>
+                </div>
               </div>
 
               <div class="m3e-collapsible ${!draft.allDay ? 'is-open' : ''}">
                 <div class="m3e-collapsible-inner">
                   <div class="cal-dt-grid cal-time-grid">
-                    <label class="cal-dt-field">
+                    <div class="cal-dt-field">
                       <span class="cal-dt-label">${it ? 'Ora inizio' : 'Start time'}</span>
-                      <input
-                        type="time"
-                        step="60"
-                        class="cal-dt-input"
-                        .value=${startTimePart}
+                      <button
+                        type="button"
+                        class="cal-dt-input cal-dt-btn"
+                        aria-label=${it ? 'Ora inizio' : 'Start time'}
                         ?disabled=${!canEdit}
-                        @change=${(e: Event) =>
-                          updateTimeField('start', (e.target as HTMLInputElement).value)}
-                      />
-                    </label>
-                    <label class="cal-dt-field">
+                        @pointerdown=${m3ePress}
+                        @click=${async () => {
+                          if (!canEdit) return;
+                          const picked = await openM3ETimePicker({
+                            value: startTimePart || '09:00',
+                            locale: it ? 'it' : 'en',
+                          });
+                          if (picked) updateTimeField('start', picked);
+                        }}
+                      >
+                        <span>${startTimePart || '09:00'}</span>
+                        <ha-icon icon="mdi:clock-outline"></ha-icon>
+                      </button>
+                    </div>
+                    <div class="cal-dt-field">
                       <span class="cal-dt-label">${it ? 'Ora fine' : 'End time'}</span>
-                      <input
-                        type="time"
-                        step="60"
-                        class="cal-dt-input"
-                        .value=${endTimePart}
+                      <button
+                        type="button"
+                        class="cal-dt-input cal-dt-btn"
+                        aria-label=${it ? 'Ora fine' : 'End time'}
                         ?disabled=${!canEdit}
-                        @change=${(e: Event) =>
-                          updateTimeField('end', (e.target as HTMLInputElement).value)}
-                      />
-                    </label>
+                        @pointerdown=${m3ePress}
+                        @click=${async () => {
+                          if (!canEdit) return;
+                          const picked = await openM3ETimePicker({
+                            value: endTimePart || '10:00',
+                            locale: it ? 'it' : 'en',
+                          });
+                          if (picked) updateTimeField('end', picked);
+                        }}
+                      >
+                        <span>${endTimePart || '10:00'}</span>
+                        <ha-icon icon="mdi:clock-outline"></ha-icon>
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -3751,8 +3856,30 @@ export class M3ECalendarCard extends LitElement {
           background-color 160ms cubic-bezier(0.2, 0, 0, 1);
       }
 
-      .cal-dt-input:focus {
+      .cal-dt-input:focus,
+      .cal-dt-input:focus-visible {
         border-color: var(--md-sys-color-primary, #b5c4ff);
+      }
+
+      .cal-dt-btn {
+        appearance: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        text-align: left;
+        cursor: pointer;
+        --mdc-icon-size: 17px;
+      }
+
+      .cal-dt-btn ha-icon {
+        color: var(--md-sys-color-on-surface-variant, #c5c6d1);
+        flex-shrink: 0;
+      }
+
+      .cal-dt-btn:disabled {
+        opacity: 0.55;
+        cursor: default;
       }
 
       .popup-error {

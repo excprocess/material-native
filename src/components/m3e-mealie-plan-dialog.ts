@@ -571,7 +571,7 @@ export class M3EMealiePlanDialog extends LitElement {
         width: 100%;
       }
 
-      /* M3 Expressive Meal Type Toggle Buttons: Squircle (14px) <-> Pill (9999px) spring morph */
+      /* M3 Expressive Meal Type Toggle Buttons: Squircle (14px) <-> Exact Pill (24px = height/2), zero overshoot */
       .plan-meal-pills {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -583,7 +583,7 @@ export class M3EMealiePlanDialog extends LitElement {
         overflow: hidden;
         appearance: none;
         border: 1px solid var(--md-sys-color-outline-variant, #44474e);
-        min-height: 46px;
+        height: 48px;
         padding: 0 14px;
         border-radius: 14px;
         background: var(--md-sys-color-surface-container-high, #29292f);
@@ -598,14 +598,14 @@ export class M3EMealiePlanDialog extends LitElement {
         cursor: pointer;
         --mdc-icon-size: 18px;
         transition:
-          border-radius 280ms cubic-bezier(0.34, 1.56, 0.64, 1),
+          border-radius 240ms cubic-bezier(0.2, 0, 0, 1),
           background-color 180ms cubic-bezier(0.2, 0, 0, 1),
           color 180ms cubic-bezier(0.2, 0, 0, 1),
           border-color 180ms cubic-bezier(0.2, 0, 0, 1);
       }
 
       .plan-meal-toggle.is-active {
-        border-radius: 9999px;
+        border-radius: 24px;
         border-color: transparent;
         background: var(--md-sys-color-secondary-container, #3a485b);
         color: var(--md-sys-color-on-secondary-container, #d7e3f7);
