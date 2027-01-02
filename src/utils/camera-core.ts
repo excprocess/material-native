@@ -131,15 +131,15 @@ export function findCameraEventEntities(
 function toneToCssColor(tone: CameraTimelineTone): string {
   switch (tone) {
     case 'primary':
-      return 'var(--md-sys-color-primary)';
+      return 'var(--md-sys-color-primary, #a8c7fa)';
     case 'tertiary':
-      return 'var(--md-sys-color-tertiary)';
+      return 'var(--md-sys-color-tertiary, #debcdf)';
     case 'error':
-      return 'var(--md-sys-color-error)';
+      return 'var(--md-sys-color-error, #f2b8b5)';
     case 'secondary':
-      return 'var(--md-sys-color-secondary)';
+      return 'var(--md-sys-color-secondary, #bec6dc)';
     default:
-      return 'var(--md-sys-color-outline)';
+      return 'var(--md-sys-color-outline, #8e9099)';
   }
 }
 

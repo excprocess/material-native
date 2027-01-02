@@ -71,6 +71,7 @@ export class M3EDialog extends LitElement {
   private _backdropPressStarted = false;
   private _autoPromoteRo: ResizeObserver | null = null;
   private _autoPromoteRaf: number | null = null;
+  private _vvAttached = false;
   private _sidePaneRo: ResizeObserver | null = null;
   private _sidePaneMo: MutationObserver | null = null;
   private _lastStageHeight = 0;
@@ -664,6 +665,7 @@ export class M3EDialog extends LitElement {
     this._sideSlotOpen = false;
     this._sideSlotClosing = false;
     this._prevWantSideOpen = false;
+    this._detachVisualViewport();
     this._detachAutoPromote();
     this._detachSidePaneResizeObserver();
     this._lastStageHeight = 0;
@@ -692,8 +694,42 @@ export class M3EDialog extends LitElement {
     }
   }
 
+  private _onVisualViewportChange = (): void => {
+    const dialog = this._dialogEl;
+    if (!dialog || typeof window === 'undefined') return;
+    if (!window.matchMedia('(max-width: 600px)').matches) {
+      dialog.style.removeProperty('--m3e-vv-height');
+      return;
+    }
+    const vvH = Math.round(window.visualViewport?.height || window.innerHeight || 0);
+    if (vvH > 0) {
+      dialog.style.setProperty('--m3e-vv-height', `${vvH}px`);
+    }
+  };
+
+  private _attachVisualViewport(): void {
+    if (typeof window === 'undefined') return;
+    this._onVisualViewportChange();
+    if (this._vvAttached) return;
+    this._vvAttached = true;
+    window.visualViewport?.addEventListener('resize', this._onVisualViewportChange);
+    window.visualViewport?.addEventListener('scroll', this._onVisualViewportChange);
+    window.addEventListener('resize', this._onVisualViewportChange);
+  }
+
+  private _detachVisualViewport(): void {
+    if (typeof window !== 'undefined' && this._vvAttached) {
+      this._vvAttached = false;
+      window.visualViewport?.removeEventListener('resize', this._onVisualViewportChange);
+      window.visualViewport?.removeEventListener('scroll', this._onVisualViewportChange);
+      window.removeEventListener('resize', this._onVisualViewportChange);
+    }
+    this._dialogEl?.style.removeProperty('--m3e-vv-height');
+  }
+
   public disconnectedCallback(): void {
     super.disconnectedCallback();
+    this._detachVisualViewport();
     this._detachSidePaneResizeObserver();
     forceCloseDialog(this._dialogEl, this._surfaceEl, () => {
       this.closing = false;
@@ -880,6 +916,7 @@ export class M3EDialog extends LitElement {
         this._autoPromotedFullscreen;
       this._detents.initForOpen(startedFs);
       this._openNativeDialog();
+      this._attachVisualViewport();
       this._attachAutoPromote();
     } else if (!this.open && wasOpen && this._rendered && !this.closing) {
       this._runClose(0);
@@ -936,6 +973,7 @@ export class M3EDialog extends LitElement {
         this.mobileMode === 'fullscreen' ||
         (this.mobileMode === 'auto' && this._autoPromotedFullscreen) ||
         this._detentState === 'expanded');
+    this._detachVisualViewport();
     this._detachAutoPromote();
     this._detachSidePaneResizeObserver();
     this._detents.cancelAnimation();
@@ -1420,8 +1458,8 @@ export class M3EDialog extends LitElement {
         }
 
         dialog.m3e-dialog[open].is-mobile-fullscreen .m3e-dialog-surface:not(.is-draggable) {
-          height: 100dvh;
-          max-height: 100dvh;
+          height: var(--m3e-vv-height, 100dvh);
+          max-height: var(--m3e-vv-height, 100dvh);
           border-radius: 0;
           clip-path: none;
         }
@@ -1436,9 +1474,14 @@ export class M3EDialog extends LitElement {
       }
 
       @media (max-width: 600px) {
-        dialog.m3e-dialog[open]:has(.is-detent-active),
-        dialog.m3e-dialog[open]:has(.is-detent-expanded) {
+        dialog.m3e-dialog[open]:has(.is-detent-active) {
           max-height: none !important;
+        }
+
+        dialog.m3e-dialog[open]:has(.is-detent-expanded:not(.is-detent-active)),
+        dialog.m3e-dialog[open].is-fullscreen,
+        dialog.m3e-dialog[open].is-mobile-fullscreen {
+          max-height: var(--m3e-vv-height, 100dvh) !important;
         }
 
         dialog.m3e-dialog[open] .m3e-dialog-surface:not(.has-collapsing-header) {
@@ -1465,10 +1508,15 @@ export class M3EDialog extends LitElement {
           padding-top: var(--m3e-sheet-safe-pad, 0px);
         }
 
-        dialog.m3e-dialog[open] .m3e-dialog-surface.is-detent-active,
-        dialog.m3e-dialog[open] .m3e-dialog-surface.is-detent-expanded {
+        dialog.m3e-dialog[open] .m3e-dialog-surface.is-detent-active {
           clip-path: none;
           max-height: none !important;
+        }
+
+        dialog.m3e-dialog[open] .m3e-dialog-surface.is-detent-expanded:not(.is-detent-active) {
+          clip-path: none;
+          height: var(--m3e-vv-height, 100dvh);
+          max-height: var(--m3e-vv-height, 100dvh) !important;
         }
 
         dialog.m3e-dialog[open].is-fullscreen .m3e-dialog-surface:not(.has-collapsing-header) .m3e-dialog-body,

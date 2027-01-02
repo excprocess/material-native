@@ -2,12 +2,16 @@ import { LitElement, css, html, nothing, type PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { HomeAssistant } from '../types/home-assistant';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
+import { m3ePrimitivesStyles } from '../styles/m3e-primitives';
 import { getLocale } from '../utils/i18n';
 import { m3ePress } from '../utils/m3e-press';
 import {
   deleteMealieMealplan,
   fetchMealieMealplan,
+  getMealieMealplanEntryId,
+  hasMealieService,
   setMealieMealplan,
+  updateMealieMealplan,
   type MealieEntryType,
   type MealieMealplanEntry,
   type MealieRecipe,
@@ -16,6 +20,8 @@ import './m3e-dialog';
 import './m3e-popup-header';
 import './m3e-circular-progress';
 import './m3e-confirm-dialog';
+import './m3e-date-nav';
+import './m3e-text-field';
 
 const pad2 = (n: number): string => String(n).padStart(2, '0');
 const toDateKey = (d: Date): string =>
@@ -30,14 +36,15 @@ const MEAL_TYPE_OPTIONS: readonly { value: MealieEntryType; it: string; en: stri
 
 /**
  * M3E Meal Plan Dialog (`<m3e-mealie-plan-dialog>`).
- * Queries `mealie.get_mealplan` on open to auto-detect existing planned entries
- * for the selected recipe, allowing the user to add, edit, or remove occurrences.
+ * Uses native M3E primitives: `.m3e-filter-chip`, `<m3e-date-nav>`, expressive spring-morph
+ * meal toggle buttons, `<m3e-text-field multiline>`, and `<m3e-confirm-dialog>`.
  */
 @customElement('m3e-mealie-plan-dialog')
 export class M3EMealiePlanDialog extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
   @property({ type: Boolean }) public open = false;
   @property({ attribute: false }) public recipe: MealieRecipe | null = null;
+  @property({ attribute: false }) public editEntry: MealieMealplanEntry | null = null;
   @property({ type: String }) public configEntryId?: string;
 
   @state() private _loading = false;
@@ -60,9 +67,13 @@ export class M3EMealiePlanDialog extends LitElement {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (changed.has('open') && this.open) {
-      this._date = toDateKey(new Date());
-      this._entryType = 'dinner';
-      this._note = '';
+      const edit = this.editEntry;
+      const editDate = (edit?.entry_date || edit?.date || '').slice(0, 10);
+      const editType = edit?.entry_type as MealieEntryType | undefined;
+      this._date = editDate || toDateKey(new Date());
+      this._entryType =
+        editType && MEAL_TYPE_OPTIONS.some((o) => o.value === editType) ? editType : 'dinner';
+      this._note = (edit?.description || edit?.title || '').trim();
       this._error = '';
       this._feedback = '';
       void this._loadExisting();
@@ -120,23 +131,44 @@ export class M3EMealiePlanDialog extends LitElement {
   }
 
   private async _onSave(): Promise<void> {
-    if (!this.hass || !this.recipe || this._saving) return;
+    if (!this.hass || this._saving) return;
     const it = this._locale === 'it';
-    const rid = this.recipe.recipe_id || this.recipe.id || this.recipe.slug;
-    if (!rid) return;
+    const editId = getMealieMealplanEntryId(this.editEntry);
+    const rid =
+      this.recipe?.recipe_id ||
+      this.recipe?.id ||
+      this.recipe?.slug ||
+      this.editEntry?.recipe_id ||
+      this.editEntry?.recipe?.recipe_id ||
+      this.editEntry?.recipe?.slug ||
+      undefined;
+    if (!rid && editId == null) return;
     this._saving = true;
     this._error = '';
     this._feedback = '';
     try {
-      await setMealieMealplan(this.hass, {
-        date: this._date,
-        entryType: this._entryType,
-        recipeId: rid,
-        noteText: this._note.trim() || undefined,
-        configEntryId: this.configEntryId,
-      });
-      this._feedback = it ? 'Aggiunta al piano pasti' : 'Added to meal plan';
+      if (editId != null && hasMealieService(this.hass, 'update_mealplan')) {
+        await updateMealieMealplan(this.hass, {
+          entryId: editId,
+          date: this._date,
+          entryType: this._entryType,
+          recipeId: rid,
+          noteText: this._note.trim() || undefined,
+          configEntryId: this.configEntryId,
+        });
+        this._feedback = it ? 'Piano pasti aggiornato' : 'Meal plan updated';
+      } else {
+        await setMealieMealplan(this.hass, {
+          date: this._date,
+          entryType: this._entryType,
+          recipeId: rid,
+          noteText: this._note.trim() || undefined,
+          configEntryId: this.configEntryId,
+        });
+        this._feedback = it ? 'Aggiunta al piano pasti' : 'Added to meal plan';
+      }
       this._note = '';
+      this.dispatchEvent(new CustomEvent('m3e-plan-changed', { bubbles: true, composed: true }));
       await this._loadExisting();
     } catch (err) {
       this._error =
@@ -147,7 +179,7 @@ export class M3EMealiePlanDialog extends LitElement {
   }
 
   private async _onRemove(entry: MealieMealplanEntry): Promise<void> {
-    const id = entry.mealplan_id ?? entry.id;
+    const id = getMealieMealplanEntryId(entry);
     if (!this.hass || id == null || this._removingId !== null) return;
     const it = this._locale === 'it';
     this._removingId = id;
@@ -155,8 +187,9 @@ export class M3EMealiePlanDialog extends LitElement {
     this._feedback = '';
     try {
       await deleteMealieMealplan(this.hass, id, this.configEntryId);
-      this._existing = this._existing.filter((e) => (e.mealplan_id ?? e.id) !== id);
+      this._existing = this._existing.filter((e) => getMealieMealplanEntryId(e) !== id);
       this._feedback = it ? 'Rimossa dal piano pasti' : 'Removed from meal plan';
+      this.dispatchEvent(new CustomEvent('m3e-plan-changed', { bubbles: true, composed: true }));
     } catch (err) {
       this._error =
         (err as Error)?.message ||
@@ -216,7 +249,7 @@ export class M3EMealiePlanDialog extends LitElement {
       <m3e-dialog
         class="mealie-plan-dialog"
         .open=${this.open}
-        archetype="compact"
+        archetype="single"
         .draggable=${true}
         @m3e-close=${this._requestClose}
         @m3e-closed=${this._onClosed}
@@ -239,7 +272,7 @@ export class M3EMealiePlanDialog extends LitElement {
           ${this._loading
             ? html`
                 <div class="plan-loading">
-                  <m3e-circular-progress indeterminate size="28"></m3e-circular-progress>
+                  <m3e-circular-progress indeterminate .size=${28}></m3e-circular-progress>
                   <span>${it ? 'Verifica piano pasti…' : 'Checking meal plan…'}</span>
                 </div>
               `
@@ -297,73 +330,93 @@ export class M3EMealiePlanDialog extends LitElement {
                 </span>`
               : nothing}
 
-            <div class="plan-date-row">
-              <button
-                type="button"
-                class="plan-chip ${this._date === todayKey ? 'is-active' : ''}"
-                @pointerdown=${m3ePress}
-                @click=${() => {
-                  this._date = todayKey;
-                }}
+            <!-- 1. Native M3E Date Quick Filter Chips + Shared M3E Calendar Picker (ZERO raw <input type="date">) -->
+            <div class="plan-date-block">
+              <div
+                class="m3e-chips-row plan-quick-chips"
+                role="group"
+                aria-label=${it ? 'Scorciatoie data' : 'Quick dates'}
               >
-                ${it ? 'Oggi' : 'Today'}
-              </button>
-              <button
-                type="button"
-                class="plan-chip ${this._date === tomorrowKey ? 'is-active' : ''}"
-                @pointerdown=${m3ePress}
-                @click=${() => {
-                  this._date = tomorrowKey;
-                }}
-              >
-                ${it ? 'Domani' : 'Tomorrow'}
-              </button>
-              <input
-                type="date"
-                class="plan-date-input"
-                aria-label=${it ? 'Data' : 'Date'}
+                <button
+                  type="button"
+                  class="m3e-filter-chip ${this._date === todayKey ? 'selected' : ''}"
+                  aria-pressed=${String(this._date === todayKey)}
+                  @pointerdown=${m3ePress}
+                  @click=${() => {
+                    this._date = todayKey;
+                  }}
+                >
+                  <span class="m3e-chip-check-wrap ${this._date === todayKey ? 'is-shown' : ''}">
+                    <ha-icon class="m3e-chip-icon" icon="mdi:check"></ha-icon>
+                  </span>
+                  <span>${it ? 'Oggi' : 'Today'}</span>
+                </button>
+                <button
+                  type="button"
+                  class="m3e-filter-chip ${this._date === tomorrowKey ? 'selected' : ''}"
+                  aria-pressed=${String(this._date === tomorrowKey)}
+                  @pointerdown=${m3ePress}
+                  @click=${() => {
+                    this._date = tomorrowKey;
+                  }}
+                >
+                  <span class="m3e-chip-check-wrap ${this._date === tomorrowKey ? 'is-shown' : ''}">
+                    <ha-icon class="m3e-chip-icon" icon="mdi:check"></ha-icon>
+                  </span>
+                  <span>${it ? 'Domani' : 'Tomorrow'}</span>
+                </button>
+              </div>
+
+              <m3e-date-nav
+                class="plan-date-nav"
                 .value=${this._date}
-                @change=${(e: Event) => {
-                  const val = (e.target as HTMLInputElement).value;
-                  if (val) this._date = val;
+                max-date=""
+                .locale=${this._locale}
+                @m3e-date-change=${(e: CustomEvent<{ value: string }>) => {
+                  if (e.detail.value) this._date = e.detail.value;
                 }}
-              />
+              ></m3e-date-nav>
             </div>
 
+            <!-- 2. M3 Expressive Toggle Buttons (Squircle 14px <-> Pill 9999px spring morph) -->
             <div class="plan-meal-pills" role="radiogroup" aria-label=${it ? 'Pasto' : 'Meal'}>
-              ${MEAL_TYPE_OPTIONS.map(
-                (opt) => html`
+              ${MEAL_TYPE_OPTIONS.map((opt) => {
+                const active = this._entryType === opt.value;
+                return html`
                   <button
                     type="button"
                     role="radio"
-                    aria-checked=${String(this._entryType === opt.value)}
-                    class="plan-meal-pill ${this._entryType === opt.value ? 'is-active' : ''}"
+                    aria-checked=${String(active)}
+                    class="plan-meal-toggle ${active ? 'is-active' : ''}"
                     @pointerdown=${m3ePress}
                     @click=${() => {
                       this._entryType = opt.value;
                     }}
                   >
-                    <ha-icon icon=${opt.icon}></ha-icon>
+                    <ha-icon icon=${active ? 'mdi:check' : opt.icon}></ha-icon>
                     <span>${it ? opt.it : opt.en}</span>
                   </button>
-                `,
-              )}
+                `;
+              })}
             </div>
 
-            <label class="plan-note-field">
-              <span class="plan-note-label">${it ? 'Nota (opzionale)' : 'Note (optional)'}</span>
-              <input
-                type="text"
-                .value=${this._note}
-                placeholder=${it ? 'Es. Ospiti a cena' : 'e.g. Guests for dinner'}
-                @input=${(e: InputEvent) => {
-                  this._note = (e.target as HTMLInputElement).value;
-                }}
-              />
-            </label>
+            <!-- 3. Native M3 Outlined Text Field (<m3e-text-field>) -->
+            <m3e-text-field
+              class="plan-note-field"
+              multiline
+              .rows=${2}
+              clearable
+              .label=${it ? 'Nota (opzionale)' : 'Note (optional)'}
+              .placeholder=${it ? 'Es. Ospiti a cena' : 'e.g. Guests for dinner'}
+              .value=${this._note}
+              .clearLabel=${it ? 'Pulisci nota' : 'Clear note'}
+              @m3e-input=${(e: CustomEvent<{ value: string }>) => {
+                this._note = e.detail.value;
+              }}
+            ></m3e-text-field>
 
-            ${this._error ? html`<div class="plan-error">${this._error}</div>` : nothing}
-            ${this._feedback ? html`<div class="plan-feedback">${this._feedback}</div>` : nothing}
+            ${this._error ? html`<div class="plan-error" role="alert">${this._error}</div>` : nothing}
+            ${this._feedback ? html`<div class="plan-feedback" role="status">${this._feedback}</div>` : nothing}
 
             <button
               type="button"
@@ -373,7 +426,7 @@ export class M3EMealiePlanDialog extends LitElement {
               @click=${() => void this._onSave()}
             >
               ${this._saving
-                ? html`<m3e-circular-progress indeterminate size="18"></m3e-circular-progress>`
+                ? html`<m3e-circular-progress indeterminate .size=${18} thickness="thin"></m3e-circular-progress>`
                 : html`<ha-icon icon="mdi:calendar-plus"></ha-icon>`}
               <span>
                 ${this._saving
@@ -398,13 +451,11 @@ export class M3EMealiePlanDialog extends LitElement {
           ? `${this._formatEntryDate(this._pendingRemoveEntry.entry_date || this._pendingRemoveEntry.date)} · ${this._formatMealType(this._pendingRemoveEntry.entry_type)}`
           : ''}
         icon="mdi:calendar-remove-outline"
-        .confirmLabel=${it ? 'Rimuovi' : 'Remove'}
-        tone="destructive"
-        .busy=${this._removingId !== null}
-        @m3e-confirm=${async () => {
+        tone="danger"
+        @m3e-confirm=${() => {
           const entry = this._pendingRemoveEntry;
           this._pendingRemoveEntry = null;
-          if (entry) await this._onRemove(entry);
+          if (entry) void this._onRemove(entry);
         }}
         @m3e-cancel=${() => {
           this._pendingRemoveEntry = null;
@@ -415,6 +466,7 @@ export class M3EMealiePlanDialog extends LitElement {
 
   static override styles = [
     m3eBaseStyles,
+    m3ePrimitivesStyles,
     css`
       :host {
         display: contents;
@@ -424,7 +476,7 @@ export class M3EMealiePlanDialog extends LitElement {
         display: flex;
         flex-direction: column;
         gap: 16px;
-        padding-bottom: 4px;
+        min-width: 0;
       }
 
       .plan-loading {
@@ -440,8 +492,9 @@ export class M3EMealiePlanDialog extends LitElement {
       .plan-section-label {
         font-size: 12px;
         font-weight: 600;
-        letter-spacing: 0.03em;
+        letter-spacing: 0.04em;
         color: var(--md-sys-color-on-surface-variant, #c4c6d0);
+        text-transform: uppercase;
       }
 
       .plan-existing {
@@ -461,9 +514,9 @@ export class M3EMealiePlanDialog extends LitElement {
         align-items: center;
         justify-content: space-between;
         gap: 10px;
-        padding: 10px 14px;
+        padding: 10px 12px;
         border-radius: 16px;
-        background: var(--md-sys-color-surface-container-high, #282a2f);
+        background: var(--md-sys-color-surface-container-high, #29292f);
       }
 
       .plan-existing-info {
@@ -487,7 +540,7 @@ export class M3EMealiePlanDialog extends LitElement {
       .plan-remove-btn {
         appearance: none;
         border: 0;
-        min-height: 36px;
+        height: 34px;
         padding: 0 12px;
         border-radius: 9999px;
         background: var(--md-sys-color-error-container, #93000a);
@@ -497,7 +550,7 @@ export class M3EMealiePlanDialog extends LitElement {
         font-weight: 600;
         display: inline-flex;
         align-items: center;
-        gap: 6px;
+        gap: 5px;
         cursor: pointer;
         --mdc-icon-size: 16px;
       }
@@ -505,76 +558,39 @@ export class M3EMealiePlanDialog extends LitElement {
       .plan-form {
         display: flex;
         flex-direction: column;
-        gap: 12px;
+        gap: 14px;
       }
 
-      .plan-date-row {
+      .plan-date-block {
         display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 8px;
+        flex-direction: column;
+        gap: 10px;
       }
 
-      .plan-chip {
-        appearance: none;
-        border: 1px solid var(--md-sys-color-outline-variant, #44474e);
-        min-height: 38px;
-        padding: 0 14px;
-        border-radius: 9999px;
-        background: var(--md-sys-color-surface-container-high, #282a2f);
-        color: var(--md-sys-color-on-surface, #e3e2e6);
-        font: inherit;
-        font-size: 13px;
-        font-weight: 500;
-        cursor: pointer;
-        transition:
-          background-color 180ms cubic-bezier(0.2, 0, 0, 1),
-          color 180ms cubic-bezier(0.2, 0, 0, 1),
-          border-color 180ms cubic-bezier(0.2, 0, 0, 1);
+      .plan-date-nav {
+        width: 100%;
       }
 
-      .plan-chip.is-active {
-        background: var(--md-sys-color-secondary-container, #3e4759);
-        color: var(--md-sys-color-on-secondary-container, #dae2f9);
-        border-color: transparent;
-      }
-
-      .plan-date-input {
-        flex: 1 1 140px;
-        min-height: 38px;
-        padding: 6px 12px;
-        box-sizing: border-box;
-        border-radius: 14px;
-        border: 1px solid var(--md-sys-color-outline-variant, #44474e);
-        background: var(--md-sys-color-surface-container-highest, #343438);
-        color: var(--md-sys-color-on-surface, #e3e2e6);
-        font: inherit;
-        font-size: 13.5px;
-        font-weight: 500;
-        outline: none;
-      }
-
-      .plan-date-input:focus {
-        border-color: var(--md-sys-color-primary, #a8c7fa);
-      }
-
+      /* M3 Expressive Meal Type Toggle Buttons: Squircle (14px) <-> Pill (9999px) spring morph */
       .plan-meal-pills {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 8px;
       }
 
-      .plan-meal-pill {
+      .plan-meal-toggle {
+        position: relative;
+        overflow: hidden;
         appearance: none;
         border: 1px solid var(--md-sys-color-outline-variant, #44474e);
-        min-height: 44px;
-        padding: 0 12px;
-        border-radius: 16px;
-        background: var(--md-sys-color-surface-container-high, #282a2f);
+        min-height: 46px;
+        padding: 0 14px;
+        border-radius: 14px;
+        background: var(--md-sys-color-surface-container-high, #29292f);
         color: var(--md-sys-color-on-surface, #e3e2e6);
         font: inherit;
-        font-size: 13.5px;
-        font-weight: 500;
+        font-size: 14px;
+        font-weight: 600;
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -582,41 +598,17 @@ export class M3EMealiePlanDialog extends LitElement {
         cursor: pointer;
         --mdc-icon-size: 18px;
         transition:
+          border-radius 280ms cubic-bezier(0.34, 1.56, 0.64, 1),
           background-color 180ms cubic-bezier(0.2, 0, 0, 1),
           color 180ms cubic-bezier(0.2, 0, 0, 1),
-          border-radius 220ms var(--m3e-spring-spatial-fast, cubic-bezier(0.34, 1.45, 0.64, 1));
+          border-color 180ms cubic-bezier(0.2, 0, 0, 1);
       }
 
-      .plan-meal-pill.is-active {
-        border-color: transparent;
+      .plan-meal-toggle.is-active {
         border-radius: 9999px;
-        background: var(--md-sys-color-primary-container, #38497e);
-        color: var(--md-sys-color-on-primary-container, #dbe1ff);
-      }
-
-      .plan-note-field {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        padding: 8px 14px;
-        border-radius: 14px;
-        background: var(--md-sys-color-surface-container-high, #282a2f);
-      }
-
-      .plan-note-label {
-        font-size: 11.5px;
-        font-weight: 500;
-        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
-      }
-
-      .plan-note-field input {
-        width: 100%;
-        background: transparent;
-        border: 0;
-        outline: none;
-        color: var(--md-sys-color-on-surface, #e3e2e6);
-        font: inherit;
-        font-size: 14.5px;
+        border-color: transparent;
+        background: var(--md-sys-color-secondary-container, #3a485b);
+        color: var(--md-sys-color-on-secondary-container, #d7e3f7);
       }
 
       .plan-error {
@@ -640,19 +632,25 @@ export class M3EMealiePlanDialog extends LitElement {
         background: var(--md-sys-color-primary, #a8c7fa);
         color: var(--md-sys-color-on-primary, #062e6f);
         font: inherit;
-        font-size: 14.5px;
+        font-size: 15px;
         font-weight: 600;
         display: inline-flex;
         align-items: center;
         justify-content: center;
         gap: 8px;
         cursor: pointer;
-        --mdc-icon-size: 18px;
+        --mdc-icon-size: 20px;
       }
 
       .plan-submit-btn:disabled {
-        opacity: 0.6;
+        opacity: 0.5;
         cursor: default;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .plan-meal-toggle {
+          transition: none;
+        }
       }
     `,
   ];

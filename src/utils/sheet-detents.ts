@@ -846,12 +846,10 @@ export class SheetDetentController {
     surface.style.paddingTop = '';
 
     if (isExpanded) {
-      const expandedH = this._getExpandedHeight();
-      const parent = surface.parentElement;
-      const parentIsFullOverlay =
-        parent !== null && Math.abs(parent.getBoundingClientRect().height - expandedH) <= 4;
-      surface.style.height = parentIsFullOverlay ? '100%' : `${expandedH}px`;
-      surface.style.maxHeight = parentIsFullOverlay ? '100%' : 'none';
+      // Bind settled expanded height dynamically to the visible viewport (--m3e-vv-height / 100dvh)
+      // instead of a stale pixel height so mobile virtual keyboard shrink never pushes the sheet above y = 0.
+      surface.style.height = 'var(--m3e-vv-height, 100dvh)';
+      surface.style.maxHeight = 'var(--m3e-vv-height, 100dvh)';
       this._detachRestObserver();
     } else {
       surface.style.height = '';

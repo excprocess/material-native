@@ -1590,7 +1590,8 @@ export class M3eTimerCard extends LitElement {
           ? buildFlatArcPath(cx, cy, r, trackStartDeg, trackEndDeg)
           : '';
 
-    const sourceTag = timer.timerName && timer.deviceName ? `${timer.deviceName} · ` : '';
+    const isLarge = cardSize === 'large';
+    const sourceTag = !isLarge && timer.timerName && timer.deviceName ? `${timer.deviceName} · ` : '';
     let footerText = '';
     if (isUnavailable) {
       footerText = it ? 'Entità offline' : 'Entity offline';
@@ -1655,10 +1656,9 @@ export class M3eTimerCard extends LitElement {
 
     const remainingText = isUnavailable ? '--:--' : formatTimerDisplay(timer.remainingSec);
     const isLongTime = remainingText.length > 5;
-    const isLarge = cardSize === 'large';
     const isCompactViewport =
       typeof window !== 'undefined' && window.matchMedia('(max-width: 600px)').matches;
-    const largeRingSize = isCompactViewport ? 54 : 60;
+    const largeRingSize = isCompactViewport ? 68 : 74;
     const slideWidthClass = isSingleFull
       ? 'is-full'
       : isLarge
@@ -1748,7 +1748,7 @@ export class M3eTimerCard extends LitElement {
                               .max=${100}
                               .size=${largeRingSize}
                               thickness="medium"
-                              .strokeWidth=${5.5}
+                              .strokeWidth=${6}
                             >
                               ${canAct
                                 ? html`
@@ -1885,7 +1885,9 @@ export class M3eTimerCard extends LitElement {
 
   private _renderPopup() {
     const it = this._isItalian();
-    const timer = this._popupTimer;
+    const timer = this._popupTimer
+      ? (this._resolveAllTimers().find((t) => t.id === this._popupTimer!.id) ?? this._popupTimer)
+      : null;
     const isCreate = this._popupMode === 'create' || !timer;
     const isAlexaPopup = !isCreate && timer.source === 'alexa';
     const isActive = !isCreate && timer.state === 'active';
@@ -2836,13 +2838,19 @@ export class M3eTimerCard extends LitElement {
 
       ha-card.timer-root.size-large .large-ring-progress .ring-center-btn {
         position: static;
-        width: 34px;
-        height: 34px;
+        width: 40px;
+        height: 40px;
+        margin: 0;
+        padding: 0;
       }
 
       ha-card.timer-root.size-large .large-wavy-ring .ring-center-btn {
         position: absolute;
-        inset: 18%;
+        inset: 0;
+        margin: auto;
+        width: 40px;
+        height: 40px;
+        padding: 0;
       }
 
       ha-card.timer-root.size-large.is-active .large-wavy-ring .ring-progress {
@@ -2850,7 +2858,7 @@ export class M3eTimerCard extends LitElement {
       }
 
       ha-card.timer-root.size-large .ring-center-btn ha-icon {
-        --mdc-icon-size: 20px;
+        --mdc-icon-size: 22px;
       }
 
       @media (max-width: 600px) {
@@ -2876,12 +2884,12 @@ export class M3eTimerCard extends LitElement {
         }
 
         ha-card.timer-root.size-large .ring-center-btn {
-          width: 30px;
-          height: 30px;
+          width: 38px;
+          height: 38px;
         }
 
         ha-card.timer-root.size-large .ring-center-btn ha-icon {
-          --mdc-icon-size: 18px;
+          --mdc-icon-size: 20px;
         }
       }
 

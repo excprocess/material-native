@@ -1743,6 +1743,73 @@ async function runCamera(ctx: Parameters<QAScenario['run']>[0]) {
     title: 'camera · Idle, Recording & Off States',
   });
   sheets.push({ file: '01-camera-states.png', ...composed });
+
+  // Sheet 2: Camera Popup Continuous Vertical Timeline (Dark & Light)
+  registerRoute('/qa-camera-light.html', buildSandboxHtml('light', IMPORTS, 0));
+  const popTiles: QATile[] = [];
+  for (const theme of ['dark', 'light'] as const) {
+    const { context, page } = await createQAContext(
+      browser,
+      { width: 880, height: 620, hasTouch: false },
+      theme,
+    );
+    await page.goto(`${baseUrl}/qa-camera-${theme}.html`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => Boolean((window as unknown as { __QA_READY__?: boolean }).__QA_READY__));
+    await page.evaluate(async (isDark) => {
+      const mount = document.getElementById('mount')!;
+      mount.style.padding = '12px';
+      const isoAgo = (m: number) => new Date(Date.now() - m * 60000).toISOString();
+      const card = document.createElement('m3e-camera-card') as any;
+      card.setConfig({ type: 'custom:m3e-camera-card', entity: 'camera.cucina' });
+      card.hass = {
+        language: 'it',
+        themes: { darkMode: isDark },
+        states: {
+          'camera.cucina': {
+            entity_id: 'camera.cucina',
+            state: 'idle',
+            last_updated: isoAgo(2),
+            attributes: { friendly_name: 'Cucina' },
+          },
+          'binary_sensor.cucina_motion': {
+            entity_id: 'binary_sensor.cucina_motion',
+            state: 'off',
+            attributes: { friendly_name: 'Cucina motion sensor', device_class: 'motion' },
+          },
+        },
+        callApi: async () => [
+          [
+            { entity_id: 'camera.cucina', state: 'idle', last_changed: isoAgo(120) },
+            { entity_id: 'camera.cucina', state: 'recording', last_changed: isoAgo(45) },
+            { entity_id: 'camera.cucina', state: 'idle', last_changed: isoAgo(42) },
+          ],
+          [
+            { entity_id: 'binary_sensor.cucina_motion', state: 'on', last_changed: isoAgo(30) },
+            { entity_id: 'binary_sensor.cucina_motion', state: 'off', last_changed: isoAgo(28) },
+            { entity_id: 'binary_sensor.cucina_motion', state: 'on', last_changed: isoAgo(12) },
+            { entity_id: 'binary_sensor.cucina_motion', state: 'off', last_changed: isoAgo(10) },
+          ],
+        ],
+      };
+      mount.appendChild(card);
+      await card.updateComplete;
+      (card.shadowRoot!.querySelector('.expand-btn') as HTMLButtonElement).click();
+      await card.updateComplete;
+      await new Promise((r) => setTimeout(r, 340));
+      const popup = card.shadowRoot!.querySelector('m3e-camera-popup') as any;
+      (popup?.shadowRoot?.querySelector('.cam-tl-row') as HTMLButtonElement | null)?.click();
+      await popup?.updateComplete;
+      await new Promise((r) => setTimeout(r, 260));
+    }, theme === 'dark');
+    popTiles.push({ label: `POPUP CONTINUOUS TIMELINE (${theme.toUpperCase()})`, pngBuffer: await page.screenshot({ type: 'png' }) });
+    await context.close();
+  }
+  const outFile2 = path.join(outDir, '02-camera-popup-timeline.png');
+  const composed2 = await composeContactSheet(browser, popTiles, outFile2, {
+    cols: 2,
+    title: 'camera · Continuous Vertical Timeline (Dark & Light, Zero Black Boxes)',
+  });
+  sheets.push({ file: '02-camera-popup-timeline.png', ...composed2 });
   return { sheets, videos, metrics, autoAnomalies };
 }
 
@@ -1758,7 +1825,7 @@ async function runMealie(ctx: QAScenarioContext): Promise<QAScenarioResult> {
 
   const setupMealiePage = async (
     page: import('@playwright/test').Page,
-    mode: 'import' | 'recipe' | 'cooking',
+    mode: 'plan' | 'recipe' | 'cooking',
   ) => {
     await page.goto(`${baseUrl}/qa-mealie-dark.html`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => Boolean((window as unknown as { __QA_READY__?: boolean }).__QA_READY__));
@@ -1811,18 +1878,14 @@ async function runMealie(ctx: QAScenarioContext): Promise<QAScenarioResult> {
       await card.updateComplete;
       await new Promise((r) => setTimeout(r, 140));
 
-      if (viewMode === 'import') {
-        (card.shadowRoot!.querySelector('.conn-btn.is-import') as HTMLButtonElement).click();
+      if (viewMode === 'plan') {
+        (card.shadowRoot!.querySelector('.swipe-circle-btn.is-plan') as HTMLButtonElement).click();
         await card.updateComplete;
         await new Promise((r) => setTimeout(r, 260));
       } else if (viewMode === 'recipe') {
         (card.shadowRoot!.querySelector('.recipe-row') as HTMLElement).click();
         await card.updateComplete;
         await new Promise((r) => setTimeout(r, 280));
-        const recDlg = card.shadowRoot!.querySelector('m3e-mealie-recipe-dialog') as any;
-        (recDlg?.shadowRoot?.querySelector('.time-tile[data-time-key="prep"]') as HTMLButtonElement)?.click();
-        await recDlg?.updateComplete;
-        await new Promise((r) => setTimeout(r, 120));
       } else if (viewMode === 'cooking') {
         (card.shadowRoot!.querySelector('.recipe-row') as HTMLElement).click();
         await card.updateComplete;
@@ -1837,9 +1900,9 @@ async function runMealie(ctx: QAScenarioContext): Promise<QAScenarioResult> {
 
   const tiles: QATile[] = [];
   for (const m of [
-    { label: 'IMPORT URL DIALOG (M3 SINGLE)', mode: 'import' as const, vp: { width: 520, height: 420, hasTouch: false } },
-    { label: 'RECIPE VERTICAL + TIMES TIMER + STEPPER', mode: 'recipe' as const, vp: { width: 520, height: 760, hasTouch: false } },
-    { label: 'COOKING MODE (M3E TIMER, NO DUP PILL)', mode: 'cooking' as const, vp: { width: 720, height: 640, hasTouch: false } },
+    { label: 'MEAL PLAN DIALOG (CHIPS + DATE-NAV + TEXT-FIELD)', mode: 'plan' as const, vp: { width: 520, height: 680, hasTouch: false } },
+    { label: 'RECIPE (READ-ONLY TIMES + STEPPER + TAP-TO-DIM)', mode: 'recipe' as const, vp: { width: 520, height: 760, hasTouch: false } },
+    { label: 'COOKING MODE (STEP NAV + INTEGRATED TIMER)', mode: 'cooking' as const, vp: { width: 720, height: 640, hasTouch: false } },
   ]) {
     const { context, page } = await createQAContext(browser, m.vp, 'dark');
     await setupMealiePage(page, m.mode);

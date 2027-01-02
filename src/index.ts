@@ -22,7 +22,10 @@ import './components/m3e-dynamic-icon';
 import './components/m3e-badge';
 import './components/m3e-checkbox';
 import './components/m3e-confirm-dialog';
+import './components/m3e-connected-stepper';
 import './components/m3e-date-nav';
+import './components/m3e-date-picker';
+import './components/m3e-text-field';
 import './components/m3e-circular-progress';
 import './components/m3e-linear-progress';
 import './components/m3e-setting-button';
@@ -47,7 +50,7 @@ import './features/m3e-selector-feature';
 import { initM3ENavigationPickerBridge } from './utils/navigation-picker-bridge';
 import { isMultiStateEntity } from './utils/multistate-history';
 
-export const M3E_CARDS_VERSION = '0.1.0-alpha.148';
+export const M3E_CARDS_VERSION = '0.1.0-alpha.149';
 
 if (typeof console !== 'undefined' && typeof window !== 'undefined') {
   console.info(

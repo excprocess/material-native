@@ -420,7 +420,7 @@ test('Batch 2 (#6, #7, #9, #11) primitives, Calendar, Camera, and Mealie fixes',
     };
   });
   expect(mealieRes.moreBtnCount).toBe(0);
-  expect(mealieRes.swipeBtns).toBe(3);
+  expect(mealieRes.swipeBtns).toBe(2);
   expect(mealieRes.hasExistingRow).toBe(true);
   expect(mealieRes.hasRemoveBtn).toBe(true);
   expect(mealieRes.timerBg).toBe('rgba(0, 0, 0, 0)');

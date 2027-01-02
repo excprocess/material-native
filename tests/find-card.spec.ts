@@ -260,18 +260,28 @@ for (const vp of [
       const manyStopsCount = stopRows.length;
       const manyGradualOpacity = histMap?.paths?.[0]?.gradualOpacity;
 
-      // Click marker 2 on map -> updates active stop without shifting header
+      // Click stop 0 then stop 2 -> sliding spring indicator moves with active transition & updates active card
+      stopRows[0]?.click();
+      await histDlgHost.updateComplete;
+      await new Promise((r) => setTimeout(r, 60));
+      const indEl = histDlgHost?.shadowRoot?.querySelector('.timeline-active-indicator') as HTMLElement | null;
+      const indTransform0 = indEl?.style.transform ?? '';
+      const indTransition = indEl ? getComputedStyle(indEl).transitionDuration : '';
+
+      // Click marker 2 on map -> updates active stop without shifting header & slides indicator down
       const marker2 = histMap?.shadowRoot?.querySelectorAll('.m3e-find-marker')?.[2] as HTMLElement | undefined;
       marker2?.click();
       await histDlgHost.updateComplete;
       await new Promise((r) => setTimeout(r, 80));
+      const indTransform2 = indEl?.style.transform ?? '';
       const activeStopAfterMarker = histDlgHost._selectedStopIdx;
       const hdrTopAfter = Math.round(histHdr.getBoundingClientRect().top);
 
       // Test 2-point trail omits gradualOpacity
       historyMode = 'two';
       const dateNav = histDlgHost?.shadowRoot?.querySelector('m3e-date-nav') as HTMLElement | null;
-      const prevDayBtn = dateNav?.shadowRoot?.querySelector('button[aria-label="Giorno precedente"]') as HTMLButtonElement;
+      const dateStepper = dateNav?.shadowRoot?.querySelector('m3e-connected-stepper') as HTMLElement | null;
+      const prevDayBtn = dateStepper?.shadowRoot?.querySelector('button[aria-label="Giorno precedente"]') as HTMLButtonElement;
       prevDayBtn?.click();
       await new Promise((r) => setTimeout(r, 150));
       const twoPointGradualOpacity = histMap?.paths?.[0]?.gradualOpacity;
@@ -313,6 +323,9 @@ for (const vp of [
         hdrTopAfter,
         manyStopsCount,
         manyGradualOpacity,
+        indTransform0,
+        indTransform2,
+        indTransition,
         activeStopAfterMarker,
         twoPointGradualOpacity,
         histUnmountedAfterClose,
@@ -352,6 +365,9 @@ for (const vp of [
     expect(res.hdrTopAfter).toBe(res.hdrTopBefore);
     expect(res.manyStopsCount).toBe(3);
     expect(res.manyGradualOpacity).toBe(0.6);
+    expect(res.indTransform0).not.toBe('');
+    expect(res.indTransform2).not.toBe(res.indTransform0);
+    expect(res.indTransition).toContain('0.34s');
     expect(res.activeStopAfterMarker).toBe(2);
     expect(res.twoPointGradualOpacity).toBeUndefined();
     expect(res.histUnmountedAfterClose).toBe(true);

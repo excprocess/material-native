@@ -226,11 +226,12 @@ for (const vp of [
       const importDlgOpen = Boolean(importDlg?.open);
       const importDlgArchetype = importDlg?.archetype;
       const importDlgHasHeader = Boolean(importDlg?.querySelector('m3e-popup-header'));
-      const importDlgHasOutlinedField = Boolean(importDlg?.querySelector('.m3-outlined-field'));
+      const importField = importDlg?.querySelector('m3e-text-field.import-url-field') as any;
+      const importDlgHasTextField = Boolean(importField);
       const overflowImportOpen = haCard.scrollWidth - haCard.clientWidth;
 
-      // Test Import from URL inside dialog
-      const importInput = importDlg.querySelector('.import-input') as HTMLInputElement;
+      // Test Import from URL inside dialog via <m3e-text-field>
+      const importInput = importField.shadowRoot.querySelector('.tf-control') as HTMLInputElement;
       importInput.value = 'https://example.com/pesto';
       importInput.dispatchEvent(new InputEvent('input', { bubbles: true }));
       await card.updateComplete;
@@ -238,10 +239,30 @@ for (const vp of [
       await new Promise((r) => setTimeout(r, 260));
       const importFeedback = card.shadowRoot!.querySelector('.swipe-toast')?.textContent?.trim() ?? '';
 
-      // 1b. Swipe actions on recipe row: full-bleed wrapper, 3 circular actions, snap-back
+      // 1b. Native M3E category filter chips + 2 swipe actions (Cooking Mode + Meal Plan, NO Open recipe)
+      const hasNativeCatChips = card.shadowRoot!.querySelectorAll('.cat-strip .m3e-filter-chip').length >= 2;
       const firstWrap = card.shadowRoot!.querySelector('.recipe-swipe-wrap') as HTMLElement;
       const swipeActionsCount = firstWrap.querySelectorAll('.swipe-circle-btn').length;
+      const hasOpenRecipeSwipe = Boolean(firstWrap.querySelector('button[aria-label="Apri ricetta"]'));
       const swipeActionsBg = getComputedStyle(firstWrap.querySelector('.recipe-swipe-actions')!).backgroundColor;
+
+      // 1c. Meal Plan dialog: native .m3e-filter-chip date chips, NO <input type="date">, morphing meal toggles, <m3e-text-field>
+      (firstWrap.querySelector('.swipe-circle-btn.is-plan') as HTMLButtonElement).click();
+      await card.updateComplete;
+      await new Promise((r) => setTimeout(r, 260));
+      const planDlg = card.shadowRoot!.querySelector('m3e-mealie-plan-dialog') as any;
+      const psr = planDlg?.shadowRoot;
+      const planHasFilterChips = (psr?.querySelectorAll('.plan-quick-chips .m3e-filter-chip').length ?? 0) === 2;
+      const planHasRawDateInput = Boolean(psr?.querySelector('input[type="date"]'));
+      const planHasDateNav = Boolean(psr?.querySelector('m3e-date-nav'));
+      const planHasTextField = Boolean(psr?.querySelector('m3e-text-field.plan-note-field'));
+      const activeMealBtn = psr?.querySelector('.plan-meal-toggle.is-active') as HTMLElement | null;
+      const inactiveMealBtn = psr?.querySelector('.plan-meal-toggle:not(.is-active)') as HTMLElement | null;
+      const planMealActiveRadius = activeMealBtn ? getComputedStyle(activeMealBtn).borderTopLeftRadius : '';
+      const planMealInactiveRadius = inactiveMealBtn ? getComputedStyle(inactiveMealBtn).borderTopLeftRadius : '';
+      const planClose = psr?.querySelector('m3e-popup-header')?.shadowRoot?.querySelector('button.close-btn, button') as HTMLButtonElement | null;
+      planClose?.click();
+      await new Promise((r) => setTimeout(r, 360));
 
       // 2. Live search recalculates segmented border-radius -> single row gets 20px
       const searchInput = card.shadowRoot!.querySelector('.search-input') as HTMLInputElement;
@@ -271,29 +292,37 @@ for (const vp of [
       const recHdr = rsr.querySelector('m3e-popup-header') as HTMLElement;
       const recHdrTop = Math.round(recHdr.getBoundingClientRect().top);
 
-      // Times & Instructions have NO collapse toggle
+      // Times & Instructions have NO collapse toggle, NO timer in recipe view, clean "Istruzioni" heading
       const timesHasCollapse = Boolean(rsr.querySelector('.recipe-times-section .section-toggle'));
       const instructionsHasCollapse = Boolean(rsr.querySelector('.recipe-instructions-section .section-toggle'));
+      const recipeHasTimerBar = Boolean(rsr.querySelector('.active-timer-bar'));
+      const recipeHasTapTimerHint = (rsr.textContent ?? '').includes('avviare timer') || (rsr.textContent ?? '').includes('start timer');
+      const instructionsHeading = rsr.querySelector('.recipe-instructions-section .section-heading')?.textContent?.trim() ?? '';
+
+      // Tap on first instruction step toggles aria-pressed="true" & .is-done
+      const firstStepBtn = rsr.querySelector('.recipe-instructions-section .seg-row.is-step') as HTMLButtonElement;
+      const stepPressedBefore = firstStepBtn.getAttribute('aria-pressed');
+      firstStepBtn.click();
+      await recDlg.updateComplete;
+      const stepPressedAfter = firstStepBtn.getAttribute('aria-pressed');
+      const stepHasDoneClass = firstStepBtn.classList.contains('is-done');
 
       // Vertical layout: Ingredients strictly BELOW Times (never to the right)
       const timesRect = rsr.querySelector('.recipe-times-section')!.getBoundingClientRect();
       const ingSecRect = rsr.querySelector('.recipe-ingredients-section')!.getBoundingClientRect();
       const ingredientsBelowTimes = ingSecRect.top >= timesRect.bottom - 2;
 
-      // Click a time tile ("Prep") -> launches native timer with <m3e-circular-progress>
-      (rsr.querySelector('.time-tile[data-time-key="prep"]') as HTMLButtonElement).click();
-      await recDlg.updateComplete;
-      const recipeTimerActive = Boolean(rsr.querySelector('.active-timer-bar m3e-circular-progress'));
-
-      // Portainer 3-button stepper gap >= 10px to first ingredient row, compact row <= 56px
-      const stepperEl = rsr.querySelector('.servings-stepper') as HTMLElement;
+      // Shared <m3e-connected-stepper> gap >= 10px to first ingredient row, compact row <= 56px
+      const stepperEl = rsr.querySelector('m3e-connected-stepper.servings-stepper') as any;
+      const recipeUsesConnectedStepper = Boolean(stepperEl);
+      await stepperEl.updateComplete;
       const firstIngRow = rsr.querySelector('.seg-row.is-checkable') as HTMLElement;
       const stepperToIngGap = Math.round(firstIngRow.getBoundingClientRect().top - stepperEl.getBoundingClientRect().bottom);
       const firstIngHeight = Math.round(firstIngRow.getBoundingClientRect().height);
       const firstIngBefore = rsr.querySelector('.seg-row.is-checkable .ing-text')?.textContent?.trim() ?? '';
 
       // Double servings: 4 -> 8 (4 clicks on +), then verify Add to list sends scaled quantities, then Reset restores 4
-      const plusBtn = rsr.querySelector('.stepper-btn.is-right') as HTMLButtonElement;
+      const plusBtn = stepperEl.shadowRoot.querySelector('.cs-btn.is-right') as HTMLButtonElement;
       for (let i = 0; i < 4; i++) plusBtn.click();
       await recDlg.updateComplete;
       const firstIngAfterScale = rsr.querySelector('.seg-row.is-checkable .ing-text')?.textContent?.trim() ?? '';
@@ -305,8 +334,8 @@ for (const vp of [
         .filter((c) => c.domain === 'todo' && c.service === 'add_item')
         .map((c) => String(c.data?.item ?? ''));
 
-      // Click Reset button -> restores 4 servings, then scale back to 8 for Cooking Mode persistence check
-      (rsr.querySelector('.stepper-btn.is-reset') as HTMLButtonElement).click();
+      // Click center Reset button -> restores 4 servings, then scale back to 8 for Cooking Mode persistence check
+      (stepperEl.shadowRoot.querySelector('.cs-btn.is-center') as HTMLButtonElement).click();
       await recDlg.updateComplete;
       const firstIngAfterReset = rsr.querySelector('.seg-row.is-checkable .ing-text')?.textContent?.trim() ?? '';
       for (let i = 0; i < 4; i++) plusBtn.click();
@@ -332,19 +361,24 @@ for (const vp of [
       const cookHasCircularTimer = Boolean(csr.querySelector('m3e-circular-progress.cook-timer-ring'));
       const cookPlayBtn = csr.querySelector('.cook-play-morph') as HTMLButtonElement;
       const cookHasPlayMorph = Boolean(cookPlayBtn);
+      const cookUsesConnectedStepper = Boolean(csr.querySelector('m3e-connected-stepper.cook-servings-stepper'));
+      const cookHasStepNavInMain = Boolean(csr.querySelector('.cook-main-col .cook-step-nav'));
 
-      // Go to step 2 ("30 minuti") -> detects duration & updates progress
+      // Go to step 2 ("30 minuti") -> suggested duration integrated in timer bar (NO detached .cook-detect-chip)
       (csr.querySelector('.cook-nav-btn.is-next') as HTMLButtonElement).click();
       await cookDlg.updateComplete;
       const step2Eyebrow = csr.querySelector('.cook-step-eyebrow')?.textContent?.trim() ?? '';
-      const detectedChipText = csr.querySelector('.cook-detect-chip')?.textContent?.trim() ?? '';
-      (csr.querySelector('.cook-detect-chip') as HTMLButtonElement)?.click();
+      const hasDetachedChip = Boolean(csr.querySelector('.cook-detect-chip'));
+      const suggestedSeg = csr.querySelector('.cook-timer-controls .cook-conn-btn.is-suggested') as HTMLButtonElement | null;
+      const suggestedSegText = suggestedSeg?.textContent?.trim() ?? '';
+      suggestedSeg?.click();
       await cookDlg.updateComplete;
       const timerAfterDetect = csr.querySelector('.cook-timer-display')?.textContent?.trim() ?? '';
 
-      // +1 min -> 00:31:00
-      const timerBtns = Array.from(csr.querySelectorAll('.cook-conn-btn')) as HTMLButtonElement[];
-      timerBtns[1]?.click(); // +1 min
+      // +1m -> 00:31:00
+      const timerBtns = Array.from(csr.querySelectorAll('.cook-timer-controls .cook-conn-btn')) as HTMLButtonElement[];
+      const plus1mBtn = timerBtns.find((b) => (b.textContent ?? '').includes('+1m'));
+      plus1mBtn?.click();
       await cookDlg.updateComplete;
       const timerAfterPlus = csr.querySelector('.cook-timer-display')?.textContent?.trim() ?? '';
       const hasTimerDynIcon = Boolean(csr.querySelector('m3e-dynamic-icon[icon="timer"]'));
@@ -382,19 +416,33 @@ for (const vp of [
         importDlgOpen,
         importDlgArchetype,
         importDlgHasHeader,
-        importDlgHasOutlinedField,
+        importDlgHasTextField,
         importCalled: serviceCalls.some((c) => c.domain === 'mealie' && c.service === 'import_recipe'),
         importFeedback,
+        hasNativeCatChips,
         swipeActionsCount,
+        hasOpenRecipeSwipe,
         swipeActionsBg,
+        planHasFilterChips,
+        planHasRawDateInput,
+        planHasDateNav,
+        planHasTextField,
+        planMealActiveRadius,
+        planMealInactiveRadius,
         filteredCount,
         singleRowRadius,
         recArchetype,
         recHdrTop,
         timesHasCollapse,
         instructionsHasCollapse,
+        recipeHasTimerBar,
+        recipeHasTapTimerHint,
+        instructionsHeading,
+        stepPressedBefore,
+        stepPressedAfter,
+        stepHasDoneClass,
         ingredientsBelowTimes,
-        recipeTimerActive,
+        recipeUsesConnectedStepper,
         stepperToIngGap,
         firstIngHeight,
         firstIngBefore,
@@ -406,8 +454,11 @@ for (const vp of [
         cookHasLinearProgress,
         cookHasCircularTimer,
         cookHasPlayMorph,
+        cookUsesConnectedStepper,
+        cookHasStepNavInMain,
         step2Eyebrow,
-        detectedChipText,
+        hasDetachedChip,
+        suggestedSegText,
         timerAfterDetect,
         timerAfterPlus,
         hasTimerDynIcon,
@@ -425,11 +476,18 @@ for (const vp of [
     expect(res.importDlgOpen).toBe(true);
     expect(res.importDlgArchetype).toBe('single');
     expect(res.importDlgHasHeader).toBe(true);
-    expect(res.importDlgHasOutlinedField).toBe(true);
+    expect(res.importDlgHasTextField).toBe(true);
     expect(res.importCalled).toBe(true);
     expect(res.importFeedback).toContain('Pasta al Pesto');
-    expect(res.swipeActionsCount).toBe(3);
+    expect(res.hasNativeCatChips).toBe(true);
+    expect(res.swipeActionsCount).toBe(2);
+    expect(res.hasOpenRecipeSwipe).toBe(false);
     expect(res.swipeActionsBg).toBe('rgba(0, 0, 0, 0)');
+    expect(res.planHasFilterChips).toBe(true);
+    expect(res.planHasRawDateInput).toBe(false);
+    expect(res.planHasDateNav).toBe(true);
+    expect(res.planHasTextField).toBe(true);
+    expect(res.planMealActiveRadius).not.toBe(res.planMealInactiveRadius);
     expect(res.filteredCount).toBe(1);
     expect(res.singleRowRadius).toBe('20px');
 
@@ -437,8 +495,14 @@ for (const vp of [
     expect(res.recHdrTop).toBeGreaterThanOrEqual(0);
     expect(res.timesHasCollapse).toBe(false);
     expect(res.instructionsHasCollapse).toBe(false);
+    expect(res.recipeHasTimerBar).toBe(false);
+    expect(res.recipeHasTapTimerHint).toBe(false);
+    expect(res.instructionsHeading).toBe('Istruzioni');
+    expect(res.stepPressedBefore).toBe('false');
+    expect(res.stepPressedAfter).toBe('true');
+    expect(res.stepHasDoneClass).toBe(true);
     expect(res.ingredientsBelowTimes).toBe(true);
-    expect(res.recipeTimerActive).toBe(true);
+    expect(res.recipeUsesConnectedStepper).toBe(true);
     expect(res.stepperToIngGap).toBeGreaterThanOrEqual(10);
     expect(res.firstIngHeight).toBeLessThanOrEqual(56);
     expect(res.firstIngBefore).toContain('200');
@@ -452,8 +516,11 @@ for (const vp of [
     expect(res.cookHasLinearProgress).toBe(true);
     expect(res.cookHasCircularTimer).toBe(true);
     expect(res.cookHasPlayMorph).toBe(true);
+    expect(res.cookUsesConnectedStepper).toBe(true);
+    expect(res.cookHasStepNavInMain).toBe(true);
     expect(res.step2Eyebrow).toContain('2 / 3');
-    expect(res.detectedChipText).toContain('30 minuti');
+    expect(res.hasDetachedChip).toBe(false);
+    expect(res.suggestedSegText).toBe('30m');
     expect(res.timerAfterDetect).toBe('00:30:00');
     expect(res.timerAfterPlus).toBe('00:31:00');
     expect(res.hasTimerDynIcon).toBe(true);

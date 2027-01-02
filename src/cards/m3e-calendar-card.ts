@@ -10,6 +10,22 @@ import { m3eCollapsibleStyles } from '../utils/m3e-collapsible';
 import '../components/m3e-popup-header';
 import '../components/m3e-dialog';
 import '../components/m3e-confirm-dialog';
+import '../components/m3e-mealie-plan-dialog';
+import '../components/m3e-mealie-recipe-dialog';
+import {
+  deleteMealieMealplan,
+  fetchMealieMealplan,
+  fetchMealieRecipeDetail,
+  getMealieMealplanEntryId,
+  getRecipeBaseServings,
+  hasMealieService,
+  isMealieCalendarEntity,
+  matchMealieMealplanEntry,
+  resolveMealieConfigEntryId,
+  type MealieEntryType,
+  type MealieMealplanEntry,
+  type MealieRecipe,
+} from '../utils/mealie-core';
 import '../components/m3e-checkbox';
 
 // HA CalendarEntityFeature bitmask
@@ -76,6 +92,13 @@ interface CalendarEventItem {
   sortMinutes: number;
   editable?: boolean;
   readOnly?: boolean;
+  mealieEntryId?: string | number;
+  mealieConfigEntryId?: string;
+  mealieEntryType?: MealieEntryType | string;
+  mealieDate?: string;
+  mealieRecipe?: MealieRecipe | null;
+  mealieRecipeSlug?: string;
+  mealieEntry?: MealieMealplanEntry | null;
 }
 
 interface CalendarEventLike {
@@ -261,6 +284,20 @@ export class M3ECalendarCard extends LitElement {
   @state() private _detailMounted = false;
   @state() private _detailEvent: CalendarEventItem | null = null;
   @state() private _detailConfirmDelete = false;
+
+  // Mealie mealplan integration dialogs (Two-Phase Close Lifecycle, zero duplication)
+  @state() private _mealieSwipeDeleteEvent: CalendarEventItem | null = null;
+  @state() private _mealiePlanMounted = false;
+  @state() private _mealiePlanOpen = false;
+  @state() private _mealiePlanEntry: MealieMealplanEntry | null = null;
+  @state() private _mealiePlanRecipe: MealieRecipe | null = null;
+  @state() private _mealiePlanConfigEntryId?: string;
+  @state() private _mealieRecipeMounted = false;
+  @state() private _mealieRecipeOpen = false;
+  @state() private _mealieRecipe: MealieRecipe | null = null;
+  @state() private _mealieRecipeLoading = false;
+  @state() private _mealieServings = 1;
+  @state() private _mealieCheckedIngredients = new Set<number>();
 
   @query('.cal-compact-body') private _compactBodyEl?: HTMLElement;
 
@@ -868,23 +905,71 @@ export class M3ECalendarCard extends LitElement {
 
     const run = async () => {
       try {
-        const results = await Promise.all(
-          metas.map(async (meta) => {
-            try {
-              const path = `calendars/${encodeURIComponent(meta.entityId)}?start=${encodeURIComponent(startIso)}&end=${encodeURIComponent(endIso)}`;
-              const rows = await this.hass!.callApi!<RawHaCalendarEvent[]>('GET', path);
-              return { entityId: meta.entityId, rows: Array.isArray(rows) ? rows : [] };
-            } catch {
-              return { entityId: meta.entityId, rows: [] as RawHaCalendarEvent[] };
-            }
-          }),
+        const mealieEntityIds = new Set(
+          metas
+            .filter((m) => isMealieCalendarEntity(this.hass, m.entityId))
+            .map((m) => m.entityId),
         );
+        const startDateKey = startIso.slice(0, 10);
+        const endDateKey = endIso.slice(0, 10);
 
+        const [results, mealieBundle] = await Promise.all([
+          Promise.all(
+            metas.map(async (meta) => {
+              try {
+                const path = `calendars/${encodeURIComponent(meta.entityId)}?start=${encodeURIComponent(startIso)}&end=${encodeURIComponent(endIso)}`;
+                const rows = await this.hass!.callApi!<RawHaCalendarEvent[]>('GET', path);
+                return { entityId: meta.entityId, rows: Array.isArray(rows) ? rows : [] };
+              } catch {
+                return { entityId: meta.entityId, rows: [] as RawHaCalendarEvent[] };
+              }
+            }),
+          ),
+          mealieEntityIds.size > 0 && this.hass
+            ? (async () => {
+                try {
+                  const [entries, configEntryId] = await Promise.all([
+                    fetchMealieMealplan(this.hass!, {
+                      startDate: startDateKey,
+                      endDate: endDateKey,
+                    }),
+                    resolveMealieConfigEntryId(this.hass!).catch(() => undefined),
+                  ]);
+                  return { entries, configEntryId };
+                } catch {
+                  return { entries: [] as MealieMealplanEntry[], configEntryId: undefined };
+                }
+              })()
+            : Promise.resolve({ entries: [] as MealieMealplanEntry[], configEntryId: undefined }),
+        ]);
+
+        const metaByEntity = new Map(metas.map((m) => [m.entityId, m]));
         const nextByDate: Record<string, CalendarEventItem[]> = {};
         for (const { entityId, rows } of results) {
+          const isMealieCal = mealieEntityIds.has(entityId);
+          const calFriendly = metaByEntity.get(entityId)?.name;
           for (let idx = 0; idx < rows.length; idx++) {
             const parsed = this._normalizeEvent(entityId, rows[idx], idx);
             if (!parsed) continue;
+            if (isMealieCal && mealieBundle.entries.length > 0) {
+              const matched = matchMealieMealplanEntry(mealieBundle.entries, {
+                dateKey: parsed.startDateKey,
+                title: parsed.title,
+                entityId,
+                friendlyName: calFriendly,
+              });
+              const matchedId = getMealieMealplanEntryId(matched);
+              if (matched && matchedId != null) {
+                parsed.mealieEntryId = matchedId;
+                parsed.mealieConfigEntryId = mealieBundle.configEntryId;
+                parsed.mealieEntryType = matched.entry_type;
+                parsed.mealieDate = (matched.entry_date || matched.date || parsed.startDateKey).slice(0, 10);
+                parsed.mealieRecipe = matched.recipe ?? null;
+                parsed.mealieRecipeSlug =
+                  matched.recipe?.slug || matched.recipe?.recipe_id || matched.recipe_id || undefined;
+                parsed.mealieEntry = matched;
+              }
+            }
             let cursor = parsed.startDateKey;
             let guard = 0;
             while (cursor <= parsed.endDateKey && guard < 62) {
@@ -1429,6 +1514,79 @@ export class M3ECalendarCard extends LitElement {
     }
   }
 
+  private _canDeleteMealieEvent(ev: CalendarEventItem | null | undefined): boolean {
+    return Boolean(ev?.mealieEntryId != null && hasMealieService(this.hass, 'delete_mealplan'));
+  }
+
+  private _canEditMealieEvent(ev: CalendarEventItem | null | undefined): boolean {
+    return Boolean(ev?.mealieEntryId != null && hasMealieService(this.hass, 'update_mealplan'));
+  }
+
+  private async _deleteMealieEvent(ev: CalendarEventItem): Promise<void> {
+    if (!this.hass || ev.mealieEntryId == null || this._saving) return;
+    const it = this._isIt;
+    this._saving = true;
+    this._popupError = '';
+    try {
+      await deleteMealieMealplan(this.hass, ev.mealieEntryId, ev.mealieConfigEntryId);
+      this._swipe.close();
+      if (this._detailOpen) this._detailOpen = false;
+      await this._ensureEventsFetched(true);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err ?? '');
+      this._popupError =
+        msg || (it ? 'Impossibile rimuovere dal piano pasti' : 'Failed to remove from meal plan');
+    } finally {
+      this._saving = false;
+    }
+  }
+
+  private _openMealiePlanEditor(ev: CalendarEventItem): void {
+    this._swipe.close();
+    if (this._detailOpen) this._detailOpen = false;
+    this._mealiePlanEntry = ev.mealieEntry ?? null;
+    this._mealiePlanRecipe = ev.mealieRecipe ?? {
+      name: ev.title,
+      slug: ev.mealieRecipeSlug || '',
+      recipe_id: ev.mealieEntry?.recipe_id || undefined,
+    };
+    this._mealiePlanConfigEntryId = ev.mealieConfigEntryId;
+    this._mealiePlanMounted = true;
+    this._mealiePlanOpen = true;
+  }
+
+  private async _openMealieRecipe(ev: CalendarEventItem): Promise<void> {
+    const slug = ev.mealieRecipeSlug;
+    if (!slug) return;
+    if (this._detailOpen) this._detailOpen = false;
+    const seed: MealieRecipe = ev.mealieRecipe ?? { name: ev.title, slug };
+    this._mealieRecipe = seed;
+    this._mealieServings = getRecipeBaseServings(seed);
+    this._mealieCheckedIngredients = new Set();
+    this._mealieRecipeMounted = true;
+    this._mealieRecipeOpen = true;
+
+    const needsDetail =
+      !Array.isArray(seed.ingredients) ||
+      seed.ingredients.length === 0 ||
+      !Array.isArray(seed.instructions) ||
+      seed.instructions.length === 0;
+    if (needsDetail && this.hass) {
+      this._mealieRecipeLoading = true;
+      try {
+        const full = await fetchMealieRecipeDetail(this.hass, slug, ev.mealieConfigEntryId);
+        if (full) {
+          this._mealieRecipe = { ...seed, ...full };
+          this._mealieServings = getRecipeBaseServings(this._mealieRecipe);
+        }
+      } catch {
+        // keep seed recipe
+      } finally {
+        this._mealieRecipeLoading = false;
+      }
+    }
+  }
+
   // --- Rendering ---
 
   protected render() {
@@ -1589,6 +1747,7 @@ export class M3ECalendarCard extends LitElement {
 
       ${this._renderPopup(calMetas)}
       ${this._renderDetailPopup(metaMap)}
+      ${this._renderMealieDialogs()}
     `;
   }
 
@@ -1946,8 +2105,10 @@ export class M3ECalendarCard extends LitElement {
     const it = this._isIt;
     const rowKey = `${ev.dateKey}::${ev.key}`;
     const cfgFlags = this._config as CalendarReadOnlyConfig | undefined;
-    const canEdit = canEditCalendarEvent(this.hass, ev, ev.entityId, cfgFlags);
-    const canDelete = canDeleteCalendarEvent(this.hass, ev, ev.entityId, cfgFlags);
+    const canEditMealie = this._canEditMealieEvent(ev);
+    const canDeleteMealie = this._canDeleteMealieEvent(ev);
+    const canEdit = canEditCalendarEvent(this.hass, ev, ev.entityId, cfgFlags) || canEditMealie;
+    const canDelete = canDeleteCalendarEvent(this.hass, ev, ev.entityId, cfgFlags) || canDeleteMealie;
     const canSwipe = canEdit || canDelete;
     const isSwiped = canSwipe && this._swipe.openKey === rowKey;
     const openX = canEdit && canDelete ? SWIPE_OPEN_X : canSwipe ? SWIPE_OPEN_SINGLE_X : 0;
@@ -1977,6 +2138,10 @@ export class M3ECalendarCard extends LitElement {
                         @click=${(e: MouseEvent) => {
                           e.stopPropagation();
                           this._swipe.close();
+                          if (canEditMealie) {
+                            this._openMealiePlanEditor(ev);
+                            return;
+                          }
                           this._openEditPopup(
                             ev,
                             (e.currentTarget as HTMLElement).getBoundingClientRect(),
@@ -1995,6 +2160,11 @@ export class M3ECalendarCard extends LitElement {
                         aria-label=${it ? `Elimina ${ev.title}` : `Delete ${ev.title}`}
                         @click=${(e: MouseEvent) => {
                           e.stopPropagation();
+                          if (canDeleteMealie) {
+                            this._swipe.close();
+                            this._mealieSwipeDeleteEvent = ev;
+                            return;
+                          }
                           this._deleteEvent(ev);
                         }}
                       >
@@ -2553,8 +2723,11 @@ export class M3ECalendarCard extends LitElement {
     const calName = meta?.name || ev.entityId.replace(/^calendar\./, '');
     const calColor = meta?.color || 'var(--md-sys-color-primary, #B5C4FF)';
     const cfgFlags = this._config as CalendarReadOnlyConfig | undefined;
-    const canEdit = canEditCalendarEvent(this.hass, ev, ev.entityId, cfgFlags);
-    const canDelete = canDeleteCalendarEvent(this.hass, ev, ev.entityId, cfgFlags);
+    const isMealie = ev.mealieEntryId != null;
+    const canEditMealie = this._canEditMealieEvent(ev);
+    const canDeleteMealie = this._canDeleteMealieEvent(ev);
+    const canEdit = canEditCalendarEvent(this.hass, ev, ev.entityId, cfgFlags) || canEditMealie;
+    const canDelete = canDeleteCalendarEvent(this.hass, ev, ev.entityId, cfgFlags) || canDeleteMealie;
     const schedule = this._formatEventDetailSchedule(ev);
     const hasLocation = Boolean(ev.location.trim());
     const hasDescription = Boolean(ev.description.trim());
@@ -2610,7 +2783,11 @@ export class M3ECalendarCard extends LitElement {
           }}
           @m3e-header-card-action=${(e: CustomEvent<{ action: string }>) => {
             if (e.detail.action === 'edit' && canEdit) {
-              this._transitionDetailToEdit(ev);
+              if (canEditMealie) {
+                this._openMealiePlanEditor(ev);
+              } else {
+                this._transitionDetailToEdit(ev);
+              }
             } else if (e.detail.action === 'delete' && canDelete && !this._saving) {
               this._detailConfirmDelete = true;
             }
@@ -2683,6 +2860,22 @@ export class M3ECalendarCard extends LitElement {
               `
             : nothing}
 
+          ${ev.mealieRecipeSlug
+            ? html`
+                <div class="event-detail-mealie-actions">
+                  <button
+                    type="button"
+                    class="mealie-open-recipe-btn"
+                    @pointerdown=${m3ePress}
+                    @click=${() => void this._openMealieRecipe(ev)}
+                  >
+                    <ha-icon icon="mdi:book-open-variant"></ha-icon>
+                    <span>${it ? 'Apri ricetta' : 'Open recipe'}</span>
+                  </button>
+                </div>
+              `
+            : nothing}
+
           ${this._popupError
             ? html`<div class="popup-error">${this._popupError}</div>`
             : nothing}
@@ -2692,25 +2885,121 @@ export class M3ECalendarCard extends LitElement {
       <m3e-confirm-dialog
         .hass=${this.hass}
         .open=${this._detailConfirmDelete}
-        .headerTitle=${it ? 'Elimina evento' : 'Delete event'}
+        .headerTitle=${isMealie
+          ? it
+            ? 'Rimuovere dal piano pasti?'
+            : 'Remove from meal plan?'
+          : it
+            ? 'Elimina evento'
+            : 'Delete event'}
         .title=${ev.title}
-        .message=${it ? 'Questa azione rimuoverà definitivamente l’evento.' : 'This action will permanently delete the event.'}
+        .message=${isMealie
+          ? it
+            ? 'Questo pasto verrà rimosso dal piano pasti Mealie.'
+            : 'This meal will be removed from the Mealie meal plan.'
+          : it
+            ? 'Questa azione rimuoverà definitivamente l’evento.'
+            : 'This action will permanently delete the event.'}
         icon="mdi:delete-outline"
         .confirmLabel=${it ? 'Elimina' : 'Delete'}
         tone="destructive"
         .busy=${this._saving}
         @m3e-confirm=${async () => {
-          await this._deleteEvent({
-            entityId: ev.entityId,
-            uid: ev.uid,
-            recurrenceId: ev.recurrenceId,
-          });
+          if (canDeleteMealie) {
+            await this._deleteMealieEvent(ev);
+          } else {
+            await this._deleteEvent({
+              entityId: ev.entityId,
+              uid: ev.uid,
+              recurrenceId: ev.recurrenceId,
+            });
+          }
           this._detailConfirmDelete = false;
         }}
         @m3e-cancel=${() => {
           this._detailConfirmDelete = false;
         }}
       ></m3e-confirm-dialog>
+    `;
+  }
+
+  private _renderMealieDialogs() {
+    const it = this._isIt;
+    return html`
+      <m3e-confirm-dialog
+        class="mealie-swipe-confirm-dialog"
+        .hass=${this.hass}
+        .open=${Boolean(this._mealieSwipeDeleteEvent)}
+        .headerTitle=${it ? 'Rimuovere dal piano pasti?' : 'Remove from meal plan?'}
+        .title=${this._mealieSwipeDeleteEvent?.title || ''}
+        .message=${it
+          ? 'Questo pasto verrà rimosso dal piano pasti Mealie.'
+          : 'This meal will be removed from the Mealie meal plan.'}
+        icon="mdi:delete-outline"
+        .confirmLabel=${it ? 'Elimina' : 'Delete'}
+        tone="destructive"
+        .busy=${this._saving}
+        @m3e-confirm=${async () => {
+          const target = this._mealieSwipeDeleteEvent;
+          if (target) await this._deleteMealieEvent(target);
+          this._mealieSwipeDeleteEvent = null;
+        }}
+        @m3e-cancel=${() => {
+          this._mealieSwipeDeleteEvent = null;
+        }}
+      ></m3e-confirm-dialog>
+
+      ${this._mealiePlanMounted
+        ? html`
+            <m3e-mealie-plan-dialog
+              .hass=${this.hass}
+              .open=${this._mealiePlanOpen}
+              .recipe=${this._mealiePlanRecipe}
+              .editEntry=${this._mealiePlanEntry}
+              .configEntryId=${this._mealiePlanConfigEntryId}
+              @m3e-plan-changed=${() => {
+                void this._ensureEventsFetched(true);
+              }}
+              @m3e-close=${() => {
+                this._mealiePlanOpen = false;
+              }}
+              @m3e-closed=${() => {
+                this._mealiePlanMounted = false;
+                this._mealiePlanEntry = null;
+                this._mealiePlanRecipe = null;
+              }}
+            ></m3e-mealie-plan-dialog>
+          `
+        : nothing}
+
+      ${this._mealieRecipeMounted
+        ? html`
+            <m3e-mealie-recipe-dialog
+              .hass=${this.hass}
+              .open=${this._mealieRecipeOpen}
+              .recipe=${this._mealieRecipe}
+              .loading=${this._mealieRecipeLoading}
+              .servings=${this._mealieServings}
+              .checkedIngredients=${this._mealieCheckedIngredients}
+              @m3e-servings-changed=${(e: CustomEvent<{ servings: number }>) => {
+                this._mealieServings = e.detail.servings;
+              }}
+              @m3e-ingredient-toggled=${(e: CustomEvent<{ index: number }>) => {
+                const next = new Set(this._mealieCheckedIngredients);
+                if (next.has(e.detail.index)) next.delete(e.detail.index);
+                else next.add(e.detail.index);
+                this._mealieCheckedIngredients = next;
+              }}
+              @m3e-close=${() => {
+                this._mealieRecipeOpen = false;
+              }}
+              @m3e-closed=${() => {
+                this._mealieRecipeMounted = false;
+                this._mealieRecipe = null;
+              }}
+            ></m3e-mealie-recipe-dialog>
+          `
+        : nothing}
     `;
   }
 
@@ -3705,6 +3994,31 @@ export class M3ECalendarCard extends LitElement {
         color: var(--md-sys-color-on-error-container, #ffdad6);
         font-size: 13px;
         font-weight: 500;
+      }
+
+      .event-detail-mealie-actions {
+        display: flex;
+        align-items: center;
+        padding-top: 4px;
+      }
+
+      .mealie-open-recipe-btn {
+        appearance: none;
+        border: 0;
+        min-height: 44px;
+        padding: 0 18px;
+        border-radius: 9999px;
+        background: var(--md-sys-color-secondary-container, #3a485b);
+        color: var(--md-sys-color-on-secondary-container, #d7e3f7);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        cursor: pointer;
+        --mdc-icon-size: 18px;
       }
 
       .event-detail-cancel-del {

@@ -729,3 +729,238 @@ test('m3e-calendar-card upgrades: Edit X symmetry, circular Event View buttons, 
 
   expect(pageErrors).toEqual([]);
 });
+
+test('m3e-calendar-card: Mealie mealplan auto-detect, delete_mealplan (Event View + swipe + confirm), update_mealplan -> plan-dialog, Open recipe -> recipe-dialog, non-Mealie read-only guard', async ({
+  page,
+}) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${baseUrl}/__cal_test__`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(
+    () => (window as unknown as { __CAL_READY__?: boolean }).__CAL_READY__ === true,
+  );
+
+  const res = await page.evaluate(async () => {
+    const mount = document.getElementById('mount')!;
+    mount.innerHTML = '';
+
+    const today = new Date();
+    const y = today.getFullYear();
+    const m = String(today.getMonth() + 1).padStart(2, '0');
+    const d = String(today.getDate()).padStart(2, '0');
+    const todayKey = `${y}-${m}-${d}`;
+    const tomorrow = new Date(y, today.getMonth(), today.getDate() + 1);
+    const tomKey = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
+
+    const serviceCalls: Array<{ domain: string; service: string; data: any }> = [];
+    let mealDeleted = false;
+
+    const hass: any = {
+      language: 'it',
+      themes: { darkMode: true },
+      entities: {
+        'calendar.mealie_dinner': { platform: 'mealie' },
+        'calendar.festivita_italia': { platform: 'holiday' },
+      },
+      services: {
+        mealie: {
+          get_mealplan: {},
+          delete_mealplan: {},
+          update_mealplan: {},
+          get_recipe: {},
+        },
+      },
+      callWS: async (msg: any) => {
+        if (msg?.type === 'config_entries/get' && msg?.domain === 'mealie') {
+          return [{ entry_id: 'cfg-mealie-99', state: 'loaded' }];
+        }
+        return [];
+      },
+      callService: async (domain: string, service: string, data: any) => {
+        serviceCalls.push({ domain, service, data });
+        if (domain === 'mealie' && service === 'get_mealplan') {
+          if (mealDeleted) return { response: { mealplan: [] } };
+          return {
+            response: {
+              mealplan: [
+                {
+                  entry_id: 4242,
+                  entry_date: todayKey,
+                  entry_type: 'dinner',
+                  recipe: {
+                    recipe_id: 'rec-pasta',
+                    slug: 'pasta-al-ragu',
+                    name: 'Pasta al Ragù',
+                    recipe_servings: 4,
+                    ingredients: [{ quantity: 320, unit: 'g', food: { name: 'rigatoni' } }],
+                    instructions: [{ text: 'Cuoci la pasta e condisci.' }],
+                  },
+                },
+              ],
+            },
+          };
+        }
+        if (domain === 'mealie' && service === 'delete_mealplan') {
+          mealDeleted = true;
+          return {};
+        }
+        if (domain === 'mealie' && service === 'get_recipe') {
+          return {
+            response: {
+              recipe: {
+                recipe_id: 'rec-pasta',
+                slug: 'pasta-al-ragu',
+                name: 'Pasta al Ragù',
+                recipe_servings: 4,
+                ingredients: [{ quantity: 320, unit: 'g', food: { name: 'rigatoni' } }],
+                instructions: [{ text: 'Cuoci la pasta e condisci.' }],
+              },
+            },
+          };
+        }
+        return {};
+      },
+      callApi: async (_method: string, path: string) => {
+        if (path.includes('calendar.mealie_dinner')) {
+          if (mealDeleted) return [];
+          return [
+            {
+              summary: 'Pasta al Ragù',
+              start: { date: todayKey },
+              end: { date: tomKey },
+            },
+          ];
+        }
+        if (path.includes('calendar.festivita_italia')) {
+          return [
+            {
+              summary: 'Capodanno',
+              uid: 'hol-1',
+              start: { date: todayKey },
+              end: { date: tomKey },
+            },
+          ];
+        }
+        return [];
+      },
+      states: {
+        'calendar.mealie_dinner': {
+          entity_id: 'calendar.mealie_dinner',
+          state: 'on',
+          attributes: { friendly_name: 'Mealie Dinner', supported_features: 0 },
+        },
+        'calendar.festivita_italia': {
+          entity_id: 'calendar.festivita_italia',
+          state: 'on',
+          attributes: { friendly_name: 'Festività in Italia', supported_features: 0 },
+        },
+      },
+    };
+
+    const card = document.createElement('m3e-calendar-card') as any;
+    card.setConfig({
+      type: 'custom:m3e-calendar-card',
+      entities: ['calendar.mealie_dinner', 'calendar.festivita_italia'],
+    });
+    card.hass = hass;
+    mount.appendChild(card);
+    await card.updateComplete;
+    await new Promise((r) => setTimeout(r, 200));
+
+    const rows = Array.from(card.shadowRoot!.querySelectorAll('.swipe-li')) as HTMLElement[];
+    const mealieLi = rows.find((li) => (li.textContent ?? '').includes('Pasta al Ragù'))!;
+    const holidayLi = rows.find((li) => (li.textContent ?? '').includes('Capodanno'))!;
+
+    const mealieSwipeHasDelete = Boolean(mealieLi.querySelector('.swipe-action-btn.delete'));
+    const mealieSwipeHasEdit = Boolean(mealieLi.querySelector('.swipe-action-btn.edit'));
+    const holidaySwipeActions = holidayLi.querySelectorAll('.swipe-action-btn').length;
+
+    // 1. Open Holiday Event View -> zero Edit/Delete actions
+    (holidayLi.querySelector('.event-row') as HTMLElement).click();
+    await card.updateComplete;
+    await new Promise((r) => setTimeout(r, 200));
+    const holHdr = card.shadowRoot!.querySelector('.event-detail-dialog m3e-popup-header') as any;
+    const holidayDetailActionCount = (holHdr?.defaultActions ?? []).length;
+    (holHdr?.shadowRoot?.querySelector('button') as HTMLButtonElement | null)?.click();
+    await new Promise((r) => setTimeout(r, 360));
+
+    // 2. Open Mealie Event View -> has Edit + Delete circular buttons + Open recipe button
+    (mealieLi.querySelector('.event-row') as HTMLElement).click();
+    await card.updateComplete;
+    await new Promise((r) => setTimeout(r, 220));
+    const mealHdr = card.shadowRoot!.querySelector('.event-detail-dialog m3e-popup-header') as any;
+    const mealDetailActionIds = (mealHdr?.defaultActions ?? []).map((a: any) => a.id);
+    const openRecipeBtn = card.shadowRoot!.querySelector('.mealie-open-recipe-btn') as HTMLButtonElement | null;
+    const hasOpenRecipeBtn = Boolean(openRecipeBtn);
+
+    // 3. Click Open recipe -> mounts <m3e-mealie-recipe-dialog>
+    openRecipeBtn?.click();
+    await card.updateComplete;
+    await new Promise((r) => setTimeout(r, 220));
+    const recipeDlg = card.shadowRoot!.querySelector('m3e-mealie-recipe-dialog') as any;
+    const openedRecipeDialog = Boolean(recipeDlg?.open);
+    recipeDlg?.dispatchEvent(new CustomEvent('m3e-close'));
+    await new Promise((r) => setTimeout(r, 360));
+
+    // 4. Click swipe Edit on Mealie row -> opens <m3e-mealie-plan-dialog> (NOT generic edit form)
+    (mealieLi.querySelector('.swipe-action-btn.edit') as HTMLButtonElement).click();
+    await card.updateComplete;
+    await new Promise((r) => setTimeout(r, 220));
+    const planDlg = card.shadowRoot!.querySelector('m3e-mealie-plan-dialog') as any;
+    const openedPlanDialog = Boolean(planDlg?.open);
+    const openedGenericEditForm = Boolean(card.shadowRoot!.querySelector('.event-popup-dialog'));
+    planDlg?.dispatchEvent(new CustomEvent('m3e-close'));
+    await new Promise((r) => setTimeout(r, 360));
+
+    // 5. Click swipe Delete -> opens <m3e-confirm-dialog> -> confirm calls mealie.delete_mealplan with exact { config_entry_id, entry_id } and removes event
+    (mealieLi.querySelector('.swipe-action-btn.delete') as HTMLButtonElement).click();
+    await card.updateComplete;
+    await new Promise((r) => setTimeout(r, 150));
+    const confirmDlg = card.shadowRoot!.querySelector('m3e-confirm-dialog.mealie-swipe-confirm-dialog') as any;
+    const confirmOpened = Boolean(confirmDlg?.open);
+    confirmDlg?.dispatchEvent(new CustomEvent('m3e-confirm'));
+    await new Promise((r) => setTimeout(r, 260));
+
+    const remainingTitles = Array.from(card.shadowRoot!.querySelectorAll('.event-row')).map((r) =>
+      (r.textContent ?? '').trim(),
+    );
+    const deleteCall = serviceCalls.find((c) => c.domain === 'mealie' && c.service === 'delete_mealplan');
+
+    card.remove();
+    return {
+      mealieSwipeHasDelete,
+      mealieSwipeHasEdit,
+      holidaySwipeActions,
+      holidayDetailActionCount,
+      mealDetailActionIds,
+      hasOpenRecipeBtn,
+      openedRecipeDialog,
+      openedPlanDialog,
+      openedGenericEditForm,
+      confirmOpened,
+      deleteCall,
+      remainingTitles,
+    };
+  });
+
+  expect(res.mealieSwipeHasDelete).toBe(true);
+  expect(res.mealieSwipeHasEdit).toBe(true);
+  expect(res.holidaySwipeActions).toBe(0);
+  expect(res.holidayDetailActionCount).toBe(0);
+  expect(res.mealDetailActionIds).toEqual(['edit', 'delete']);
+  expect(res.hasOpenRecipeBtn).toBe(true);
+  expect(res.openedRecipeDialog).toBe(true);
+  expect(res.openedPlanDialog).toBe(true);
+  expect(res.openedGenericEditForm).toBe(false);
+  expect(res.confirmOpened).toBe(true);
+  expect(res.deleteCall).toEqual({
+    domain: 'mealie',
+    service: 'delete_mealplan',
+    data: { config_entry_id: 'cfg-mealie-99', entry_id: 4242 },
+  });
+  expect(res.remainingTitles.some((t) => t.includes('Pasta al Ragù'))).toBe(false);
+  expect(res.remainingTitles.some((t) => t.includes('Capodanno'))).toBe(true);
+  expect(pageErrors).toEqual([]);
+});

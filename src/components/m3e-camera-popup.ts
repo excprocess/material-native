@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing, type PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import type { HassEntity, HomeAssistant, M3EPopupHeaderConfig } from '../types/home-assistant';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
+import { m3eCollapsibleStyles } from '../utils/m3e-collapsible';
 import { getLocale } from '../utils/i18n';
 import { m3ePress } from '../utils/m3e-press';
 import {
@@ -479,6 +480,7 @@ export class M3ECameraPopup extends LitElement {
                                     type="button"
                                     class="cam-tl-row ${isSelected ? 'is-selected' : ''} is-kind-${seg.kind}"
                                     data-segment-id=${seg.id}
+                                    aria-expanded=${String(isSelected)}
                                     @pointerdown=${m3ePress}
                                     @click=${() => {
                                       this._selectedSegId = isSelected ? null : seg.id;
@@ -492,24 +494,33 @@ export class M3ECameraPopup extends LitElement {
                                       class="cam-tl-rail ${isFirst ? 'is-first' : ''} ${isLast ? 'is-last' : ''}"
                                       aria-hidden="true"
                                     >
+                                      ${!isFirst
+                                        ? html`<span class="cam-tl-line is-top"></span>`
+                                        : nothing}
+                                      ${!isLast
+                                        ? html`<span class="cam-tl-line is-bottom"></span>`
+                                        : nothing}
                                       <span
-                                        class="cam-tl-pill ${isSelected ? 'is-selected' : ''}"
+                                        class="cam-tl-node ${isSelected ? 'is-selected' : ''}"
                                         style="background: ${seg.color}"
                                       ></span>
                                     </span>
 
-                                    <span class="cam-tl-main">
-                                      <span class="cam-tl-label">${seg.label}</span>
-                                      ${isSelected
-                                        ? html`<span class="cam-tl-detail">
+                                    <span class="cam-tl-card ${isSelected ? 'is-selected' : ''}">
+                                      <span class="cam-tl-head">
+                                        <span class="cam-tl-label">${seg.label}</span>
+                                        <span class="cam-tl-dur">
+                                          ${formatShortDuration(seg.durationMs)}
+                                        </span>
+                                      </span>
+                                      <span class="m3e-collapsible ${isSelected ? 'is-open' : ''}">
+                                        <span class="m3e-collapsible-inner">
+                                          <span class="cam-tl-detail">
                                             ${formatClockTime(seg.startMs, lang)} –
                                             ${formatClockTime(seg.endMs, lang)} · ${seg.sourceName}
-                                          </span>`
-                                        : nothing}
-                                    </span>
-
-                                    <span class="cam-tl-dur">
-                                      ${formatShortDuration(seg.durationMs)}
+                                          </span>
+                                        </span>
+                                      </span>
                                     </span>
                                   </button>
                                 `;
@@ -552,6 +563,7 @@ export class M3ECameraPopup extends LitElement {
 
   static override styles = [
     m3eBaseStyles,
+    m3eCollapsibleStyles,
     css`
       :host {
         display: contents;
@@ -765,13 +777,20 @@ export class M3ECameraPopup extends LitElement {
         align-items: center;
         justify-content: space-between;
         gap: 8px;
+        width: 100%;
         flex-shrink: 0;
+      }
+
+      .cam-timeline-controls m3e-date-nav {
+        flex: 1 1 auto;
+        min-width: 0;
       }
 
       .cam-filter-actions {
         display: inline-flex;
         align-items: center;
         gap: 6px;
+        flex-shrink: 0;
       }
 
       .cam-filter-btn {
@@ -837,78 +856,143 @@ export class M3ECameraPopup extends LitElement {
         color: var(--md-sys-color-on-surface, #e3e2e6);
         width: 100%;
         display: grid;
-        grid-template-columns: 44px 28px 1fr auto;
-        align-items: center;
+        grid-template-columns: 44px 24px minmax(0, 1fr);
+        align-items: stretch;
         gap: 8px;
-        min-height: 46px;
-        padding: 6px 8px;
-        border-radius: 14px;
+        padding: 0;
+        border-radius: 0;
         text-align: left;
         font: inherit;
         cursor: pointer;
-        transition: background 180ms ease;
-      }
-
-      .cam-timeline-list.is-compact .cam-tl-row {
-        min-height: 36px;
-        padding: 3px 8px;
-      }
-
-      .cam-tl-row.is-selected {
-        background: var(--md-sys-color-surface-container-high, #282a2f);
       }
 
       .cam-tl-time {
         font-size: 12px;
+        font-weight: 500;
         font-variant-numeric: tabular-nums;
         color: var(--md-sys-color-on-surface-variant, #c4c6d0);
+        padding-top: 15px;
+        text-align: right;
+        line-height: 16px;
       }
 
+      .cam-timeline-list.is-compact .cam-tl-time {
+        padding-top: 10px;
+      }
+
+      /* Continuous vertical M3E rail — transparent background (zero black boxes) */
       .cam-tl-rail {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        align-self: stretch;
-        background: var(--md-sys-color-surface-container-lowest, #0e0e11);
-        width: 24px;
-        margin: 0 auto;
-        padding: 3px 0;
-      }
-
-      .cam-tl-rail.is-first {
-        border-top-left-radius: 9999px;
-        border-top-right-radius: 9999px;
-      }
-
-      .cam-tl-rail.is-last {
-        border-bottom-left-radius: 9999px;
-        border-bottom-right-radius: 9999px;
-      }
-
-      .cam-tl-pill {
-        width: 10px;
-        height: 24px;
-        border-radius: 9999px;
-        transition: width var(--m3e-spring-spatial-fast, 320ms cubic-bezier(0.34, 1.45, 0.64, 1));
-      }
-
-      .cam-tl-pill.is-selected {
-        width: 20px;
-      }
-
-      .cam-tl-main {
+        position: relative;
         display: flex;
         flex-direction: column;
-        gap: 2px;
+        align-items: center;
+        align-self: stretch;
+        width: 24px;
+        background: transparent;
+        padding-top: 17px;
+      }
+
+      .cam-timeline-list.is-compact .cam-tl-rail {
+        padding-top: 12px;
+      }
+
+      .cam-tl-line {
+        position: absolute;
+        left: 50%;
+        width: 2px;
+        transform: translateX(-50%);
+        background: var(--md-sys-color-outline-variant, #44474e);
+        pointer-events: none;
+      }
+
+      .cam-tl-line.is-top {
+        top: 0;
+        height: 23px;
+      }
+
+      .cam-tl-line.is-bottom {
+        top: 23px;
+        bottom: 0;
+      }
+
+      .cam-timeline-list.is-compact .cam-tl-line.is-top {
+        height: 18px;
+      }
+
+      .cam-timeline-list.is-compact .cam-tl-line.is-bottom {
+        top: 18px;
+      }
+
+      .cam-tl-node {
+        position: relative;
+        z-index: 1;
+        width: 12px;
+        height: 12px;
+        border-radius: 9999px;
+        flex-shrink: 0;
+        box-shadow: 0 0 0 3px var(--md-sys-color-surface, #131316);
+        transition:
+          transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1),
+          box-shadow 220ms cubic-bezier(0.2, 0, 0, 1);
+      }
+
+      .cam-tl-node.is-selected {
+        transform: scale(1.25);
+        box-shadow:
+          0 0 0 3px var(--md-sys-color-surface, #131316),
+          0 0 0 6px color-mix(in srgb, var(--md-sys-color-primary, #a8c7fa) 32%, transparent);
+      }
+
+      .cam-tl-card {
+        display: flex;
+        flex-direction: column;
+        padding: 11px 12px;
+        margin: 3px 0;
+        border-radius: 16px;
+        background: transparent;
+        min-width: 0;
+        transition: background-color 180ms cubic-bezier(0.2, 0, 0, 1);
+      }
+
+      .cam-timeline-list.is-compact .cam-tl-card {
+        padding: 6px 10px;
+        margin: 2px 0;
+      }
+
+      .cam-tl-card.is-selected {
+        background: var(--md-sys-color-surface-container-high, #282a2f);
+      }
+
+      .cam-tl-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
         min-width: 0;
       }
 
       .cam-tl-label {
         font-size: 14px;
         font-weight: 500;
+        line-height: 20px;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+      }
+
+      .cam-tl-detail {
+        display: block;
+        padding-top: 4px;
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .cam-tl-node,
+        .cam-tl-card {
+          transition: none;
+        }
       }
 
       .cam-tl-row.is-kind-muted .cam-tl-label {

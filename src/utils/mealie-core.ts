@@ -219,6 +219,7 @@ export async function importMealieRecipeUrl(
 }
 
 export interface MealieMealplanEntry {
+  entry_id?: number | string;
   mealplan_id?: number | string;
   id?: number | string;
   entry_date?: string;
@@ -228,6 +229,105 @@ export interface MealieMealplanEntry {
   description?: string | null;
   recipe?: MealieRecipe | null;
   recipe_id?: string | null;
+}
+
+export function getMealieMealplanEntryId(
+  entry: MealieMealplanEntry | null | undefined,
+): string | number | undefined {
+  if (!entry) return undefined;
+  return entry.entry_id ?? entry.mealplan_id ?? entry.id;
+}
+
+export function hasMealieService(hass: HomeAssistant | undefined, service: string): boolean {
+  const services = (hass as unknown as { services?: Record<string, Record<string, unknown>> })
+    ?.services;
+  return Boolean(services?.[MEALIE_DOMAIN]?.[service]);
+}
+
+export function isMealieCalendarEntity(
+  hass: HomeAssistant | undefined,
+  entityId: string,
+): boolean {
+  if (!hass || !entityId.startsWith('calendar.')) return false;
+  const regEntry = (hass as unknown as { entities?: Record<string, { platform?: string }> })
+    .entities?.[entityId];
+  if (regEntry?.platform === MEALIE_DOMAIN) return true;
+  if (
+    (hasMealieService(hass, 'get_mealplan') || hasMealieService(hass, 'delete_mealplan')) &&
+    /mealie/i.test(entityId)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function inferMealieEntryTypeFromEntity(
+  entityId: string,
+  friendlyName?: string,
+): MealieEntryType | undefined {
+  const hay = `${entityId} ${friendlyName ?? ''}`.toLowerCase();
+  if (/\b(breakfast|colazione)\b/.test(hay) || hay.includes('breakfast') || hay.includes('colazione')) {
+    return 'breakfast';
+  }
+  if (/\b(lunch|pranzo)\b/.test(hay) || hay.includes('lunch') || hay.includes('pranzo')) {
+    return 'lunch';
+  }
+  if (/\b(dinner|cena)\b/.test(hay) || hay.includes('dinner') || hay.includes('cena')) {
+    return 'dinner';
+  }
+  if (/\b(side|contorno)\b/.test(hay) || hay.includes('side') || hay.includes('contorno')) {
+    return 'side';
+  }
+  if (hay.includes('dessert') || hay.includes('dolce')) return 'dessert';
+  if (hay.includes('drink') || hay.includes('bevanda')) return 'drink';
+  if (hay.includes('snack') || hay.includes('spuntino')) return 'snack';
+  return undefined;
+}
+
+export function matchMealieMealplanEntry(
+  entries: readonly MealieMealplanEntry[],
+  criteria: {
+    dateKey: string;
+    title: string;
+    entityId: string;
+    friendlyName?: string;
+  },
+): MealieMealplanEntry | null {
+  if (!entries.length || !criteria.dateKey) return null;
+  const norm = (s: string | null | undefined) =>
+    (s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const targetTitle = norm(criteria.title);
+  const inferredType = inferMealieEntryTypeFromEntity(criteria.entityId, criteria.friendlyName);
+
+  const sameDate = entries.filter((e) => {
+    const d = (e.entry_date || e.date || '').slice(0, 10);
+    return d === criteria.dateKey;
+  });
+  if (sameDate.length === 0) return null;
+
+  const byType = inferredType
+    ? sameDate.filter((e) => norm(String(e.entry_type ?? '')) === inferredType)
+    : sameDate;
+  const pool = byType.length > 0 ? byType : sameDate;
+
+  const exact = pool.find((e) => {
+    const recName = norm(e.recipe?.name);
+    const entryTitle = norm(e.title);
+    return (recName && recName === targetTitle) || (entryTitle && entryTitle === targetTitle);
+  });
+  if (exact) return exact;
+
+  const partial = pool.find((e) => {
+    const recName = norm(e.recipe?.name);
+    const entryTitle = norm(e.title);
+    return (
+      (recName && (targetTitle.includes(recName) || recName.includes(targetTitle))) ||
+      (entryTitle && (targetTitle.includes(entryTitle) || entryTitle.includes(targetTitle)))
+    );
+  });
+  if (partial) return partial;
+
+  return pool.length === 1 ? pool[0] : null;
 }
 
 export async function fetchMealieMealplan(
@@ -268,15 +368,38 @@ export async function setMealieMealplan(
   await callMealieService(hass, 'set_mealplan', payload, options.configEntryId, false);
 }
 
+export async function updateMealieMealplan(
+  hass: HomeAssistant,
+  options: {
+    entryId: number | string;
+    date: string;
+    entryType: MealieEntryType;
+    recipeId?: string;
+    noteTitle?: string;
+    noteText?: string;
+    configEntryId?: string;
+  },
+): Promise<void> {
+  const payload: Record<string, unknown> = {
+    entry_id: options.entryId,
+    date: options.date,
+    entry_type: options.entryType,
+  };
+  if (options.recipeId) payload.recipe_id = options.recipeId;
+  if (options.noteTitle?.trim()) payload.note_title = options.noteTitle.trim();
+  if (options.noteText?.trim()) payload.note_text = options.noteText.trim();
+  await callMealieService(hass, 'update_mealplan', payload, options.configEntryId, false);
+}
+
 export async function deleteMealieMealplan(
   hass: HomeAssistant,
-  mealplanId: number | string,
+  entryId: number | string,
   configEntryId?: string,
 ): Promise<void> {
   await callMealieService(
     hass,
     'delete_mealplan',
-    { mealplan_id: mealplanId },
+    { entry_id: entryId },
     configEntryId,
     false,
   );

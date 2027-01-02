@@ -257,15 +257,37 @@ for (const vp of [
       await popup.updateComplete;
       const streamStateAfterRetry = popup.streamState;
 
-      // Timeline checks
-      const allRowsBefore = psr.querySelectorAll('.cam-tl-row').length;
-      const firstRow = psr.querySelector('.cam-tl-row') as HTMLButtonElement;
-      const pillEl = firstRow.querySelector('.cam-tl-pill') as HTMLElement;
-      const pillWidthBefore = parseFloat(getComputedStyle(pillEl).width);
+      // Timeline checks: continuous vertical line, X-axis alignment, zero black box, m3e-collapsible expansion
+      const tlRows = Array.from(psr.querySelectorAll('.cam-tl-row')) as HTMLButtonElement[];
+      const allRowsBefore = tlRows.length;
+      const firstRow = tlRows[0];
+      const railBgBefore = getComputedStyle(firstRow.querySelector('.cam-tl-rail')!).backgroundColor;
+      const firstHasTopLine = Boolean(firstRow.querySelector('.cam-tl-line.is-top'));
+      const lastHasBottomLine = Boolean(tlRows[tlRows.length - 1].querySelector('.cam-tl-line.is-bottom'));
+
+      const measureLineGapsAndAxis = () => {
+        const nodes = tlRows.map((r) => r.querySelector('.cam-tl-node')!.getBoundingClientRect());
+        const baseCx = nodes[0].left + nodes[0].width / 2;
+        const maxAxisDrift = Math.max(
+          ...nodes.map((n) => Math.abs(n.left + n.width / 2 - baseCx)),
+        );
+        let maxLineGap = 0;
+        for (let i = 0; i < tlRows.length - 1; i++) {
+          const bot = tlRows[i].querySelector('.cam-tl-line.is-bottom')!.getBoundingClientRect();
+          const top = tlRows[i + 1].querySelector('.cam-tl-line.is-top')!.getBoundingClientRect();
+          maxLineGap = Math.max(maxLineGap, Math.abs(top.top - bot.bottom));
+        }
+        return { maxAxisDrift, maxLineGap };
+      };
+      const beforeMetrics = measureLineGapsAndAxis();
+
       firstRow.click();
       await popup.updateComplete;
-      await new Promise((r) => setTimeout(r, 360));
-      const pillWidthAfter = parseFloat(getComputedStyle(pillEl).width);
+      await new Promise((r) => setTimeout(r, 320));
+      const railBgAfter = getComputedStyle(firstRow.querySelector('.cam-tl-rail')!).backgroundColor;
+      const expandedCollapsible = Boolean(firstRow.querySelector('.m3e-collapsible.is-open'));
+      const selectedNodeHasClass = Boolean(firstRow.querySelector('.cam-tl-node.is-selected'));
+      const afterMetrics = measureLineGapsAndAxis();
 
       // Filter: Solo rilevamenti removes idle/camera states
       const detBtn = psr.querySelector('button[aria-label="Solo rilevamenti"]') as HTMLButtonElement;
@@ -307,8 +329,16 @@ for (const vp of [
         unavailHasRetry,
         streamStateAfterRetry,
         allRowsBefore,
-        pillWidthBefore,
-        pillWidthAfter,
+        railBgBefore,
+        railBgAfter,
+        firstHasTopLine,
+        lastHasBottomLine,
+        beforeAxisDrift: beforeMetrics.maxAxisDrift,
+        beforeLineGap: beforeMetrics.maxLineGap,
+        afterAxisDrift: afterMetrics.maxAxisDrift,
+        afterLineGap: afterMetrics.maxLineGap,
+        expandedCollapsible,
+        selectedNodeHasClass,
         detRowsAfter,
         collapsedArchetype,
         editorHasHeader,
@@ -334,8 +364,16 @@ for (const vp of [
 
     expect(res.allRowsBefore).toBe(5);
     expect(res.detRowsAfter).toBe(2);
-    expect(res.pillWidthBefore).toBe(10);
-    expect(Math.round(res.pillWidthAfter)).toBe(20);
+    expect(res.railBgBefore).toBe('rgba(0, 0, 0, 0)');
+    expect(res.railBgAfter).toBe('rgba(0, 0, 0, 0)');
+    expect(res.firstHasTopLine).toBe(false);
+    expect(res.lastHasBottomLine).toBe(false);
+    expect(res.beforeAxisDrift).toBeLessThanOrEqual(1);
+    expect(res.beforeLineGap).toBeLessThanOrEqual(1);
+    expect(res.afterAxisDrift).toBeLessThanOrEqual(1);
+    expect(res.afterLineGap).toBeLessThanOrEqual(1);
+    expect(res.expandedCollapsible).toBe(true);
+    expect(res.selectedNodeHasClass).toBe(true);
     expect(res.collapsedArchetype).toBe('single');
 
     expect(res.editorHasHeader).toBe(true);

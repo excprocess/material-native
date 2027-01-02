@@ -136,53 +136,96 @@ test('m3e-date-nav: 3-segment M3E connected group, prev/next shift, inline calen
       locale: 'it' | 'en';
       updateComplete: Promise<boolean>;
     };
-    nav.value = '2026-12-28';
-    nav.maxDate = '2026-12-28';
-    nav.locale = 'it';
+    nav.value = '2026-12-29';
+    nav.maxDate = '2026-12-29';
+    nav.locale = 'en';
     nav.addEventListener('m3e-date-change', (e: Event) => {
       events.push((e as CustomEvent<{ value: string }>).detail.value);
     });
-    document.getElementById('mount')!.appendChild(nav);
+    const container = document.getElementById('mount')!;
+    container.style.width = '360px';
+    container.appendChild(nav);
     await nav.updateComplete;
 
-    const segs = Array.from(nav.shadowRoot!.querySelectorAll('.nav-seg')) as HTMLButtonElement[];
-    const groupGap = parseFloat(getComputedStyle(nav.shadowRoot!.querySelector('.date-nav-group')!).gap);
+    const stepper = nav.shadowRoot!.querySelector('m3e-connected-stepper') as HTMLElement & {
+      updateComplete: Promise<boolean>;
+    };
+    await stepper.updateComplete;
+    const segs = Array.from(stepper.shadowRoot!.querySelectorAll('.cs-btn')) as HTMLButtonElement[];
+    const groupGap = parseFloat(getComputedStyle(stepper.shadowRoot!.querySelector('.cs-group')!).gap);
     const nextDisabledAtMax = segs[2].disabled;
 
-    // Click prev -> 2026-12-27
-    segs[0].click();
-    await nav.updateComplete;
+    // Verify full-width & zero horizontal shift of < and > across 3 consecutive prev clicks (Dec 29 -> 28 -> 27 -> 26)
+    const navW = nav.getBoundingClientRect().width;
+    const containerW = container.getBoundingClientRect().width;
+    const leftBefore = segs[0].getBoundingClientRect().left;
+    const rightBefore = segs[2].getBoundingClientRect().left;
+    let maxLeftShift = 0;
+    let maxRightShift = 0;
+
+    for (let i = 0; i < 3; i++) {
+      segs[0].click();
+      await nav.updateComplete;
+      await stepper.updateComplete;
+      maxLeftShift = Math.max(maxLeftShift, Math.abs(segs[0].getBoundingClientRect().left - leftBefore));
+      maxRightShift = Math.max(maxRightShift, Math.abs(segs[2].getBoundingClientRect().left - rightBefore));
+    }
     const afterPrev = nav.value;
     const nextEnabledAfterPrev = !segs[2].disabled;
 
-    // Open inline calendar picker & click day 24
+    // Open official M3 <m3e-date-picker> modal dialog, verify future day disabled, pick day 24 + OK
     segs[1].click();
     await nav.updateComplete;
-    const calOpen = Boolean(nav.shadowRoot!.querySelector('.cal-popover'));
-    const day24 = nav.shadowRoot!.querySelector('.cal-day[data-date="2026-12-24"]') as HTMLButtonElement | null;
+    await new Promise((r) => setTimeout(r, 200));
+    const picker = nav.shadowRoot!.querySelector('m3e-date-picker') as (HTMLElement & {
+      open: boolean;
+      updateComplete: Promise<boolean>;
+    }) | null;
+    await picker?.updateComplete;
+    const calOpen = Boolean(picker?.open && picker.shadowRoot!.querySelector('m3e-dialog[archetype="single"]'));
+    const hasRawDateInput = Boolean(picker?.shadowRoot!.querySelector('input[type="date"]'));
+    const day30 = picker?.shadowRoot!.querySelector('.dp-day[data-date="2026-12-30"]') as HTMLButtonElement | null;
+    const futureDayDisabled = Boolean(day30?.disabled);
+    const day24 = picker?.shadowRoot!.querySelector('.dp-day[data-date="2026-12-24"]') as HTMLButtonElement | null;
     day24?.click();
+    await picker?.updateComplete;
+    const okBtn = picker?.shadowRoot!.querySelector('.dp-ok-btn') as HTMLButtonElement | null;
+    okBtn?.click();
     await nav.updateComplete;
 
     return {
+      usesConnectedStepper: Boolean(stepper),
       segCount: segs.length,
       groupGap,
+      navW,
+      containerW,
+      maxLeftShift,
+      maxRightShift,
       nextDisabledAtMax,
       afterPrev,
       nextEnabledAfterPrev,
       calOpen,
+      hasRawDateInput,
+      futureDayDisabled,
       afterPick: nav.value,
       events,
     };
   });
 
+  expect(res.usesConnectedStepper).toBe(true);
   expect(res.segCount).toBe(3);
   expect(res.groupGap).toBeGreaterThanOrEqual(2);
+  expect(res.navW).toBeGreaterThanOrEqual(res.containerW - 4);
+  expect(res.maxLeftShift).toBeLessThanOrEqual(0.5);
+  expect(res.maxRightShift).toBeLessThanOrEqual(0.5);
   expect(res.nextDisabledAtMax).toBe(true);
-  expect(res.afterPrev).toBe('2026-12-27');
+  expect(res.afterPrev).toBe('2026-12-26');
   expect(res.nextEnabledAfterPrev).toBe(true);
   expect(res.calOpen).toBe(true);
+  expect(res.hasRawDateInput).toBe(false);
+  expect(res.futureDayDisabled).toBe(true);
   expect(res.afterPick).toBe('2026-12-24');
-  expect(res.events).toEqual(['2026-12-27', '2026-12-24']);
+  expect(res.events).toEqual(['2026-12-28', '2026-12-27', '2026-12-26', '2026-12-24']);
 });
 
 test('People Glance: opaque background behind PNG propics (card + map marker) and intact top map curvature', async ({

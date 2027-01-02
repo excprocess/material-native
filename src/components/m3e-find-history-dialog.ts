@@ -39,6 +39,9 @@ export class M3EFindHistoryDialog extends LitElement {
   @state() private _stops: FindStop[] = [];
   @state() private _trailPoints: HaMapPathPoint[] = [];
   @state() private _selectedStopIdx: number | null = null;
+  @state() private _indicatorTop = 0;
+  @state() private _indicatorReady = false;
+  @state() private _indicatorPopSeq = 0;
   @state() private _mapReady = false;
 
   @query('.history-map-slot') private _mapSlotEl?: HTMLElement;
@@ -211,6 +214,22 @@ export class M3EFindHistoryDialog extends LitElement {
         : '0 2px 6px rgba(0, 0, 0, 0.35)';
       marker.style.cursor = 'pointer';
       marker.textContent = String(idx + 1);
+      if (isSelected && typeof marker.animate === 'function') {
+        const reduced =
+          typeof window !== 'undefined' &&
+          window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        if (!reduced) {
+          marker.animate(
+            [
+              { transform: 'scale(0.8)' },
+              { transform: 'scale(1.22)', offset: 0.52 },
+              { transform: 'scale(0.96)', offset: 0.78 },
+              { transform: 'scale(1)' },
+            ],
+            { duration: 360, easing: 'cubic-bezier(0.2, 0, 0, 1)' },
+          );
+        }
+      }
       marker.addEventListener('click', (ev) => {
         ev.stopPropagation();
         this._selectStop(idx, true);
@@ -291,15 +310,49 @@ export class M3EFindHistoryDialog extends LitElement {
     }
   }
 
+  private _syncIndicatorPosition(): void {
+    const idx = this._selectedStopIdx;
+    const list = this._timelineEl;
+    if (idx === null || !list) {
+      this._indicatorReady = false;
+      return;
+    }
+    const dot = list.querySelector<HTMLElement>(`[data-stop-index="${idx}"] .timeline-dot`);
+    if (!dot) return;
+    const listRect = list.getBoundingClientRect();
+    const dotRect = dot.getBoundingClientRect();
+    const targetTop = Math.round(dotRect.top - listRect.top + list.scrollTop + dotRect.height / 2 - 11);
+    this._indicatorTop = targetTop;
+    this._indicatorReady = true;
+  }
+
   private _selectStop(idx: number, fromMarker = false): void {
     if (idx < 0 || idx >= this._stops.length) return;
     this._selectedStopIdx = idx;
+    this._indicatorPopSeq += 1;
     this._syncMapData();
+    void this.updateComplete.then(() => this._syncIndicatorPosition());
 
     const stop = this._stops[idx];
-    const mapEl = this._mapEl;
+    const mapEl = this._mapEl as
+      | (HaMapElement & {
+          flyTo?: (center: [number, number], zoom?: number, opts?: Record<string, unknown>) => void;
+          easeTo?: (opts: Record<string, unknown>) => void;
+          leafletMap?: {
+            flyTo?: (center: [number, number], zoom?: number, opts?: Record<string, unknown>) => void;
+            setView?: (center: [number, number], zoom?: number, opts?: Record<string, unknown>) => void;
+          };
+        })
+      | null;
     if (mapEl && stop) {
-      if (typeof mapEl.setView === 'function') {
+      const reduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (!reduced && typeof mapEl.flyTo === 'function') {
+        mapEl.flyTo([stop.lat, stop.lon], 17, { duration: 0.45 });
+      } else if (!reduced && typeof mapEl.easeTo === 'function') {
+        mapEl.easeTo({ center: [stop.lon, stop.lat], zoom: 17, duration: 450 });
+      } else if (typeof mapEl.setView === 'function') {
         mapEl.setView([stop.lat, stop.lon], 17);
       } else if (typeof mapEl.fitBounds === 'function') {
         mapEl.fitBounds(
@@ -309,8 +362,10 @@ export class M3EFindHistoryDialog extends LitElement {
           ],
           { padding: FIT_PADDING_HISTORY, zoom: 17 },
         );
+      } else if (!reduced && typeof mapEl.leafletMap?.flyTo === 'function') {
+        mapEl.leafletMap.flyTo([stop.lat, stop.lon], 17, { duration: 0.45 });
       } else if (mapEl.leafletMap?.setView) {
-        mapEl.leafletMap.setView([stop.lat, stop.lon], 17, { animate: true });
+        mapEl.leafletMap.setView([stop.lat, stop.lon], 17, { animate: !reduced });
       }
     }
 
@@ -407,6 +462,18 @@ export class M3EFindHistoryDialog extends LitElement {
           </div>
 
           <div class="history-timeline">
+            ${this._stops.length > 0
+              ? html`
+                  <div
+                    class="timeline-active-indicator ${this._indicatorReady && this._selectedStopIdx !== null ? 'is-visible' : ''}"
+                    data-pop-seq=${String(this._indicatorPopSeq)}
+                    style="transform: translate3d(0, ${this._indicatorTop}px, 0)"
+                    aria-hidden="true"
+                  >
+                    <span class="timeline-active-ring"></span>
+                  </div>
+                `
+              : nothing}
             ${this._loading
               ? html`<div class="history-empty">
                   ${it ? 'Caricamento cronologia...' : 'Loading history...'}
@@ -544,11 +611,17 @@ export class M3EFindHistoryDialog extends LitElement {
       .history-day-bar {
         display: flex;
         align-items: center;
-        justify-content: center;
+        justify-content: stretch;
+        width: 100%;
         flex-shrink: 0;
       }
 
+      .history-day-bar m3e-date-nav {
+        width: 100%;
+      }
+
       .history-timeline {
+        position: relative;
         display: flex;
         flex-direction: column;
         gap: 10px;
@@ -557,6 +630,61 @@ export class M3EFindHistoryDialog extends LitElement {
         overflow-y: auto;
         touch-action: pan-y;
         padding-bottom: 12px;
+      }
+
+      /* Sliding spring active indicator along the timeline rail */
+      .timeline-active-indicator {
+        position: absolute;
+        left: 51px;
+        top: 0;
+        width: 22px;
+        height: 22px;
+        z-index: 2;
+        pointer-events: none;
+        display: grid;
+        place-items: center;
+        opacity: 0;
+        transition:
+          transform 340ms cubic-bezier(0.34, 1.56, 0.64, 1),
+          opacity 180ms cubic-bezier(0.2, 0, 0, 1);
+      }
+
+      .timeline-active-indicator.is-visible {
+        opacity: 1;
+      }
+
+      .timeline-active-ring {
+        width: 22px;
+        height: 22px;
+        border-radius: 9999px;
+        background: color-mix(in srgb, var(--md-sys-color-primary, #a8c7fa) 24%, transparent);
+        border: 2.5px solid var(--md-sys-color-primary, #a8c7fa);
+        box-sizing: border-box;
+        animation: m3e-indicator-pop 340ms cubic-bezier(0.34, 1.56, 0.64, 1);
+      }
+
+      @keyframes m3e-indicator-pop {
+        0% {
+          transform: scale(0.85);
+        }
+        55% {
+          transform: scale(1.14);
+        }
+        100% {
+          transform: scale(1);
+        }
+      }
+
+      @keyframes m3e-stop-card-pop {
+        0% {
+          transform: scale(0.985);
+        }
+        55% {
+          transform: scale(1.01);
+        }
+        100% {
+          transform: scale(1);
+        }
       }
 
       .history-empty {
@@ -643,11 +771,27 @@ export class M3EFindHistoryDialog extends LitElement {
         border-radius: 18px;
         background: var(--md-sys-color-surface-container, #1e1f24);
         color: var(--md-sys-color-on-surface, #e4e2e7);
-        transition: background 180ms ease;
+        transition:
+          background-color 220ms cubic-bezier(0.2, 0, 0, 1),
+          border-radius 280ms cubic-bezier(0.34, 1.56, 0.64, 1);
       }
 
       .timeline-card.is-active {
+        border-radius: 22px;
         background: var(--md-sys-color-secondary-container, #3a485b);
+        animation: m3e-stop-card-pop 280ms cubic-bezier(0.34, 1.56, 0.64, 1);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .timeline-active-indicator,
+        .timeline-card {
+          transition: none;
+        }
+        .timeline-active-ring,
+        .timeline-card.is-active {
+          animation: none;
+        }
+      }
         color: var(--md-sys-color-on-secondary-container, #d7e3f7);
       }
 

@@ -20,6 +20,7 @@ import './m3e-dynamic-icon';
 import './m3e-linear-progress';
 import './m3e-circular-progress';
 import './m3e-checkbox';
+import './m3e-connected-stepper';
 
 const PLAY_LEFT_D = 'M 8 5.2 L 13.5 8.6 L 13.5 15.4 L 8 18.8 Z';
 const PLAY_RIGHT_D = 'M 13.5 8.6 L 19 12 L 19 12 L 13.5 15.4 Z';
@@ -398,6 +399,40 @@ export class M3EMealieCookingDialog extends LitElement {
               (it ? 'Nessuna istruzione disponibile per questa ricetta.' : 'No instructions available.')}
             </div>
 
+            <!-- Step Navigation Bar (always visible in instructions column on desktop & mobile) -->
+            <div class="cook-step-nav" role="group" aria-label=${it ? 'Navigazione passi' : 'Step navigation'}>
+              <button
+                type="button"
+                class="cook-nav-btn is-prev"
+                ?disabled=${this._stepIdx <= 0}
+                @pointerdown=${m3ePress}
+                @click=${() => this._goToStep(this._stepIdx - 1)}
+              >
+                <ha-icon icon="mdi:arrow-left"></ha-icon>
+                <span>${it ? 'Precedente' : 'Previous'}</span>
+              </button>
+              <button
+                type="button"
+                class="cook-nav-btn is-next"
+                @pointerdown=${m3ePress}
+                @click=${() => {
+                  if (isLastStep) this._requestClose();
+                  else this._goToStep(this._stepIdx + 1);
+                }}
+              >
+                <span>
+                  ${isLastStep
+                    ? it
+                      ? 'Termina'
+                      : 'Finish'
+                    : it
+                      ? 'Successivo'
+                      : 'Next'}
+                </span>
+                <ha-icon icon=${isLastStep ? 'mdi:check' : 'mdi:arrow-right'}></ha-icon>
+              </button>
+            </div>
+
             ${linkedIndices.length > 0
               ? html`
                   <div class="cook-linked-ings">
@@ -486,56 +521,55 @@ export class M3EMealieCookingDialog extends LitElement {
                 </button>
               </div>
 
-              ${detectedDurations.length > 0
-                ? html`
-                    <div class="cook-detected-row">
-                      ${detectedDurations.map(
-                        (d) => html`
-                          <button
-                            type="button"
-                            class="cook-detect-chip"
-                            @pointerdown=${m3ePress}
-                            @click=${() => this._setTimerSeconds(d.seconds)}
-                          >
-                            <ha-icon icon="mdi:timer-plus-outline"></ha-icon>
-                            <span>${d.label}</span>
-                          </button>
-                        `,
-                      )}
-                    </div>
-                  `
-                : nothing}
-
               <div class="cook-timer-controls m3e-connected-group">
+                ${detectedDurations.length > 0
+                  ? (() => {
+                      const d = detectedDurations[0];
+                      const mins = Math.max(1, Math.round(d.seconds / 60));
+                      const compactLbl = d.seconds >= 3600 ? `${Math.floor(mins / 60)}h${mins % 60 ? `${mins % 60}m` : ''}` : `${mins}m`;
+                      return html`
+                        <button
+                          type="button"
+                          class="cook-conn-btn m3e-connected-btn is-suggested"
+                          title=${d.label}
+                          aria-label=${d.label}
+                          @pointerdown=${m3ePress}
+                          @click=${() => this._setTimerSeconds(d.seconds)}
+                        >
+                          <ha-icon icon="mdi:timer-plus-outline"></ha-icon>
+                          <span>${compactLbl}</span>
+                        </button>
+                      `;
+                    })()
+                  : nothing}
                 <button
                   type="button"
-                  class="cook-conn-btn m3e-connected-btn is-left"
+                  class="cook-conn-btn m3e-connected-btn"
                   @pointerdown=${m3ePress}
                   @click=${() => this._adjustTimer(-60)}
                 >
-                  -1 min
+                  -1m
                 </button>
                 <button
                   type="button"
-                  class="cook-conn-btn m3e-connected-btn is-mid"
+                  class="cook-conn-btn m3e-connected-btn"
                   @pointerdown=${m3ePress}
                   @click=${() => this._adjustTimer(60)}
                 >
-                  +1 min
+                  +1m
                 </button>
                 <button
                   type="button"
-                  class="cook-conn-btn m3e-connected-btn is-mid"
+                  class="cook-conn-btn m3e-connected-btn is-reset"
                   aria-label="Reset"
                   @pointerdown=${m3ePress}
                   @click=${() => this._resetTimer()}
                 >
                   <ha-icon icon="mdi:restart"></ha-icon>
-                  <span>Reset</span>
                 </button>
                 <button
                   type="button"
-                  class="cook-conn-btn m3e-connected-btn is-right is-clear"
+                  class="cook-conn-btn m3e-connected-btn is-clear"
                   aria-label=${it ? 'Azzera timer' : 'Clear timer'}
                   ?disabled=${this._timerRemainingSec === 0 && this._timerInitialSec === 0}
                   @pointerdown=${m3ePress}
@@ -547,32 +581,25 @@ export class M3EMealieCookingDialog extends LitElement {
             </section>
           </div>
 
-          <!-- Side / Below Column: Servings + Expandable All Ingredients Checklist -->
+          <!-- Side / Below Column: <m3e-connected-stepper> Servings + Expandable All Ingredients Checklist -->
           <div class="cook-side-col">
-            <div class="cook-servings-group">
-              <button
-                type="button"
-                class="srv-btn is-left"
-                aria-label=${it ? 'Riduci porzioni' : 'Decrease servings'}
-                ?disabled=${this.servings <= 1}
-                @pointerdown=${m3ePress}
-                @click=${() => this._emitServings(this.servings - 1)}
-              >
-                <ha-icon icon="mdi:minus"></ha-icon>
-              </button>
-              <span class="srv-value">
-                ${this.servings} ${it ? (this.servings === 1 ? 'porzione' : 'porzioni') : this.servings === 1 ? 'serving' : 'servings'}
-              </span>
-              <button
-                type="button"
-                class="srv-btn is-right"
-                aria-label=${it ? 'Aumenta porzioni' : 'Increase servings'}
-                @pointerdown=${m3ePress}
-                @click=${() => this._emitServings(this.servings + 1)}
-              >
-                <ha-icon icon="mdi:plus"></ha-icon>
-              </button>
-            </div>
+            <m3e-connected-stepper
+              class="cook-servings-stepper"
+              .groupLabel=${it ? 'Porzioni' : 'Servings'}
+              leftIcon="mdi:minus"
+              .leftLabel=${it ? 'Riduci porzioni' : 'Decrease servings'}
+              .leftDisabled=${this.servings <= 1}
+              .centerLabel=${`${this.servings} ${it ? (this.servings === 1 ? 'porzione' : 'porzioni') : this.servings === 1 ? 'serving' : 'servings'}`}
+              .centerIcon=${this.servings !== baseServings ? 'mdi:restore' : ''}
+              .centerAriaLabel=${it ? 'Ripristina porzioni originali' : 'Reset servings'}
+              .centerClickable=${true}
+              .centerActive=${this.servings !== baseServings}
+              rightIcon="mdi:plus"
+              .rightLabel=${it ? 'Aumenta porzioni' : 'Increase servings'}
+              @m3e-left=${() => this._emitServings(this.servings - 1)}
+              @m3e-center=${() => this._emitServings(baseServings)}
+              @m3e-right=${() => this._emitServings(this.servings + 1)}
+            ></m3e-connected-stepper>
 
             ${ingredients.length > 0
               ? html`
@@ -636,39 +663,6 @@ export class M3EMealieCookingDialog extends LitElement {
                 `
               : nothing}
           </div>
-        </div>
-
-        <div slot="footer" class="cook-footer-nav">
-          <button
-            type="button"
-            class="cook-nav-btn is-prev"
-            ?disabled=${this._stepIdx <= 0}
-            @pointerdown=${m3ePress}
-            @click=${() => this._goToStep(this._stepIdx - 1)}
-          >
-            <ha-icon icon="mdi:arrow-left"></ha-icon>
-            <span>${it ? 'Precedente' : 'Previous'}</span>
-          </button>
-          <button
-            type="button"
-            class="cook-nav-btn is-next"
-            @pointerdown=${m3ePress}
-            @click=${() => {
-              if (isLastStep) this._requestClose();
-              else this._goToStep(this._stepIdx + 1);
-            }}
-          >
-            <span>
-              ${isLastStep
-                ? it
-                  ? 'Completa'
-                  : 'Finish'
-                : it
-                  ? 'Successivo'
-                  : 'Next'}
-            </span>
-            <ha-icon icon=${isLastStep ? 'mdi:check' : 'mdi:arrow-right'}></ha-icon>
-          </button>
         </div>
       </m3e-dialog>
     `;
@@ -936,8 +930,57 @@ export class M3EMealieCookingDialog extends LitElement {
         --mdc-icon-size: 18px;
       }
 
+      .cook-step-nav {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        width: 100%;
+        padding-top: 4px;
+      }
+
+      .cook-nav-btn {
+        appearance: none;
+        border: 0;
+        min-height: 46px;
+        padding: 0 18px;
+        border-radius: 9999px;
+        font: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        cursor: pointer;
+        --mdc-icon-size: 18px;
+      }
+
+      .cook-nav-btn.is-prev {
+        background: var(--md-sys-color-surface-container-high, #29292f);
+        color: var(--md-sys-color-on-surface, #e3e2e6);
+        border: 1px solid var(--md-sys-color-outline-variant, #44474e);
+      }
+
+      .cook-nav-btn.is-prev:disabled {
+        opacity: 0.38;
+        cursor: default;
+      }
+
+      .cook-nav-btn.is-next {
+        background: var(--md-sys-color-primary, #a8c7fa);
+        color: var(--md-sys-color-on-primary, #062e6f);
+      }
+
+      .cook-conn-btn.is-suggested {
+        flex: 1.25 1 0;
+        background: var(--md-sys-color-secondary-container, #3a485b);
+        color: var(--md-sys-color-on-secondary-container, #d7e3f7);
+      }
+
+      .cook-conn-btn.is-reset,
       .cook-conn-btn.is-clear {
-        flex: 0 0 48px;
+        flex: 0 0 46px;
+        padding: 0;
       }
 
       .cook-conn-btn:disabled {

@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing, type PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import type { HomeAssistant, M3EMealieCardConfig } from '../types/home-assistant';
 import { m3eBaseStyles } from '../styles/m3e-tokens';
+import { m3ePrimitivesStyles } from '../styles/m3e-primitives';
 import { getLocale } from '../utils/i18n';
 import { m3ePress } from '../utils/m3e-press';
 import { ScrollFadeController } from '../utils/scroll-fade';
@@ -18,11 +19,14 @@ import {
 import '../components/m3e-dialog';
 import '../components/m3e-popup-header';
 import '../components/m3e-circular-progress';
+import '../components/m3e-text-field';
+import '../components/m3e-confirm-dialog';
 import '../components/m3e-mealie-recipe-dialog';
 import '../components/m3e-mealie-cooking-dialog';
 import '../components/m3e-mealie-plan-dialog';
 
-const MEALIE_SWIPE_OPEN_X = -168;
+const MEALIE_SWIPE_OPEN_2 = -116;
+const MEALIE_SWIPE_OPEN_3 = -168;
 
 @customElement('m3e-mealie-card')
 export class M3EMealieCard extends LitElement {
@@ -61,6 +65,7 @@ export class M3EMealieCard extends LitElement {
   @state() private _planRecipe: MealieRecipe | null = null;
   @state() private _planMounted = false;
   @state() private _planOpen = false;
+  @state() private _pendingDeleteRecipe: MealieRecipe | null = null;
   @state() private _swipeToast = '';
 
   @query('.cat-strip') private _catStripEl?: HTMLElement;
@@ -309,6 +314,37 @@ export class M3EMealieCard extends LitElement {
     }
   }
 
+  private get _canDeleteRecipe(): boolean {
+    const services = (this.hass as unknown as { services?: Record<string, Record<string, unknown>> })
+      ?.services;
+    return Boolean(services?.mealie?.delete_recipe);
+  }
+
+  private async _confirmDeleteRecipe(recipe: MealieRecipe): Promise<void> {
+    if (!this.hass) return;
+    const it = this._locale === 'it';
+    const rid = recipe.recipe_id || recipe.id || recipe.slug;
+    if (!rid) return;
+    try {
+      await this.hass.callService('mealie', 'delete_recipe', {
+        recipe_id: rid,
+        ...(this._config?.config_entry_id ? { config_entry_id: this._config.config_entry_id } : {}),
+      });
+      this._swipeToast = it ? 'Ricetta eliminata' : 'Recipe deleted';
+      window.setTimeout(() => {
+        this._swipeToast = '';
+      }, 2600);
+      await this._loadRecipes();
+    } catch {
+      this._swipeToast = it ? 'Errore eliminazione ricetta' : 'Recipe delete failed';
+      window.setTimeout(() => {
+        this._swipeToast = '';
+      }, 2600);
+    } finally {
+      this._pendingDeleteRecipe = null;
+    }
+  }
+
   private _openPlanDialog(recipe: MealieRecipe): void {
     this._swipe.close();
     this._planRecipe = recipe;
@@ -432,30 +468,44 @@ export class M3EMealieCard extends LitElement {
 
           ${categories.length > 0
             ? html`
-                <div class="cat-strip m3e-scroll-fade">
+                <div
+                  class="m3e-chips-row cat-strip m3e-scroll-fade"
+                  role="group"
+                  aria-label=${it ? 'Filtra per categoria' : 'Filter by category'}
+                >
                   <button
                     type="button"
-                    class="cat-chip ${!this._selectedCategory ? 'is-active' : ''}"
+                    class="m3e-filter-chip ${!this._selectedCategory ? 'selected' : ''}"
+                    aria-pressed=${String(!this._selectedCategory)}
+                    @pointerdown=${m3ePress}
                     @click=${() => {
                       this._selectedCategory = '';
                     }}
                   >
-                    ${it ? 'Tutte' : 'All'}
+                    <span class="m3e-chip-check-wrap ${!this._selectedCategory ? 'is-shown' : ''}">
+                      <ha-icon class="m3e-chip-icon" icon="mdi:check"></ha-icon>
+                    </span>
+                    <span>${it ? 'Tutte' : 'All'}</span>
                   </button>
-                  ${categories.map(
-                    (c) => html`
+                  ${categories.map((c) => {
+                    const selected = this._selectedCategory === c.slug;
+                    return html`
                       <button
                         type="button"
-                        class="cat-chip ${this._selectedCategory === c.slug ? 'is-active' : ''}"
+                        class="m3e-filter-chip ${selected ? 'selected' : ''}"
+                        aria-pressed=${String(selected)}
+                        @pointerdown=${m3ePress}
                         @click=${() => {
-                          this._selectedCategory =
-                            this._selectedCategory === c.slug ? '' : c.slug;
+                          this._selectedCategory = selected ? '' : c.slug;
                         }}
                       >
-                        ${c.name}
+                        <span class="m3e-chip-check-wrap ${selected ? 'is-shown' : ''}">
+                          <ha-icon class="m3e-chip-icon" icon="mdi:check"></ha-icon>
+                        </span>
+                        <span>${c.name}</span>
                       </button>
-                    `,
-                  )}
+                    `;
+                  })}
                 </div>
               `
             : nothing}
@@ -507,6 +557,8 @@ export class M3EMealieCard extends LitElement {
                           : '';
                         const metaLine = this._buildMetaLine(r);
                         const isSwiped = this._swipe.openKey === key;
+                        const canDelete = this._canDeleteRecipe;
+                        const swipeOpenX = canDelete ? MEALIE_SWIPE_OPEN_3 : MEALIE_SWIPE_OPEN_2;
 
                         return html`
                           <div
@@ -547,32 +599,36 @@ export class M3EMealieCard extends LitElement {
                               >
                                 <ha-icon icon="mdi:calendar-plus"></ha-icon>
                               </button>
-                              <button
-                                type="button"
-                                class="swipe-circle-btn is-third"
-                                aria-label=${it ? 'Apri ricetta' : 'Open recipe'}
-                                title=${it ? 'Apri ricetta' : 'Open recipe'}
-                                @pointerdown=${(e: PointerEvent) => {
-                                  e.stopPropagation();
-                                  m3ePress(e);
-                                }}
-                                @click=${(e: MouseEvent) => {
-                                  e.stopPropagation();
-                                  this._swipe.close();
-                                  void this._openRecipe(r, false);
-                                }}
-                              >
-                                <ha-icon icon="mdi:book-open-variant"></ha-icon>
-                              </button>
+                              ${canDelete
+                                ? html`
+                                    <button
+                                      type="button"
+                                      class="swipe-circle-btn is-delete"
+                                      aria-label=${it ? 'Elimina ricetta' : 'Delete recipe'}
+                                      title=${it ? 'Elimina ricetta' : 'Delete recipe'}
+                                      @pointerdown=${(e: PointerEvent) => {
+                                        e.stopPropagation();
+                                        m3ePress(e);
+                                      }}
+                                      @click=${(e: MouseEvent) => {
+                                        e.stopPropagation();
+                                        this._swipe.close();
+                                        this._pendingDeleteRecipe = r;
+                                      }}
+                                    >
+                                      <ha-icon icon="mdi:delete-outline"></ha-icon>
+                                    </button>
+                                  `
+                                : nothing}
                             </div>
 
                             <div
                               class="recipe-row ${segCls}"
-                              style="transform: translate3d(${isSwiped ? MEALIE_SWIPE_OPEN_X : 0}px, 0, 0)"
+                              style="transform: translate3d(${isSwiped ? swipeOpenX : 0}px, 0, 0)"
                               role="button"
                               tabindex="0"
                               @pointerdown=${(e: PointerEvent) =>
-                                this._swipe.onPointerDown(e, key, MEALIE_SWIPE_OPEN_X)}
+                                this._swipe.onPointerDown(e, key, swipeOpenX)}
                               @pointermove=${(e: PointerEvent) => this._swipe.onPointerMove(e)}
                               @pointerup=${() => this._swipe.onPointerUp()}
                               @pointercancel=${() => this._swipe.onPointerCancel()}
@@ -671,48 +727,22 @@ export class M3EMealieCard extends LitElement {
               ></m3e-popup-header>
 
               <div slot="primary" class="import-dialog-body">
-                <div class="m3-outlined-field ${this._importError ? 'is-error' : ''}">
-                  <label class="m3-field-label" for="mealie-import-url">
-                    ${it ? 'URL ricetta' : 'Recipe URL'}
-                  </label>
-                  <div class="m3-field-input-row">
-                    <input
-                      id="mealie-import-url"
-                      type="url"
-                      class="import-input"
-                      .value=${this._importUrl}
-                      placeholder="https://..."
-                      aria-label=${it ? 'URL ricetta' : 'Recipe URL'}
-                      ?disabled=${this._importing}
-                      @input=${(e: InputEvent) => {
-                        this._importUrl = (e.target as HTMLInputElement).value;
-                        if (this._importError) this._importError = '';
-                      }}
-                      @keydown=${(e: KeyboardEvent) => {
-                        if (e.key === 'Enter') void this._submitImport();
-                      }}
-                    />
-                    ${this._importUrl && !this._importing
-                      ? html`
-                          <button
-                            type="button"
-                            class="m3-field-clear"
-                            aria-label=${it ? 'Pulisci URL' : 'Clear URL'}
-                            @click=${() => {
-                              this._importUrl = '';
-                              this._importError = '';
-                            }}
-                          >
-                            <ha-icon icon="mdi:close"></ha-icon>
-                          </button>
-                        `
-                      : nothing}
-                  </div>
-                </div>
-
-                ${this._importError
-                  ? html`<div class="import-msg is-err" role="alert">${this._importError}</div>`
-                  : nothing}
+                <m3e-text-field
+                  class="import-url-field"
+                  type="url"
+                  clearable
+                  .label=${it ? 'URL ricetta' : 'Recipe URL'}
+                  placeholder="https://..."
+                  .value=${this._importUrl}
+                  .errorText=${this._importError}
+                  .clearLabel=${it ? 'Pulisci URL' : 'Clear URL'}
+                  ?disabled=${this._importing}
+                  @m3e-input=${(e: CustomEvent<{ value: string }>) => {
+                    this._importUrl = e.detail.value;
+                    if (this._importError) this._importError = '';
+                  }}
+                  @m3e-submit=${() => void this._submitImport()}
+                ></m3e-text-field>
 
                 <div class="import-dialog-actions">
                   <button
@@ -829,11 +859,28 @@ export class M3EMealieCard extends LitElement {
             ></m3e-mealie-plan-dialog>
           `
         : nothing}
+      <!-- Confirm Delete Recipe Dialog (only when mealie.delete_recipe exists) -->
+      <m3e-confirm-dialog
+        .hass=${this.hass}
+        .open=${Boolean(this._pendingDeleteRecipe)}
+        .headerTitle=${it ? 'Elimina ricetta' : 'Delete recipe'}
+        .title=${this._pendingDeleteRecipe?.name || ''}
+        .message=${it ? 'Questa azione rimuoverà la ricetta da Mealie.' : 'This will delete the recipe from Mealie.'}
+        icon="mdi:delete-outline"
+        tone="danger"
+        @m3e-confirm=${() => {
+          if (this._pendingDeleteRecipe) void this._confirmDeleteRecipe(this._pendingDeleteRecipe);
+        }}
+        @m3e-cancel=${() => {
+          this._pendingDeleteRecipe = null;
+        }}
+      ></m3e-confirm-dialog>
     `;
   }
 
   static override styles = [
     m3eBaseStyles,
+    m3ePrimitivesStyles,
     css`
       :host {
         display: block;
@@ -1124,11 +1171,9 @@ export class M3EMealieCard extends LitElement {
         color: var(--md-sys-color-error, #ffb4ab);
       }
 
-      /* Category Chips */
+      /* Category Chips (native .m3e-chips-row + .m3e-filter-chip from m3ePrimitivesStyles) */
       .cat-strip {
-        display: flex;
-        align-items: center;
-        gap: 6px;
+        flex-wrap: nowrap;
         overflow-x: auto;
         scrollbar-width: none;
         width: 100%;
@@ -1140,25 +1185,8 @@ export class M3EMealieCard extends LitElement {
         display: none;
       }
 
-      .cat-chip {
-        appearance: none;
-        border: 1px solid var(--md-sys-color-outline-variant, #44474e);
+      .cat-strip .m3e-filter-chip {
         flex-shrink: 0;
-        height: 32px;
-        padding: 0 12px;
-        border-radius: 9999px;
-        background: transparent;
-        color: var(--md-sys-color-on-surface-variant, #c4c6d0);
-        font: inherit;
-        font-size: 12px;
-        font-weight: 500;
-        cursor: pointer;
-      }
-
-      .cat-chip.is-active {
-        border-color: transparent;
-        background: var(--md-sys-color-secondary-container, #3a485b);
-        color: var(--md-sys-color-on-secondary-container, #d7e3f7);
       }
 
       /* Segmented Recipe List — full-bleed swipe wrapper identical to m3e-todo-card / m3e-calendar-card */
@@ -1243,9 +1271,9 @@ export class M3EMealieCard extends LitElement {
         color: var(--md-sys-color-on-secondary-container, #dae2f9);
       }
 
-      .swipe-circle-btn.is-third {
-        background: var(--md-sys-color-tertiary-container, #573e5c);
-        color: var(--md-sys-color-on-tertiary-container, #fbd7fc);
+      .swipe-circle-btn.is-delete {
+        background: var(--md-sys-color-error-container, #93000a);
+        color: var(--md-sys-color-on-error-container, #ffdad6);
       }
 
       .recipe-row {
